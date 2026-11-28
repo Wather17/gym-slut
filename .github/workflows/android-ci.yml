@@ -41,6 +41,9 @@ jobs:
       - name: Run unit tests and Kover coverage gate
         run: ./gradlew testDebugUnitTest koverVerifyDebug koverLogDebug --stacktrace
 
+      - name: Verify Roborazzi screenshots
+        run: ./gradlew verifyRoborazziDebug --stacktrace
+
       - name: Run Android Lint
         run: ./gradlew lintDebug --stacktrace
 
