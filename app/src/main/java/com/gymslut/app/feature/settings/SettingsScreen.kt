@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gymslut.app.BuildConfig
+import com.gymslut.app.core.designsystem.components.GymSlutWordmark
 import com.gymslut.app.core.preferences.ThemeMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -243,6 +244,8 @@ fun SettingsScreen(
                         text = "Sobre",
                         style = MaterialTheme.typography.titleMedium
                     )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    GymSlutWordmark()
                     val buildLabel = if (BuildConfig.DEBUG) " • Debug" else ""
                     Text(
                         text = "Gym Slut v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})$buildLabel",
