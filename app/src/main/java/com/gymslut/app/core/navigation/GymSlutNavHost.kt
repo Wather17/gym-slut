@@ -20,6 +20,7 @@ import com.gymslut.app.R
 import com.gymslut.app.core.designsystem.components.GymSlutBottomBar
 import com.gymslut.app.core.designsystem.components.GymSlutBottomNavItem
 import com.gymslut.app.core.designsystem.components.GymSlutTopBar
+import com.gymslut.app.core.designsystem.components.GymSlutWordmark
 import com.gymslut.app.feature.catalog.CatalogScreen
 import com.gymslut.app.feature.history.ExerciseHistoryScreen
 import com.gymslut.app.feature.history.HistoryScreen
@@ -61,10 +62,14 @@ fun GymSlutAppShell() {
         topBar = {
             GymSlutTopBar(
                 title = {
-                    Text(
-                        text = topBarTitle,
-                        style = MaterialTheme.typography.titleLarge
-                    )
+                    if (currentRoute == AppDestination.Today.route) {
+                        GymSlutWordmark()
+                    } else {
+                        Text(
+                            text = topBarTitle,
+                            style = MaterialTheme.typography.titleLarge
+                        )
+                    }
                 },
                 showBackButton = !isTopLevelTab,
                 backContentDescription = stringResource(R.string.action_back),
