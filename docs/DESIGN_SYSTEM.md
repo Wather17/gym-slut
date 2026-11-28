@@ -77,9 +77,33 @@ Fontes empacotadas localmente em `app/src/main/res/font/` a partir do projeto of
 
 ---
 
-## 5. Acessibilidade e Verificação
+## 5. Componentes Compartilhados e Navegação
+
+Pacote: `com.gymslut.app.core.designsystem.components`.
+
+Wrappers finos são criados apenas quando os defaults do Material 3 divergem da estética Industrial Neon (como botões em pílula, cards sem hairline ou diálogos 28 dp). Controles já resolvidos pelo tema (`Switch`, `Checkbox`, `RadioButton`, `Snackbar`) permanecem nativos M3.
+
+| Componente | Uso | Regras chave |
+|---|---|---|
+| `GymSlutPrimaryButton` | CTA principal da tela | `8.dp`, `primary`/`onPrimary`, sem elevação, alvo `≥ 48.dp` |
+| `GymSlutSecondaryButton` | Ação secundária neutra | `8.dp`, borda `1.dp` `outline`, fundo transparente, alvo `≥ 48.dp` |
+| `GymSlutDestructiveButton` | Descartar / excluir | `8.dp`, `error` (outlined por padrão ou `filled = true`) |
+| `GymSlutTextButton` | Ação leve / diálogo | `8.dp`, `primary` ou `destructive = true` (`error`), alvo `≥ 48.dp` |
+| `GymSlutFab` | Ação de criação em listas | `12.dp`, `primary`/`onPrimary`, elevação `0.dp`, ícone `Icons.Outlined.*` |
+| `GymSlutCard` | Superfície padrão (estático ou clicável) | `12.dp`, `surface`, borda hairline `1.dp` (`outlineVariant`), elevação `0.dp` |
+| `GymSlutAccentCard` | Destaque de estado (ex.: treino ativo) | `12.dp`, `secondaryContainer`/`onSecondaryContainer` + borda `secondary` |
+| `GymSlutStatusBadge` | Rótulo de status não clicável | `8.dp`, substitui `AssistChip` sem ação para evitar ruído em leitores de tela |
+| `GymSlutTextField` | Entrada de texto e busca | `8.dp`, `surfaceContainerLow`, foco `primary`, `errorText` integrado |
+| `GymSlutFilterChip` | Filtros de lista | `8.dp`, borda `1.5.dp` `primary` + `SemiBold` quando selecionado |
+| `gymSlutSegmentedButtonColors()` | Alternância segmentada (Catálogo) | `primaryContainer`/`primary` ativo + `outlineVariant` inativo |
+| `GymSlutDialog` / `GymSlutConfirmDialog` | Modais e confirmações | `16.dp`, `surfaceContainerHigh`, `tonalElevation = 0.dp`, `isDestructive` |
+| `GymSlutTopBar` / `GymSlutBottomBar` | Shell principal (`GymSlutAppShell`) | Fundo `background`, divisor hairline `1.dp`, aba ativa `primary` + `SemiBold` sem pílula pesada |
+
+---
+
+## 6. Acessibilidade e Verificação
 
 - Contraste WCAG AA validado automaticamente em `ColorContrastTest`.
 - Suporte completo a `fontScale` ampliado (unidades `sp` em todos os estilos).
-- Alvos de toque mínimos de `48.dp` em controles interativos.
+- Alvos de toque mínimos de `48.dp` em controles interativos (verificados em `ComponentsScreenshotTest`).
 - Baselines visuais automatizadas via Roborazzi em `app/src/test/snapshots/` (`./gradlew verifyRoborazziDebug`).
