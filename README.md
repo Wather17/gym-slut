@@ -48,6 +48,7 @@ Baixe o APK oficial assinado diretamente na página de releases do GitHub:
 | Documento | Descrição |
 | :--- | :--- |
 | [docs/USER_GUIDE.md](docs/USER_GUIDE.md) | Guia prático de uso do aplicativo no dia a dia |
+| [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) | Identidade visual Industrial Neon, paleta, tipografia Geist, componentes e diretrizes de marca |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Arquitetura implementada, pacotes, Room, seed versionado e estratégia de testes |
 | [docs/RELEASE.md](docs/RELEASE.md) | Configuração de keystore, GitHub Secrets, tags SemVer e verificação de APK |
 | [docs/SPEC.md](docs/SPEC.md) | Especificação original de produto e requisitos do MVP |

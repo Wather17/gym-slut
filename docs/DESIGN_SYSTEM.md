@@ -101,7 +101,29 @@ Wrappers finos são criados apenas quando os defaults do Material 3 divergem da 
 
 ---
 
-## 6. Acessibilidade e Verificação
+## 6. Marca, Ícone Adaptativo e Splash Screen
+
+### Wordmark (`gymslut.`)
+- Composto exclusivamente em **Geist Sans ExtraBold (800)**, minúsculas, tracking `-0.04em` e ponto final:
+  - **Dark**: `gym` em `#F5F2F4` + `slut.` em `#FF0A78` sobre `#000000` / `#121212`.
+  - **Light**: `gym` em `#121012` + `slut.` em `#C8005B` sobre `#FAFAFA` / `#FFFFFF`.
+- Implementado no Composable `GymSlutWordmark` (`core/designsystem/components/GymSlutWordmark.kt`) com `contentDescription = "Gym Slut"`, exibido na `TopAppBar` da aba **Hoje** e na seção **Sobre** de Configurações.
+- **Área de proteção mínima:** altura da letra `x` (equivalente a `≥ 8 dp` ao redor do wordmark na UI).
+- **Nome oficial preservado:** `Gym Slut` (Release) e `Gym Slut (Debug)` (Debug), sem alterar `applicationId` ou assinatura.
+
+### Símbolo / Ícone do Launcher (`gs.`) e Splash
+- Monograma geométrico vetorial **`gs.`** em `#FF0A78` sobre fundo `#000000` (`@color/ic_launcher_background`), desenhado em canvas `108×108 dp` com raio máximo `28.5 dp` (integralmente dentro da safe zone circular de `66 dp`).
+- Recursos Android:
+  - `res/drawable/ic_launcher_foreground.xml` (vetorial `#FF0A78`, usado no launcher e em `windowSplashScreenAnimatedIcon`)
+  - `res/drawable/ic_launcher_monochrome.xml` (silhueta vetorial sólida para Themed Icons Android 13+)
+  - `res/mipmap-anydpi-v26/ic_launcher.xml` e `ic_launcher_round.xml`
+  - Fallbacks rasterizados regenerados em `res/mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/ic_launcher*.png`
+- **Splash Screen nativa (`Theme.GymSlut.Splash`)**: fundo `#000000`, ícone `@drawable/ic_launcher_foreground`, sem tela intermediária, sem atraso artificial e sem flash de cor legada.
+- **Assets master SVG**: versionados em `docs/brand/` (`gymslut-mark.svg`, `gymslut-wordmark-dark.svg`, `gymslut-wordmark-light.svg`).
+
+---
+
+## 7. Acessibilidade e Verificação
 
 - Contraste WCAG AA validado automaticamente em `ColorContrastTest`.
 - Suporte completo a `fontScale` ampliado (unidades `sp` em todos os estilos).
