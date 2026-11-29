@@ -1,5 +1,7 @@
 package com.gymslut.app.core.navigation
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -17,6 +19,8 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.gymslut.app.R
+import com.gymslut.app.core.debug.DebugToolsEntry
+import com.gymslut.app.core.debug.NoOpDebugToolsEntry
 import com.gymslut.app.core.designsystem.components.GymSlutBottomBar
 import com.gymslut.app.core.designsystem.components.GymSlutBottomNavItem
 import com.gymslut.app.core.designsystem.components.GymSlutTopBar
@@ -36,7 +40,9 @@ import com.gymslut.app.feature.workout.ActiveWorkoutScreen
  * Shell principal com barra de navegação inferior de 4 abas e rotas secundárias.
  */
 @Composable
-fun GymSlutAppShell() {
+fun GymSlutAppShell(
+    debugToolsEntry: DebugToolsEntry = NoOpDebugToolsEntry
+) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
@@ -54,6 +60,8 @@ fun GymSlutAppShell() {
         AppDestination.ActiveWorkout.route -> stringResource(R.string.nav_active_workout)
         AppDestination.SessionDetail.route -> stringResource(R.string.nav_session_detail)
         AppDestination.ExerciseHistory.route -> stringResource(R.string.nav_exercise_history)
+        AppDestination.DebugTools.route -> stringResource(R.string.nav_debug_tools)
+        AppDestination.DebugUiShowcase.route -> stringResource(R.string.nav_debug_ui_showcase)
         else -> stringResource(R.string.app_name)
     }
 
@@ -105,11 +113,25 @@ fun GymSlutAppShell() {
             }
         }
     ) { innerPadding ->
-        NavHost(
-            navController = navController,
-            startDestination = AppDestination.Today.route,
-            modifier = Modifier.padding(innerPadding)
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
         ) {
+            debugToolsEntry.ActiveOverridesBanner(
+                onOpenDebugTools = {
+                    if (currentRoute != AppDestination.DebugTools.route) {
+                        navController.navigate(AppDestination.DebugTools.route) {
+                            launchSingleTop = true
+                        }
+                    }
+                }
+            )
+            NavHost(
+                navController = navController,
+                startDestination = AppDestination.Today.route,
+                modifier = Modifier.weight(1f)
+            ) {
             composable(AppDestination.Today.route) {
                 TodayScreen(
                     onNavigateToPlans = {
@@ -190,8 +212,30 @@ fun GymSlutAppShell() {
                 ExerciseHistoryScreen()
             }
             composable(AppDestination.Settings.route) {
-                SettingsScreen()
+                SettingsScreen(
+                    showDebugTools = debugToolsEntry.isAvailable,
+                    onOpenDebugTools = {
+                        navController.navigate(AppDestination.DebugTools.route) {
+                            launchSingleTop = true
+                        }
+                    }
+                )
             }
+            if (debugToolsEntry.isAvailable) {
+                composable(AppDestination.DebugTools.route) {
+                    debugToolsEntry.DebugToolsScreen(
+                        onOpenUiShowcase = {
+                            navController.navigate(AppDestination.DebugUiShowcase.route) {
+                                launchSingleTop = true
+                            }
+                        }
+                    )
+                }
+                composable(AppDestination.DebugUiShowcase.route) {
+                    debugToolsEntry.DebugUiShowcaseScreen()
+                }
+            }
+        }
         }
     }
 }

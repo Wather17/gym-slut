@@ -37,5 +37,7 @@ class AppDestinationTest {
         assertEquals("active_workout/99", AppDestination.ActiveWorkout.createRoute(99L))
         assertEquals("session_detail/15", AppDestination.SessionDetail.createRoute(15L))
         assertEquals("exercise_history/8", AppDestination.ExerciseHistory.createRoute(8L))
+        assertEquals("debug_tools", AppDestination.DebugTools.route)
+        assertEquals("debug_ui_showcase", AppDestination.DebugUiShowcase.route)
     }
 }

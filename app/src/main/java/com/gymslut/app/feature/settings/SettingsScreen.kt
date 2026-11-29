@@ -37,10 +37,12 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gymslut.app.BuildConfig
 import com.gymslut.app.core.designsystem.GymSlutTheme
+import com.gymslut.app.core.designsystem.components.GymSlutAccentCard
 import com.gymslut.app.core.designsystem.components.GymSlutCard
 import com.gymslut.app.core.designsystem.components.GymSlutConfirmDialog
 import com.gymslut.app.core.designsystem.components.GymSlutPrimaryButton
 import com.gymslut.app.core.designsystem.components.GymSlutSecondaryButton
+import com.gymslut.app.core.designsystem.components.GymSlutStatusBadge
 import com.gymslut.app.core.designsystem.components.GymSlutWordmark
 import com.gymslut.app.core.preferences.ThemeMode
 import kotlinx.coroutines.Dispatchers
@@ -50,6 +52,8 @@ import java.time.LocalDate
 
 @Composable
 fun SettingsScreen(
+    showDebugTools: Boolean = false,
+    onOpenDebugTools: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -116,7 +120,9 @@ fun SettingsScreen(
         },
         onConfirmRestore = viewModel::confirmRestore,
         onCancelRestore = viewModel::cancelRestore,
-        onClearFeedback = viewModel::clearFeedback
+        onClearFeedback = viewModel::clearFeedback,
+        showDebugTools = showDebugTools,
+        onOpenDebugTools = onOpenDebugTools
     )
 }
 
@@ -132,7 +138,9 @@ internal fun SettingsScreenContent(
     onRestoreBackupClick: () -> Unit,
     onConfirmRestore: () -> Unit,
     onCancelRestore: () -> Unit,
-    onClearFeedback: () -> Unit
+    onClearFeedback: () -> Unit,
+    showDebugTools: Boolean = false,
+    onOpenDebugTools: () -> Unit = {}
 ) {
     val spacing = GymSlutTheme.spacing
     val numeric = GymSlutTheme.numericTypography
@@ -303,6 +311,40 @@ internal fun SettingsScreenContent(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                }
+            }
+
+            if (showDebugTools) {
+                GymSlutAccentCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(spacing.lg),
+                        verticalArrangement = Arrangement.spacedBy(spacing.sm)
+                    ) {
+                        GymSlutStatusBadge(
+                            text = "DEBUG ONLY",
+                            containerColor = MaterialTheme.colorScheme.secondary,
+                            contentColor = MaterialTheme.colorScheme.onSecondary,
+                            borderColor = MaterialTheme.colorScheme.secondary
+                        )
+                        Text(
+                            text = "Ferramentas de Debug",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                        )
+                        Text(
+                            text = "Diagnóstico local do Room, vitrine do Design System e utilitários exclusivos desta variante de testes.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                        )
+                        GymSlutPrimaryButton(
+                            onClick = onOpenDebugTools,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Abrir ferramentas de Debug")
+                        }
+                    }
                 }
             }
         }
