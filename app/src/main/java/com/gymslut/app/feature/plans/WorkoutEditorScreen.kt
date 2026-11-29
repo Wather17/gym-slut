@@ -1,13 +1,12 @@
 package com.gymslut.app.feature.plans
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -19,26 +18,20 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ArrowDownward
 import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -51,6 +44,14 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gymslut.app.core.designsystem.GymSlutTheme
+import com.gymslut.app.core.designsystem.components.GymSlutCard
+import com.gymslut.app.core.designsystem.components.GymSlutDialog
+import com.gymslut.app.core.designsystem.components.GymSlutEmptyState
+import com.gymslut.app.core.designsystem.components.GymSlutFab
+import com.gymslut.app.core.designsystem.components.GymSlutFilterChip
+import com.gymslut.app.core.designsystem.components.GymSlutTextButton
+import com.gymslut.app.core.designsystem.components.GymSlutTextField
 import com.gymslut.app.data.local.entity.MuscleGroup
 import com.gymslut.app.data.model.ExerciseWithEquipment
 import com.gymslut.app.data.model.WorkoutExerciseDetail
@@ -60,6 +61,34 @@ fun WorkoutEditorScreen(
     viewModel: WorkoutEditorViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+
+    WorkoutEditorScreenContent(
+        state = state,
+        onMoveExercise = viewModel::moveExercise,
+        onRemoveExercise = viewModel::removeExercise,
+        onUpdatePickerSearch = viewModel::updatePickerSearch,
+        onSelectPickerMuscle = viewModel::selectPickerMuscle,
+        onAddExercise = viewModel::addExercise,
+        onUpdatePrescription = viewModel::updatePrescription,
+        onClearFormError = viewModel::clearFormError,
+        onClearFeedbackMessage = viewModel::clearFeedbackMessage
+    )
+}
+
+@Composable
+internal fun WorkoutEditorScreenContent(
+    state: WorkoutEditorUiState,
+    onMoveExercise: (Long, Boolean) -> Unit,
+    onRemoveExercise: (Long) -> Unit,
+    onUpdatePickerSearch: (String) -> Unit,
+    onSelectPickerMuscle: (MuscleGroup?) -> Unit,
+    onAddExercise: (exerciseId: Long, sets: String, reps: String, restSeconds: String, onSuccess: () -> Unit) -> Unit,
+    onUpdatePrescription: (workoutExerciseId: Long, sets: String, reps: String, restSeconds: String, onSuccess: () -> Unit) -> Unit,
+    onClearFormError: () -> Unit,
+    onClearFeedbackMessage: () -> Unit
+) {
+    val spacing = GymSlutTheme.spacing
+    val numeric = GymSlutTheme.numericTypography
     val snackbarHostState = remember { SnackbarHostState() }
 
     var showPickerDialog by remember { mutableStateOf(false) }
@@ -70,20 +99,22 @@ fun WorkoutEditorScreen(
         val msg = state.feedbackMessage
         if (msg != null) {
             snackbarHostState.showSnackbar(msg)
-            viewModel.clearFeedbackMessage()
+            onClearFeedbackMessage()
         }
     }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets(0),
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         floatingActionButton = {
-            FloatingActionButton(
+            GymSlutFab(
                 onClick = {
-                    viewModel.clearFormError()
+                    onClearFormError()
                     showPickerDialog = true
                 }
             ) {
-                Icon(Icons.Default.Add, contentDescription = "Adicionar exercício ao treino")
+                Icon(Icons.Outlined.Add, contentDescription = "Adicionar exercício ao treino")
             }
         }
     ) { innerPadding ->
@@ -91,78 +122,99 @@ fun WorkoutEditorScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .padding(horizontal = 16.dp)
+                .padding(horizontal = spacing.lg)
         ) {
             state.template?.let { template ->
                 Text(
                     text = template.name,
-                    style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.padding(top = 12.dp)
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.padding(top = spacing.md)
                 )
             }
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(spacing.md))
 
             if (state.workoutExercises.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(24.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "Nenhum exercício nesta ficha. Toque em + para adicionar do catálogo.",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+                GymSlutEmptyState(
+                    title = "Ficha vazia",
+                    description = "Nenhum exercício nesta ficha. Toque em + para adicionar do catálogo."
+                )
             } else {
                 LazyColumn(
                     contentPadding = PaddingValues(bottom = 88.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(spacing.sm)
                 ) {
                     itemsIndexed(state.workoutExercises, key = { _, item -> item.id }) { index, item ->
-                        Card(
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
+                        GymSlutCard(modifier = Modifier.fillMaxWidth()) {
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(
+                                            start = spacing.lg,
+                                            end = spacing.lg,
+                                            top = spacing.md,
+                                            bottom = spacing.sm
+                                        ),
+                                    verticalArrangement = Arrangement.spacedBy(spacing.xs)
+                                ) {
                                     Text(
                                         text = item.exerciseName,
-                                        style = MaterialTheme.typography.titleMedium
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = MaterialTheme.colorScheme.onSurface
                                     )
-                                    Text(
-                                        text = "${item.equipmentName} • ${item.targetSets} x ${item.targetReps} • Descanso ${item.restSeconds}s",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                IconButton(
-                                    enabled = index > 0,
-                                    onClick = { viewModel.moveExercise(item.id, moveUp = true) }
-                                ) {
-                                    Icon(Icons.Outlined.ArrowUpward, contentDescription = "Subir exercício")
-                                }
-                                IconButton(
-                                    enabled = index < state.workoutExercises.lastIndex,
-                                    onClick = { viewModel.moveExercise(item.id, moveUp = false) }
-                                ) {
-                                    Icon(Icons.Outlined.ArrowDownward, contentDescription = "Descer exercício")
-                                }
-                                IconButton(
-                                    onClick = {
-                                        viewModel.clearFormError()
-                                        editingWorkoutExercise = item
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = item.equipmentName,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Text(
+                                            text = "${item.targetSets}×${item.targetReps} • ${item.restSeconds}s",
+                                            style = numeric.metricSmall,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
                                     }
-                                ) {
-                                    Icon(Icons.Outlined.Edit, contentDescription = "Editar prescrição")
                                 }
-                                IconButton(onClick = { viewModel.removeExercise(item.id) }) {
-                                    Icon(Icons.Outlined.Delete, contentDescription = "Remover exercício")
+                                HorizontalDivider(
+                                    thickness = spacing.hairline,
+                                    color = MaterialTheme.colorScheme.outlineVariant
+                                )
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = spacing.xs),
+                                    horizontalArrangement = Arrangement.End,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    IconButton(
+                                        enabled = index > 0,
+                                        onClick = { onMoveExercise(item.id, true) }
+                                    ) {
+                                        Icon(Icons.Outlined.ArrowUpward, contentDescription = "Subir exercício")
+                                    }
+                                    IconButton(
+                                        enabled = index < state.workoutExercises.lastIndex,
+                                        onClick = { onMoveExercise(item.id, false) }
+                                    ) {
+                                        Icon(Icons.Outlined.ArrowDownward, contentDescription = "Descer exercício")
+                                    }
+                                    IconButton(
+                                        onClick = {
+                                            onClearFormError()
+                                            editingWorkoutExercise = item
+                                        }
+                                    ) {
+                                        Icon(Icons.Outlined.Edit, contentDescription = "Editar prescrição")
+                                    }
+                                    IconButton(onClick = { onRemoveExercise(item.id) }) {
+                                        Icon(Icons.Outlined.Delete, contentDescription = "Remover exercício")
+                                    }
                                 }
                             }
                         }
@@ -177,10 +229,10 @@ fun WorkoutEditorScreen(
             exercises = state.catalogExercises,
             searchQuery = state.pickerSearchQuery,
             selectedMuscle = state.pickerMuscleFilter,
-            onSearchChange = viewModel::updatePickerSearch,
-            onSelectMuscle = viewModel::selectPickerMuscle,
+            onSearchChange = onUpdatePickerSearch,
+            onSelectMuscle = onSelectPickerMuscle,
             onPickExercise = { chosen ->
-                viewModel.clearFormError()
+                onClearFormError()
                 selectedCatalogExercise = chosen
                 showPickerDialog = false
             },
@@ -196,11 +248,11 @@ fun WorkoutEditorScreen(
             initialRest = "60",
             errorText = state.formError,
             onDismiss = {
-                viewModel.clearFormError()
+                onClearFormError()
                 selectedCatalogExercise = null
             },
             onConfirm = { sets, reps, rest ->
-                viewModel.addExercise(chosen.exercise.id, sets, reps, rest) {
+                onAddExercise(chosen.exercise.id, sets, reps, rest) {
                     selectedCatalogExercise = null
                 }
             }
@@ -215,11 +267,11 @@ fun WorkoutEditorScreen(
             initialRest = editing.restSeconds.toString(),
             errorText = state.formError,
             onDismiss = {
-                viewModel.clearFormError()
+                onClearFormError()
                 editingWorkoutExercise = null
             },
             onConfirm = { sets, reps, rest ->
-                viewModel.updatePrescription(editing.id, sets, reps, rest) {
+                onUpdatePrescription(editing.id, sets, reps, rest) {
                     editingWorkoutExercise = null
                 }
             }
@@ -237,12 +289,13 @@ private fun ExercisePickerDialog(
     onPickExercise: (ExerciseWithEquipment) -> Unit,
     onDismiss: () -> Unit
 ) {
-    AlertDialog(
+    val spacing = GymSlutTheme.spacing
+    GymSlutDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Escolher exercício") },
+        title = "Escolher exercício",
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
+            Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                GymSlutTextField(
                     value = searchQuery,
                     onValueChange = onSearchChange,
                     placeholder = { Text("Buscar exercício...") },
@@ -252,18 +305,18 @@ private fun ExercisePickerDialog(
                 )
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(spacing.xs)
                 ) {
-                    FilterChip(
+                    GymSlutFilterChip(
                         selected = selectedMuscle == null,
                         onClick = { onSelectMuscle(null) },
-                        label = { Text("Todos") }
+                        label = "Todos"
                     )
                     MuscleGroup.entries.forEach { muscle ->
-                        FilterChip(
+                        GymSlutFilterChip(
                             selected = selectedMuscle == muscle,
                             onClick = { onSelectMuscle(if (selectedMuscle == muscle) null else muscle) },
-                            label = { Text(muscle.labelPtBr) }
+                            label = muscle.labelPtBr
                         )
                     }
                 }
@@ -271,19 +324,18 @@ private fun ExercisePickerDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(max = 300.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                    verticalArrangement = Arrangement.spacedBy(spacing.xs)
                 ) {
                     items(exercises, key = { it.exercise.id }) { item ->
-                        Card(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onPickExercise(item) }
+                        GymSlutCard(
+                            onClick = { onPickExercise(item) },
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            Column(modifier = Modifier.padding(10.dp)) {
-                                Text(item.exercise.name, style = MaterialTheme.typography.titleMedium)
+                            Column(modifier = Modifier.padding(spacing.md)) {
+                                Text(item.exercise.name, style = MaterialTheme.typography.titleSmall)
                                 Text(
                                     text = "${item.exercise.primaryMuscle.labelPtBr} • ${item.equipmentName}",
-                                    style = MaterialTheme.typography.bodyMedium,
+                                    style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
@@ -294,8 +346,8 @@ private fun ExercisePickerDialog(
         },
         confirmButton = {},
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Fechar")
+            GymSlutTextButton(onClick = onDismiss) {
+                Text("Fechar", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     )
@@ -311,56 +363,55 @@ private fun PrescriptionDialog(
     onDismiss: () -> Unit,
     onConfirm: (sets: String, reps: String, restSeconds: String) -> Unit
 ) {
+    val spacing = GymSlutTheme.spacing
+    val numeric = GymSlutTheme.numericTypography
     var sets by remember(initialSets) { mutableStateOf(initialSets) }
     var reps by remember(initialReps) { mutableStateOf(initialReps) }
     var rest by remember(initialRest) { mutableStateOf(initialRest) }
 
-    AlertDialog(
+    GymSlutDialog(
         onDismissRequest = onDismiss,
-        title = { Text(title) },
+        title = title,
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(
+            Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                GymSlutTextField(
                     value = sets,
                     onValueChange = { sets = it },
                     label = { Text("Séries") },
+                    textStyle = numeric.metricMedium,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(
+                GymSlutTextField(
                     value = reps,
                     onValueChange = { reps = it },
                     label = { Text("Repetições") },
+                    textStyle = numeric.metricMedium,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(
+                GymSlutTextField(
                     value = rest,
                     onValueChange = { rest = it },
                     label = { Text("Descanso (segundos)") },
+                    textStyle = numeric.metricMedium,
+                    errorText = errorText,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                if (errorText != null) {
-                    Text(
-                        text = errorText,
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                }
             }
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(sets, reps, rest) }) {
+            GymSlutTextButton(onClick = { onConfirm(sets, reps, rest) }) {
                 Text("Salvar")
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancelar")
+            GymSlutTextButton(onClick = onDismiss) {
+                Text("Cancelar", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     )

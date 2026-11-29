@@ -1,9 +1,8 @@
 package com.gymslut.app.feature.today
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -13,14 +12,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,10 +24,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gymslut.app.core.designsystem.GymSlutTheme
+import com.gymslut.app.core.designsystem.components.GymSlutAccentCard
+import com.gymslut.app.core.designsystem.components.GymSlutCard
+import com.gymslut.app.core.designsystem.components.GymSlutConfirmDialog
+import com.gymslut.app.core.designsystem.components.GymSlutDialog
+import com.gymslut.app.core.designsystem.components.GymSlutEmptyState
+import com.gymslut.app.core.designsystem.components.GymSlutPrimaryButton
+import com.gymslut.app.core.designsystem.components.GymSlutSecondaryButton
+import com.gymslut.app.core.designsystem.components.GymSlutStatusBadge
+import com.gymslut.app.core.designsystem.components.GymSlutTextButton
 import com.gymslut.app.core.time.WeekdayLabels
 import com.gymslut.app.data.local.entity.WorkoutSessionEntity
 import com.gymslut.app.data.local.entity.WorkoutTemplateEntity
@@ -44,68 +50,82 @@ fun TodayScreen(
     viewModel: TodayViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    var showOtherWorkoutsDialog by remember { mutableStateOf(false) }
-    var pendingTemplateToStart by remember { mutableStateOf<WorkoutTemplateEntity?>(null) }
-    var pendingDiscardSession by remember { mutableStateOf<WorkoutSessionEntity?>(null) }
 
     LifecycleResumeEffect(Unit) {
         viewModel.refreshDate()
         onPauseOrDispose {}
     }
 
+    TodayScreenContent(
+        state = state,
+        onNavigateToPlans = onNavigateToPlans,
+        onOpenActiveSession = onOpenActiveSession,
+        onStartWorkout = { templateId ->
+            viewModel.startWorkout(templateId, onOpenActiveSession)
+        },
+        onDiscardAndStartWorkout = { openSessionId, newTemplateId ->
+            viewModel.discardAndStartWorkout(openSessionId, newTemplateId, onOpenActiveSession)
+        },
+        onDiscardInProgressSession = viewModel::discardInProgressSession
+    )
+}
+
+@Composable
+internal fun TodayScreenContent(
+    state: TodayUiState,
+    onNavigateToPlans: () -> Unit,
+    onOpenActiveSession: (Long) -> Unit,
+    onStartWorkout: (Long) -> Unit,
+    onDiscardAndStartWorkout: (openSessionId: Long, newTemplateId: Long) -> Unit,
+    onDiscardInProgressSession: (Long) -> Unit
+) {
+    val spacing = GymSlutTheme.spacing
+    val numeric = GymSlutTheme.numericTypography
+    var showOtherWorkoutsDialog by remember { mutableStateOf(false) }
+    var pendingTemplateToStart by remember { mutableStateOf<WorkoutTemplateEntity?>(null) }
+    var pendingDiscardSession by remember { mutableStateOf<WorkoutSessionEntity?>(null) }
+
     fun handleStartTemplate(template: WorkoutTemplateEntity) {
-        val openSession = state.inProgressSession
-        if (openSession != null) {
+        if (state.inProgressSession != null) {
             pendingTemplateToStart = template
         } else {
-            viewModel.startWorkout(template.id, onOpenActiveSession)
+            onStartWorkout(template.id)
         }
     }
 
     val activePlan = state.activePlan
     if (activePlan == null) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(24.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Text(
-                    text = "Nenhum plano de treino ativo",
-                    style = MaterialTheme.typography.titleLarge
-                )
-                Text(
-                    text = "Crie ou ative um plano de treino para organizar seu cronograma semanal.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Button(onClick = onNavigateToPlans) {
+        GymSlutEmptyState(
+            title = "Nenhum plano de treino ativo",
+            description = "Crie ou ative um plano de treino para organizar seu cronograma semanal.",
+            modifier = Modifier.background(MaterialTheme.colorScheme.background),
+            action = {
+                GymSlutPrimaryButton(onClick = onNavigateToPlans) {
                     Text("Ir para Planos")
                 }
             }
-        }
+        )
         return
     }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background),
+        contentPadding = PaddingValues(spacing.lg),
+        verticalArrangement = Arrangement.spacedBy(spacing.md)
     ) {
         item {
-            Column {
+            Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
                 Text(
-                    text = activePlan.name,
-                    style = MaterialTheme.typography.titleLarge
+                    text = WeekdayLabels.fullName(state.todayDayOfWeek).uppercase(),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary
                 )
                 Text(
-                    text = WeekdayLabels.fullName(state.todayDayOfWeek),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    text = activePlan.name,
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.onBackground
                 )
             }
         }
@@ -113,40 +133,52 @@ fun TodayScreen(
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(spacing.xs)
             ) {
                 state.weekDays.forEach { day ->
-                    Card(
+                    val containerColor = if (day.isToday) {
+                        MaterialTheme.colorScheme.primaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.surface
+                    }
+                    val borderColor = if (day.isToday) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.outlineVariant
+                    }
+                    Surface(
                         modifier = Modifier.weight(1f),
-                        colors = CardDefaults.cardColors(
-                            containerColor = if (day.isToday) {
-                                MaterialTheme.colorScheme.primaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.surface
-                            }
-                        ),
-                        border = if (day.isToday) {
-                            BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
-                        } else {
-                            null
-                        }
+                        shape = MaterialTheme.shapes.small,
+                        color = containerColor,
+                        border = BorderStroke(spacing.hairline, borderColor)
                     ) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(vertical = 8.dp, horizontal = 4.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
+                                .padding(vertical = spacing.sm, horizontal = 2.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
                             Text(
                                 text = day.shortLabel,
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = if (day.isToday) FontWeight.Bold else FontWeight.Normal
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = if (day.isToday) FontWeight.Bold else FontWeight.Medium,
+                                color = if (day.isToday) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                maxLines = 1
                             )
                             Text(
-                                text = if (day.workoutName != null) "•" else "-",
+                                text = if (day.workoutName != null) "•" else "—",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = if (day.workoutName != null) {
-                                    MaterialTheme.colorScheme.primary
+                                    if (day.isToday) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.primary
+                                    }
                                 } else {
                                     MaterialTheme.colorScheme.onSurfaceVariant
                                 }
@@ -159,27 +191,38 @@ fun TodayScreen(
 
         state.inProgressSession?.let { openSession ->
             item {
-                Card(
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer
-                    )
-                ) {
+                GymSlutAccentCard(modifier = Modifier.fillMaxWidth()) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                            .padding(spacing.lg),
+                        verticalArrangement = Arrangement.spacedBy(spacing.sm)
                     ) {
-                        Text(
-                            text = "Treino em andamento: ${openSession.workoutNameSnapshot}",
-                            style = MaterialTheme.typography.titleMedium
+                        GymSlutStatusBadge(
+                            text = "EM ANDAMENTO",
+                            containerColor = MaterialTheme.colorScheme.secondary,
+                            contentColor = MaterialTheme.colorScheme.onSecondary,
+                            borderColor = MaterialTheme.colorScheme.secondary
                         )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(onClick = { onOpenActiveSession(openSession.id) }) {
+                        Text(
+                            text = openSession.workoutNameSnapshot,
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            GymSlutPrimaryButton(
+                                onClick = { onOpenActiveSession(openSession.id) },
+                                modifier = Modifier.weight(1f)
+                            ) {
                                 Text("Retomar treino")
                             }
-                            TextButton(
-                                onClick = { pendingDiscardSession = openSession }
+                            GymSlutTextButton(
+                                onClick = { pendingDiscardSession = openSession },
+                                destructive = true
                             ) {
                                 Text("Descartar")
                             }
@@ -192,23 +235,35 @@ fun TodayScreen(
         item {
             val scheduled = state.scheduledTemplate
             if (scheduled != null) {
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-                ) {
+                GymSlutCard(modifier = Modifier.fillMaxWidth()) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                            .padding(spacing.lg),
+                        verticalArrangement = Arrangement.spacedBy(spacing.sm)
                     ) {
-                        Text(
-                            text = "Treino de hoje",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "TREINO DE HOJE",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            if (state.scheduledExercises.isNotEmpty()) {
+                                Text(
+                                    text = "${state.scheduledExercises.size} exerc.",
+                                    style = numeric.metricSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
                         Text(
                             text = scheduled.name,
-                            style = MaterialTheme.typography.headlineSmall
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                         if (state.scheduledExercises.isEmpty()) {
                             Text(
@@ -217,15 +272,36 @@ fun TodayScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         } else {
+                            HorizontalDivider(
+                                thickness = spacing.hairline,
+                                color = MaterialTheme.colorScheme.outlineVariant
+                            )
                             state.scheduledExercises.forEach { ex ->
-                                Text(
-                                    text = "• ${ex.exerciseName} (${ex.targetSets}x${ex.targetReps})",
-                                    style = MaterialTheme.typography.bodyMedium
-                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = ex.exerciseName,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .padding(end = spacing.sm)
+                                    )
+                                    Text(
+                                        text = "${ex.targetSets}×${ex.targetReps}",
+                                        style = numeric.metricSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                             }
                         }
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Button(
+                        Spacer(modifier = Modifier.height(spacing.xs))
+                        GymSlutPrimaryButton(
                             onClick = { handleStartTemplate(scheduled) },
                             enabled = state.scheduledExercises.isNotEmpty(),
                             modifier = Modifier.fillMaxWidth()
@@ -235,18 +311,22 @@ fun TodayScreen(
                     }
                 }
             } else {
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-                ) {
+                GymSlutCard(modifier = Modifier.fillMaxWidth()) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                            .padding(spacing.lg),
+                        verticalArrangement = Arrangement.spacedBy(spacing.sm)
                     ) {
                         Text(
+                            text = "DESCANSO PROGRAMADO",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
                             text = "Dia de descanso",
-                            style = MaterialTheme.typography.headlineSmall
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
                             text = "Hoje está marcado como descanso no cronograma. Se quiser compensar uma falta, você pode iniciar qualquer outro treino do plano.",
@@ -260,7 +340,7 @@ fun TodayScreen(
 
         if (state.allTemplates.isNotEmpty()) {
             item {
-                OutlinedButton(
+                GymSlutSecondaryButton(
                     onClick = { showOtherWorkoutsDialog = true },
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -269,7 +349,7 @@ fun TodayScreen(
             }
         } else {
             item {
-                OutlinedButton(
+                GymSlutSecondaryButton(
                     onClick = onNavigateToPlans,
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -280,24 +360,23 @@ fun TodayScreen(
     }
 
     if (showOtherWorkoutsDialog) {
-        AlertDialog(
+        GymSlutDialog(
             onDismissRequest = { showOtherWorkoutsDialog = false },
-            title = { Text("Escolher outro treino") },
+            title = "Escolher outro treino",
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
                     state.allTemplates.forEach { template ->
-                        Card(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    showOtherWorkoutsDialog = false
-                                    handleStartTemplate(template)
-                                }
+                        GymSlutCard(
+                            onClick = {
+                                showOtherWorkoutsDialog = false
+                                handleStartTemplate(template)
+                            },
+                            modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(
                                 text = template.name,
                                 style = MaterialTheme.typography.titleMedium,
-                                modifier = Modifier.padding(12.dp)
+                                modifier = Modifier.padding(spacing.md)
                             )
                         }
                     }
@@ -305,8 +384,8 @@ fun TodayScreen(
             },
             confirmButton = {},
             dismissButton = {
-                TextButton(onClick = { showOtherWorkoutsDialog = false }) {
-                    Text("Cancelar")
+                GymSlutTextButton(onClick = { showOtherWorkoutsDialog = false }) {
+                    Text("Cancelar", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         )
@@ -314,57 +393,31 @@ fun TodayScreen(
 
     pendingTemplateToStart?.let { newTemplate ->
         val openSession = state.inProgressSession
-        AlertDialog(
+        GymSlutConfirmDialog(
             onDismissRequest = { pendingTemplateToStart = null },
-            title = { Text("Treino em andamento") },
-            text = {
-                Text(
-                    "Você já possui uma sessão aberta (${openSession?.workoutNameSnapshot ?: ""}). Deseja descartá-la e iniciar \"${newTemplate.name}\"?"
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        pendingTemplateToStart = null
-                        if (openSession != null) {
-                            viewModel.discardAndStartWorkout(openSession.id, newTemplate.id, onOpenActiveSession)
-                        }
-                    }
-                ) {
-                    Text("Descartar e iniciar")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingTemplateToStart = null }) {
-                    Text("Cancelar")
+            title = "Treino em andamento",
+            message = "Você já possui uma sessão aberta (${openSession?.workoutNameSnapshot ?: ""}). Deseja descartá-la e iniciar \"${newTemplate.name}\"?",
+            confirmLabel = "Descartar e iniciar",
+            isDestructive = true,
+            onConfirm = {
+                pendingTemplateToStart = null
+                if (openSession != null) {
+                    onDiscardAndStartWorkout(openSession.id, newTemplate.id)
                 }
             }
         )
     }
 
     pendingDiscardSession?.let { sessionToDiscard ->
-        AlertDialog(
+        GymSlutConfirmDialog(
             onDismissRequest = { pendingDiscardSession = null },
-            title = { Text("Descartar treino") },
-            text = {
-                Text(
-                    "Tem certeza que deseja descartar o treino em andamento \"${sessionToDiscard.workoutNameSnapshot}\"? Os dados registrados nele serão perdidos."
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        pendingDiscardSession = null
-                        viewModel.discardInProgressSession(sessionToDiscard.id)
-                    }
-                ) {
-                    Text("Descartar")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingDiscardSession = null }) {
-                    Text("Cancelar")
-                }
+            title = "Descartar treino",
+            message = "Tem certeza que deseja descartar o treino em andamento \"${sessionToDiscard.workoutNameSnapshot}\"? Os dados registrados nele serão perdidos.",
+            confirmLabel = "Descartar",
+            isDestructive = true,
+            onConfirm = {
+                pendingDiscardSession = null
+                onDiscardInProgressSession(sessionToDiscard.id)
             }
         )
     }

@@ -1,8 +1,7 @@
 package com.gymslut.app.feature.history
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -11,13 +10,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,6 +23,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gymslut.app.core.designsystem.GymSlutTheme
+import com.gymslut.app.core.designsystem.components.GymSlutCard
+import com.gymslut.app.core.designsystem.components.GymSlutConfirmDialog
+import com.gymslut.app.core.designsystem.components.GymSlutDestructiveButton
+import com.gymslut.app.core.designsystem.components.GymSlutEmptyState
 
 @Composable
 fun SessionDetailScreen(
@@ -36,96 +36,119 @@ fun SessionDetailScreen(
     viewModel: SessionDetailViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+
+    SessionDetailScreenContent(
+        state = state,
+        onOpenExerciseHistory = onOpenExerciseHistory,
+        onDeleteSession = { viewModel.deleteSession(onDeleted) }
+    )
+}
+
+@Composable
+internal fun SessionDetailScreenContent(
+    state: SessionDetailUiState,
+    onOpenExerciseHistory: (Long) -> Unit,
+    onDeleteSession: () -> Unit
+) {
+    val spacing = GymSlutTheme.spacing
+    val numeric = GymSlutTheme.numericTypography
     var showDeleteDialog by remember { mutableStateOf(false) }
 
     val session = state.session
     if (session == null) {
-        Box(
-            modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center
-        ) {
-            Text("Sessão não encontrada.")
-        }
+        GymSlutEmptyState(
+            title = "Sessão não encontrada.",
+            modifier = Modifier.background(MaterialTheme.colorScheme.background)
+        )
         return
     }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background),
+        contentPadding = PaddingValues(spacing.lg),
+        verticalArrangement = Arrangement.spacedBy(spacing.md)
     ) {
         item {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-            ) {
+            GymSlutCard(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                        .padding(spacing.lg),
+                    verticalArrangement = Arrangement.spacedBy(spacing.sm)
                 ) {
                     Text(
                         text = session.workoutNameSnapshot,
-                        style = MaterialTheme.typography.titleLarge
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
                         text = HistoryFormatters.formatEpochMs(session.startedAtEpochMs),
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    HorizontalDivider(
+                        thickness = spacing.hairline,
+                        color = MaterialTheme.colorScheme.outlineVariant
                     )
                     val duration = session.finishedAtEpochMs?.let {
                         HistoryFormatters.formatDuration(session.startedAtEpochMs, it)
                     } ?: "-"
-                    Text(
-                        text = "Duração: $duration • Volume: ${HistoryFormatters.formatKg(state.totalVolumeKg)}",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        MetricCell(label = "DURAÇÃO", value = duration)
+                        MetricCell(
+                            label = "VOLUME TOTAL",
+                            value = HistoryFormatters.formatKg(state.totalVolumeKg),
+                            accent = true
+                        )
+                    }
                 }
             }
         }
 
         items(state.groups, key = { it.exerciseOrderIndex }) { group ->
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .then(
-                        if (group.exerciseId != null) {
-                            Modifier.clickable { onOpenExerciseHistory(group.exerciseId) }
-                        } else {
-                            Modifier
-                        }
-                    ),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-            ) {
+            val cardContent: @Composable () -> Unit = {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                        .padding(spacing.lg),
+                    verticalArrangement = Arrangement.spacedBy(spacing.sm)
                 ) {
-                    Text(
-                        text = group.exerciseName,
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                    Text(
-                        text = group.equipmentName,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = group.exerciseName,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = group.equipmentName,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    HorizontalDivider(
+                        thickness = spacing.hairline,
+                        color = MaterialTheme.colorScheme.outlineVariant
                     )
                     group.sets.forEach { set ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Série ${set.setNumber}",
-                                style = MaterialTheme.typography.bodyMedium
+                                text = "S${set.setNumber}",
+                                style = numeric.metricSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Text(
-                                text = "${HistoryFormatters.formatKg(set.weightKg)} x ${set.reps}" +
+                                text = "${HistoryFormatters.formatKg(set.weightKg)} × ${set.reps}" +
                                     if (set.completed) "" else " (não concluída)",
-                                style = MaterialTheme.typography.bodyMedium,
+                                style = numeric.metricMedium,
                                 color = if (set.completed) {
                                     MaterialTheme.colorScheme.onSurface
                                 } else {
@@ -136,17 +159,30 @@ fun SessionDetailScreen(
                     }
                     if (group.exerciseId != null) {
                         Text(
-                            text = "Toque para ver histórico deste exercício",
+                            text = "Ver evolução deste exercício →",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.primary
                         )
                     }
                 }
             }
+
+            if (group.exerciseId != null) {
+                GymSlutCard(
+                    onClick = { onOpenExerciseHistory(group.exerciseId) },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    cardContent()
+                }
+            } else {
+                GymSlutCard(modifier = Modifier.fillMaxWidth()) {
+                    cardContent()
+                }
+            }
         }
 
         item {
-            OutlinedButton(
+            GymSlutDestructiveButton(
                 onClick = { showDeleteDialog = true },
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -156,24 +192,15 @@ fun SessionDetailScreen(
     }
 
     if (showDeleteDialog) {
-        AlertDialog(
+        GymSlutConfirmDialog(
             onDismissRequest = { showDeleteDialog = false },
-            title = { Text("Excluir sessão") },
-            text = { Text("Deseja remover esta sessão concluída do histórico?") },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showDeleteDialog = false
-                        viewModel.deleteSession(onDeleted)
-                    }
-                ) {
-                    Text("Excluir")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDeleteDialog = false }) {
-                    Text("Cancelar")
-                }
+            title = "Excluir sessão",
+            message = "Deseja remover esta sessão concluída do histórico?",
+            confirmLabel = "Excluir",
+            isDestructive = true,
+            onConfirm = {
+                showDeleteDialog = false
+                onDeleteSession()
             }
         )
     }

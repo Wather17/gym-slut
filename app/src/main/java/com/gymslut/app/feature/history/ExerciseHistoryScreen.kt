@@ -1,7 +1,7 @@
 package com.gymslut.app.feature.history
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -10,8 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,37 +20,51 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gymslut.app.core.designsystem.GymSlutTheme
+import com.gymslut.app.core.designsystem.components.GymSlutCard
+import com.gymslut.app.core.designsystem.components.GymSlutEmptyState
 
 @Composable
 fun ExerciseHistoryScreen(
     viewModel: ExerciseHistoryViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    ExerciseHistoryScreenContent(state = state)
+}
+
+@Composable
+internal fun ExerciseHistoryScreenContent(
+    state: ExerciseHistoryUiState
+) {
+    val spacing = GymSlutTheme.spacing
+    val numeric = GymSlutTheme.numericTypography
 
     if (state.entries.isEmpty()) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(24.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = "Nenhuma sessão concluída registrada para este exercício.",
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
+        GymSlutEmptyState(
+            title = "Sem histórico registrado",
+            description = "Nenhuma sessão concluída registrada para este exercício.",
+            modifier = Modifier.background(MaterialTheme.colorScheme.background)
+        )
         return
     }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background),
+        contentPadding = PaddingValues(spacing.lg),
+        verticalArrangement = Arrangement.spacedBy(spacing.sm)
     ) {
         item {
-            Column {
-                Text(text = state.exerciseName, style = MaterialTheme.typography.titleLarge)
+            Column(
+                modifier = Modifier.padding(bottom = spacing.xs),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = state.exerciseName,
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
                 if (state.equipmentName.isNotBlank()) {
                     Text(
                         text = state.equipmentName,
@@ -63,30 +76,48 @@ fun ExerciseHistoryScreen(
         }
 
         items(state.entries, key = { it.sessionId }) { entry ->
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-            ) {
+            GymSlutCard(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                        .padding(spacing.lg),
+                    verticalArrangement = Arrangement.spacedBy(spacing.sm)
                 ) {
-                    Text(text = entry.formattedDate, style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        text = entry.workoutName,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = entry.formattedDate,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = entry.workoutName,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    HorizontalDivider(
+                        thickness = spacing.hairline,
+                        color = MaterialTheme.colorScheme.outlineVariant
                     )
                     entry.sets.forEach { set ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Série ${set.setNumber}", style = MaterialTheme.typography.bodyMedium)
                             Text(
-                                text = "${HistoryFormatters.formatKg(set.weightKg)} x ${set.reps}",
-                                style = MaterialTheme.typography.bodyMedium
+                                text = "S${set.setNumber}",
+                                style = numeric.metricSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = "${HistoryFormatters.formatKg(set.weightKg)} × ${set.reps}",
+                                style = numeric.metricMedium,
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                         }
                     }

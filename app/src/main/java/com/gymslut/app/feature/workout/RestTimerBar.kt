@@ -2,20 +2,23 @@ package com.gymslut.app.feature.workout
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.gymslut.app.core.designsystem.GymSlutTheme
+import com.gymslut.app.core.designsystem.components.GymSlutCard
+import com.gymslut.app.core.designsystem.components.GymSlutPrimaryButton
+import com.gymslut.app.core.designsystem.components.GymSlutSecondaryButton
+import com.gymslut.app.core.designsystem.components.GymSlutTextButton
 import java.util.Locale
 
 @Composable
@@ -29,63 +32,148 @@ fun RestTimerBar(
 ) {
     if (!state.isActive) return
 
-    Card(
+    val spacing = GymSlutTheme.spacing
+    val numeric = GymSlutTheme.numericTypography
+
+    GymSlutCard(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer
-        )
+            .padding(horizontal = spacing.lg, vertical = spacing.sm),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        borderColor = MaterialTheme.colorScheme.primary
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(spacing.md),
+            verticalArrangement = Arrangement.spacedBy(spacing.sm)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Column(modifier = Modifier.weight(1f)) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = spacing.sm)
+                ) {
                     Text(
-                        text = if (state.isPaused) "Descanso pausado" else "Descanso em andamento",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                        text = if (state.isPaused) "DESCANSO PAUSADO" else "DESCANSO",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary
                     )
                     Text(
                         text = state.exerciseName,
                         style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
                 Text(
                     text = formatCountdown(state.remainingSeconds),
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                    style = numeric.timerDisplay,
+                    color = MaterialTheme.colorScheme.primary
                 )
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                OutlinedButton(onClick = onSubtract15s) {
-                    Text("-15s")
+            val isLargeFont = LocalDensity.current.fontScale >= 1.3f
+            if (isLargeFont) {
+                Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        GymSlutPrimaryButton(
+                            onClick = onTogglePause,
+                            modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
+                        ) {
+                            Text(
+                                text = if (state.isPaused) "Retomar" else "Pausar",
+                                maxLines = 1
+                            )
+                        }
+                        GymSlutTextButton(
+                            onClick = onSkip,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
+                        ) {
+                            Text(
+                                text = "Pular",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(spacing.xs)
+                    ) {
+                        GymSlutSecondaryButton(
+                            onClick = onSubtract15s,
+                            modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp)
+                        ) {
+                            Text(text = "-15s", style = numeric.metricSmall, maxLines = 1)
+                        }
+                        GymSlutSecondaryButton(
+                            onClick = onAdd15s,
+                            modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp)
+                        ) {
+                            Text(text = "+15s", style = numeric.metricSmall, maxLines = 1)
+                        }
+                    }
                 }
-                OutlinedButton(onClick = onAdd15s) {
-                    Text("+15s")
-                }
-                Button(
-                    onClick = onTogglePause,
-                    modifier = Modifier.weight(1f)
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(if (state.isPaused) "Retomar" else "Pausar")
-                }
-                TextButton(onClick = onSkip) {
-                    Text("Pular")
+                    GymSlutSecondaryButton(
+                        onClick = onSubtract15s,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp)
+                    ) {
+                        Text(
+                            text = "-15s",
+                            style = numeric.metricSmall,
+                            maxLines = 1
+                        )
+                    }
+                    GymSlutSecondaryButton(
+                        onClick = onAdd15s,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp)
+                    ) {
+                        Text(
+                            text = "+15s",
+                            style = numeric.metricSmall,
+                            maxLines = 1
+                        )
+                    }
+                    GymSlutPrimaryButton(
+                        onClick = onTogglePause,
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
+                    ) {
+                        Text(
+                            text = if (state.isPaused) "Retomar" else "Pausar",
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    GymSlutTextButton(
+                        onClick = onSkip,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp)
+                    ) {
+                        Text(
+                            text = "Pular",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1
+                        )
+                    }
                 }
             }
         }

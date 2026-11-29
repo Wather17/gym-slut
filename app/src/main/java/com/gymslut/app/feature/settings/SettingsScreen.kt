@@ -8,25 +8,22 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -39,6 +36,11 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gymslut.app.BuildConfig
+import com.gymslut.app.core.designsystem.GymSlutTheme
+import com.gymslut.app.core.designsystem.components.GymSlutCard
+import com.gymslut.app.core.designsystem.components.GymSlutConfirmDialog
+import com.gymslut.app.core.designsystem.components.GymSlutPrimaryButton
+import com.gymslut.app.core.designsystem.components.GymSlutSecondaryButton
 import com.gymslut.app.core.designsystem.components.GymSlutWordmark
 import com.gymslut.app.core.preferences.ThemeMode
 import kotlinx.coroutines.Dispatchers
@@ -52,16 +54,7 @@ fun SettingsScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
-
-    LaunchedEffect(state.feedbackMessage) {
-        val msg = state.feedbackMessage
-        if (msg != null) {
-            snackbarHostState.showSnackbar(msg)
-            viewModel.clearFeedback()
-        }
-    }
 
     val createDocumentLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json")
@@ -107,7 +100,55 @@ fun SettingsScreen(
         }
     }
 
+    SettingsScreenContent(
+        state = state,
+        onSelectThemeMode = viewModel::selectThemeMode,
+        onSetKeepScreenOn = viewModel::setKeepScreenOn,
+        onSetHapticFeedbackEnabled = viewModel::setHapticFeedbackEnabled,
+        onSetAutoStartRestTimer = viewModel::setAutoStartRestTimer,
+        onSetRestTimerVibrationEnabled = viewModel::setRestTimerVibrationEnabled,
+        onExportBackupClick = {
+            val fileName = "gym-slut-backup-${LocalDate.now()}.json"
+            createDocumentLauncher.launch(fileName)
+        },
+        onRestoreBackupClick = {
+            openDocumentLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+        },
+        onConfirmRestore = viewModel::confirmRestore,
+        onCancelRestore = viewModel::cancelRestore,
+        onClearFeedback = viewModel::clearFeedback
+    )
+}
+
+@Composable
+internal fun SettingsScreenContent(
+    state: SettingsUiState,
+    onSelectThemeMode: (ThemeMode) -> Unit,
+    onSetKeepScreenOn: (Boolean) -> Unit,
+    onSetHapticFeedbackEnabled: (Boolean) -> Unit,
+    onSetAutoStartRestTimer: (Boolean) -> Unit,
+    onSetRestTimerVibrationEnabled: (Boolean) -> Unit,
+    onExportBackupClick: () -> Unit,
+    onRestoreBackupClick: () -> Unit,
+    onConfirmRestore: () -> Unit,
+    onCancelRestore: () -> Unit,
+    onClearFeedback: () -> Unit
+) {
+    val spacing = GymSlutTheme.spacing
+    val numeric = GymSlutTheme.numericTypography
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(state.feedbackMessage) {
+        val msg = state.feedbackMessage
+        if (msg != null) {
+            snackbarHostState.showSnackbar(msg)
+            onClearFeedback()
+        }
+    }
+
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets(0),
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) }
     ) { innerPadding ->
         Column(
@@ -115,115 +156,121 @@ fun SettingsScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .padding(spacing.lg),
+            verticalArrangement = Arrangement.spacedBy(spacing.md)
         ) {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-            ) {
+            GymSlutCard(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                        .padding(spacing.lg),
+                    verticalArrangement = Arrangement.spacedBy(spacing.xs)
                 ) {
                     Text(
                         text = "Aparência",
-                        style = MaterialTheme.typography.titleMedium
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
                     )
+                    Spacer(modifier = Modifier.height(spacing.xs))
                     ThemeMode.entries.forEach { mode ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { viewModel.selectThemeMode(mode) }
-                                .padding(vertical = 4.dp),
+                                .heightIn(min = spacing.minTouchTarget)
+                                .clickable { onSelectThemeMode(mode) },
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             RadioButton(
                                 selected = state.themeMode == mode,
-                                onClick = { viewModel.selectThemeMode(mode) }
+                                onClick = { onSelectThemeMode(mode) }
                             )
                             Text(
                                 text = mode.labelPtBr,
-                                style = MaterialTheme.typography.bodyLarge
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                         }
                     }
                 }
             }
 
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-            ) {
+            GymSlutCard(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                        .padding(spacing.lg),
+                    verticalArrangement = Arrangement.spacedBy(spacing.sm)
                 ) {
                     Text(
                         text = "Treino e descanso",
-                        style = MaterialTheme.typography.titleMedium
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                     PreferenceSwitchRow(
                         title = "Manter tela ligada durante o treino",
                         subtitle = "Evita que o celular apague no meio da série",
                         checked = state.workoutPreferences.keepScreenOn,
-                        onCheckedChange = viewModel::setKeepScreenOn
+                        onCheckedChange = onSetKeepScreenOn
+                    )
+                    HorizontalDivider(
+                        thickness = spacing.hairline,
+                        color = MaterialTheme.colorScheme.outlineVariant
                     )
                     PreferenceSwitchRow(
                         title = "Feedback tátil nas séries",
                         subtitle = "Vibração leve ao marcar uma série como concluída",
                         checked = state.workoutPreferences.hapticFeedbackEnabled,
-                        onCheckedChange = viewModel::setHapticFeedbackEnabled
+                        onCheckedChange = onSetHapticFeedbackEnabled
+                    )
+                    HorizontalDivider(
+                        thickness = spacing.hairline,
+                        color = MaterialTheme.colorScheme.outlineVariant
                     )
                     PreferenceSwitchRow(
                         title = "Iniciar descanso automaticamente",
                         subtitle = "Começa o timer ao marcar uma série como concluída",
                         checked = state.workoutPreferences.autoStartRestTimer,
-                        onCheckedChange = viewModel::setAutoStartRestTimer
+                        onCheckedChange = onSetAutoStartRestTimer
+                    )
+                    HorizontalDivider(
+                        thickness = spacing.hairline,
+                        color = MaterialTheme.colorScheme.outlineVariant
                     )
                     PreferenceSwitchRow(
                         title = "Vibrar ao finalizar o descanso",
                         subtitle = "Avisa com vibração quando o tempo zerar",
                         checked = state.workoutPreferences.restTimerVibrationEnabled,
-                        onCheckedChange = viewModel::setRestTimerVibrationEnabled
+                        onCheckedChange = onSetRestTimerVibrationEnabled
                     )
                 }
             }
 
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-            ) {
+            GymSlutCard(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                        .padding(spacing.lg),
+                    verticalArrangement = Arrangement.spacedBy(spacing.sm)
                 ) {
                     Text(
                         text = "Backup de dados (JSON)",
-                        style = MaterialTheme.typography.titleMedium
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
                         text = "Exporte ou restaure seus aparelhos, exercícios, planos, cronograma e histórico localmente em formato JSON.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Button(
-                        onClick = {
-                            val fileName = "gym-slut-backup-${LocalDate.now()}.json"
-                            createDocumentLauncher.launch(fileName)
-                        },
+                    Spacer(modifier = Modifier.height(spacing.xs))
+                    GymSlutPrimaryButton(
+                        onClick = onExportBackupClick,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text("Exportar backup (JSON)")
                     }
-                    OutlinedButton(
-                        onClick = {
-                            openDocumentLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
-                        },
+                    GymSlutSecondaryButton(
+                        onClick = onRestoreBackupClick,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text("Restaurar backup (JSON)")
@@ -231,25 +278,24 @@ fun SettingsScreen(
                 }
             }
 
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-            ) {
+            GymSlutCard(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                        .padding(spacing.lg),
+                    verticalArrangement = Arrangement.spacedBy(spacing.xs)
                 ) {
                     Text(
                         text = "Sobre",
-                        style = MaterialTheme.typography.titleMedium
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
                     )
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(spacing.xs))
                     GymSlutWordmark()
                     val buildLabel = if (BuildConfig.DEBUG) " • Debug" else ""
                     Text(
-                        text = "Gym Slut v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})$buildLabel",
-                        style = MaterialTheme.typography.bodyMedium,
+                        text = "v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})$buildLabel",
+                        style = numeric.metricSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
@@ -263,24 +309,13 @@ fun SettingsScreen(
     }
 
     if (state.pendingRestoreJson != null) {
-        AlertDialog(
-            onDismissRequest = viewModel::cancelRestore,
-            title = { Text("Restaurar backup") },
-            text = {
-                Text(
-                    "Esta ação substituirá todos os planos, catálogo e histórico atuais pelos dados do arquivo selecionado. Deseja continuar?"
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = viewModel::confirmRestore) {
-                    Text("Restaurar")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = viewModel::cancelRestore) {
-                    Text("Cancelar")
-                }
-            }
+        GymSlutConfirmDialog(
+            onDismissRequest = onCancelRestore,
+            title = "Restaurar backup",
+            message = "Esta ação substituirá todos os planos, catálogo e histórico atuais pelos dados do arquivo selecionado. Deseja continuar?",
+            confirmLabel = "Restaurar",
+            isDestructive = true,
+            onConfirm = onConfirmRestore
         )
     }
 }
@@ -292,18 +327,24 @@ private fun PreferenceSwitchRow(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit
 ) {
+    val spacing = GymSlutTheme.spacing
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = spacing.minTouchTarget)
             .clickable { onCheckedChange(!checked) }
-            .padding(vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(vertical = spacing.xs),
+        horizontalArrangement = Arrangement.spacedBy(spacing.md),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(modifier = Modifier.weight(1f)) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.bodyLarge
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface
             )
             Text(
                 text = subtitle,

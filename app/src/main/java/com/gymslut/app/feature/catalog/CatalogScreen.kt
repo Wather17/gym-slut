@@ -2,11 +2,11 @@ package com.gymslut.app.feature.catalog
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -16,25 +16,19 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Clear
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorType
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -42,7 +36,6 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -54,6 +47,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gymslut.app.core.designsystem.GymSlutTheme
+import com.gymslut.app.core.designsystem.components.GymSlutCard
+import com.gymslut.app.core.designsystem.components.GymSlutConfirmDialog
+import com.gymslut.app.core.designsystem.components.GymSlutDialog
+import com.gymslut.app.core.designsystem.components.GymSlutEmptyState
+import com.gymslut.app.core.designsystem.components.GymSlutFab
+import com.gymslut.app.core.designsystem.components.GymSlutFilterChip
+import com.gymslut.app.core.designsystem.components.GymSlutTextButton
+import com.gymslut.app.core.designsystem.components.GymSlutTextField
+import com.gymslut.app.core.designsystem.components.gymSlutSegmentedButtonColors
 import com.gymslut.app.data.local.entity.EquipmentCategory
 import com.gymslut.app.data.local.entity.EquipmentEntity
 import com.gymslut.app.data.local.entity.MuscleGroup
@@ -64,6 +67,49 @@ fun CatalogScreen(
     viewModel: CatalogViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+
+    CatalogScreenContent(
+        state = state,
+        onSelectTab = viewModel::selectTab,
+        onUpdateSearchQuery = viewModel::updateSearchQuery,
+        onClearFilters = viewModel::clearFilters,
+        onSelectMuscleFilter = viewModel::selectMuscleFilter,
+        onSelectEquipmentFilter = viewModel::selectEquipmentFilter,
+        onSelectCategoryFilter = viewModel::selectCategoryFilter,
+        onSaveEquipment = viewModel::saveEquipment,
+        onDeleteEquipment = viewModel::deleteEquipment,
+        onSaveExercise = viewModel::saveExercise,
+        onDeleteExercise = viewModel::deleteExercise,
+        onClearFormError = viewModel::clearFormError,
+        onClearFeedbackMessage = viewModel::clearFeedbackMessage
+    )
+}
+
+@Composable
+internal fun CatalogScreenContent(
+    state: CatalogUiState,
+    onSelectTab: (CatalogTab) -> Unit,
+    onUpdateSearchQuery: (String) -> Unit,
+    onClearFilters: () -> Unit,
+    onSelectMuscleFilter: (MuscleGroup?) -> Unit,
+    onSelectEquipmentFilter: (Long?) -> Unit,
+    onSelectCategoryFilter: (EquipmentCategory?) -> Unit,
+    onSaveEquipment: (editingId: Long?, name: String, category: EquipmentCategory, notes: String, onSuccess: () -> Unit) -> Unit,
+    onDeleteEquipment: (EquipmentEntity) -> Unit,
+    onSaveExercise: (
+        editingId: Long?,
+        name: String,
+        primaryMuscle: MuscleGroup,
+        secondaryMuscle: MuscleGroup?,
+        equipmentId: Long?,
+        notes: String,
+        onSuccess: () -> Unit
+    ) -> Unit,
+    onDeleteExercise: (ExerciseWithEquipment) -> Unit,
+    onClearFormError: () -> Unit,
+    onClearFeedbackMessage: () -> Unit
+) {
+    val spacing = GymSlutTheme.spacing
     val snackbarHostState = remember { SnackbarHostState() }
 
     var showEquipmentDialog by remember { mutableStateOf(false) }
@@ -78,16 +124,18 @@ fun CatalogScreen(
         val message = state.feedbackMessage
         if (message != null) {
             snackbarHostState.showSnackbar(message)
-            viewModel.clearFeedbackMessage()
+            onClearFeedbackMessage()
         }
     }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets(0),
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         floatingActionButton = {
-            FloatingActionButton(
+            GymSlutFab(
                 onClick = {
-                    viewModel.clearFormError()
+                    onClearFormError()
                     if (state.activeTab == CatalogTab.EXERCISES) {
                         editingExercise = null
                         showExerciseDialog = true
@@ -98,7 +146,7 @@ fun CatalogScreen(
                 }
             ) {
                 Icon(
-                    imageVector = Icons.Default.Add,
+                    imageVector = Icons.Outlined.Add,
                     contentDescription = if (state.activeTab == CatalogTab.EXERCISES) {
                         "Adicionar exercício"
                     } else {
@@ -112,32 +160,34 @@ fun CatalogScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .padding(horizontal = 16.dp)
+                .padding(horizontal = spacing.lg)
         ) {
             SingleChoiceSegmentedButtonRow(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 8.dp)
+                    .padding(top = spacing.md)
             ) {
                 CatalogTab.entries.forEachIndexed { index, tab ->
                     SegmentedButton(
                         selected = state.activeTab == tab,
-                        onClick = { viewModel.selectTab(tab) },
+                        onClick = { onSelectTab(tab) },
                         shape = SegmentedButtonDefaults.itemShape(
                             index = index,
-                            count = CatalogTab.entries.size
-                        )
+                            count = CatalogTab.entries.size,
+                            baseShape = MaterialTheme.shapes.small
+                        ),
+                        colors = gymSlutSegmentedButtonColors()
                     ) {
                         Text(text = tab.labelPtBr)
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(spacing.md))
 
-            OutlinedTextField(
+            GymSlutTextField(
                 value = state.searchQuery,
-                onValueChange = viewModel::updateSearchQuery,
+                onValueChange = onUpdateSearchQuery,
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
                 placeholder = {
@@ -154,28 +204,28 @@ fun CatalogScreen(
                 },
                 trailingIcon = {
                     if (state.hasActiveFilters) {
-                        IconButton(onClick = viewModel::clearFilters) {
+                        IconButton(onClick = onClearFilters) {
                             Icon(Icons.Outlined.Clear, contentDescription = "Limpar filtros")
                         }
                     }
                 }
             )
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(spacing.sm))
 
             if (state.activeTab == CatalogTab.EXERCISES) {
                 ExerciseFilterRow(
                     selectedMuscle = state.selectedMuscle,
-                    onSelectMuscle = viewModel::selectMuscleFilter,
+                    onSelectMuscle = onSelectMuscleFilter,
                     selectedEquipmentId = state.selectedEquipmentId,
                     equipmentList = state.allEquipment,
-                    onSelectEquipment = viewModel::selectEquipmentFilter
+                    onSelectEquipment = onSelectEquipmentFilter
                 )
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(spacing.sm))
                 ExerciseList(
                     items = state.exercises,
                     onEdit = { item ->
-                        viewModel.clearFormError()
+                        onClearFormError()
                         editingExercise = item
                         showExerciseDialog = true
                     },
@@ -184,13 +234,13 @@ fun CatalogScreen(
             } else {
                 EquipmentFilterRow(
                     selectedCategory = state.selectedCategory,
-                    onSelectCategory = viewModel::selectCategoryFilter
+                    onSelectCategory = onSelectCategoryFilter
                 )
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(spacing.sm))
                 EquipmentList(
                     items = state.filteredEquipment,
                     onEdit = { eq ->
-                        viewModel.clearFormError()
+                        onClearFormError()
                         editingEquipment = eq
                         showEquipmentDialog = true
                     },
@@ -205,17 +255,13 @@ fun CatalogScreen(
             initial = editingEquipment,
             errorText = state.formError,
             onDismiss = {
-                viewModel.clearFormError()
+                onClearFormError()
                 showEquipmentDialog = false
             },
             onConfirm = { name, category, notes ->
-                viewModel.saveEquipment(
-                    editingId = editingEquipment?.id,
-                    name = name,
-                    category = category,
-                    notes = notes,
-                    onSuccess = { showEquipmentDialog = false }
-                )
+                onSaveEquipment(editingEquipment?.id, name, category, notes) {
+                    showEquipmentDialog = false
+                }
             }
         )
     }
@@ -226,65 +272,48 @@ fun CatalogScreen(
             equipmentList = state.allEquipment,
             errorText = state.formError,
             onDismiss = {
-                viewModel.clearFormError()
+                onClearFormError()
                 showExerciseDialog = false
             },
             onConfirm = { name, primary, secondary, equipmentId, notes ->
-                viewModel.saveExercise(
-                    editingId = editingExercise?.exercise?.id,
-                    name = name,
-                    primaryMuscle = primary,
-                    secondaryMuscle = secondary,
-                    equipmentId = equipmentId,
-                    notes = notes,
-                    onSuccess = { showExerciseDialog = false }
-                )
+                onSaveExercise(
+                    editingExercise?.exercise?.id,
+                    name,
+                    primary,
+                    secondary,
+                    equipmentId,
+                    notes
+                ) {
+                    showExerciseDialog = false
+                }
             }
         )
     }
 
     deletingEquipment?.let { target ->
-        AlertDialog(
+        GymSlutConfirmDialog(
             onDismissRequest = { deletingEquipment = null },
-            title = { Text("Excluir aparelho") },
-            text = { Text("Deseja excluir \"${target.name}\"?") },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        viewModel.deleteEquipment(target)
-                        deletingEquipment = null
-                    }
-                ) {
-                    Text("Excluir")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { deletingEquipment = null }) {
-                    Text("Cancelar")
-                }
+            title = "Excluir aparelho",
+            message = "Deseja excluir \"${target.name}\"?",
+            confirmLabel = "Excluir",
+            isDestructive = true,
+            onConfirm = {
+                onDeleteEquipment(target)
+                deletingEquipment = null
             }
         )
     }
 
     deletingExercise?.let { target ->
-        AlertDialog(
+        GymSlutConfirmDialog(
             onDismissRequest = { deletingExercise = null },
-            title = { Text("Excluir exercício") },
-            text = { Text("Deseja excluir \"${target.exercise.name}\"?") },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        viewModel.deleteExercise(target)
-                        deletingExercise = null
-                    }
-                ) {
-                    Text("Excluir")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { deletingExercise = null }) {
-                    Text("Cancelar")
-                }
+            title = "Excluir exercício",
+            message = "Deseja excluir \"${target.exercise.name}\"?",
+            confirmLabel = "Excluir",
+            isDestructive = true,
+            onConfirm = {
+                onDeleteExercise(target)
+                deletingExercise = null
             }
         )
     }
@@ -298,38 +327,39 @@ private fun ExerciseFilterRow(
     equipmentList: List<EquipmentEntity>,
     onSelectEquipment: (Long?) -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    val spacing = GymSlutTheme.spacing
+    Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
         Row(
             modifier = Modifier.horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(spacing.sm)
         ) {
-            FilterChip(
+            GymSlutFilterChip(
                 selected = selectedMuscle == null,
                 onClick = { onSelectMuscle(null) },
-                label = { Text("Todos músculos") }
+                label = "Todos músculos"
             )
             MuscleGroup.entries.forEach { muscle ->
-                FilterChip(
+                GymSlutFilterChip(
                     selected = selectedMuscle == muscle,
                     onClick = { onSelectMuscle(if (selectedMuscle == muscle) null else muscle) },
-                    label = { Text(muscle.labelPtBr) }
+                    label = muscle.labelPtBr
                 )
             }
         }
         Row(
             modifier = Modifier.horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(spacing.sm)
         ) {
-            FilterChip(
+            GymSlutFilterChip(
                 selected = selectedEquipmentId == null,
                 onClick = { onSelectEquipment(null) },
-                label = { Text("Todos aparelhos") }
+                label = "Todos aparelhos"
             )
             equipmentList.forEach { eq ->
-                FilterChip(
+                GymSlutFilterChip(
                     selected = selectedEquipmentId == eq.id,
                     onClick = { onSelectEquipment(if (selectedEquipmentId == eq.id) null else eq.id) },
-                    label = { Text(eq.name) }
+                    label = eq.name
                 )
             }
         }
@@ -341,20 +371,21 @@ private fun EquipmentFilterRow(
     selectedCategory: EquipmentCategory?,
     onSelectCategory: (EquipmentCategory?) -> Unit
 ) {
+    val spacing = GymSlutTheme.spacing
     Row(
         modifier = Modifier.horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(spacing.sm)
     ) {
-        FilterChip(
+        GymSlutFilterChip(
             selected = selectedCategory == null,
             onClick = { onSelectCategory(null) },
-            label = { Text("Todas categorias") }
+            label = "Todas categorias"
         )
         EquipmentCategory.entries.forEach { category ->
-            FilterChip(
+            GymSlutFilterChip(
                 selected = selectedCategory == category,
                 onClick = { onSelectCategory(if (selectedCategory == category) null else category) },
-                label = { Text(category.labelPtBr) }
+                label = category.labelPtBr
             )
         }
     }
@@ -366,28 +397,31 @@ private fun ExerciseList(
     onEdit: (ExerciseWithEquipment) -> Unit,
     onDelete: (ExerciseWithEquipment) -> Unit
 ) {
+    val spacing = GymSlutTheme.spacing
     if (items.isEmpty()) {
-        EmptyCatalogMessage("Nenhum exercício encontrado com os filtros atuais.")
+        GymSlutEmptyState(title = "Nenhum exercício encontrado com os filtros atuais.")
         return
     }
     LazyColumn(
         contentPadding = PaddingValues(bottom = 88.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(spacing.sm)
     ) {
         items(items, key = { it.exercise.id }) { item ->
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-            ) {
+            GymSlutCard(modifier = Modifier.fillMaxWidth()) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                        .padding(start = spacing.lg, end = spacing.xs, top = spacing.md, bottom = spacing.md),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
                         Text(
                             text = item.exercise.name,
-                            style = MaterialTheme.typography.titleMedium
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                         val muscles = buildString {
                             append(item.exercise.primaryMuscle.labelPtBr)
@@ -398,22 +432,30 @@ private fun ExerciseList(
                         }
                         Text(
                             text = "$muscles • ${item.equipmentName}",
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         if (item.exercise.notes.isNotBlank()) {
                             Text(
                                 text = item.exercise.notes,
-                                style = MaterialTheme.typography.labelMedium,
+                                style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
                     IconButton(onClick = { onEdit(item) }) {
-                        Icon(Icons.Outlined.Edit, contentDescription = "Editar exercício")
+                        Icon(
+                            Icons.Outlined.Edit,
+                            contentDescription = "Editar exercício",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                     IconButton(onClick = { onDelete(item) }) {
-                        Icon(Icons.Outlined.Delete, contentDescription = "Excluir exercício")
+                        Icon(
+                            Icons.Outlined.Delete,
+                            contentDescription = "Excluir exercício",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
             }
@@ -427,64 +469,62 @@ private fun EquipmentList(
     onEdit: (EquipmentEntity) -> Unit,
     onDelete: (EquipmentEntity) -> Unit
 ) {
+    val spacing = GymSlutTheme.spacing
     if (items.isEmpty()) {
-        EmptyCatalogMessage("Nenhum aparelho encontrado com os filtros atuais.")
+        GymSlutEmptyState(title = "Nenhum aparelho encontrado com os filtros atuais.")
         return
     }
     LazyColumn(
         contentPadding = PaddingValues(bottom = 88.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(spacing.sm)
     ) {
         items(items, key = { it.id }) { eq ->
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-            ) {
+            GymSlutCard(modifier = Modifier.fillMaxWidth()) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                        .padding(start = spacing.lg, end = spacing.xs, top = spacing.md, bottom = spacing.md),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(text = eq.name, style = MaterialTheme.typography.titleMedium)
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = eq.name,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
                         Text(
                             text = eq.category.labelPtBr,
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         if (eq.notes.isNotBlank()) {
                             Text(
                                 text = eq.notes,
-                                style = MaterialTheme.typography.labelMedium,
+                                style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
                     IconButton(onClick = { onEdit(eq) }) {
-                        Icon(Icons.Outlined.Edit, contentDescription = "Editar aparelho")
+                        Icon(
+                            Icons.Outlined.Edit,
+                            contentDescription = "Editar aparelho",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                     IconButton(onClick = { onDelete(eq) }) {
-                        Icon(Icons.Outlined.Delete, contentDescription = "Excluir aparelho")
+                        Icon(
+                            Icons.Outlined.Delete,
+                            contentDescription = "Excluir aparelho",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun EmptyCatalogMessage(message: String) {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(24.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = message,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
     }
 }
 
@@ -496,17 +536,18 @@ private fun EquipmentFormDialog(
     onDismiss: () -> Unit,
     onConfirm: (name: String, category: EquipmentCategory, notes: String) -> Unit
 ) {
+    val spacing = GymSlutTheme.spacing
     var name by remember(initial) { mutableStateOf(initial?.name ?: "") }
     var category by remember(initial) { mutableStateOf(initial?.category ?: EquipmentCategory.MACHINE) }
     var notes by remember(initial) { mutableStateOf(initial?.notes ?: "") }
     var categoryExpanded by remember { mutableStateOf(false) }
 
-    AlertDialog(
+    GymSlutDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (initial == null) "Novo aparelho" else "Editar aparelho") },
+        title = if (initial == null) "Novo aparelho" else "Editar aparelho",
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(
+            Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                GymSlutTextField(
                     value = name,
                     onValueChange = { name = it },
                     label = { Text("Nome do aparelho") },
@@ -517,7 +558,7 @@ private fun EquipmentFormDialog(
                     expanded = categoryExpanded,
                     onExpandedChange = { categoryExpanded = it }
                 ) {
-                    OutlinedTextField(
+                    GymSlutTextField(
                         value = category.labelPtBr,
                         onValueChange = {},
                         readOnly = true,
@@ -542,29 +583,25 @@ private fun EquipmentFormDialog(
                         }
                     }
                 }
-                OutlinedTextField(
+                GymSlutTextField(
                     value = notes,
                     onValueChange = { notes = it },
                     label = { Text("Observações (opcional)") },
+                    errorText = errorText,
+                    singleLine = false,
+                    maxLines = 3,
                     modifier = Modifier.fillMaxWidth()
                 )
-                if (errorText != null) {
-                    Text(
-                        text = errorText,
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                }
             }
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(name, category, notes) }) {
+            GymSlutTextButton(onClick = { onConfirm(name, category, notes) }) {
                 Text("Salvar")
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancelar")
+            GymSlutTextButton(onClick = onDismiss) {
+                Text("Cancelar", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     )
@@ -585,6 +622,7 @@ private fun ExerciseFormDialog(
         notes: String
     ) -> Unit
 ) {
+    val spacing = GymSlutTheme.spacing
     var name by remember(initial) { mutableStateOf(initial?.exercise?.name ?: "") }
     var primary by remember(initial) {
         mutableStateOf(initial?.exercise?.primaryMuscle ?: MuscleGroup.CHEST)
@@ -601,15 +639,15 @@ private fun ExerciseFormDialog(
     var secondaryExpanded by remember { mutableStateOf(false) }
     var equipmentExpanded by remember { mutableStateOf(false) }
 
-    AlertDialog(
+    GymSlutDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (initial == null) "Novo exercício" else "Editar exercício") },
+        title = if (initial == null) "Novo exercício" else "Editar exercício",
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(spacing.sm)
             ) {
-                OutlinedTextField(
+                GymSlutTextField(
                     value = name,
                     onValueChange = { name = it },
                     label = { Text("Nome do exercício") },
@@ -620,7 +658,7 @@ private fun ExerciseFormDialog(
                     expanded = primaryExpanded,
                     onExpandedChange = { primaryExpanded = it }
                 ) {
-                    OutlinedTextField(
+                    GymSlutTextField(
                         value = primary.labelPtBr,
                         onValueChange = {},
                         readOnly = true,
@@ -650,7 +688,7 @@ private fun ExerciseFormDialog(
                     expanded = secondaryExpanded,
                     onExpandedChange = { secondaryExpanded = it }
                 ) {
-                    OutlinedTextField(
+                    GymSlutTextField(
                         value = secondary?.labelPtBr ?: "Nenhum",
                         onValueChange = {},
                         readOnly = true,
@@ -690,7 +728,7 @@ private fun ExerciseFormDialog(
                 ) {
                     val selectedEqName = equipmentList.firstOrNull { it.id == selectedEquipmentId }?.name
                         ?: "Selecione"
-                    OutlinedTextField(
+                    GymSlutTextField(
                         value = selectedEqName,
                         onValueChange = {},
                         readOnly = true,
@@ -715,29 +753,25 @@ private fun ExerciseFormDialog(
                         }
                     }
                 }
-                OutlinedTextField(
+                GymSlutTextField(
                     value = notes,
                     onValueChange = { notes = it },
                     label = { Text("Observações (opcional)") },
+                    errorText = errorText,
+                    singleLine = false,
+                    maxLines = 3,
                     modifier = Modifier.fillMaxWidth()
                 )
-                if (errorText != null) {
-                    Text(
-                        text = errorText,
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                }
             }
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(name, primary, secondary, selectedEquipmentId, notes) }) {
+            GymSlutTextButton(onClick = { onConfirm(name, primary, secondary, selectedEquipmentId, notes) }) {
                 Text("Salvar")
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancelar")
+            GymSlutTextButton(onClick = onDismiss) {
+                Text("Cancelar", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     )
