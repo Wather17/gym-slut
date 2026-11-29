@@ -19,12 +19,27 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gymslut.app.core.debug.DebugToolsEntry
 import com.gymslut.app.core.designsystem.GymSlutTheme
+import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Singleton
 
+internal fun formatActiveOverridesBanner(
+    simulatedDate: LocalDate?,
+    timerOverrideSeconds: Int?
+): String? = when {
+    simulatedDate != null && timerOverrideSeconds != null ->
+        "DEBUG • Data: ${DebugDateFormatter.formatShort(simulatedDate)} • Timer: ${timerOverrideSeconds}s"
+    simulatedDate != null ->
+        "DEBUG • Data simulada: ${DebugDateFormatter.formatShort(simulatedDate)}"
+    timerOverrideSeconds != null ->
+        "DEBUG • Timer forçado: ${timerOverrideSeconds}s"
+    else -> null
+}
+
 @Singleton
 class DebugToolsEntryImpl @Inject constructor(
-    private val dateOverrideStore: DebugDateOverrideStore
+    private val dateOverrideStore: DebugDateOverrideStore,
+    private val timerOverrideStore: DebugTimerOverrideStore
 ) : DebugToolsEntry {
 
     override val isAvailable: Boolean = true
@@ -32,10 +47,10 @@ class DebugToolsEntryImpl @Inject constructor(
     @Composable
     override fun ActiveOverridesBanner(onOpenDebugTools: () -> Unit) {
         val simulatedDate by dateOverrideStore.overrideDate.collectAsStateWithLifecycle()
-        val date = simulatedDate ?: return
+        val timerOverrideSeconds by timerOverrideStore.overrideSeconds.collectAsStateWithLifecycle()
+        val bannerText = formatActiveOverridesBanner(simulatedDate, timerOverrideSeconds) ?: return
 
         val spacing = GymSlutTheme.spacing
-        val bannerText = "DEBUG • Data simulada: ${DebugDateFormatter.formatShort(date)}"
 
         Surface(
             color = MaterialTheme.colorScheme.secondaryContainer,
@@ -58,7 +73,12 @@ class DebugToolsEntryImpl @Inject constructor(
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.weight(1f)
                     )
-                    TextButton(onClick = { dateOverrideStore.clear() }) {
+                    TextButton(
+                        onClick = {
+                            dateOverrideStore.clear()
+                            timerOverrideStore.clear()
+                        }
+                    ) {
                         Text(
                             text = "Resetar",
                             style = MaterialTheme.typography.labelMedium,
