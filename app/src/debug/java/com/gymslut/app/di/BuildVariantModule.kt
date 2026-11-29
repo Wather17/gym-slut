@@ -2,9 +2,9 @@ package com.gymslut.app.di
 
 import com.gymslut.app.core.debug.DebugToolsEntry
 import com.gymslut.app.core.time.CurrentDateProvider
-import com.gymslut.app.core.workout.DefaultRestTimerDurationResolver
 import com.gymslut.app.core.workout.RestTimerDurationResolver
 import com.gymslut.app.debugtools.DebugCurrentDateProvider
+import com.gymslut.app.debugtools.DebugRestTimerDurationResolver
 import com.gymslut.app.debugtools.DebugToolsEntryImpl
 import dagger.Binds
 import dagger.Module
@@ -25,7 +25,7 @@ abstract class BuildVariantModule {
     @Binds
     @Singleton
     abstract fun bindRestTimerDurationResolver(
-        impl: DefaultRestTimerDurationResolver
+        impl: DebugRestTimerDurationResolver
     ): RestTimerDurationResolver
 
     @Binds

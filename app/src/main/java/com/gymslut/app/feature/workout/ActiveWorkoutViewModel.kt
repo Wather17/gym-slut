@@ -4,6 +4,8 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gymslut.app.core.preferences.PreferencesRepository
+import com.gymslut.app.core.workout.DefaultRestTimerDurationResolver
+import com.gymslut.app.core.workout.RestTimerDurationResolver
 import com.gymslut.app.data.local.entity.SessionSetEntity
 import com.gymslut.app.data.model.WorkoutExerciseDetail
 import com.gymslut.app.data.repository.PlanRepository
@@ -28,7 +30,8 @@ class ActiveWorkoutViewModel @Inject constructor(
     private val sessionRepository: SessionRepository,
     private val planRepository: PlanRepository,
     private val preferencesRepository: PreferencesRepository,
-    private val restTimerSessionManager: RestTimerSessionManager
+    private val restTimerSessionManager: RestTimerSessionManager,
+    private val restTimerDurationResolver: RestTimerDurationResolver = DefaultRestTimerDurationResolver()
 ) : ViewModel() {
 
     private val sessionId: Long = checkNotNull(savedStateHandle["sessionId"])
@@ -107,8 +110,9 @@ class ActiveWorkoutViewModel @Inject constructor(
         viewModelScope.launch {
             sessionRepository.updateSetCompleted(set.id, newCompleted, completedAt)
             val autoStart = preferencesRepository.workoutPreferences.first().autoStartRestTimer
-            if (newCompleted && restSeconds > 0 && autoStart) {
-                restTimerSessionManager.start(set.exerciseNameSnapshot, restSeconds)
+            val effectiveRestSeconds = restTimerDurationResolver.resolve(restSeconds)
+            if (newCompleted && effectiveRestSeconds > 0 && autoStart) {
+                restTimerSessionManager.start(set.exerciseNameSnapshot, effectiveRestSeconds)
             }
         }
     }

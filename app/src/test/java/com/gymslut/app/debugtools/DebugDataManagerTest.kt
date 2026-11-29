@@ -59,13 +59,14 @@ class DebugDataManagerTest {
             initialWorkout = WorkoutPreferences(keepScreenOn = false)
         )
         var serviceStoppedCount = 0
+        val notifier = object : RestAlertNotifier {
+            override fun notifyRestFinished(exerciseName: String, vibrate: Boolean) = Unit
+            override fun cancelNotification() = Unit
+        }
         val timerManager = RestTimerSessionManager(
             elapsedTimeProvider = ElapsedTimeProvider { 1_000L },
             preferencesRepository = prefs,
-            restAlertNotifier = object : RestAlertNotifier {
-                override fun notifyRestFinished(exerciseName: String, vibrate: Boolean) = Unit
-                override fun cancelNotification() = Unit
-            },
+            restAlertNotifier = notifier,
             serviceController = object : RestTimerServiceController {
                 override fun start() = Unit
                 override fun stop() { serviceStoppedCount++ }
@@ -83,7 +84,11 @@ class DebugDataManagerTest {
         val viewModel = DebugToolsViewModel(
             diagnosticsRepository = DebugDiagnosticsRepository(dao, prefs, timerManager),
             debugDataManager = manager,
-            dateOverrideStore = DebugDateOverrideStore.inMemory { LocalDate.of(2026, 11, 29) }
+            dateOverrideStore = DebugDateOverrideStore.inMemory { LocalDate.of(2026, 11, 29) },
+            timerOverrideStore = DebugTimerOverrideStore.inMemory(),
+            restTimerSessionManager = timerManager,
+            restAlertNotifier = notifier,
+            preferencesRepository = prefs
         )
         advanceUntilIdle()
 
@@ -128,13 +133,14 @@ class DebugDataManagerTest {
             }
         }
         val prefs = InMemoryPreferencesRepository()
+        val notifier = object : RestAlertNotifier {
+            override fun notifyRestFinished(exerciseName: String, vibrate: Boolean) = Unit
+            override fun cancelNotification() = Unit
+        }
         val timerManager = RestTimerSessionManager(
             elapsedTimeProvider = ElapsedTimeProvider { 0L },
             preferencesRepository = prefs,
-            restAlertNotifier = object : RestAlertNotifier {
-                override fun notifyRestFinished(exerciseName: String, vibrate: Boolean) = Unit
-                override fun cancelNotification() = Unit
-            },
+            restAlertNotifier = notifier,
             serviceController = object : RestTimerServiceController {
                 override fun start() = Unit
                 override fun stop() = Unit
@@ -151,7 +157,11 @@ class DebugDataManagerTest {
         val viewModel = DebugToolsViewModel(
             diagnosticsRepository = DebugDiagnosticsRepository(failingDao, prefs, timerManager),
             debugDataManager = manager,
-            dateOverrideStore = DebugDateOverrideStore.inMemory { LocalDate.of(2026, 11, 29) }
+            dateOverrideStore = DebugDateOverrideStore.inMemory { LocalDate.of(2026, 11, 29) },
+            timerOverrideStore = DebugTimerOverrideStore.inMemory(),
+            restTimerSessionManager = timerManager,
+            restAlertNotifier = notifier,
+            preferencesRepository = prefs
         )
         advanceUntilIdle()
 

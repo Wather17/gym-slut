@@ -6,6 +6,7 @@ import com.gymslut.app.core.notification.RestTimerServiceController
 import com.gymslut.app.core.preferences.PreferencesRepository
 import com.gymslut.app.core.preferences.ThemeMode
 import com.gymslut.app.core.preferences.WorkoutPreferences
+import com.gymslut.app.core.workout.RestTimerDurationResolver
 import com.gymslut.app.data.local.entity.SessionSetEntity
 import com.gymslut.app.data.local.entity.TrainingPlanEntity
 import com.gymslut.app.data.local.entity.WeeklyScheduleEntity
@@ -318,6 +319,38 @@ class ActiveWorkoutViewModelTest {
         assertTrue(recreatedVm.timerState.value.isActive)
         assertEquals(60, recreatedVm.timerState.value.remainingSeconds)
         recreatedVm.skipTimer()
+        job.cancel()
+    }
+
+    @Test
+    fun restTimerDurationResolver_overridesAutoStartDuration() = runTest(testDispatcher) {
+        val timerManager = RestTimerSessionManager(
+            ElapsedTimeProvider { nowMs },
+            prefsRepo,
+            notifier,
+            serviceController,
+            backgroundScope
+        )
+        val vm = ActiveWorkoutViewModel(
+            SavedStateHandle(mapOf("sessionId" to 1L)),
+            sessionRepo,
+            planRepo,
+            prefsRepo,
+            timerManager,
+            RestTimerDurationResolver { defaultSeconds -> if (defaultSeconds > 0) 5 else 0 }
+        )
+        val job = launch { vm.uiState.collect() }
+        advanceUntilIdle()
+
+        val firstSet = vm.uiState.value.exerciseGroups.first().sets.first()
+        vm.toggleSetCompleted(firstSet, 90)
+        runCurrent()
+
+        assertTrue(vm.timerState.value.isActive)
+        assertEquals(5, vm.timerState.value.remainingSeconds)
+        assertEquals("Supino Reto", vm.timerState.value.exerciseName)
+
+        vm.skipTimer()
         job.cancel()
     }
 

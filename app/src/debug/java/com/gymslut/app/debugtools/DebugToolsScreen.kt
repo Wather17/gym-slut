@@ -64,6 +64,10 @@ fun DebugToolsScreen(
         onSelectDayOfWeek = viewModel::selectDayOfWeek,
         onShiftDateDays = viewModel::shiftDateDays,
         onClearDateOverride = viewModel::clearDateOverride,
+        onSelectTimerOverride = viewModel::setTimerOverride,
+        onStartTestTimer5s = viewModel::startTestTimer5s,
+        onTriggerAlertNow = viewModel::triggerAlertNow,
+        onCancelActiveTimer = viewModel::cancelActiveTimer,
         onApplyPreset = viewModel::applyPreset,
         onClearHistoryOnly = viewModel::clearHistoryOnly,
         onResetPreferences = viewModel::resetPreferences,
@@ -82,6 +86,10 @@ internal fun DebugToolsScreenContent(
     onSelectDayOfWeek: (Int) -> Unit,
     onShiftDateDays: (Long) -> Unit,
     onClearDateOverride: () -> Unit,
+    onSelectTimerOverride: (Int?) -> Unit,
+    onStartTestTimer5s: () -> Unit,
+    onTriggerAlertNow: () -> Unit,
+    onCancelActiveTimer: () -> Unit,
     onApplyPreset: (DebugMockPreset) -> Unit,
     onClearHistoryOnly: () -> Unit,
     onResetPreferences: () -> Unit,
@@ -203,6 +211,89 @@ internal fun DebugToolsScreenContent(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text("Usar data real")
+                    }
+                }
+            }
+
+            GymSlutCard(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(spacing.lg),
+                    verticalArrangement = Arrangement.spacedBy(spacing.sm)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Timer de Descanso (Debug)",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f)
+                        )
+                        val overrideSec = state.timerOverrideSeconds
+                        GymSlutStatusBadge(
+                            text = if (overrideSec != null) "${overrideSec}S" else "NORMAL",
+                            containerColor = if (overrideSec != null) {
+                                MaterialTheme.colorScheme.secondaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.primaryContainer
+                            },
+                            contentColor = if (overrideSec != null) {
+                                MaterialTheme.colorScheme.onSecondaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            },
+                            borderColor = if (overrideSec != null) {
+                                MaterialTheme.colorScheme.secondary
+                            } else {
+                                MaterialTheme.colorScheme.primary
+                            }
+                        )
+                    }
+                    Text(
+                        text = if (state.activeTimerState.isActive) {
+                            val status = if (state.activeTimerState.isPaused) "pausado" else "ativo"
+                            "Timer $status: ${state.activeTimerState.remainingSeconds}s (${state.activeTimerState.exerciseName})"
+                        } else {
+                            "Force durações curtas para testar o descanso automático ou acione o Foreground Service e o alerta diretamente."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                        verticalArrangement = Arrangement.spacedBy(spacing.xs)
+                    ) {
+                        DebugTimerOverrideStore.PRESET_OPTIONS.forEach { option ->
+                            GymSlutFilterChip(
+                                selected = state.timerOverrideSeconds == option,
+                                onClick = { onSelectTimerOverride(option) },
+                                label = option?.let { "${it}s" } ?: "Normal"
+                            )
+                        }
+                    }
+                    GymSlutSecondaryButton(
+                        onClick = onStartTestTimer5s,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Iniciar timer de teste (5s)")
+                    }
+                    GymSlutSecondaryButton(
+                        onClick = onTriggerAlertNow,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Disparar alerta agora")
+                    }
+                    GymSlutSecondaryButton(
+                        onClick = onCancelActiveTimer,
+                        enabled = state.activeTimerState.isActive,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Cancelar timer ativo")
                     }
                 }
             }

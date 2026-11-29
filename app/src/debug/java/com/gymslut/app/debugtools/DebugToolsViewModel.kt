@@ -2,10 +2,15 @@ package com.gymslut.app.debugtools
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gymslut.app.core.notification.RestAlertNotifier
+import com.gymslut.app.core.preferences.PreferencesRepository
+import com.gymslut.app.feature.workout.RestTimerSessionManager
+import com.gymslut.app.feature.workout.RestTimerState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -15,6 +20,8 @@ data class DebugToolsUiState(
     val diagnostics: DebugDiagnosticsSnapshot = DebugDiagnosticsSnapshot(),
     val simulatedDate: LocalDate? = null,
     val effectiveDate: LocalDate = LocalDate.now(),
+    val timerOverrideSeconds: Int? = null,
+    val activeTimerState: RestTimerState = RestTimerState(),
     val isLoading: Boolean = false,
     val isBusy: Boolean = false,
     val feedbackMessage: String? = null
@@ -24,13 +31,19 @@ data class DebugToolsUiState(
 class DebugToolsViewModel @Inject constructor(
     private val diagnosticsRepository: DebugDiagnosticsRepository,
     private val debugDataManager: DebugDataManager,
-    private val dateOverrideStore: DebugDateOverrideStore
+    private val dateOverrideStore: DebugDateOverrideStore,
+    private val timerOverrideStore: DebugTimerOverrideStore,
+    private val restTimerSessionManager: RestTimerSessionManager,
+    private val restAlertNotifier: RestAlertNotifier,
+    private val preferencesRepository: PreferencesRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
         DebugToolsUiState(
             simulatedDate = dateOverrideStore.overrideDate.value,
             effectiveDate = dateOverrideStore.effectiveDate(),
+            timerOverrideSeconds = timerOverrideStore.overrideSeconds.value,
+            activeTimerState = restTimerSessionManager.state.value,
             isLoading = true
         )
     )
@@ -43,6 +56,21 @@ class DebugToolsViewModel @Inject constructor(
                     it.copy(
                         simulatedDate = overrideDate,
                         effectiveDate = dateOverrideStore.effectiveDate()
+                    )
+                }
+            }
+        }
+        viewModelScope.launch {
+            timerOverrideStore.overrideSeconds.collect { overrideSeconds ->
+                _uiState.update { it.copy(timerOverrideSeconds = overrideSeconds) }
+            }
+        }
+        viewModelScope.launch {
+            restTimerSessionManager.state.collect { timerState ->
+                _uiState.update {
+                    it.copy(
+                        activeTimerState = timerState,
+                        diagnostics = it.diagnostics.copy(timerState = timerState)
                     )
                 }
             }
@@ -87,6 +115,40 @@ class DebugToolsViewModel @Inject constructor(
         dateOverrideStore.clear()
         _uiState.update {
             it.copy(feedbackMessage = "Usando data real do aparelho.")
+        }
+    }
+
+    fun setTimerOverride(seconds: Int?) {
+        timerOverrideStore.setOverrideSeconds(seconds)
+        val message = if (seconds == null) {
+            "Timer voltou para a duração normal da ficha."
+        } else {
+            "Timer de descanso forçado para ${seconds}s."
+        }
+        _uiState.update { it.copy(feedbackMessage = message) }
+    }
+
+    fun startTestTimer5s() {
+        restTimerSessionManager.start(TEST_EXERCISE_NAME, TEST_TIMER_SECONDS)
+        _uiState.update {
+            it.copy(feedbackMessage = "Timer de teste iniciado (${TEST_TIMER_SECONDS}s).")
+        }
+    }
+
+    fun triggerAlertNow() {
+        viewModelScope.launch {
+            val vibrate = preferencesRepository.workoutPreferences.first().restTimerVibrationEnabled
+            restAlertNotifier.notifyRestFinished(TEST_EXERCISE_NAME, vibrate)
+            _uiState.update {
+                it.copy(feedbackMessage = "Alerta de fim de descanso disparado.")
+            }
+        }
+    }
+
+    fun cancelActiveTimer() {
+        restTimerSessionManager.cancel()
+        _uiState.update {
+            it.copy(feedbackMessage = "Timer de descanso cancelado.")
         }
     }
 
@@ -147,5 +209,10 @@ class DebugToolsViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    companion object {
+        internal const val TEST_EXERCISE_NAME = "Teste Debug"
+        internal const val TEST_TIMER_SECONDS = 5
     }
 }
