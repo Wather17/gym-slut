@@ -15,7 +15,9 @@ Baixe o APK oficial assinado diretamente na página de releases do GitHub:
 
 - **[Baixar última versão (GitHub Releases)](https://github.com/Wather17/gym-slut/releases/latest)**
 
-> **Atualizações preservam seus dados:** todas as releases oficiais usam a mesma chave de assinatura (`com.gymslut.app`), então basta instalar o novo APK por cima da versão anterior sem desinstalar. O build `debug` usa `com.gymslut.app.debug` (**Gym Slut (Debug)**) e pode coexistir separadamente no mesmo aparelho.
+> **Atualizações preservam seus dados:** todas as releases publicam dois APKs assinados com chaves persistentes independentes:
+> - **`gym-slut-<tag>.apk`** (`com.gymslut.app`, **Gym Slut**): versão de produção com R8.
+> - **`gym-slut-<tag>-debug.apk`** (`com.gymslut.app.debug`, **Gym Slut (Debug)**): versão de testes instalável lado a lado, com dados isolados e upgrades in-place contínuos entre tags. Consulte [docs/RELEASE.md](docs/RELEASE.md) para verificação de SHA-256 e detalhes de migração inicial.
 
 ---
 
@@ -82,8 +84,8 @@ Baixe o APK oficial assinado diretamente na página de releases do GitHub:
 
 ## CI/CD e Fluxo de Issues
 
-- **CI** ([android-ci.yml](.github/workflows/android-ci.yml)): executa `testDebugUnitTest`, `koverVerifyDebug`, `lintDebug`, `assembleDebug` e `assembleRelease` (R8) em todo push/PR para `main`.
-- **CD** ([android-release.yml](.github/workflows/android-release.yml)): tags SemVer (`vX.Y.Z` ou `vX.Y.Z-rc.N`) geram APK assinado com R8, verificam a assinatura com `apksigner`, calculam `.sha256` e publicam a GitHub Release automaticamente.
+- **CI** ([android-ci.yml](.github/workflows/android-ci.yml)): executa `testDebugUnitTest`, `koverVerifyDebug`, `verifyRoborazziDebug`, `lintDebug`, `assembleDebug` e `assembleRelease` (R8) em todo push/PR para `main`.
+- **CD** ([android-release.yml](.github/workflows/android-release.yml)): tags SemVer (`vX.Y.Z` ou `vX.Y.Z-rc.N`) geram os APKs Release (R8) e Debug com assinaturas persistentes independentes, validam certificados (`apksigner`) e metadados (`aapt2`), calculam `.sha256` individuais e publicam os 4 assets atomicamente na GitHub Release.
 - **Issues**: o backlog é gerenciado via issues atômicas no GitHub (`1` issue por branch `issue/<numero>-<slug>` e PR para `main`). Para sincronizar o cache local em `./issues/`:
 
 ```bash
