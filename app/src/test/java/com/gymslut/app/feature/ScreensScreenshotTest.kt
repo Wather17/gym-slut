@@ -1,0 +1,555 @@
+package com.gymslut.app.feature
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.gymslut.app.core.designsystem.GymSlutTheme
+import com.gymslut.app.core.preferences.ThemeMode
+import com.gymslut.app.core.preferences.WorkoutPreferences
+import com.gymslut.app.data.local.entity.EquipmentCategory
+import com.gymslut.app.data.local.entity.EquipmentEntity
+import com.gymslut.app.data.local.entity.ExerciseEntity
+import com.gymslut.app.data.local.entity.MuscleGroup
+import com.gymslut.app.data.local.entity.SessionSetEntity
+import com.gymslut.app.data.local.entity.TrainingPlanEntity
+import com.gymslut.app.data.local.entity.WorkoutSessionEntity
+import com.gymslut.app.data.local.entity.WorkoutTemplateEntity
+import com.gymslut.app.data.model.ExerciseHistoryRow
+import com.gymslut.app.data.model.ExerciseWithEquipment
+import com.gymslut.app.data.model.WorkoutExerciseDetail
+import com.gymslut.app.feature.catalog.CatalogScreenContent
+import com.gymslut.app.feature.catalog.CatalogTab
+import com.gymslut.app.feature.catalog.CatalogUiState
+import com.gymslut.app.feature.history.CompletedSessionCard
+import com.gymslut.app.feature.history.ExerciseHistoryScreenContent
+import com.gymslut.app.feature.history.ExerciseHistoryUiState
+import com.gymslut.app.feature.history.ExerciseSessionHistoryCard
+import com.gymslut.app.feature.history.HistoryScreenContent
+import com.gymslut.app.feature.history.HistoryUiState
+import com.gymslut.app.feature.history.SessionDetailScreenContent
+import com.gymslut.app.feature.history.SessionDetailUiState
+import com.gymslut.app.feature.history.SessionExerciseGroup
+import com.gymslut.app.feature.plans.PlanDetailScreenContent
+import com.gymslut.app.feature.plans.PlanDetailUiState
+import com.gymslut.app.feature.plans.PlansScreenContent
+import com.gymslut.app.feature.plans.PlansUiState
+import com.gymslut.app.feature.plans.WorkoutEditorScreenContent
+import com.gymslut.app.feature.plans.WorkoutEditorUiState
+import com.gymslut.app.feature.settings.SettingsScreenContent
+import com.gymslut.app.feature.settings.SettingsUiState
+import com.gymslut.app.feature.today.TodayScreenContent
+import com.gymslut.app.feature.today.TodayUiState
+import com.gymslut.app.feature.today.WeekDaySummary
+import com.gymslut.app.feature.workout.ActiveExerciseGroup
+import com.gymslut.app.feature.workout.ActiveWorkoutScreenContent
+import com.gymslut.app.feature.workout.ActiveWorkoutUiState
+import com.gymslut.app.feature.workout.RestTimerState
+import org.junit.After
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.util.TimeZone
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w390dp-h844dp-xhdpi")
+class ScreensScreenshotTest {
+
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private lateinit var previousTimeZone: TimeZone
+
+    @Before
+    fun setUp() {
+        previousTimeZone = TimeZone.getDefault()
+        TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
+    }
+
+    @After
+    fun tearDown() {
+        TimeZone.setDefault(previousTimeZone)
+    }
+
+    // 1. Hoje
+    @Test
+    fun todayScreenDark() = renderToday(ThemeMode.DARK)
+
+    @Test
+    fun todayScreenLight() = renderToday(ThemeMode.LIGHT)
+
+    // 2. Treino Ativo + RestTimerBar
+    @Test
+    fun activeWorkoutScreenDark() = renderActiveWorkout(ThemeMode.DARK)
+
+    @Test
+    fun activeWorkoutScreenLight() = renderActiveWorkout(ThemeMode.LIGHT)
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w360dp-h800dp-xhdpi", fontScale = 1.5f)
+    fun activeWorkoutCompactLargeFontDark() = renderActiveWorkout(ThemeMode.DARK)
+
+    // 3. Planos
+    @Test
+    fun plansScreenDark() = renderPlans(ThemeMode.DARK)
+
+    @Test
+    fun plansScreenLight() = renderPlans(ThemeMode.LIGHT)
+
+    // 4. Detalhe do Plano
+    @Test
+    fun planDetailScreenDark() = renderPlanDetail(ThemeMode.DARK)
+
+    @Test
+    fun planDetailScreenLight() = renderPlanDetail(ThemeMode.LIGHT)
+
+    // 5. Editor de Ficha
+    @Test
+    fun workoutEditorScreenDark() = renderWorkoutEditor(ThemeMode.DARK)
+
+    @Test
+    fun workoutEditorScreenLight() = renderWorkoutEditor(ThemeMode.LIGHT)
+
+    // 6. Catálogo
+    @Test
+    fun catalogScreenDark() = renderCatalog(ThemeMode.DARK)
+
+    @Test
+    fun catalogScreenLight() = renderCatalog(ThemeMode.LIGHT)
+
+    // 7. Histórico
+    @Test
+    fun historyScreenDark() = renderHistory(ThemeMode.DARK)
+
+    @Test
+    fun historyScreenLight() = renderHistory(ThemeMode.LIGHT)
+
+    // 8. Detalhe da Sessão
+    @Test
+    fun sessionDetailScreenDark() = renderSessionDetail(ThemeMode.DARK)
+
+    @Test
+    fun sessionDetailScreenLight() = renderSessionDetail(ThemeMode.LIGHT)
+
+    // 9. Evolução por Exercício
+    @Test
+    fun exerciseHistoryScreenDark() = renderExerciseHistory(ThemeMode.DARK)
+
+    @Test
+    fun exerciseHistoryScreenLight() = renderExerciseHistory(ThemeMode.LIGHT)
+
+    // 10. Configurações
+    @Test
+    fun settingsScreenDark() = renderSettings(ThemeMode.DARK)
+
+    @Test
+    fun settingsScreenLight() = renderSettings(ThemeMode.LIGHT)
+
+    private fun renderToday(mode: ThemeMode) {
+        composeRule.setContent {
+            GymSlutTheme(themeMode = mode) {
+                TodayScreenContent(
+                    state = sampleTodayState(),
+                    onNavigateToPlans = {},
+                    onOpenActiveSession = {},
+                    onStartWorkout = {},
+                    onDiscardAndStartWorkout = { _, _ -> },
+                    onDiscardInProgressSession = {}
+                )
+            }
+        }
+        composeRule.onNodeWithText("ABC Hipertrofia").assertIsDisplayed()
+        composeRule.onRoot().captureRoboImage()
+    }
+
+    private fun renderActiveWorkout(mode: ThemeMode) {
+        composeRule.setContent {
+            GymSlutTheme(themeMode = mode) {
+                ActiveWorkoutScreenContent(
+                    state = sampleActiveWorkoutState(),
+                    timerState = RestTimerState(
+                        isActive = true,
+                        exerciseName = "Supino reto com barra",
+                        remainingSeconds = 75,
+                        isPaused = false
+                    ),
+                    onWeightChange = { _, _ -> },
+                    onRepsChange = { _, _ -> },
+                    onToggleCompleted = { _, _ -> },
+                    onAddExtraSet = {},
+                    onRemoveSet = {},
+                    onSubtractTimer15s = {},
+                    onAddTimer15s = {},
+                    onToggleTimerPause = {},
+                    onSkipTimer = {},
+                    onConfirmFinish = {},
+                    onConfirmDiscard = {}
+                )
+            }
+        }
+        composeRule.onNodeWithText("01:15").assertIsDisplayed()
+        composeRule.onRoot().captureRoboImage()
+    }
+
+    private fun renderPlans(mode: ThemeMode) {
+        composeRule.setContent {
+            GymSlutTheme(themeMode = mode) {
+                PlansScreenContent(
+                    state = PlansUiState(
+                        plans = listOf(
+                            TrainingPlanEntity(1L, "ABC Hipertrofia", isActive = true, createdAtEpochMs = 1_730_000_000_000L),
+                            TrainingPlanEntity(2L, "Upper / Lower Força", isActive = false, createdAtEpochMs = 1_729_000_000_000L)
+                        )
+                    ),
+                    onOpenPlan = {},
+                    onActivatePlan = {},
+                    onSavePlan = { _, _, _ -> },
+                    onDeletePlan = {},
+                    onClearFormError = {},
+                    onClearFeedbackMessage = {}
+                )
+            }
+        }
+        composeRule.onNodeWithText("ABC Hipertrofia").assertIsDisplayed()
+        composeRule.onRoot().captureRoboImage()
+    }
+
+    private fun renderPlanDetail(mode: ThemeMode) {
+        val plan = TrainingPlanEntity(1L, "ABC Hipertrofia", isActive = true, createdAtEpochMs = 1_730_000_000_000L)
+        val templates = listOf(
+            WorkoutTemplateEntity(10L, 1L, "Treino A — Peito e Tríceps", 0),
+            WorkoutTemplateEntity(11L, 1L, "Treino B — Costas e Bíceps", 1),
+            WorkoutTemplateEntity(12L, 1L, "Treino C — Pernas e Ombros", 2)
+        )
+        composeRule.setContent {
+            GymSlutTheme(themeMode = mode) {
+                PlanDetailScreenContent(
+                    state = PlanDetailUiState(
+                        plan = plan,
+                        templates = templates,
+                        scheduleByDay = mapOf(
+                            1 to 10L,
+                            2 to 11L,
+                            3 to null,
+                            4 to 12L,
+                            5 to 10L,
+                            6 to 11L,
+                            7 to null
+                        )
+                    ),
+                    onOpenWorkoutEditor = {},
+                    onActivatePlan = {},
+                    onMoveWorkoutTemplate = { _, _ -> },
+                    onSaveWorkoutTemplate = { _, _, _ -> },
+                    onDeleteWorkoutTemplate = {},
+                    onSetScheduleDay = { _, _ -> },
+                    onClearFormError = {},
+                    onClearFeedbackMessage = {}
+                )
+            }
+        }
+        composeRule.onNodeWithText("Treinos da divisão").assertIsDisplayed()
+        composeRule.onRoot().captureRoboImage()
+    }
+
+    private fun renderWorkoutEditor(mode: ThemeMode) {
+        composeRule.setContent {
+            GymSlutTheme(themeMode = mode) {
+                WorkoutEditorScreenContent(
+                    state = WorkoutEditorUiState(
+                        template = WorkoutTemplateEntity(10L, 1L, "Treino A — Peito e Tríceps", 0),
+                        workoutExercises = sampleExercises()
+                    ),
+                    onMoveExercise = { _, _ -> },
+                    onRemoveExercise = {},
+                    onUpdatePickerSearch = {},
+                    onSelectPickerMuscle = {},
+                    onAddExercise = { _, _, _, _, _ -> },
+                    onUpdatePrescription = { _, _, _, _, _ -> },
+                    onClearFormError = {},
+                    onClearFeedbackMessage = {}
+                )
+            }
+        }
+        composeRule.onNodeWithText("Supino reto com barra").assertIsDisplayed()
+        composeRule.onRoot().captureRoboImage()
+    }
+
+    private fun renderCatalog(mode: ThemeMode) {
+        val eq1 = EquipmentEntity(1L, "Banco reto + Barra", EquipmentCategory.FREE_WEIGHT)
+        val eq2 = EquipmentEntity(2L, "Polia alta", EquipmentCategory.CABLE)
+        val exercises = listOf(
+            ExerciseWithEquipment(
+                exercise = ExerciseEntity(
+                    id = 100L,
+                    name = "Supino reto com barra",
+                    primaryMuscle = MuscleGroup.CHEST,
+                    secondaryMuscle = MuscleGroup.TRICEPS,
+                    equipmentId = 1L,
+                    notes = "Escápulas retraídas"
+                ),
+                equipmentName = eq1.name,
+                equipmentCategory = eq1.category
+            ),
+            ExerciseWithEquipment(
+                exercise = ExerciseEntity(
+                    id = 101L,
+                    name = "Tríceps corda na polia",
+                    primaryMuscle = MuscleGroup.TRICEPS,
+                    equipmentId = 2L
+                ),
+                equipmentName = eq2.name,
+                equipmentCategory = eq2.category
+            )
+        )
+        composeRule.setContent {
+            GymSlutTheme(themeMode = mode) {
+                CatalogScreenContent(
+                    state = CatalogUiState(
+                        activeTab = CatalogTab.EXERCISES,
+                        selectedMuscle = MuscleGroup.CHEST,
+                        exercises = exercises,
+                        allEquipment = listOf(eq1, eq2),
+                        filteredEquipment = listOf(eq1, eq2)
+                    ),
+                    onSelectTab = {},
+                    onUpdateSearchQuery = {},
+                    onClearFilters = {},
+                    onSelectMuscleFilter = {},
+                    onSelectEquipmentFilter = {},
+                    onSelectCategoryFilter = {},
+                    onSaveEquipment = { _, _, _, _, _ -> },
+                    onDeleteEquipment = {},
+                    onSaveExercise = { _, _, _, _, _, _, _ -> },
+                    onDeleteExercise = {},
+                    onClearFormError = {},
+                    onClearFeedbackMessage = {}
+                )
+            }
+        }
+        composeRule.onNodeWithText("Supino reto com barra").assertIsDisplayed()
+        composeRule.onRoot().captureRoboImage()
+    }
+
+    private fun renderHistory(mode: ThemeMode) {
+        val eq1 = EquipmentEntity(1L, "Banco reto + Barra", EquipmentCategory.FREE_WEIGHT)
+        composeRule.setContent {
+            GymSlutTheme(themeMode = mode) {
+                HistoryScreenContent(
+                    state = HistoryUiState(
+                        sessions = listOf(
+                            CompletedSessionCard(
+                                sessionId = 1L,
+                                workoutName = "Treino A — Peito e Tríceps",
+                                startedAtEpochMs = 1_730_000_000_000L,
+                                finishedAtEpochMs = 1_730_003_240_000L,
+                                formattedDate = "27/10/2024 • 03:33",
+                                formattedDuration = "54 min",
+                                completedSetsCount = 12,
+                                totalVolumeKg = 4820.5
+                            ),
+                            CompletedSessionCard(
+                                sessionId = 2L,
+                                workoutName = "Treino B — Costas e Bíceps",
+                                startedAtEpochMs = 1_729_800_000_000L,
+                                finishedAtEpochMs = 1_729_802_880_000L,
+                                formattedDate = "24/10/2024 • 20:00",
+                                formattedDuration = "48 min",
+                                completedSetsCount = 14,
+                                totalVolumeKg = 5310.0
+                            )
+                        ),
+                        catalogExercises = listOf(
+                            ExerciseWithEquipment(
+                                exercise = ExerciseEntity(100L, "Supino reto com barra", MuscleGroup.CHEST, null, 1L),
+                                equipmentName = eq1.name,
+                                equipmentCategory = eq1.category
+                            )
+                        )
+                    ),
+                    onOpenSessionDetail = {},
+                    onOpenExerciseHistory = {}
+                )
+            }
+        }
+        composeRule.onNodeWithText("Treino A — Peito e Tríceps").assertIsDisplayed()
+        composeRule.onRoot().captureRoboImage()
+    }
+
+    private fun renderSessionDetail(mode: ThemeMode) {
+        val session = WorkoutSessionEntity(
+            id = 1L,
+            planId = 1L,
+            workoutTemplateId = 10L,
+            workoutNameSnapshot = "Treino A — Peito e Tríceps",
+            startedAtEpochMs = 1_730_000_000_000L,
+            finishedAtEpochMs = 1_730_003_240_000L
+        )
+        composeRule.setContent {
+            GymSlutTheme(themeMode = mode) {
+                SessionDetailScreenContent(
+                    state = SessionDetailUiState(
+                        session = session,
+                        groups = listOf(
+                            SessionExerciseGroup(
+                                exerciseOrderIndex = 0,
+                                exerciseId = 100L,
+                                exerciseName = "Supino reto com barra",
+                                equipmentName = "Banco reto + Barra",
+                                sets = listOf(
+                                    SessionSetEntity(1L, 1L, 100L, "Supino reto com barra", "Banco reto + Barra", 0, 1, 80.0, 10, true),
+                                    SessionSetEntity(2L, 1L, 100L, "Supino reto com barra", "Banco reto + Barra", 0, 2, 82.5, 8, true),
+                                    SessionSetEntity(3L, 1L, 100L, "Supino reto com barra", "Banco reto + Barra", 0, 3, 82.5, 8, false)
+                                )
+                            )
+                        ),
+                        totalVolumeKg = 1460.0
+                    ),
+                    onOpenExerciseHistory = {},
+                    onDeleteSession = {}
+                )
+            }
+        }
+        composeRule.onNodeWithText("Excluir sessão do histórico").assertIsDisplayed()
+        composeRule.onRoot().captureRoboImage()
+    }
+
+    private fun renderExerciseHistory(mode: ThemeMode) {
+        composeRule.setContent {
+            GymSlutTheme(themeMode = mode) {
+                ExerciseHistoryScreenContent(
+                    state = ExerciseHistoryUiState(
+                        exerciseName = "Supino reto com barra",
+                        equipmentName = "Banco reto + Barra",
+                        entries = listOf(
+                            ExerciseSessionHistoryCard(
+                                sessionId = 1L,
+                                workoutName = "Treino A",
+                                formattedDate = "27/10/2024",
+                                sets = listOf(
+                                    ExerciseHistoryRow(1L, "Treino A", 1_730_000_000_000L, 1_730_003_240_000L, "Supino reto com barra", "Banco reto + Barra", 1, 80.0, 10, true),
+                                    ExerciseHistoryRow(1L, "Treino A", 1_730_000_000_000L, 1_730_003_240_000L, "Supino reto com barra", "Banco reto + Barra", 2, 82.5, 8, true)
+                                )
+                            ),
+                            ExerciseSessionHistoryCard(
+                                sessionId = 2L,
+                                workoutName = "Treino A",
+                                formattedDate = "20/10/2024",
+                                sets = listOf(
+                                    ExerciseHistoryRow(2L, "Treino A", 1_729_400_000_000L, 1_729_403_240_000L, "Supino reto com barra", "Banco reto + Barra", 1, 77.5, 10, true),
+                                    ExerciseHistoryRow(2L, "Treino A", 1_729_400_000_000L, 1_729_403_240_000L, "Supino reto com barra", "Banco reto + Barra", 2, 80.0, 8, true)
+                                )
+                            )
+                        )
+                    )
+                )
+            }
+        }
+        composeRule.onNodeWithText("Supino reto com barra").assertIsDisplayed()
+        composeRule.onRoot().captureRoboImage()
+    }
+
+    private fun renderSettings(mode: ThemeMode) {
+        composeRule.setContent {
+            GymSlutTheme(themeMode = mode) {
+                SettingsScreenContent(
+                    state = SettingsUiState(
+                        themeMode = mode,
+                        workoutPreferences = WorkoutPreferences(
+                            keepScreenOn = true,
+                            hapticFeedbackEnabled = true,
+                            autoStartRestTimer = true,
+                            restTimerVibrationEnabled = false
+                        )
+                    ),
+                    onSelectThemeMode = {},
+                    onSetKeepScreenOn = {},
+                    onSetHapticFeedbackEnabled = {},
+                    onSetAutoStartRestTimer = {},
+                    onSetRestTimerVibrationEnabled = {},
+                    onExportBackupClick = {},
+                    onRestoreBackupClick = {},
+                    onConfirmRestore = {},
+                    onCancelRestore = {},
+                    onClearFeedback = {}
+                )
+            }
+        }
+        composeRule.onNodeWithText("Exportar backup (JSON)").assertIsDisplayed()
+        composeRule.onRoot().captureRoboImage()
+    }
+
+    private fun sampleTodayState(): TodayUiState {
+        val plan = TrainingPlanEntity(1L, "ABC Hipertrofia", isActive = true, createdAtEpochMs = 1_730_000_000_000L)
+        val templateA = WorkoutTemplateEntity(10L, 1L, "Treino A — Peito e Tríceps", 0)
+        return TodayUiState(
+            activePlan = plan,
+            todayDayOfWeek = 1,
+            weekDays = listOf(
+                WeekDaySummary(1, "Seg", isToday = true, workoutName = "Treino A"),
+                WeekDaySummary(2, "Ter", isToday = false, workoutName = "Treino B"),
+                WeekDaySummary(3, "Qua", isToday = false, workoutName = null),
+                WeekDaySummary(4, "Qui", isToday = false, workoutName = "Treino C"),
+                WeekDaySummary(5, "Sex", isToday = false, workoutName = "Treino A"),
+                WeekDaySummary(6, "Sáb", isToday = false, workoutName = "Treino B"),
+                WeekDaySummary(7, "Dom", isToday = false, workoutName = null)
+            ),
+            scheduledTemplate = templateA,
+            scheduledExercises = sampleExercises(),
+            allTemplates = listOf(templateA),
+            inProgressSession = WorkoutSessionEntity(
+                id = 99L,
+                planId = 1L,
+                workoutTemplateId = 10L,
+                workoutNameSnapshot = "Treino A — Peito e Tríceps",
+                startedAtEpochMs = 1_730_000_000_000L
+            )
+        )
+    }
+
+    private fun sampleExercises(): List<WorkoutExerciseDetail> = listOf(
+        WorkoutExerciseDetail(1L, 10L, 100L, 0, 4, 8, 90, "Supino reto com barra", "Banco reto + Barra"),
+        WorkoutExerciseDetail(2L, 10L, 101L, 1, 3, 12, 60, "Crucifixo inclinado", "Halteres"),
+        WorkoutExerciseDetail(3L, 10L, 102L, 2, 3, 12, 60, "Tríceps corda na polia", "Polia alta")
+    )
+
+    private fun sampleActiveWorkoutState(): ActiveWorkoutUiState = ActiveWorkoutUiState(
+        session = WorkoutSessionEntity(
+            id = 99L,
+            planId = 1L,
+            workoutTemplateId = 10L,
+            workoutNameSnapshot = "Treino A — Peito e Tríceps",
+            startedAtEpochMs = 1_730_000_000_000L
+        ),
+        exerciseGroups = listOf(
+            ActiveExerciseGroup(
+                exerciseOrderIndex = 0,
+                exerciseId = 100L,
+                exerciseName = "Supino reto com barra",
+                equipmentName = "Banco reto + Barra",
+                restSeconds = 90,
+                sets = listOf(
+                    SessionSetEntity(1L, 99L, 100L, "Supino reto com barra", "Banco reto + Barra", 0, 1, 100.0, 10, true),
+                    SessionSetEntity(2L, 99L, 100L, "Supino reto com barra", "Banco reto + Barra", 0, 2, 122.5, 8, false),
+                    SessionSetEntity(3L, 99L, 100L, "Supino reto com barra", "Banco reto + Barra", 0, 3, 122.5, 8, false)
+                )
+            ),
+            ActiveExerciseGroup(
+                exerciseOrderIndex = 1,
+                exerciseId = 102L,
+                exerciseName = "Tríceps corda na polia",
+                equipmentName = "Polia alta",
+                restSeconds = 60,
+                sets = listOf(
+                    SessionSetEntity(4L, 99L, 102L, "Tríceps corda na polia", "Polia alta", 1, 1, 35.0, 12, false)
+                )
+            )
+        )
+    )
+}
