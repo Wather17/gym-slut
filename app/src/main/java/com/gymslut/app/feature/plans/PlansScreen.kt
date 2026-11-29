@@ -1,12 +1,12 @@
 package com.gymslut.app.feature.plans
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -14,25 +14,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -44,6 +37,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gymslut.app.core.designsystem.GymSlutTheme
+import com.gymslut.app.core.designsystem.components.GymSlutCard
+import com.gymslut.app.core.designsystem.components.GymSlutConfirmDialog
+import com.gymslut.app.core.designsystem.components.GymSlutDialog
+import com.gymslut.app.core.designsystem.components.GymSlutEmptyState
+import com.gymslut.app.core.designsystem.components.GymSlutFab
+import com.gymslut.app.core.designsystem.components.GymSlutStatusBadge
+import com.gymslut.app.core.designsystem.components.GymSlutTextButton
+import com.gymslut.app.core.designsystem.components.GymSlutTextField
 import com.gymslut.app.data.local.entity.TrainingPlanEntity
 
 @Composable
@@ -52,6 +54,29 @@ fun PlansScreen(
     viewModel: PlansViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+
+    PlansScreenContent(
+        state = state,
+        onOpenPlan = onOpenPlan,
+        onActivatePlan = viewModel::activatePlan,
+        onSavePlan = viewModel::savePlan,
+        onDeletePlan = viewModel::deletePlan,
+        onClearFormError = viewModel::clearFormError,
+        onClearFeedbackMessage = viewModel::clearFeedbackMessage
+    )
+}
+
+@Composable
+internal fun PlansScreenContent(
+    state: PlansUiState,
+    onOpenPlan: (Long) -> Unit,
+    onActivatePlan: (TrainingPlanEntity) -> Unit,
+    onSavePlan: (editingId: Long?, name: String, onSuccess: () -> Unit) -> Unit,
+    onDeletePlan: (TrainingPlanEntity) -> Unit,
+    onClearFormError: () -> Unit,
+    onClearFeedbackMessage: () -> Unit
+) {
+    val spacing = GymSlutTheme.spacing
     val snackbarHostState = remember { SnackbarHostState() }
 
     var showPlanDialog by remember { mutableStateOf(false) }
@@ -62,60 +87,59 @@ fun PlansScreen(
         val msg = state.feedbackMessage
         if (msg != null) {
             snackbarHostState.showSnackbar(msg)
-            viewModel.clearFeedbackMessage()
+            onClearFeedbackMessage()
         }
     }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets(0),
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         floatingActionButton = {
-            FloatingActionButton(
+            GymSlutFab(
                 onClick = {
-                    viewModel.clearFormError()
+                    onClearFormError()
                     editingPlan = null
                     showPlanDialog = true
                 }
             ) {
-                Icon(Icons.Default.Add, contentDescription = "Novo plano")
+                Icon(Icons.Outlined.Add, contentDescription = "Novo plano")
             }
         }
     ) { innerPadding ->
         if (state.plans.isEmpty()) {
-            Box(
+            GymSlutEmptyState(
+                title = "Nenhum plano cadastrado",
+                description = "Toque em + para criar sua primeira divisão de treinos.",
                 modifier = Modifier
-                    .fillMaxSize()
                     .padding(innerPadding)
-                    .padding(24.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "Nenhum plano cadastrado. Toque em + para criar sua primeira divisão de treinos.",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+                    .background(MaterialTheme.colorScheme.background)
+            )
         } else {
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding),
-                contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 88.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                contentPadding = PaddingValues(spacing.lg, spacing.md, spacing.lg, 88.dp),
+                verticalArrangement = Arrangement.spacedBy(spacing.sm)
             ) {
                 items(state.plans, key = { it.id }) { plan ->
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onOpenPlan(plan.id) },
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                    GymSlutCard(
+                        onClick = { onOpenPlan(plan.id) },
+                        modifier = Modifier.fillMaxWidth(),
+                        borderColor = if (plan.isActive) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.outlineVariant
+                        }
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                                .padding(horizontal = spacing.sm, vertical = spacing.md),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            IconButton(onClick = { viewModel.activatePlan(plan) }) {
+                            IconButton(onClick = { onActivatePlan(plan) }) {
                                 Icon(
                                     imageVector = if (plan.isActive) {
                                         Icons.Outlined.CheckCircle
@@ -130,30 +154,40 @@ fun PlansScreen(
                                     }
                                 )
                             }
-                            Column(modifier = Modifier.weight(1f)) {
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(horizontal = spacing.xs)
+                            ) {
                                 Text(
                                     text = plan.name,
-                                    style = MaterialTheme.typography.titleMedium
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurface
                                 )
                                 if (plan.isActive) {
-                                    Spacer(modifier = Modifier.height(4.dp))
-                                    AssistChip(
-                                        onClick = {},
-                                        label = { Text("Plano ativo") }
-                                    )
+                                    Spacer(modifier = Modifier.height(spacing.xs))
+                                    GymSlutStatusBadge(text = "PLANO ATIVO")
                                 }
                             }
                             IconButton(
                                 onClick = {
-                                    viewModel.clearFormError()
+                                    onClearFormError()
                                     editingPlan = plan
                                     showPlanDialog = true
                                 }
                             ) {
-                                Icon(Icons.Outlined.Edit, contentDescription = "Renomear plano")
+                                Icon(
+                                    Icons.Outlined.Edit,
+                                    contentDescription = "Renomear plano",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
                             IconButton(onClick = { deletingPlan = plan }) {
-                                Icon(Icons.Outlined.Delete, contentDescription = "Excluir plano")
+                                Icon(
+                                    Icons.Outlined.Delete,
+                                    contentDescription = "Excluir plano",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
                         }
                     }
@@ -168,11 +202,11 @@ fun PlansScreen(
             title = if (editingPlan == null) "Novo plano de treino" else "Renomear plano",
             errorText = state.formError,
             onDismiss = {
-                viewModel.clearFormError()
+                onClearFormError()
                 showPlanDialog = false
             },
             onConfirm = { name ->
-                viewModel.savePlan(editingPlan?.id, name) {
+                onSavePlan(editingPlan?.id, name) {
                     showPlanDialog = false
                 }
             }
@@ -180,24 +214,15 @@ fun PlansScreen(
     }
 
     deletingPlan?.let { target ->
-        AlertDialog(
+        GymSlutConfirmDialog(
             onDismissRequest = { deletingPlan = null },
-            title = { Text("Excluir plano") },
-            text = { Text("Deseja excluir \"${target.name}\" e todas as suas fichas?") },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        viewModel.deletePlan(target)
-                        deletingPlan = null
-                    }
-                ) {
-                    Text("Excluir")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { deletingPlan = null }) {
-                    Text("Cancelar")
-                }
+            title = "Excluir plano",
+            message = "Deseja excluir \"${target.name}\" e todas as suas fichas?",
+            confirmLabel = "Excluir",
+            isDestructive = true,
+            onConfirm = {
+                onDeletePlan(target)
+                deletingPlan = null
             }
         )
     }
@@ -213,35 +238,27 @@ internal fun PlanNameDialog(
 ) {
     var name by remember(initialName) { mutableStateOf(initialName) }
 
-    AlertDialog(
+    GymSlutDialog(
         onDismissRequest = onDismiss,
-        title = { Text(title) },
+        title = title,
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text("Nome") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                if (errorText != null) {
-                    Text(
-                        text = errorText,
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                }
-            }
+            GymSlutTextField(
+                value = name,
+                onValueChange = { name = it },
+                label = { Text("Nome") },
+                errorText = errorText,
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(name) }) {
+            GymSlutTextButton(onClick = { onConfirm(name) }) {
                 Text("Salvar")
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancelar")
+            GymSlutTextButton(onClick = onDismiss) {
+                Text("Cancelar", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     )

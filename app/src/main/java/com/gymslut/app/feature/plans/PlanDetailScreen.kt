@@ -1,12 +1,12 @@
 package com.gymslut.app.feature.plans
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -15,27 +15,21 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ArrowDownward
 import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -47,6 +41,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gymslut.app.core.designsystem.GymSlutTheme
+import com.gymslut.app.core.designsystem.components.GymSlutCard
+import com.gymslut.app.core.designsystem.components.GymSlutConfirmDialog
+import com.gymslut.app.core.designsystem.components.GymSlutEmptyState
+import com.gymslut.app.core.designsystem.components.GymSlutFab
+import com.gymslut.app.core.designsystem.components.GymSlutPrimaryButton
+import com.gymslut.app.core.designsystem.components.GymSlutSecondaryButton
+import com.gymslut.app.core.designsystem.components.GymSlutSectionHeader
+import com.gymslut.app.core.designsystem.components.GymSlutStatusBadge
 import com.gymslut.app.core.time.WeekdayLabels
 import com.gymslut.app.data.local.entity.WorkoutTemplateEntity
 
@@ -56,6 +59,33 @@ fun PlanDetailScreen(
     viewModel: PlanDetailViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+
+    PlanDetailScreenContent(
+        state = state,
+        onOpenWorkoutEditor = onOpenWorkoutEditor,
+        onActivatePlan = viewModel::activatePlan,
+        onMoveWorkoutTemplate = viewModel::moveWorkoutTemplate,
+        onSaveWorkoutTemplate = viewModel::saveWorkoutTemplate,
+        onDeleteWorkoutTemplate = viewModel::deleteWorkoutTemplate,
+        onSetScheduleDay = viewModel::setScheduleDay,
+        onClearFormError = viewModel::clearFormError,
+        onClearFeedbackMessage = viewModel::clearFeedbackMessage
+    )
+}
+
+@Composable
+internal fun PlanDetailScreenContent(
+    state: PlanDetailUiState,
+    onOpenWorkoutEditor: (Long) -> Unit,
+    onActivatePlan: () -> Unit,
+    onMoveWorkoutTemplate: (WorkoutTemplateEntity, Boolean) -> Unit,
+    onSaveWorkoutTemplate: (editingId: Long?, name: String, onSuccess: () -> Unit) -> Unit,
+    onDeleteWorkoutTemplate: (WorkoutTemplateEntity) -> Unit,
+    onSetScheduleDay: (Int, Long?) -> Unit,
+    onClearFormError: () -> Unit,
+    onClearFeedbackMessage: () -> Unit
+) {
+    val spacing = GymSlutTheme.spacing
     val snackbarHostState = remember { SnackbarHostState() }
 
     var showTemplateDialog by remember { mutableStateOf(false) }
@@ -66,124 +96,163 @@ fun PlanDetailScreen(
         val msg = state.feedbackMessage
         if (msg != null) {
             snackbarHostState.showSnackbar(msg)
-            viewModel.clearFeedbackMessage()
+            onClearFeedbackMessage()
         }
     }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets(0),
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         floatingActionButton = {
-            FloatingActionButton(
+            GymSlutFab(
                 onClick = {
-                    viewModel.clearFormError()
+                    onClearFormError()
                     editingTemplate = null
                     showTemplateDialog = true
                 }
             ) {
-                Icon(Icons.Default.Add, contentDescription = "Adicionar treino")
+                Icon(Icons.Outlined.Add, contentDescription = "Adicionar treino")
             }
         }
     ) { innerPadding ->
         val plan = state.plan
         if (plan == null) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding),
-                contentAlignment = Alignment.Center
-            ) {
-                Text("Plano não encontrado.")
-            }
+            GymSlutEmptyState(
+                title = "Plano não encontrado.",
+                modifier = Modifier.padding(innerPadding)
+            )
         } else {
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding),
-                contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 88.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                contentPadding = PaddingValues(spacing.lg, spacing.md, spacing.lg, 88.dp),
+                verticalArrangement = Arrangement.spacedBy(spacing.sm)
             ) {
                 item {
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                    GymSlutCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        borderColor = if (plan.isActive) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.outlineVariant
+                        }
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(14.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                                .padding(spacing.lg),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(spacing.md)
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(text = plan.name, style = MaterialTheme.typography.titleLarge)
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(spacing.xs)
+                            ) {
                                 Text(
-                                    text = if (plan.isActive) "Plano ativo no momento" else "Plano inativo",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    text = plan.name,
+                                    style = MaterialTheme.typography.titleLarge,
+                                    color = MaterialTheme.colorScheme.onSurface
                                 )
+                                if (plan.isActive) {
+                                    GymSlutStatusBadge(text = "PLANO ATIVO")
+                                } else {
+                                    Text(
+                                        text = "Plano inativo",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                             }
                             if (!plan.isActive) {
-                                Button(onClick = viewModel::activatePlan) {
+                                GymSlutPrimaryButton(onClick = onActivatePlan) {
                                     Text("Ativar")
                                 }
                             }
                         }
                     }
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = "Treinos da divisão",
-                        style = MaterialTheme.typography.titleMedium
-                    )
+                    Spacer(modifier = Modifier.height(spacing.md))
+                    GymSlutSectionHeader(title = "Treinos da divisão")
                 }
 
                 if (state.templates.isEmpty()) {
                     item {
-                        Text(
-                            text = "Nenhum treino cadastrado neste plano. Toque em + para criar (ex.: Treino A).",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        GymSlutCard(modifier = Modifier.fillMaxWidth()) {
+                            Text(
+                                text = "Nenhum treino cadastrado neste plano. Toque em + para criar (ex.: Treino A).",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(spacing.lg)
+                            )
+                        }
                     }
                 } else {
                     itemsIndexed(state.templates, key = { _, t -> t.id }) { index, template ->
-                        Card(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onOpenWorkoutEditor(template.id) },
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                        GymSlutCard(
+                            onClick = { onOpenWorkoutEditor(template.id) },
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = template.name,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    modifier = Modifier.weight(1f)
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(
+                                            start = spacing.lg,
+                                            end = spacing.lg,
+                                            top = spacing.md,
+                                            bottom = spacing.sm
+                                        ),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = template.name,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Text(
+                                        text = "Editar ficha",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                                HorizontalDivider(
+                                    thickness = spacing.hairline,
+                                    color = MaterialTheme.colorScheme.outlineVariant
                                 )
-                                IconButton(
-                                    enabled = index > 0,
-                                    onClick = { viewModel.moveWorkoutTemplate(template, moveUp = true) }
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = spacing.xs),
+                                    horizontalArrangement = Arrangement.End,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Icon(Icons.Outlined.ArrowUpward, contentDescription = "Subir treino")
-                                }
-                                IconButton(
-                                    enabled = index < state.templates.lastIndex,
-                                    onClick = { viewModel.moveWorkoutTemplate(template, moveUp = false) }
-                                ) {
-                                    Icon(Icons.Outlined.ArrowDownward, contentDescription = "Descer treino")
-                                }
-                                IconButton(
-                                    onClick = {
-                                        viewModel.clearFormError()
-                                        editingTemplate = template
-                                        showTemplateDialog = true
+                                    IconButton(
+                                        enabled = index > 0,
+                                        onClick = { onMoveWorkoutTemplate(template, true) }
+                                    ) {
+                                        Icon(Icons.Outlined.ArrowUpward, contentDescription = "Subir treino")
                                     }
-                                ) {
-                                    Icon(Icons.Outlined.Edit, contentDescription = "Renomear treino")
-                                }
-                                IconButton(onClick = { deletingTemplate = template }) {
-                                    Icon(Icons.Outlined.Delete, contentDescription = "Excluir treino")
+                                    IconButton(
+                                        enabled = index < state.templates.lastIndex,
+                                        onClick = { onMoveWorkoutTemplate(template, false) }
+                                    ) {
+                                        Icon(Icons.Outlined.ArrowDownward, contentDescription = "Descer treino")
+                                    }
+                                    IconButton(
+                                        onClick = {
+                                            onClearFormError()
+                                            editingTemplate = template
+                                            showTemplateDialog = true
+                                        }
+                                    ) {
+                                        Icon(Icons.Outlined.Edit, contentDescription = "Renomear treino")
+                                    }
+                                    IconButton(onClick = { deletingTemplate = template }) {
+                                        Icon(Icons.Outlined.Delete, contentDescription = "Excluir treino")
+                                    }
                                 }
                             }
                         }
@@ -191,11 +260,8 @@ fun PlanDetailScreen(
                 }
 
                 item {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = "Cronograma semanal",
-                        style = MaterialTheme.typography.titleMedium
-                    )
+                    Spacer(modifier = Modifier.height(spacing.md))
+                    GymSlutSectionHeader(title = "Cronograma semanal")
                 }
 
                 items((1..7).toList(), key = { day -> "schedule_$day" }) { day ->
@@ -204,9 +270,10 @@ fun PlanDetailScreen(
                     ScheduleDayRow(
                         dayLabel = WeekdayLabels.fullName(day),
                         assignedLabel = assignedName,
+                        hasWorkout = assignedId != null,
                         templates = state.templates,
                         onSelectTemplate = { templateId ->
-                            viewModel.setScheduleDay(day, templateId)
+                            onSetScheduleDay(day, templateId)
                         }
                     )
                 }
@@ -220,11 +287,11 @@ fun PlanDetailScreen(
             title = if (editingTemplate == null) "Novo treino" else "Renomear treino",
             errorText = state.formError,
             onDismiss = {
-                viewModel.clearFormError()
+                onClearFormError()
                 showTemplateDialog = false
             },
             onConfirm = { name ->
-                viewModel.saveWorkoutTemplate(editingTemplate?.id, name) {
+                onSaveWorkoutTemplate(editingTemplate?.id, name) {
                     showTemplateDialog = false
                 }
             }
@@ -232,24 +299,15 @@ fun PlanDetailScreen(
     }
 
     deletingTemplate?.let { target ->
-        AlertDialog(
+        GymSlutConfirmDialog(
             onDismissRequest = { deletingTemplate = null },
-            title = { Text("Excluir treino") },
-            text = { Text("Deseja excluir \"${target.name}\"?") },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        viewModel.deleteWorkoutTemplate(target)
-                        deletingTemplate = null
-                    }
-                ) {
-                    Text("Excluir")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { deletingTemplate = null }) {
-                    Text("Cancelar")
-                }
+            title = "Excluir treino",
+            message = "Deseja excluir \"${target.name}\"?",
+            confirmLabel = "Excluir",
+            isDestructive = true,
+            onConfirm = {
+                onDeleteWorkoutTemplate(target)
+                deletingTemplate = null
             }
         )
     }
@@ -259,28 +317,40 @@ fun PlanDetailScreen(
 private fun ScheduleDayRow(
     dayLabel: String,
     assignedLabel: String,
+    hasWorkout: Boolean,
     templates: List<WorkoutTemplateEntity>,
     onSelectTemplate: (Long?) -> Unit
 ) {
+    val spacing = GymSlutTheme.spacing
     var expanded by remember { mutableStateOf(false) }
 
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-    ) {
+    GymSlutCard(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .padding(horizontal = spacing.lg, vertical = spacing.sm),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(spacing.sm)
         ) {
             Text(
                 text = dayLabel,
                 style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f)
             )
             Box {
-                OutlinedButton(onClick = { expanded = true }) {
-                    Text(text = assignedLabel)
+                GymSlutSecondaryButton(
+                    onClick = { expanded = true },
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                ) {
+                    Text(
+                        text = assignedLabel,
+                        color = if (hasWorkout) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+                    )
                 }
                 DropdownMenu(
                     expanded = expanded,
