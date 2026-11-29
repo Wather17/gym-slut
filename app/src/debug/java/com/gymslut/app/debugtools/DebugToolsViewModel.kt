@@ -8,10 +8,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 import javax.inject.Inject
 
 data class DebugToolsUiState(
     val diagnostics: DebugDiagnosticsSnapshot = DebugDiagnosticsSnapshot(),
+    val simulatedDate: LocalDate? = null,
+    val effectiveDate: LocalDate = LocalDate.now(),
     val isLoading: Boolean = false,
     val isBusy: Boolean = false,
     val feedbackMessage: String? = null
@@ -20,13 +23,30 @@ data class DebugToolsUiState(
 @HiltViewModel
 class DebugToolsViewModel @Inject constructor(
     private val diagnosticsRepository: DebugDiagnosticsRepository,
-    private val debugDataManager: DebugDataManager
+    private val debugDataManager: DebugDataManager,
+    private val dateOverrideStore: DebugDateOverrideStore
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(DebugToolsUiState(isLoading = true))
+    private val _uiState = MutableStateFlow(
+        DebugToolsUiState(
+            simulatedDate = dateOverrideStore.overrideDate.value,
+            effectiveDate = dateOverrideStore.effectiveDate(),
+            isLoading = true
+        )
+    )
     val uiState: StateFlow<DebugToolsUiState> = _uiState.asStateFlow()
 
     init {
+        viewModelScope.launch {
+            dateOverrideStore.overrideDate.collect { overrideDate ->
+                _uiState.update {
+                    it.copy(
+                        simulatedDate = overrideDate,
+                        effectiveDate = dateOverrideStore.effectiveDate()
+                    )
+                }
+            }
+        }
         refreshDiagnostics()
     }
 
@@ -44,6 +64,29 @@ class DebugToolsViewModel @Inject constructor(
                     )
                 }
             }
+        }
+    }
+
+    fun selectDayOfWeek(dayOfWeek: Int) {
+        dateOverrideStore.selectDayOfWeek(dayOfWeek)
+        val effective = dateOverrideStore.effectiveDate()
+        _uiState.update {
+            it.copy(feedbackMessage = "Data simulada: ${DebugDateFormatter.formatShort(effective)}.")
+        }
+    }
+
+    fun shiftDateDays(deltaDays: Long) {
+        dateOverrideStore.shiftDays(deltaDays)
+        val effective = dateOverrideStore.effectiveDate()
+        _uiState.update {
+            it.copy(feedbackMessage = "Data simulada: ${DebugDateFormatter.formatShort(effective)}.")
+        }
+    }
+
+    fun clearDateOverride() {
+        dateOverrideStore.clear()
+        _uiState.update {
+            it.copy(feedbackMessage = "Usando data real do aparelho.")
         }
     }
 

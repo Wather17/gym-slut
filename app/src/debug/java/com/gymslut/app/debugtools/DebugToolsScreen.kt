@@ -2,6 +2,8 @@ package com.gymslut.app.debugtools
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -31,9 +33,11 @@ import com.gymslut.app.core.designsystem.GymSlutTheme
 import com.gymslut.app.core.designsystem.components.GymSlutCard
 import com.gymslut.app.core.designsystem.components.GymSlutConfirmDialog
 import com.gymslut.app.core.designsystem.components.GymSlutDestructiveButton
+import com.gymslut.app.core.designsystem.components.GymSlutFilterChip
 import com.gymslut.app.core.designsystem.components.GymSlutPrimaryButton
 import com.gymslut.app.core.designsystem.components.GymSlutSecondaryButton
 import com.gymslut.app.core.designsystem.components.GymSlutStatusBadge
+import com.gymslut.app.core.time.WeekdayLabels
 
 private sealed interface PendingDestructiveAction {
     data class ApplyPreset(val preset: DebugMockPreset) : PendingDestructiveAction
@@ -57,6 +61,9 @@ fun DebugToolsScreen(
             clipboardManager.setText(AnnotatedString(viewModel.buildClipboardReport()))
             viewModel.reportCopiedToClipboard()
         },
+        onSelectDayOfWeek = viewModel::selectDayOfWeek,
+        onShiftDateDays = viewModel::shiftDateDays,
+        onClearDateOverride = viewModel::clearDateOverride,
         onApplyPreset = viewModel::applyPreset,
         onClearHistoryOnly = viewModel::clearHistoryOnly,
         onResetPreferences = viewModel::resetPreferences,
@@ -66,11 +73,15 @@ fun DebugToolsScreen(
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun DebugToolsScreenContent(
     state: DebugToolsUiState,
     onRefreshDiagnostics: () -> Unit,
     onCopyDiagnostics: () -> Unit,
+    onSelectDayOfWeek: (Int) -> Unit,
+    onShiftDateDays: (Long) -> Unit,
+    onClearDateOverride: () -> Unit,
     onApplyPreset: (DebugMockPreset) -> Unit,
     onClearHistoryOnly: () -> Unit,
     onResetPreferences: () -> Unit,
@@ -104,6 +115,98 @@ internal fun DebugToolsScreenContent(
                 .padding(spacing.lg),
             verticalArrangement = Arrangement.spacedBy(spacing.md)
         ) {
+            GymSlutCard(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(spacing.lg),
+                    verticalArrangement = Arrangement.spacedBy(spacing.sm)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Simulador de Data (Time Travel)",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f)
+                        )
+                        val isSimulated = state.simulatedDate != null
+                        GymSlutStatusBadge(
+                            text = if (isSimulated) "SIMULADA" else "REAL",
+                            containerColor = if (isSimulated) {
+                                MaterialTheme.colorScheme.secondaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.primaryContainer
+                            },
+                            contentColor = if (isSimulated) {
+                                MaterialTheme.colorScheme.onSecondaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            },
+                            borderColor = if (isSimulated) {
+                                MaterialTheme.colorScheme.secondary
+                            } else {
+                                MaterialTheme.colorScheme.primary
+                            }
+                        )
+                    }
+                    Text(
+                        text = DebugDateFormatter.formatFull(state.effectiveDate),
+                        style = GymSlutTheme.numericTypography.metricSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = if (state.simulatedDate != null) {
+                            "Data simulada ativa. Volte à aba Hoje para validar o treino do dia selecionado."
+                        } else {
+                            "Usando a data real do sistema. Selecione um dia ou avance/volte para testar o cronograma semanal."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                        verticalArrangement = Arrangement.spacedBy(spacing.xs)
+                    ) {
+                        (1..7).forEach { dayOfWeek ->
+                            GymSlutFilterChip(
+                                selected = state.effectiveDate.dayOfWeek.value == dayOfWeek,
+                                onClick = { onSelectDayOfWeek(dayOfWeek) },
+                                label = WeekdayLabels.shortName(dayOfWeek)
+                            )
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(spacing.sm)
+                    ) {
+                        GymSlutSecondaryButton(
+                            onClick = { onShiftDateDays(-1L) },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("-1 dia")
+                        }
+                        GymSlutSecondaryButton(
+                            onClick = { onShiftDateDays(1L) },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("+1 dia")
+                        }
+                    }
+                    GymSlutSecondaryButton(
+                        onClick = onClearDateOverride,
+                        enabled = state.simulatedDate != null,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Usar data real")
+                    }
+                }
+            }
+
             GymSlutCard(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier

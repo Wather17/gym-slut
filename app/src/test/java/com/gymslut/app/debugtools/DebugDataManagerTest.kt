@@ -82,7 +82,8 @@ class DebugDataManagerTest {
         )
         val viewModel = DebugToolsViewModel(
             diagnosticsRepository = DebugDiagnosticsRepository(dao, prefs, timerManager),
-            debugDataManager = manager
+            debugDataManager = manager,
+            dateOverrideStore = DebugDateOverrideStore.inMemory { LocalDate.of(2026, 11, 29) }
         )
         advanceUntilIdle()
 
@@ -149,7 +150,8 @@ class DebugDataManagerTest {
         )
         val viewModel = DebugToolsViewModel(
             diagnosticsRepository = DebugDiagnosticsRepository(failingDao, prefs, timerManager),
-            debugDataManager = manager
+            debugDataManager = manager,
+            dateOverrideStore = DebugDateOverrideStore.inMemory { LocalDate.of(2026, 11, 29) }
         )
         advanceUntilIdle()
 

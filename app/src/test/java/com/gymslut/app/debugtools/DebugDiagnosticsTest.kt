@@ -62,7 +62,7 @@ class DebugDiagnosticsTest {
         val resolver = DefaultRestTimerDurationResolver()
         assertEquals(90, resolver.resolve(90))
         assertEquals(0, resolver.resolve(0))
-        assertTrue(DebugToolsEntryImpl().isAvailable)
+        assertTrue(DebugToolsEntryImpl(DebugDateOverrideStore.inMemory()).isAvailable)
     }
 
     @Test
@@ -138,7 +138,11 @@ class DebugDiagnosticsTest {
             restTimerSessionManager = timerManager,
             datasetGenerator = DebugMockDatasetGenerator()
         )
-        val viewModel = DebugToolsViewModel(repository, dataManager)
+        val viewModel = DebugToolsViewModel(
+            diagnosticsRepository = repository,
+            debugDataManager = dataManager,
+            dateOverrideStore = DebugDateOverrideStore.inMemory { LocalDate.of(2026, 11, 29) }
+        )
         advanceUntilIdle()
 
         assertFalse(viewModel.uiState.value.isLoading)
@@ -149,6 +153,20 @@ class DebugDiagnosticsTest {
         assertEquals("Resumo de diagnóstico copiado.", viewModel.uiState.value.feedbackMessage)
         viewModel.clearFeedback()
         assertNull(viewModel.uiState.value.feedbackMessage)
+
+        viewModel.selectDayOfWeek(1)
+        advanceUntilIdle()
+        assertEquals(LocalDate.of(2026, 11, 23), viewModel.uiState.value.simulatedDate)
+        assertEquals(LocalDate.of(2026, 11, 23), viewModel.uiState.value.effectiveDate)
+
+        viewModel.shiftDateDays(1L)
+        advanceUntilIdle()
+        assertEquals(LocalDate.of(2026, 11, 24), viewModel.uiState.value.simulatedDate)
+
+        viewModel.clearDateOverride()
+        advanceUntilIdle()
+        assertNull(viewModel.uiState.value.simulatedDate)
+        assertEquals(LocalDate.of(2026, 11, 29), viewModel.uiState.value.effectiveDate)
     }
 
     @Test
@@ -180,8 +198,9 @@ class DebugDiagnosticsTest {
             datasetGenerator = DebugMockDatasetGenerator()
         )
         val viewModel = DebugToolsViewModel(
-            DebugDiagnosticsRepository(failingDao, prefs, timerManager),
-            dataManager
+            diagnosticsRepository = DebugDiagnosticsRepository(failingDao, prefs, timerManager),
+            debugDataManager = dataManager,
+            dateOverrideStore = DebugDateOverrideStore.inMemory { LocalDate.of(2026, 11, 29) }
         )
         advanceUntilIdle()
 
