@@ -1,8 +1,7 @@
 package com.gymslut.app.feature.history
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -12,14 +11,12 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,6 +27,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gymslut.app.core.designsystem.GymSlutTheme
+import com.gymslut.app.core.designsystem.components.GymSlutCard
+import com.gymslut.app.core.designsystem.components.GymSlutDialog
+import com.gymslut.app.core.designsystem.components.GymSlutEmptyState
+import com.gymslut.app.core.designsystem.components.GymSlutSecondaryButton
+import com.gymslut.app.core.designsystem.components.GymSlutTextButton
+import com.gymslut.app.core.designsystem.components.GymSlutTextField
 
 @Composable
 fun HistoryScreen(
@@ -38,16 +42,36 @@ fun HistoryScreen(
     viewModel: HistoryViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+
+    HistoryScreenContent(
+        state = state,
+        onOpenSessionDetail = onOpenSessionDetail,
+        onOpenExerciseHistory = onOpenExerciseHistory
+    )
+}
+
+@Composable
+internal fun HistoryScreenContent(
+    state: HistoryUiState,
+    onOpenSessionDetail: (Long) -> Unit,
+    onOpenExerciseHistory: (Long) -> Unit
+) {
+    val spacing = GymSlutTheme.spacing
+    val numeric = GymSlutTheme.numericTypography
     var showExercisePicker by remember { mutableStateOf(false) }
 
-    Column(modifier = Modifier.fillMaxSize()) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+    ) {
         if (state.catalogExercises.isNotEmpty()) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .padding(horizontal = spacing.lg, vertical = spacing.md)
             ) {
-                OutlinedButton(
+                GymSlutSecondaryButton(
                     onClick = { showExercisePicker = true },
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -57,51 +81,68 @@ fun HistoryScreen(
         }
 
         if (state.sessions.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(24.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "Nenhum treino concluído ainda. Finalize um treino na aba Hoje para vê-lo aqui.",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+            GymSlutEmptyState(
+                title = "Nenhum treino concluído",
+                description = "Finalize um treino na aba Hoje para acompanhar seu histórico e volume aqui."
+            )
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, 24.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                contentPadding = PaddingValues(spacing.lg, spacing.xs, spacing.lg, spacing.xl),
+                verticalArrangement = Arrangement.spacedBy(spacing.sm)
             ) {
                 items(state.sessions, key = { it.sessionId }) { session ->
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onOpenSessionDetail(session.sessionId) },
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                    GymSlutCard(
+                        onClick = { onOpenSessionDetail(session.sessionId) },
+                        modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                                .padding(spacing.lg),
+                            verticalArrangement = Arrangement.spacedBy(spacing.sm)
                         ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = session.workoutName,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Text(
+                                    text = session.formattedDuration,
+                                    style = numeric.metricSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                             Text(
-                                text = session.workoutName,
-                                style = MaterialTheme.typography.titleMedium
-                            )
-                            Text(
-                                text = "${session.formattedDate} • ${session.formattedDuration}",
-                                style = MaterialTheme.typography.bodyMedium,
+                                text = session.formattedDate,
+                                style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            Text(
-                                text = "${session.completedSetsCount} séries concluídas • Volume ${HistoryFormatters.formatKg(session.totalVolumeKg)}",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.primary
+                            HorizontalDivider(
+                                thickness = spacing.hairline,
+                                color = MaterialTheme.colorScheme.outlineVariant
                             )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                MetricCell(
+                                    label = "SÉRIES",
+                                    value = session.completedSetsCount.toString()
+                                )
+                                MetricCell(
+                                    label = "VOLUME",
+                                    value = HistoryFormatters.formatKg(session.totalVolumeKg),
+                                    accent = true
+                                )
+                            }
                         }
                     }
                 }
@@ -114,15 +155,16 @@ fun HistoryScreen(
         val filtered = state.catalogExercises.filter {
             query.isBlank() || it.exercise.name.contains(query.trim(), ignoreCase = true)
         }
-        AlertDialog(
+        GymSlutDialog(
             onDismissRequest = { showExercisePicker = false },
-            title = { Text("Histórico por exercício") },
+            title = "Histórico por exercício",
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
+                Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                    GymSlutTextField(
                         value = query,
                         onValueChange = { query = it },
                         placeholder = { Text("Buscar exercício...") },
+                        leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -130,22 +172,25 @@ fun HistoryScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(max = 280.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                        verticalArrangement = Arrangement.spacedBy(spacing.xs)
                     ) {
                         items(filtered, key = { it.exercise.id }) { item ->
-                            Card(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        showExercisePicker = false
-                                        onOpenExerciseHistory(item.exercise.id)
-                                    }
+                            GymSlutCard(
+                                onClick = {
+                                    showExercisePicker = false
+                                    onOpenExerciseHistory(item.exercise.id)
+                                },
+                                modifier = Modifier.fillMaxWidth()
                             ) {
-                                Column(modifier = Modifier.padding(10.dp)) {
-                                    Text(item.exercise.name, style = MaterialTheme.typography.titleMedium)
+                                Column(modifier = Modifier.padding(spacing.md)) {
                                     Text(
-                                        item.equipmentName,
-                                        style = MaterialTheme.typography.bodyMedium,
+                                        text = item.exercise.name,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = item.equipmentName,
+                                        style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
@@ -156,9 +201,38 @@ fun HistoryScreen(
             },
             confirmButton = {},
             dismissButton = {
-                TextButton(onClick = { showExercisePicker = false }) {
-                    Text("Fechar")
+                GymSlutTextButton(onClick = { showExercisePicker = false }) {
+                    Text("Fechar", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+            }
+        )
+    }
+}
+
+@Composable
+internal fun MetricCell(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    accent: Boolean = false
+) {
+    val numeric = GymSlutTheme.numericTypography
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            text = value,
+            style = numeric.metricMedium,
+            color = if (accent) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.onSurface
             }
         )
     }
