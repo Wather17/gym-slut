@@ -11,6 +11,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gymslut.app.core.debug.DebugToolsEntry
 import com.gymslut.app.core.designsystem.GymSlutTheme
 import com.gymslut.app.core.navigation.GymSlutAppShell
 import com.gymslut.app.core.preferences.DataStorePreferencesRepository
@@ -26,6 +27,9 @@ class MainActivity : ComponentActivity() {
 
     @Inject
     lateinit var preferencesRepository: DataStorePreferencesRepository
+
+    @Inject
+    lateinit var debugToolsEntry: DebugToolsEntry
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
@@ -56,7 +60,7 @@ class MainActivity : ComponentActivity() {
                 onDispose {}
             }
             GymSlutTheme(themeMode = themeMode) {
-                GymSlutAppShell()
+                GymSlutAppShell(debugToolsEntry = debugToolsEntry)
             }
         }
     }
