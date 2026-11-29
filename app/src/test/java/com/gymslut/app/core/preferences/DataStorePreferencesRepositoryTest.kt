@@ -51,5 +51,11 @@ class DataStorePreferencesRepositoryTest {
         repo.setAutoStartRestTimer(true)
         repo.setRestTimerVibrationEnabled(true)
         assertEquals(WorkoutPreferences(), repo.workoutPreferences.first())
+
+        repo.setThemeMode(ThemeMode.LIGHT)
+        repo.setKeepScreenOn(false)
+        repo.resetToDefaults()
+        assertEquals(ThemeMode.DARK, repo.themeMode.first())
+        assertEquals(WorkoutPreferences(), repo.workoutPreferences.first())
     }
 }
