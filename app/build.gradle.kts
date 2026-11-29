@@ -22,12 +22,37 @@ val releaseKeystorePath = readSigningValue("RELEASE_KEYSTORE_PATH", "releaseKeys
 val releaseKeystorePassword = readSigningValue("RELEASE_KEYSTORE_PASSWORD", "releaseKeystorePassword")
 val releaseKeyAlias = readSigningValue("RELEASE_KEY_ALIAS", "releaseKeyAlias")
 val releaseKeyPassword = readSigningValue("RELEASE_KEY_PASSWORD", "releaseKeyPassword")
-val hasReleaseSigning = listOf(
+val releaseSigningValues = listOf(
     releaseKeystorePath,
     releaseKeystorePassword,
     releaseKeyAlias,
     releaseKeyPassword
-).all { it != null }
+)
+if (releaseSigningValues.any { it != null } && releaseSigningValues.any { it == null }) {
+    throw GradleException(
+        "Configuração parcial de assinatura release detectada. Informe todos os 4 parâmetros " +
+            "(RELEASE_KEYSTORE_PATH, RELEASE_KEYSTORE_PASSWORD, RELEASE_KEY_ALIAS, RELEASE_KEY_PASSWORD) ou nenhum."
+    )
+}
+val hasReleaseSigning = releaseSigningValues.all { it != null }
+
+val debugKeystorePath = readSigningValue("DEBUG_KEYSTORE_PATH", "debugKeystorePath")
+val debugKeystorePassword = readSigningValue("DEBUG_KEYSTORE_PASSWORD", "debugKeystorePassword")
+val debugKeyAlias = readSigningValue("DEBUG_KEY_ALIAS", "debugKeyAlias")
+val debugKeyPassword = readSigningValue("DEBUG_KEY_PASSWORD", "debugKeyPassword")
+val debugSigningValues = listOf(
+    debugKeystorePath,
+    debugKeystorePassword,
+    debugKeyAlias,
+    debugKeyPassword
+)
+if (debugSigningValues.any { it != null } && debugSigningValues.any { it == null }) {
+    throw GradleException(
+        "Configuração parcial de assinatura debug de distribuição detectada. Informe todos os 4 parâmetros " +
+            "(DEBUG_KEYSTORE_PATH, DEBUG_KEYSTORE_PASSWORD, DEBUG_KEY_ALIAS, DEBUG_KEY_PASSWORD) ou nenhum."
+    )
+}
+val hasDebugDistributionSigning = debugSigningValues.all { it != null }
 
 android {
     namespace = "com.gymslut.app"
@@ -43,13 +68,23 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
-    if (hasReleaseSigning) {
+    if (hasReleaseSigning || hasDebugDistributionSigning) {
         signingConfigs {
-            create("release") {
-                storeFile = file(releaseKeystorePath!!)
-                storePassword = releaseKeystorePassword
-                keyAlias = releaseKeyAlias
-                keyPassword = releaseKeyPassword
+            if (hasReleaseSigning) {
+                create("release") {
+                    storeFile = file(releaseKeystorePath!!)
+                    storePassword = releaseKeystorePassword
+                    keyAlias = releaseKeyAlias
+                    keyPassword = releaseKeyPassword
+                }
+            }
+            if (hasDebugDistributionSigning) {
+                create("debugDistribution") {
+                    storeFile = file(debugKeystorePath!!)
+                    storePassword = debugKeystorePassword
+                    keyAlias = debugKeyAlias
+                    keyPassword = debugKeyPassword
+                }
             }
         }
     }
@@ -57,6 +92,9 @@ android {
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
+            if (hasDebugDistributionSigning) {
+                signingConfig = signingConfigs.getByName("debugDistribution")
+            }
         }
         release {
             isMinifyEnabled = true
