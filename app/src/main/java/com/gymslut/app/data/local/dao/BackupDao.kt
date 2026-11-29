@@ -88,6 +88,12 @@ interface BackupDao {
     @Query("DELETE FROM equipment")
     suspend fun clearEquipment()
 
+    @Transaction
+    suspend fun clearSessionsOnly() {
+        clearSessionSets()
+        clearSessions()
+    }
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertEquipment(items: List<EquipmentEntity>)
 

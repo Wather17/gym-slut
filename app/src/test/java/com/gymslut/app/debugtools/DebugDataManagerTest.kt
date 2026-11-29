@@ -1,0 +1,212 @@
+package com.gymslut.app.debugtools
+
+import com.gymslut.app.core.notification.RestAlertNotifier
+import com.gymslut.app.core.notification.RestTimerServiceController
+import com.gymslut.app.core.preferences.PreferencesRepository
+import com.gymslut.app.core.preferences.ThemeMode
+import com.gymslut.app.core.preferences.WorkoutPreferences
+import com.gymslut.app.core.time.CurrentDateProvider
+import com.gymslut.app.data.local.dao.BackupDao
+import com.gymslut.app.data.local.entity.EquipmentEntity
+import com.gymslut.app.data.local.entity.ExerciseEntity
+import com.gymslut.app.data.local.entity.SessionSetEntity
+import com.gymslut.app.data.local.entity.TrainingPlanEntity
+import com.gymslut.app.data.local.entity.WeeklyScheduleEntity
+import com.gymslut.app.data.local.entity.WorkoutExerciseEntity
+import com.gymslut.app.data.local.entity.WorkoutSessionEntity
+import com.gymslut.app.data.local.entity.WorkoutTemplateEntity
+import com.gymslut.app.feature.workout.ElapsedTimeProvider
+import com.gymslut.app.feature.workout.RestTimerSessionManager
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import java.time.LocalDate
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class DebugDataManagerTest {
+
+    private val testDispatcher = StandardTestDispatcher()
+
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(testDispatcher)
+    }
+
+    @After
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
+
+    @Test
+    fun applyPresetAndResetsUpdateStoreCancelTimerAndRefreshViewModel() = runTest(testDispatcher) {
+        val dao = InMemoryBackupDao()
+        val prefs = InMemoryPreferencesRepository(
+            initialTheme = ThemeMode.LIGHT,
+            initialWorkout = WorkoutPreferences(keepScreenOn = false)
+        )
+        var serviceStoppedCount = 0
+        val timerManager = RestTimerSessionManager(
+            elapsedTimeProvider = ElapsedTimeProvider { 1_000L },
+            preferencesRepository = prefs,
+            restAlertNotifier = object : RestAlertNotifier {
+                override fun notifyRestFinished(exerciseName: String, vibrate: Boolean) = Unit
+                override fun cancelNotification() = Unit
+            },
+            serviceController = object : RestTimerServiceController {
+                override fun start() = Unit
+                override fun stop() { serviceStoppedCount++ }
+            },
+            scope = TestScope(testDispatcher)
+        )
+
+        val manager = DebugDataManager(
+            backupDao = dao,
+            preferencesRepository = prefs,
+            currentDateProvider = CurrentDateProvider { LocalDate.of(2026, 11, 29) },
+            restTimerSessionManager = timerManager,
+            datasetGenerator = DebugMockDatasetGenerator()
+        )
+        val viewModel = DebugToolsViewModel(
+            diagnosticsRepository = DebugDiagnosticsRepository(dao, prefs, timerManager),
+            debugDataManager = manager
+        )
+        advanceUntilIdle()
+
+        // Aplicar preset 3 meses
+        timerManager.start("Supino", 60)
+        viewModel.applyPreset(DebugMockPreset.THREE_MONTHS_HISTORY)
+        advanceUntilIdle()
+
+        assertFalse(timerManager.state.value.isActive)
+        assertTrue(serviceStoppedCount >= 1)
+        assertEquals(36, viewModel.uiState.value.diagnostics.tableCounts.workoutSessions)
+        assertEquals(3, viewModel.uiState.value.diagnostics.tableCounts.trainingPlans)
+        assertTrue(viewModel.uiState.value.feedbackMessage!!.contains("3 Meses de Uso"))
+
+        // Limpar apenas histórico
+        viewModel.clearHistoryOnly()
+        advanceUntilIdle()
+        assertEquals(0, viewModel.uiState.value.diagnostics.tableCounts.workoutSessions)
+        assertEquals(0, viewModel.uiState.value.diagnostics.tableCounts.sessionSets)
+        assertEquals(3, viewModel.uiState.value.diagnostics.tableCounts.trainingPlans)
+
+        // Resetar preferências
+        viewModel.resetPreferences()
+        advanceUntilIdle()
+        assertEquals(ThemeMode.DARK, prefs.themeMode.first())
+        assertEquals(WorkoutPreferences(), prefs.workoutPreferences.first())
+
+        // Factory reset
+        prefs.setThemeMode(ThemeMode.LIGHT)
+        viewModel.factoryReset()
+        advanceUntilIdle()
+        assertEquals(0, viewModel.uiState.value.diagnostics.tableCounts.trainingPlans)
+        assertEquals(ThemeMode.DARK, prefs.themeMode.first())
+        assertEquals("Reset de fábrica concluído.", viewModel.uiState.value.feedbackMessage)
+    }
+
+    @Test
+    fun viewModelReportsErrorWhenPresetActionThrows() = runTest(testDispatcher) {
+        val failingDao = object : InMemoryBackupDao() {
+            override suspend fun clearSessionSets() {
+                throw IllegalStateException("falha no disco")
+            }
+        }
+        val prefs = InMemoryPreferencesRepository()
+        val timerManager = RestTimerSessionManager(
+            elapsedTimeProvider = ElapsedTimeProvider { 0L },
+            preferencesRepository = prefs,
+            restAlertNotifier = object : RestAlertNotifier {
+                override fun notifyRestFinished(exerciseName: String, vibrate: Boolean) = Unit
+                override fun cancelNotification() = Unit
+            },
+            serviceController = object : RestTimerServiceController {
+                override fun start() = Unit
+                override fun stop() = Unit
+            },
+            scope = TestScope(testDispatcher)
+        )
+        val manager = DebugDataManager(
+            backupDao = failingDao,
+            preferencesRepository = prefs,
+            currentDateProvider = CurrentDateProvider { LocalDate.of(2026, 11, 29) },
+            restTimerSessionManager = timerManager,
+            datasetGenerator = DebugMockDatasetGenerator()
+        )
+        val viewModel = DebugToolsViewModel(
+            diagnosticsRepository = DebugDiagnosticsRepository(failingDao, prefs, timerManager),
+            debugDataManager = manager
+        )
+        advanceUntilIdle()
+
+        viewModel.clearHistoryOnly()
+        advanceUntilIdle()
+        assertFalse(viewModel.uiState.value.isBusy)
+        assertTrue(viewModel.uiState.value.feedbackMessage!!.contains("falha no disco"))
+    }
+
+    private class InMemoryPreferencesRepository(
+        initialTheme: ThemeMode = ThemeMode.DARK,
+        initialWorkout: WorkoutPreferences = WorkoutPreferences()
+    ) : PreferencesRepository {
+        private val themeFlow = MutableStateFlow(initialTheme)
+        private val workoutFlow = MutableStateFlow(initialWorkout)
+        override val themeMode: Flow<ThemeMode> = themeFlow
+        override val workoutPreferences: Flow<WorkoutPreferences> = workoutFlow
+        override suspend fun setThemeMode(mode: ThemeMode) { themeFlow.value = mode }
+        override suspend fun setKeepScreenOn(enabled: Boolean) { workoutFlow.value = workoutFlow.value.copy(keepScreenOn = enabled) }
+        override suspend fun setHapticFeedbackEnabled(enabled: Boolean) { workoutFlow.value = workoutFlow.value.copy(hapticFeedbackEnabled = enabled) }
+        override suspend fun setAutoStartRestTimer(enabled: Boolean) { workoutFlow.value = workoutFlow.value.copy(autoStartRestTimer = enabled) }
+        override suspend fun setRestTimerVibrationEnabled(enabled: Boolean) { workoutFlow.value = workoutFlow.value.copy(restTimerVibrationEnabled = enabled) }
+    }
+
+    private open class InMemoryBackupDao : BackupDao {
+        private var equipment = emptyList<EquipmentEntity>()
+        private var exercises = emptyList<ExerciseEntity>()
+        private var plans = emptyList<TrainingPlanEntity>()
+        private var templates = emptyList<WorkoutTemplateEntity>()
+        private var workoutExercises = emptyList<WorkoutExerciseEntity>()
+        private var schedules = emptyList<WeeklyScheduleEntity>()
+        private var sessions = emptyList<WorkoutSessionEntity>()
+        private var sets = emptyList<SessionSetEntity>()
+
+        override suspend fun getAllEquipment() = equipment
+        override suspend fun getAllExercises() = exercises
+        override suspend fun getAllPlans() = plans
+        override suspend fun getAllTemplates() = templates
+        override suspend fun getAllWorkoutExercises() = workoutExercises
+        override suspend fun getAllWeeklySchedules() = schedules
+        override suspend fun getAllSessions() = sessions
+        override suspend fun getAllSessionSets() = sets
+        override suspend fun clearSessionSets() { sets = emptyList() }
+        override suspend fun clearSessions() { sessions = emptyList() }
+        override suspend fun clearWeeklySchedule() { schedules = emptyList() }
+        override suspend fun clearWorkoutExercises() { workoutExercises = emptyList() }
+        override suspend fun clearTemplates() { templates = emptyList() }
+        override suspend fun clearPlans() { plans = emptyList() }
+        override suspend fun clearExercises() { exercises = emptyList() }
+        override suspend fun clearEquipment() { equipment = emptyList() }
+        override suspend fun insertEquipment(items: List<EquipmentEntity>) { equipment = items }
+        override suspend fun insertExercises(items: List<ExerciseEntity>) { exercises = items }
+        override suspend fun insertPlans(items: List<TrainingPlanEntity>) { plans = items }
+        override suspend fun insertTemplates(items: List<WorkoutTemplateEntity>) { templates = items }
+        override suspend fun insertWorkoutExercises(items: List<WorkoutExerciseEntity>) { workoutExercises = items }
+        override suspend fun insertWeeklySchedule(items: List<WeeklyScheduleEntity>) { schedules = items }
+        override suspend fun insertSessions(items: List<WorkoutSessionEntity>) { sessions = items }
+        override suspend fun insertSessionSets(items: List<SessionSetEntity>) { sets = items }
+    }
+}

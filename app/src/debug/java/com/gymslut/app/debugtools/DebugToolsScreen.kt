@@ -18,7 +18,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
@@ -26,9 +29,18 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gymslut.app.core.designsystem.GymSlutTheme
 import com.gymslut.app.core.designsystem.components.GymSlutCard
+import com.gymslut.app.core.designsystem.components.GymSlutConfirmDialog
+import com.gymslut.app.core.designsystem.components.GymSlutDestructiveButton
 import com.gymslut.app.core.designsystem.components.GymSlutPrimaryButton
 import com.gymslut.app.core.designsystem.components.GymSlutSecondaryButton
 import com.gymslut.app.core.designsystem.components.GymSlutStatusBadge
+
+private sealed interface PendingDestructiveAction {
+    data class ApplyPreset(val preset: DebugMockPreset) : PendingDestructiveAction
+    data object ClearHistory : PendingDestructiveAction
+    data object ResetPreferences : PendingDestructiveAction
+    data object FactoryReset : PendingDestructiveAction
+}
 
 @Composable
 fun DebugToolsScreen(
@@ -45,6 +57,10 @@ fun DebugToolsScreen(
             clipboardManager.setText(AnnotatedString(viewModel.buildClipboardReport()))
             viewModel.reportCopiedToClipboard()
         },
+        onApplyPreset = viewModel::applyPreset,
+        onClearHistoryOnly = viewModel::clearHistoryOnly,
+        onResetPreferences = viewModel::resetPreferences,
+        onFactoryReset = viewModel::factoryReset,
         onOpenUiShowcase = onOpenUiShowcase,
         onClearFeedback = viewModel::clearFeedback
     )
@@ -55,13 +71,17 @@ internal fun DebugToolsScreenContent(
     state: DebugToolsUiState,
     onRefreshDiagnostics: () -> Unit,
     onCopyDiagnostics: () -> Unit,
+    onApplyPreset: (DebugMockPreset) -> Unit,
+    onClearHistoryOnly: () -> Unit,
+    onResetPreferences: () -> Unit,
+    onFactoryReset: () -> Unit,
     onOpenUiShowcase: () -> Unit,
     onClearFeedback: () -> Unit
 ) {
     val spacing = GymSlutTheme.spacing
-    val numeric = GymSlutTheme.numericTypography
     val snackbarHostState = remember { SnackbarHostState() }
     val diag = state.diagnostics
+    var pendingAction by remember { mutableStateOf<PendingDestructiveAction?>(null) }
 
     LaunchedEffect(state.feedbackMessage) {
         val msg = state.feedbackMessage
@@ -84,6 +104,117 @@ internal fun DebugToolsScreenContent(
                 .padding(spacing.lg),
             verticalArrangement = Arrangement.spacedBy(spacing.md)
         ) {
+            GymSlutCard(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(spacing.lg),
+                    verticalArrangement = Arrangement.spacedBy(spacing.sm)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Cenários Mockados",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        GymSlutStatusBadge(text = "SUBSTITUI DADOS")
+                    }
+                    Text(
+                        text = "Popule o banco local da versão Debug com cenários determinísticos (não afeta o app de produção).",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    HorizontalDivider(
+                        thickness = spacing.hairline,
+                        color = MaterialTheme.colorScheme.outlineVariant
+                    )
+                    DebugMockPreset.entries.forEach { preset ->
+                        GymSlutCard(
+                            modifier = Modifier.fillMaxWidth(),
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(spacing.md),
+                                verticalArrangement = Arrangement.spacedBy(spacing.xs)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = preset.title,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    GymSlutStatusBadge(
+                                        text = preset.badge,
+                                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        borderColor = MaterialTheme.colorScheme.secondary
+                                    )
+                                }
+                                Text(
+                                    text = preset.subtitle,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                GymSlutSecondaryButton(
+                                    onClick = { pendingAction = PendingDestructiveAction.ApplyPreset(preset) },
+                                    enabled = !state.isBusy,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(if (state.isBusy) "Aplicando..." else "Aplicar cenário")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            GymSlutCard(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(spacing.lg),
+                    verticalArrangement = Arrangement.spacedBy(spacing.sm)
+                ) {
+                    Text(
+                        text = "Reset de Estado",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    GymSlutSecondaryButton(
+                        onClick = { pendingAction = PendingDestructiveAction.ClearHistory },
+                        enabled = !state.isBusy,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Limpar apenas histórico e sessões")
+                    }
+                    GymSlutSecondaryButton(
+                        onClick = { pendingAction = PendingDestructiveAction.ResetPreferences },
+                        enabled = !state.isBusy,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Resetar preferências (DataStore)")
+                    }
+                    GymSlutDestructiveButton(
+                        onClick = { pendingAction = PendingDestructiveAction.FactoryReset },
+                        enabled = !state.isBusy,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Reset completo de fábrica")
+                    }
+                }
+            }
+
             GymSlutCard(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier
@@ -144,7 +275,7 @@ internal fun DebugToolsScreenContent(
                     ) {
                         GymSlutSecondaryButton(
                             onClick = onRefreshDiagnostics,
-                            enabled = !state.isLoading,
+                            enabled = !state.isLoading && !state.isBusy,
                             modifier = Modifier.weight(1f)
                         ) {
                             Text(if (state.isLoading) "Atualizando..." else "Atualizar")
@@ -185,6 +316,47 @@ internal fun DebugToolsScreenContent(
                 }
             }
         }
+    }
+
+    pendingAction?.let { action ->
+        val (title, message, confirmLabel) = when (action) {
+            is PendingDestructiveAction.ApplyPreset -> Triple(
+                "Aplicar \"${action.preset.title}\"?",
+                "Todos os planos, catálogo e sessões atuais desta versão Debug serão substituídos pelo cenário selecionado.",
+                "Aplicar"
+            )
+            PendingDestructiveAction.ClearHistory -> Triple(
+                "Limpar histórico e sessões?",
+                "Todas as sessões (concluídas e em andamento) serão removidas. Planos, fichas e catálogo serão mantidos.",
+                "Limpar"
+            )
+            PendingDestructiveAction.ResetPreferences -> Triple(
+                "Resetar preferências?",
+                "Tema (Dark AMOLED) e opções de treino/descanso voltarão aos valores padrão de instalação limpa.",
+                "Resetar"
+            )
+            PendingDestructiveAction.FactoryReset -> Triple(
+                "Reset completo de fábrica?",
+                "Todos os planos, sessões e preferências desta versão Debug serão apagados, mantendo apenas o catálogo inicial.",
+                "Resetar tudo"
+            )
+        }
+        GymSlutConfirmDialog(
+            onDismissRequest = { pendingAction = null },
+            title = title,
+            message = message,
+            confirmLabel = confirmLabel,
+            isDestructive = true,
+            onConfirm = {
+                pendingAction = null
+                when (action) {
+                    is PendingDestructiveAction.ApplyPreset -> onApplyPreset(action.preset)
+                    PendingDestructiveAction.ClearHistory -> onClearHistoryOnly()
+                    PendingDestructiveAction.ResetPreferences -> onResetPreferences()
+                    PendingDestructiveAction.FactoryReset -> onFactoryReset()
+                }
+            }
+        )
     }
 }
 

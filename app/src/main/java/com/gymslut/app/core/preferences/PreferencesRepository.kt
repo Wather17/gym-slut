@@ -36,6 +36,13 @@ interface PreferencesRepository {
     suspend fun setHapticFeedbackEnabled(enabled: Boolean)
     suspend fun setAutoStartRestTimer(enabled: Boolean)
     suspend fun setRestTimerVibrationEnabled(enabled: Boolean)
+    suspend fun resetToDefaults() {
+        setThemeMode(ThemeMode.DEFAULT)
+        setKeepScreenOn(true)
+        setHapticFeedbackEnabled(true)
+        setAutoStartRestTimer(true)
+        setRestTimerVibrationEnabled(true)
+    }
 }
 
 @Singleton
@@ -85,6 +92,12 @@ class DataStorePreferencesRepository @Inject constructor(
     override suspend fun setRestTimerVibrationEnabled(enabled: Boolean) {
         context.gymSlutDataStore.edit { prefs ->
             prefs[REST_TIMER_VIBRATION_KEY] = enabled
+        }
+    }
+
+    override suspend fun resetToDefaults() {
+        context.gymSlutDataStore.edit { prefs ->
+            prefs.clear()
         }
     }
 

@@ -6,6 +6,7 @@ import com.gymslut.app.core.notification.RestTimerServiceController
 import com.gymslut.app.core.preferences.PreferencesRepository
 import com.gymslut.app.core.preferences.ThemeMode
 import com.gymslut.app.core.preferences.WorkoutPreferences
+import com.gymslut.app.core.time.CurrentDateProvider
 import com.gymslut.app.core.workout.DefaultRestTimerDurationResolver
 import com.gymslut.app.data.local.dao.BackupDao
 import com.gymslut.app.data.local.dao.DatabaseBackupSnapshot
@@ -38,6 +39,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.time.LocalDate
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class DebugDiagnosticsTest {
@@ -123,12 +125,20 @@ class DebugDiagnosticsTest {
             },
             scope = TestScope(testDispatcher)
         )
+        val fakeDao = FakeBackupDao()
         val repository = DebugDiagnosticsRepository(
-            backupDao = FakeBackupDao(),
+            backupDao = fakeDao,
             preferencesRepository = prefs,
             restTimerSessionManager = timerManager
         )
-        val viewModel = DebugToolsViewModel(repository)
+        val dataManager = DebugDataManager(
+            backupDao = fakeDao,
+            preferencesRepository = prefs,
+            currentDateProvider = CurrentDateProvider { LocalDate.of(2026, 11, 29) },
+            restTimerSessionManager = timerManager,
+            datasetGenerator = DebugMockDatasetGenerator()
+        )
+        val viewModel = DebugToolsViewModel(repository, dataManager)
         advanceUntilIdle()
 
         assertFalse(viewModel.uiState.value.isLoading)
@@ -162,8 +172,16 @@ class DebugDiagnosticsTest {
                 throw IllegalStateException("erro simulado")
             }
         }
+        val dataManager = DebugDataManager(
+            backupDao = failingDao,
+            preferencesRepository = prefs,
+            currentDateProvider = CurrentDateProvider { LocalDate.of(2026, 11, 29) },
+            restTimerSessionManager = timerManager,
+            datasetGenerator = DebugMockDatasetGenerator()
+        )
         val viewModel = DebugToolsViewModel(
-            DebugDiagnosticsRepository(failingDao, prefs, timerManager)
+            DebugDiagnosticsRepository(failingDao, prefs, timerManager),
+            dataManager
         )
         advanceUntilIdle()
 
