@@ -80,6 +80,27 @@ class GymSlutDatabaseTest {
         val muscles = exerciseList.map { it.primaryMuscle }.toSet()
         assertTrue(muscles.containsAll(MuscleGroup.entries))
 
+        val categories = equipmentList.map { it.category }.toSet()
+        assertTrue(categories.containsAll(EquipmentCategory.entries))
+
+        // Integridade do catálogo padrão: sem duplicatas nem referências quebradas
+        assertEquals(55, CatalogSeedData.defaultEquipment.size)
+        assertEquals(111, CatalogSeedData.defaultExercises.size)
+        val distinctEquipmentKeys = CatalogSeedData.defaultEquipment
+            .map { it.name.trim().lowercase() }
+            .toSet()
+        assertEquals(CatalogSeedData.defaultEquipment.size, distinctEquipmentKeys.size)
+
+        val distinctExerciseKeys = CatalogSeedData.defaultExercises
+            .map { "${it.name.trim().lowercase()}|${it.equipmentName.trim().lowercase()}" }
+            .toSet()
+        assertEquals(CatalogSeedData.defaultExercises.size, distinctExerciseKeys.size)
+        assertTrue(
+            CatalogSeedData.defaultExercises.all {
+                it.equipmentName.trim().lowercase() in distinctEquipmentKeys
+            }
+        )
+
         CatalogSeedData.seedIfNeeded(db.equipmentDao(), db.exerciseDao(), fromVersion = 0)
         assertEquals(equipmentList.size, db.equipmentDao().getAll().size)
         assertEquals(exerciseList.size, db.exerciseDao().getAll().size)
@@ -117,6 +138,32 @@ class GymSlutDatabaseTest {
             fromVersion = CatalogSeedData.SEED_VERSION
         )
         assertEquals(countBefore, db.equipmentDao().getAll().size)
+    }
+
+    @Test
+    fun catalogSeed_upgradeFromV2AddsOnlyV3ItemsAndPreservesDeletions() = runTest {
+        // Simula banco existente da v2 com um aparelho v2 renomeado pelo usuário e sem alguns itens v1/v2
+        val customRowId = catalogRepo.createEquipment("Remada Articulada da Academia", EquipmentCategory.MACHINE)
+        catalogRepo.createExercise("Remada Custom", MuscleGroup.BACK, null, customRowId)
+
+        CatalogSeedData.seedIfNeeded(db.equipmentDao(), db.exerciseDao(), fromVersion = 2)
+
+        val equipmentNames = db.equipmentDao().getAll().map { it.name }.toSet()
+        val exerciseNames = db.exerciseDao().getAll().map { it.name }.toSet()
+
+        // Itens da v3 foram inseridos
+        assertTrue("Graviton" in equipmentNames)
+        assertTrue("Kettlebell" in equipmentNames)
+        assertTrue("Roda Abdominal" in equipmentNames)
+        assertTrue("Panturrilha Sentada (Gêmeos)" in equipmentNames)
+        assertTrue("Agachamento Búlgaro" !in exerciseNames) // depende de "Halteres" (v1), que foi omitido no banco simulado
+        assertTrue("Kettlebell Swing" in exerciseNames)
+        assertTrue("Abdominal na Roda" in exerciseNames)
+
+        // Itens da v2 NÃO foram inseridos nem ressuscitados no upgrade v2 -> v3
+        assertTrue("Supino Máquina" !in equipmentNames)
+        assertTrue("Esteira" !in equipmentNames)
+        assertTrue("Remada Articulada da Academia" in equipmentNames)
     }
 
     @Test
