@@ -1,18 +1,77 @@
 package com.gymslut.app.debugtools
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gymslut.app.core.debug.DebugToolsEntry
+import com.gymslut.app.core.designsystem.GymSlutTheme
 import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
-class DebugToolsEntryImpl @Inject constructor() : DebugToolsEntry {
+class DebugToolsEntryImpl @Inject constructor(
+    private val dateOverrideStore: DebugDateOverrideStore
+) : DebugToolsEntry {
 
     override val isAvailable: Boolean = true
 
     @Composable
     override fun ActiveOverridesBanner(onOpenDebugTools: () -> Unit) {
-        // Preenchido pelas issues de Time Travel (#54) e Override de Timer (#55).
+        val simulatedDate by dateOverrideStore.overrideDate.collectAsStateWithLifecycle()
+        val date = simulatedDate ?: return
+
+        val spacing = GymSlutTheme.spacing
+        val bannerText = "DEBUG • Data simulada: ${DebugDateFormatter.formatShort(date)}"
+
+        Surface(
+            color = MaterialTheme.colorScheme.secondaryContainer,
+            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onOpenDebugTools)
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = spacing.md, vertical = spacing.xs),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = bannerText,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(onClick = { dateOverrideStore.clear() }) {
+                        Text(
+                            text = "Resetar",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                        )
+                    }
+                }
+                HorizontalDivider(
+                    thickness = spacing.hairline,
+                    color = MaterialTheme.colorScheme.secondary
+                )
+            }
+        }
     }
 
     @Composable
