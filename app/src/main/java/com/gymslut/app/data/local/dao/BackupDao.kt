@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
+import com.gymslut.app.data.local.entity.BodyWeightEntity
 import com.gymslut.app.data.local.entity.EquipmentEntity
 import com.gymslut.app.data.local.entity.ExerciseEntity
 import com.gymslut.app.data.local.entity.SessionSetEntity
@@ -22,7 +23,8 @@ data class DatabaseBackupSnapshot(
     val workoutExercises: List<WorkoutExerciseEntity>,
     val weeklySchedule: List<WeeklyScheduleEntity>,
     val sessions: List<WorkoutSessionEntity>,
-    val sessionSets: List<SessionSetEntity>
+    val sessionSets: List<SessionSetEntity>,
+    val bodyWeights: List<BodyWeightEntity> = emptyList()
 )
 
 @Dao
@@ -37,7 +39,8 @@ interface BackupDao {
         workoutExercises = getAllWorkoutExercises(),
         weeklySchedule = getAllWeeklySchedules(),
         sessions = getAllSessions(),
-        sessionSets = getAllSessionSets()
+        sessionSets = getAllSessionSets(),
+        bodyWeights = getAllBodyWeights()
     )
 
     @Query("SELECT * FROM equipment ORDER BY id ASC")
@@ -63,6 +66,12 @@ interface BackupDao {
 
     @Query("SELECT * FROM session_sets ORDER BY id ASC")
     suspend fun getAllSessionSets(): List<SessionSetEntity>
+
+    @Query("SELECT * FROM body_weights ORDER BY id ASC")
+    suspend fun getAllBodyWeights(): List<BodyWeightEntity>
+
+    @Query("DELETE FROM body_weights")
+    suspend fun clearBodyWeights()
 
     @Query("DELETE FROM session_sets")
     suspend fun clearSessionSets()
@@ -118,6 +127,9 @@ interface BackupDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertSessionSets(items: List<SessionSetEntity>)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertBodyWeights(items: List<BodyWeightEntity>)
+
     @Transaction
     suspend fun replaceAllData(
         equipment: List<EquipmentEntity>,
@@ -127,8 +139,10 @@ interface BackupDao {
         workoutExercises: List<WorkoutExerciseEntity>,
         weeklySchedule: List<WeeklyScheduleEntity>,
         sessions: List<WorkoutSessionEntity>,
-        sessionSets: List<SessionSetEntity>
+        sessionSets: List<SessionSetEntity>,
+        bodyWeights: List<BodyWeightEntity> = emptyList()
     ) {
+        clearBodyWeights()
         clearSessionSets()
         clearSessions()
         clearWeeklySchedule()
@@ -146,5 +160,6 @@ interface BackupDao {
         insertWeeklySchedule(weeklySchedule)
         insertSessions(sessions)
         insertSessionSets(sessionSets)
+        insertBodyWeights(bodyWeights)
     }
 }

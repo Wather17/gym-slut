@@ -26,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gymslut.app.core.designsystem.GymSlutTheme
 import com.gymslut.app.core.designsystem.components.GymSlutCard
@@ -34,19 +35,27 @@ import com.gymslut.app.core.designsystem.components.GymSlutEmptyState
 import com.gymslut.app.core.designsystem.components.GymSlutSecondaryButton
 import com.gymslut.app.core.designsystem.components.GymSlutTextButton
 import com.gymslut.app.core.designsystem.components.GymSlutTextField
+import com.gymslut.app.feature.bodyweight.BodyWeightShortcutCard
 
 @Composable
 fun HistoryScreen(
     onOpenSessionDetail: (Long) -> Unit,
     onOpenExerciseHistory: (Long) -> Unit,
+    onOpenBodyWeight: () -> Unit = {},
     viewModel: HistoryViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
+    LifecycleResumeEffect(Unit) {
+        viewModel.refreshDate()
+        onPauseOrDispose {}
+    }
+
     HistoryScreenContent(
         state = state,
         onOpenSessionDetail = onOpenSessionDetail,
-        onOpenExerciseHistory = onOpenExerciseHistory
+        onOpenExerciseHistory = onOpenExerciseHistory,
+        onOpenBodyWeight = onOpenBodyWeight
     )
 }
 
@@ -54,7 +63,8 @@ fun HistoryScreen(
 internal fun HistoryScreenContent(
     state: HistoryUiState,
     onOpenSessionDetail: (Long) -> Unit,
-    onOpenExerciseHistory: (Long) -> Unit
+    onOpenExerciseHistory: (Long) -> Unit,
+    onOpenBodyWeight: () -> Unit = {}
 ) {
     val spacing = GymSlutTheme.spacing
     val numeric = GymSlutTheme.numericTypography
@@ -65,12 +75,19 @@ internal fun HistoryScreenContent(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        if (state.catalogExercises.isNotEmpty()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = spacing.lg, vertical = spacing.md)
-            ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = spacing.lg, vertical = spacing.md),
+            verticalArrangement = Arrangement.spacedBy(spacing.sm)
+        ) {
+            BodyWeightShortcutCard(
+                subtitle = state.bodyWeightSummary
+                    ?: "Registrar pesagens e acompanhar tendência de 7 dias",
+                onClick = onOpenBodyWeight
+            )
+
+            if (state.catalogExercises.isNotEmpty()) {
                 GymSlutSecondaryButton(
                     onClick = { showExercisePicker = true },
                     modifier = Modifier.fillMaxWidth()

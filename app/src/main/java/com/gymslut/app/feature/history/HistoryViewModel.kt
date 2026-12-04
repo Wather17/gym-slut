@@ -2,10 +2,14 @@ package com.gymslut.app.feature.history
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gymslut.app.core.time.CurrentDateProvider
 import com.gymslut.app.data.model.ExerciseWithEquipment
+import com.gymslut.app.data.repository.BodyWeightRepository
 import com.gymslut.app.data.repository.CatalogRepository
 import com.gymslut.app.data.repository.SessionRepository
+import com.gymslut.app.feature.bodyweight.BodyWeightFormatters
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -25,19 +29,26 @@ data class CompletedSessionCard(
 
 data class HistoryUiState(
     val sessions: List<CompletedSessionCard> = emptyList(),
-    val catalogExercises: List<ExerciseWithEquipment> = emptyList()
+    val catalogExercises: List<ExerciseWithEquipment> = emptyList(),
+    val bodyWeightSummary: String? = null
 )
 
 @HiltViewModel
 class HistoryViewModel @Inject constructor(
     sessionRepository: SessionRepository,
-    catalogRepository: CatalogRepository
+    catalogRepository: CatalogRepository,
+    bodyWeightRepository: BodyWeightRepository,
+    private val currentDateProvider: CurrentDateProvider
 ) : ViewModel() {
+
+    private val referenceDate = MutableStateFlow(currentDateProvider.today())
 
     val uiState: StateFlow<HistoryUiState> = combine(
         sessionRepository.observeCompletedSessionsWithSets(),
-        catalogRepository.observeExercisesWithEquipment()
-    ) { sessionsWithSets, catalog ->
+        catalogRepository.observeExercisesWithEquipment(),
+        bodyWeightRepository.observeWeights(),
+        referenceDate
+    ) { sessionsWithSets, catalog, weights, today ->
         val cards = sessionsWithSets.mapNotNull { item ->
             val finishedAt = item.session.finishedAtEpochMs ?: return@mapNotNull null
             val completedSets = item.sets.count { it.completed }
@@ -56,13 +67,22 @@ class HistoryViewModel @Inject constructor(
                 totalVolumeKg = volume
             )
         }
+        val weightSummary = BodyWeightFormatters.formatCompactSummary(weights, today)
         HistoryUiState(
             sessions = cards,
-            catalogExercises = catalog
+            catalogExercises = catalog,
+            bodyWeightSummary = weightSummary
         )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = HistoryUiState()
     )
+
+    fun refreshDate() {
+        val latest = currentDateProvider.today()
+        if (referenceDate.value != latest) {
+            referenceDate.value = latest
+        }
+    }
 }

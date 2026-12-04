@@ -19,6 +19,10 @@ import com.gymslut.app.data.local.entity.WorkoutTemplateEntity
 import com.gymslut.app.data.model.ExerciseHistoryRow
 import com.gymslut.app.data.model.ExerciseWithEquipment
 import com.gymslut.app.data.model.WorkoutExerciseDetail
+import com.gymslut.app.feature.bodyweight.BodyWeightDailyPoint
+import com.gymslut.app.feature.bodyweight.BodyWeightEntryItem
+import com.gymslut.app.feature.bodyweight.BodyWeightScreenContent
+import com.gymslut.app.feature.bodyweight.BodyWeightUiState
 import com.gymslut.app.feature.catalog.CatalogScreenContent
 import com.gymslut.app.feature.catalog.CatalogTab
 import com.gymslut.app.feature.catalog.CatalogUiState
@@ -54,6 +58,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.time.LocalDate
+import java.time.LocalTime
 import java.util.TimeZone
 
 @RunWith(RobolectricTestRunner::class)
@@ -150,6 +156,13 @@ class ScreensScreenshotTest {
 
     @Test
     fun settingsScreenLight() = renderSettings(ThemeMode.LIGHT)
+
+    // 11. Peso Corporal
+    @Test
+    fun bodyWeightScreenDark() = renderBodyWeight(ThemeMode.DARK)
+
+    @Test
+    fun bodyWeightScreenLight() = renderBodyWeight(ThemeMode.LIGHT)
 
     private fun renderToday(mode: ThemeMode) {
         composeRule.setContent {
@@ -371,10 +384,12 @@ class ScreensScreenshotTest {
                                 equipmentName = eq1.name,
                                 equipmentCategory = eq1.category
                             )
-                        )
+                        ),
+                        bodyWeightSummary = "98,8 kg • Tendência 7d: 99,40 kg"
                     ),
                     onOpenSessionDetail = {},
-                    onOpenExerciseHistory = {}
+                    onOpenExerciseHistory = {},
+                    onOpenBodyWeight = {}
                 )
             }
         }
@@ -485,6 +500,76 @@ class ScreensScreenshotTest {
         composeRule.onRoot().captureRoboImage()
     }
 
+    private fun renderBodyWeight(mode: ThemeMode) {
+        val baseDate = LocalDate.of(2026, 12, 7)
+        val dailyPoints = listOf(
+            BodyWeightDailyPoint(baseDate.minusDays(6), 1L, 100.0, 1_733_000_000_000L, null, 1),
+            BodyWeightDailyPoint(baseDate.minusDays(5), 2L, 99.8, 1_733_086_400_000L, 99.9, 2),
+            BodyWeightDailyPoint(baseDate.minusDays(4), 3L, 99.6, 1_733_172_800_000L, 99.8, 3),
+            BodyWeightDailyPoint(baseDate.minusDays(3), 4L, 99.4, 1_733_259_200_000L, 99.7, 4),
+            BodyWeightDailyPoint(baseDate.minusDays(2), 5L, 99.2, 1_733_345_600_000L, 99.6, 5),
+            BodyWeightDailyPoint(baseDate.minusDays(1), 6L, 99.0, 1_733_432_000_000L, 99.5, 6),
+            BodyWeightDailyPoint(baseDate, 7L, 98.8, 1_733_518_400_000L, 99.4, 7)
+        )
+        val entries = listOf(
+            BodyWeightEntryItem(
+                id = 8L,
+                weightKg = 99.3,
+                formattedWeight = "99,3 kg",
+                measuredAtEpochMs = 1_733_565_200_000L,
+                date = baseDate,
+                time = LocalTime.of(20, 15),
+                formattedDateTime = "07/12/2026 • 20:15",
+                isDayRepresentative = false,
+                hasMultipleOnSameDay = true
+            ),
+            BodyWeightEntryItem(
+                id = 7L,
+                weightKg = 98.8,
+                formattedWeight = "98,8 kg",
+                measuredAtEpochMs = 1_733_518_400_000L,
+                date = baseDate,
+                time = LocalTime.of(7, 15),
+                formattedDateTime = "07/12/2026 • 07:15",
+                isDayRepresentative = true,
+                hasMultipleOnSameDay = true
+            ),
+            BodyWeightEntryItem(
+                id = 6L,
+                weightKg = 99.0,
+                formattedWeight = "99 kg",
+                measuredAtEpochMs = 1_733_432_000_000L,
+                date = baseDate.minusDays(1),
+                time = LocalTime.of(7, 10),
+                formattedDateTime = "06/12/2026 • 07:10",
+                isDayRepresentative = true,
+                hasMultipleOnSameDay = false
+            )
+        )
+        composeRule.setContent {
+            GymSlutTheme(themeMode = mode) {
+                BodyWeightScreenContent(
+                    state = BodyWeightUiState(
+                        effectiveToday = baseDate,
+                        dailyPoints = dailyPoints,
+                        entries = entries,
+                        latestWeightLabel = "98,8 kg",
+                        latestDateLabel = "07/12/2026",
+                        latestTrendLabel = "99,40 kg",
+                        deltaLabel = "-0,2 kg",
+                        validDaysCount = 7
+                    ),
+                    onSaveWeight = { _, _, _, _, _ -> },
+                    onDeleteWeight = {},
+                    onClearFormError = {},
+                    onClearFeedbackMessage = {}
+                )
+            }
+        }
+        composeRule.onNodeWithText("Evolução e tendência (7 dias)").assertIsDisplayed()
+        composeRule.onRoot().captureRoboImage()
+    }
+
     private fun sampleTodayState(): TodayUiState {
         val plan = TrainingPlanEntity(1L, "ABC Hipertrofia", isActive = true, createdAtEpochMs = 1_730_000_000_000L)
         val templateA = WorkoutTemplateEntity(10L, 1L, "Treino A — Peito e Tríceps", 0)
@@ -509,7 +594,8 @@ class ScreensScreenshotTest {
                 workoutTemplateId = 10L,
                 workoutNameSnapshot = "Treino A — Peito e Tríceps",
                 startedAtEpochMs = 1_730_000_000_000L
-            )
+            ),
+            bodyWeightSummary = "98,8 kg • Tendência 7d: 99,40 kg"
         )
     }
 

@@ -3,12 +3,16 @@ package com.gymslut.app.data.local
 import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.gymslut.app.data.local.dao.BackupDao
+import com.gymslut.app.data.local.dao.BodyWeightDao
 import com.gymslut.app.data.local.dao.EquipmentDao
 import com.gymslut.app.data.local.dao.ExerciseDao
 import com.gymslut.app.data.local.dao.PlanDao
 import com.gymslut.app.data.local.dao.ScheduleDao
 import com.gymslut.app.data.local.dao.SessionDao
+import com.gymslut.app.data.local.entity.BodyWeightEntity
 import com.gymslut.app.data.local.entity.EquipmentEntity
 import com.gymslut.app.data.local.entity.ExerciseEntity
 import com.gymslut.app.data.local.entity.SessionSetEntity
@@ -30,9 +34,10 @@ import com.gymslut.app.data.local.entity.WorkoutTemplateEntity
         WorkoutExerciseEntity::class,
         WeeklyScheduleEntity::class,
         WorkoutSessionEntity::class,
-        SessionSetEntity::class
+        SessionSetEntity::class,
+        BodyWeightEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -42,5 +47,25 @@ abstract class GymSlutDatabase : RoomDatabase() {
     abstract fun planDao(): PlanDao
     abstract fun scheduleDao(): ScheduleDao
     abstract fun sessionDao(): SessionDao
+    abstract fun bodyWeightDao(): BodyWeightDao
     abstract fun backupDao(): BackupDao
+
+    companion object {
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `body_weights` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `weightKg` REAL NOT NULL,
+                        `measuredAtEpochMs` INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_body_weights_measuredAtEpochMs` ON `body_weights` (`measuredAtEpochMs`)"
+                )
+            }
+        }
+    }
 }

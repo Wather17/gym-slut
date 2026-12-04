@@ -10,6 +10,7 @@ import com.gymslut.app.core.time.CurrentDateProvider
 import com.gymslut.app.core.workout.DefaultRestTimerDurationResolver
 import com.gymslut.app.data.local.dao.BackupDao
 import com.gymslut.app.data.local.dao.DatabaseBackupSnapshot
+import com.gymslut.app.data.local.entity.BodyWeightEntity
 import com.gymslut.app.data.local.entity.EquipmentCategory
 import com.gymslut.app.data.local.entity.EquipmentEntity
 import com.gymslut.app.data.local.entity.ExerciseEntity
@@ -107,11 +108,13 @@ class DebugDiagnosticsTest {
         assertEquals(1, snapshot.tableCounts.weeklySchedule)
         assertEquals(1, snapshot.tableCounts.workoutSessions)
         assertEquals(1, snapshot.tableCounts.sessionSets)
+        assertEquals(1, snapshot.tableCounts.bodyWeights)
 
         val report = snapshot.formatAsClipboardReport()
         assertTrue(report.contains("Gym Slut — Diagnóstico Debug"))
         assertTrue(report.contains("Tema: LIGHT (Claro)"))
         assertTrue(report.contains("workout_sessions=1"))
+        assertTrue(report.contains("body_weights=1"))
         assertTrue(report.contains("Timer: active=false"))
     }
 
@@ -278,6 +281,7 @@ class DebugDiagnosticsTest {
         private val schedule = listOf(WeeklyScheduleEntity(1L, 1, 1L))
         private val sessions = listOf(WorkoutSessionEntity(1L, 1L, 1L, "Treino A", 1000L, 2000L))
         private val sets = listOf(SessionSetEntity(1L, 1L, 1L, "Supino", "Barra", 0, 1, 80.0, 10, true))
+        private val bodyWeights = listOf(BodyWeightEntity(1L, 80.0, 1000L))
 
         override suspend fun getAllEquipment() = eq
         override suspend fun getAllExercises() = ex
@@ -287,6 +291,8 @@ class DebugDiagnosticsTest {
         override suspend fun getAllWeeklySchedules() = schedule
         override suspend fun getAllSessions() = sessions
         override suspend fun getAllSessionSets() = sets
+        override suspend fun getAllBodyWeights() = bodyWeights
+        override suspend fun clearBodyWeights() = Unit
         override suspend fun clearSessionSets() = Unit
         override suspend fun clearSessions() = Unit
         override suspend fun clearWeeklySchedule() = Unit
@@ -303,5 +309,6 @@ class DebugDiagnosticsTest {
         override suspend fun insertWeeklySchedule(items: List<WeeklyScheduleEntity>) = Unit
         override suspend fun insertSessions(items: List<WorkoutSessionEntity>) = Unit
         override suspend fun insertSessionSets(items: List<SessionSetEntity>) = Unit
+        override suspend fun insertBodyWeights(items: List<BodyWeightEntity>) = Unit
     }
 }

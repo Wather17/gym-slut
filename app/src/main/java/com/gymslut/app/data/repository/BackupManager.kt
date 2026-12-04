@@ -44,7 +44,8 @@ class RoomBackupRepository @Inject constructor(
             workoutExercises = snapshot.workoutExercises.map { it.toBackupDto() },
             weeklySchedule = snapshot.weeklySchedule.map { it.toBackupDto() },
             workoutSessions = snapshot.sessions.map { it.toBackupDto() },
-            sessionSets = snapshot.sessionSets.map { it.toBackupDto() }
+            sessionSets = snapshot.sessionSets.map { it.toBackupDto() },
+            bodyWeights = snapshot.bodyWeights.map { it.toBackupDto() }
         )
         return json.encodeToString(BackupPayload.serializer(), payload)
     }
@@ -62,9 +63,14 @@ class RoomBackupRepository @Inject constructor(
             throw BackupValidationException("Estrutura de backup inválida.", e)
         }
 
-        if (payload.schemaVersion != BackupPayload.CURRENT_SCHEMA_VERSION) {
+        if (payload.schemaVersion !in 1..BackupPayload.CURRENT_SCHEMA_VERSION) {
             throw BackupValidationException(
-                "Versão de backup não suportada (${payload.schemaVersion}). Esperado: ${BackupPayload.CURRENT_SCHEMA_VERSION}."
+                "Versão de backup não suportada (${payload.schemaVersion}). Suportado: 1..${BackupPayload.CURRENT_SCHEMA_VERSION}."
+            )
+        }
+        if (payload.schemaVersion == 1 && payload.bodyWeights.isNotEmpty()) {
+            throw BackupValidationException(
+                "Backup inválido: versão 1 não suporta registros de peso corporal."
             )
         }
 
@@ -169,6 +175,17 @@ class RoomBackupRepository @Inject constructor(
             throw BackupValidationException("Backup inválido: série com referência ou valores inválidos.")
         }
 
+        val bodyWeightIds = payload.bodyWeights.map { it.id }.toSet()
+        if (bodyWeightIds.size != payload.bodyWeights.size) {
+            throw BackupValidationException("Backup inválido: IDs de pesagens duplicados.")
+        }
+        if (payload.bodyWeights.any {
+                !it.weightKg.isFinite() || it.weightKg <= 0.0 || it.measuredAtEpochMs < 0L
+            }
+        ) {
+            throw BackupValidationException("Backup inválido: pesagem com valores inválidos.")
+        }
+
         return payload
     }
 
@@ -182,7 +199,8 @@ class RoomBackupRepository @Inject constructor(
             workoutExercises = payload.workoutExercises.map { it.toEntity() },
             weeklySchedule = payload.weeklySchedule.map { it.toEntity() },
             sessions = payload.workoutSessions.map { it.toEntity() },
-            sessionSets = payload.sessionSets.map { it.toEntity() }
+            sessionSets = payload.sessionSets.map { it.toEntity() },
+            bodyWeights = payload.bodyWeights.map { it.toEntity() }
         )
     }
 }

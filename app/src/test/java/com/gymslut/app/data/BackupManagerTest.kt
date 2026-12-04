@@ -8,6 +8,7 @@ import com.gymslut.app.data.local.entity.EquipmentCategory
 import com.gymslut.app.data.local.entity.MuscleGroup
 import com.gymslut.app.data.repository.BackupValidationException
 import com.gymslut.app.data.repository.RoomBackupRepository
+import com.gymslut.app.data.repository.RoomBodyWeightRepository
 import com.gymslut.app.data.repository.RoomCatalogRepository
 import com.gymslut.app.data.repository.RoomPlanRepository
 import com.gymslut.app.data.repository.RoomSessionRepository
@@ -30,6 +31,7 @@ class BackupManagerTest {
     private lateinit var catalogRepo: RoomCatalogRepository
     private lateinit var planRepo: RoomPlanRepository
     private lateinit var sessionRepo: RoomSessionRepository
+    private lateinit var bodyWeightRepo: RoomBodyWeightRepository
     private lateinit var backupRepo: RoomBackupRepository
 
     @Before
@@ -41,6 +43,7 @@ class BackupManagerTest {
         catalogRepo = RoomCatalogRepository(db.equipmentDao(), db.exerciseDao())
         planRepo = RoomPlanRepository(db.planDao(), db.scheduleDao())
         sessionRepo = RoomSessionRepository(db.sessionDao(), db.planDao())
+        bodyWeightRepo = RoomBodyWeightRepository(db.bodyWeightDao())
         backupRepo = RoomBackupRepository(db.backupDao())
     }
 
@@ -62,13 +65,15 @@ class BackupManagerTest {
         val sets = db.sessionDao().getSetsForSession(sessionId)
         sessionRepo.updateSet(sets.first().copy(weightKg = 80.0, reps = 10, completed = true, completedAtEpochMs = 1_100L))
         sessionRepo.finishSession(sessionId, finishedAtEpochMs = 2_000L)
+        bodyWeightRepo.addWeight(weightKg = 84.5, measuredAtEpochMs = 3_000L)
 
         val exportedJson = backupRepo.exportToJson(exportedAtEpochMs = 5_000L)
-        assertTrue(exportedJson.contains("\"schemaVersion\": 1"))
+        assertTrue(exportedJson.contains("\"schemaVersion\": 2"))
+        assertTrue(exportedJson.contains("\"bodyWeights\""))
 
         db.backupDao().replaceAllData(
             emptyList(), emptyList(), emptyList(), emptyList(),
-            emptyList(), emptyList(), emptyList(), emptyList()
+            emptyList(), emptyList(), emptyList(), emptyList(), emptyList()
         )
         assertEquals(0, db.equipmentDao().getAll().size)
 
@@ -82,8 +87,10 @@ class BackupManagerTest {
         assertEquals(7, db.backupDao().getAllWeeklySchedules().size)
         assertEquals(1, db.backupDao().getAllSessions().size)
         assertEquals(3, db.backupDao().getAllSessionSets().size)
+        assertEquals(1, db.backupDao().getAllBodyWeights().size)
+        assertEquals(84.5, db.backupDao().getAllBodyWeights().first().weightKg, 0.001)
 
-        // Backup válido com FKs nulas em histórico (plano/treino/exercício excluídos) e 0 planos ativos
+        // Backup legado schemaVersion = 1 (sem bodyWeights) com FKs nulas e 0 planos ativos
         val snapshotOnlyJson = """
             {
               "schemaVersion": 1,
@@ -99,6 +106,7 @@ class BackupManagerTest {
         backupRepo.restoreFromJson(snapshotOnlyJson)
         assertEquals(1, db.backupDao().getAllSessions().size)
         assertEquals(1, db.backupDao().getAllSessionSets().size)
+        assertTrue(db.backupDao().getAllBodyWeights().isEmpty())
     }
 
     @Test
@@ -148,7 +156,15 @@ class BackupManagerTest {
             """{"schemaVersion":1,"exportedAtEpochMs":1,"workoutSessions":[{"id":1,"workoutNameSnapshot":"T","startedAtEpochMs":1}],"sessionSets":[{"id":1,"sessionId":1,"exerciseNameSnapshot":"X","equipmentNameSnapshot":"Y","exerciseOrderIndex":0,"setNumber":1,"weightKg":-5.0,"reps":10}]}""",
             """{"schemaVersion":1,"exportedAtEpochMs":1,"workoutSessions":[{"id":1,"workoutNameSnapshot":"T","startedAtEpochMs":1}],"sessionSets":[{"id":1,"sessionId":1,"exerciseNameSnapshot":"X","equipmentNameSnapshot":"Y","exerciseOrderIndex":0,"setNumber":0,"weightKg":10.0,"reps":10}]}""",
             """{"schemaVersion":1,"exportedAtEpochMs":1,"workoutSessions":[{"id":1,"workoutNameSnapshot":"T","startedAtEpochMs":1}],"sessionSets":[{"id":1,"sessionId":1,"exerciseNameSnapshot":"X","equipmentNameSnapshot":"Y","exerciseOrderIndex":-1,"setNumber":1,"weightKg":10.0,"reps":10}]}""",
-            """{"schemaVersion":1,"exportedAtEpochMs":1,"workoutSessions":[{"id":1,"workoutNameSnapshot":"T","startedAtEpochMs":1}],"sessionSets":[{"id":1,"sessionId":1,"exerciseNameSnapshot":"  ","equipmentNameSnapshot":"Y","exerciseOrderIndex":0,"setNumber":1,"weightKg":10.0,"reps":10}]}"""
+            """{"schemaVersion":1,"exportedAtEpochMs":1,"workoutSessions":[{"id":1,"workoutNameSnapshot":"T","startedAtEpochMs":1}],"sessionSets":[{"id":1,"sessionId":1,"exerciseNameSnapshot":"  ","equipmentNameSnapshot":"Y","exerciseOrderIndex":0,"setNumber":1,"weightKg":10.0,"reps":10}]}""",
+            // Versão 0 / Versão 1 com bodyWeights / Pesagens inválidas (ID duplicado, peso <= 0, epoch negativo, chave desconhecida)
+            """{"schemaVersion":0,"exportedAtEpochMs":1}""",
+            """{"schemaVersion":1,"exportedAtEpochMs":1,"bodyWeights":[{"id":1,"weightKg":80.0,"measuredAtEpochMs":100}]}""",
+            """{"schemaVersion":2,"exportedAtEpochMs":1,"bodyWeights":[{"id":1,"weightKg":80.0,"measuredAtEpochMs":100},{"id":1,"weightKg":79.5,"measuredAtEpochMs":200}]}""",
+            """{"schemaVersion":2,"exportedAtEpochMs":1,"bodyWeights":[{"id":1,"weightKg":0.0,"measuredAtEpochMs":100}]}""",
+            """{"schemaVersion":2,"exportedAtEpochMs":1,"bodyWeights":[{"id":1,"weightKg":-75.0,"measuredAtEpochMs":100}]}""",
+            """{"schemaVersion":2,"exportedAtEpochMs":1,"bodyWeights":[{"id":1,"weightKg":75.0,"measuredAtEpochMs":-1}]}""",
+            """{"schemaVersion":2,"exportedAtEpochMs":1,"unknownField":true}"""
         )
 
         for (badInput in invalidInputs) {

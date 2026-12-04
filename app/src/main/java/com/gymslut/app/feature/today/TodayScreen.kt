@@ -42,11 +42,13 @@ import com.gymslut.app.core.designsystem.components.GymSlutTextButton
 import com.gymslut.app.core.time.WeekdayLabels
 import com.gymslut.app.data.local.entity.WorkoutSessionEntity
 import com.gymslut.app.data.local.entity.WorkoutTemplateEntity
+import com.gymslut.app.feature.bodyweight.BodyWeightShortcutCard
 
 @Composable
 fun TodayScreen(
     onNavigateToPlans: () -> Unit,
     onOpenActiveSession: (Long) -> Unit,
+    onOpenBodyWeight: () -> Unit = {},
     viewModel: TodayViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -60,6 +62,7 @@ fun TodayScreen(
         state = state,
         onNavigateToPlans = onNavigateToPlans,
         onOpenActiveSession = onOpenActiveSession,
+        onOpenBodyWeight = onOpenBodyWeight,
         onStartWorkout = { templateId ->
             viewModel.startWorkout(templateId, onOpenActiveSession)
         },
@@ -75,6 +78,7 @@ internal fun TodayScreenContent(
     state: TodayUiState,
     onNavigateToPlans: () -> Unit,
     onOpenActiveSession: (Long) -> Unit,
+    onOpenBodyWeight: () -> Unit = {},
     onStartWorkout: (Long) -> Unit,
     onDiscardAndStartWorkout: (openSessionId: Long, newTemplateId: Long) -> Unit,
     onDiscardInProgressSession: (Long) -> Unit
@@ -356,6 +360,13 @@ internal fun TodayScreenContent(
                     Text("Configurar fichas em Planos")
                 }
             }
+        }
+
+        item {
+            BodyWeightShortcutCard(
+                subtitle = state.bodyWeightSummary ?: "Registrar pesagem de hoje",
+                onClick = onOpenBodyWeight
+            )
         }
     }
 

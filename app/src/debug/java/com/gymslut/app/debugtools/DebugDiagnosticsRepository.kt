@@ -20,7 +20,8 @@ data class DebugTableCounts(
     val workoutExercises: Int = 0,
     val weeklySchedule: Int = 0,
     val workoutSessions: Int = 0,
-    val sessionSets: Int = 0
+    val sessionSets: Int = 0,
+    val bodyWeights: Int = 0
 )
 
 data class DebugDiagnosticsSnapshot(
@@ -58,6 +59,7 @@ data class DebugDiagnosticsSnapshot(
         appendLine("  weekly_schedule=${tableCounts.weeklySchedule}")
         appendLine("  workout_sessions=${tableCounts.workoutSessions}")
         appendLine("  session_sets=${tableCounts.sessionSets}")
+        appendLine("  body_weights=${tableCounts.bodyWeights}")
     }.trimEnd()
 }
 
@@ -90,7 +92,8 @@ class DebugDiagnosticsRepository @Inject constructor(
                 workoutExercises = db.workoutExercises.size,
                 weeklySchedule = db.weeklySchedule.size,
                 workoutSessions = db.sessions.size,
-                sessionSets = db.sessionSets.size
+                sessionSets = db.sessionSets.size,
+                bodyWeights = db.bodyWeights.size
             )
         )
     }

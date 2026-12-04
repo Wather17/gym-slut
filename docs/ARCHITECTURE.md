@@ -35,20 +35,21 @@ com.gymslut.app
 │   └── time           # CurrentDateProvider e rótulos de dias da semana (Seg–Dom)
 ├── data
 │   ├── local
-│   │   ├── dao        # EquipmentDao, ExerciseDao, PlanDao, ScheduleDao, SessionDao, BackupDao
-│   │   ├── entity     # 8 entidades Room + Enums (EquipmentCategory, MuscleGroup)
-│   │   ├── CatalogSeedData.kt   # Seed idempotente versionado (SEED_VERSION = 2)
+│   │   ├── dao        # EquipmentDao, ExerciseDao, PlanDao, ScheduleDao, SessionDao, BodyWeightDao, BackupDao
+│   │   ├── entity     # 9 entidades Room + Enums (EquipmentCategory, MuscleGroup)
+│   │   ├── CatalogSeedData.kt   # Seed idempotente versionado (SEED_VERSION = 3)
 │   │   ├── Converters.kt        # TypeConverters para enums
-│   │   └── GymSlutDatabase.kt   # @Database(version = 1, exportSchema = true)
+│   │   └── GymSlutDatabase.kt   # @Database(version = 2, exportSchema = true) + MIGRATION_1_2
 │   ├── model          # DTOs de leitura, exceções de domínio e BackupPayload (JSON)
 │   └── repository     # Implementações Room*Repository e BackupManager
 ├── di                 # DatabaseModule, RepositoryModule, AppModule (Hilt)
 └── feature
-    ├── today          # Tela Hoje (treino agendado do dia + acesso rápido a outros treinos)
+    ├── today          # Tela Hoje (treino agendado do dia + acesso rápido a outros treinos e peso corporal)
     ├── plans          # Planos, fichas de treino, editor de ficha e cronograma semanal
     ├── catalog        # Catálogo de aparelhos e exercícios com busca, filtros e CRUD
     ├── workout        # Execução de treino ativo, sugestão de carga e RestTimerController
     ├── history        # Histórico de sessões concluídas, detalhes e evolução por exercício
+    ├── bodyweight     # Peso corporal: série diária, BodyWeightTrendCalculator e gráfico Canvas
     └── settings       # Preferência de tema e exportação/restauração de backup JSON
 ```
 
@@ -56,20 +57,23 @@ com.gymslut.app
 
 ## 3. Persistência e Integridade de Dados
 
-### Banco Room (`gym_slut.db`, `version = 1`)
-- **Entidades:** `EquipmentEntity`, `ExerciseEntity`, `TrainingPlanEntity`, `WorkoutTemplateEntity`, `WorkoutExerciseEntity`, `WeeklyScheduleEntity`, `WorkoutSessionEntity` e `SessionSetEntity`.
+### Banco Room (`gym_slut.db`, `version = 2`)
+- **Entidades:** `EquipmentEntity`, `ExerciseEntity`, `TrainingPlanEntity`, `WorkoutTemplateEntity`, `WorkoutExerciseEntity`, `WeeklyScheduleEntity`, `WorkoutSessionEntity`, `SessionSetEntity` e `BodyWeightEntity`.
+- **Migração `1 -> 2` (`GymSlutDatabase.MIGRATION_1_2`):** cria a tabela `body_weights` com índice em `measuredAtEpochMs`, preservando integralmente todos os dados de treino, planos e catálogo pré-existentes.
 - **Snapshots históricos:** `WorkoutSessionEntity` e `SessionSetEntity` armazenam snapshots de nome do treino, exercício e aparelho no momento da execução, preservando o histórico mesmo se planos ou fichas forem renomeados ou removidos.
 - **Regras de integridade:** exclusão de aparelhos ou exercícios em uso lança `ResourceInUseException`; nomes duplicados (case-insensitive) lançam `DuplicateResourceException`.
-- **Schemas exportados:** KSP exporta os JSONs de schema em `app/schemas/` para rastreamento seguro de futuras migrações.
+- **Tendência de peso corporal:** `BodyWeightTrendCalculator` calcula a série diária considerando apenas a primeira pesagem cronológica de cada dia (respeitando o limite `<= CurrentDateProvider.today()`) e a média móvel de 7 dias na janela calendário `[D - 6 .. D]` sem preencher lacunas, exibida a partir de 2 dias válidos no gráfico customizado em Compose `Canvas` (`MeasurementTrendChart`).
+- **Schemas exportados:** KSP exporta os JSONs de schema em `app/schemas/` para rastreamento seguro de migrações e validação via `MigrationTestHelper`.
 
 ### Seed Versionado em Upgrades
 - Cada item de `CatalogSeedData.defaultEquipment` e `defaultExercises` declara `introducedInVersion` (`1` para o catálogo original; `2` para os aparelhos guiados).
 - `CatalogSeedData.seedIfNeeded(..., fromVersion)` é **incremental e idempotente**: em upgrades, insere apenas itens com `introducedInVersion > effectiveFromVersion` (detectando bancos v1 pré-existentes sem preferência gravada), evitando ressuscitar itens padrão apagados ou duplicar itens renomeados pelo usuário.
 - Em `DatabaseModule`, o callback `RoomDatabase.Callback.onOpen` serializa o seed via `Mutex` e só atualiza `catalog_seed_version` em `SharedPreferences` quando a rotina conclui com sucesso.
 
-### Backup e Restauração JSON (`schemaVersion = 1`)
+### Backup e Restauração JSON (`schemaVersion = 2`)
 - Serializado com `kotlinx.serialization` (`BackupPayload`).
-- A restauração valida `schemaVersion`, integridade referencial de chaves estrangeiras e substitui os dados em uma **transação atômica** no Room (`BackupDao`), evitando estado parcial em caso de arquivo corrompido ou incompatível.
+- Exporta todas as 9 tabelas em `schemaVersion = 2` (incluindo `bodyWeights`) e mantém retrocompatibilidade integral para validar e restaurar backups legados `schemaVersion = 1` (importando lista vazia de pesagens).
+- A restauração valida `schemaVersion in 1..2`, integridade referencial de chaves estrangeiras e valores válidos, substituindo os dados em uma **transação atômica** no Room (`BackupDao`) para evitar estado parcial em caso de arquivo corrompido ou incompatível.
 
 ---
 

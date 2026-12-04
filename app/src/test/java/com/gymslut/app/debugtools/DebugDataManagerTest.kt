@@ -7,6 +7,7 @@ import com.gymslut.app.core.preferences.ThemeMode
 import com.gymslut.app.core.preferences.WorkoutPreferences
 import com.gymslut.app.core.time.CurrentDateProvider
 import com.gymslut.app.data.local.dao.BackupDao
+import com.gymslut.app.data.local.entity.BodyWeightEntity
 import com.gymslut.app.data.local.entity.EquipmentEntity
 import com.gymslut.app.data.local.entity.ExerciseEntity
 import com.gymslut.app.data.local.entity.SessionSetEntity
@@ -195,6 +196,7 @@ class DebugDataManagerTest {
         private var schedules = emptyList<WeeklyScheduleEntity>()
         private var sessions = emptyList<WorkoutSessionEntity>()
         private var sets = emptyList<SessionSetEntity>()
+        private var bodyWeights = emptyList<BodyWeightEntity>()
 
         override suspend fun getAllEquipment() = equipment
         override suspend fun getAllExercises() = exercises
@@ -204,6 +206,8 @@ class DebugDataManagerTest {
         override suspend fun getAllWeeklySchedules() = schedules
         override suspend fun getAllSessions() = sessions
         override suspend fun getAllSessionSets() = sets
+        override suspend fun getAllBodyWeights() = bodyWeights
+        override suspend fun clearBodyWeights() { bodyWeights = emptyList() }
         override suspend fun clearSessionSets() { sets = emptyList() }
         override suspend fun clearSessions() { sessions = emptyList() }
         override suspend fun clearWeeklySchedule() { schedules = emptyList() }
@@ -220,5 +224,6 @@ class DebugDataManagerTest {
         override suspend fun insertWeeklySchedule(items: List<WeeklyScheduleEntity>) { schedules = items }
         override suspend fun insertSessions(items: List<WorkoutSessionEntity>) { sessions = items }
         override suspend fun insertSessionSets(items: List<SessionSetEntity>) { sets = items }
+        override suspend fun insertBodyWeights(items: List<BodyWeightEntity>) { bodyWeights = items }
     }
 }
