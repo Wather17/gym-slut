@@ -9,6 +9,7 @@ import androidx.room.Update
 import com.gymslut.app.data.local.entity.SessionSetEntity
 import com.gymslut.app.data.local.entity.WorkoutSessionEntity
 import com.gymslut.app.data.model.ExerciseHistoryRow
+import com.gymslut.app.data.model.ExerciseSnapshotInfo
 import com.gymslut.app.data.model.SessionWithSets
 import kotlinx.coroutines.flow.Flow
 
@@ -131,6 +132,22 @@ interface SessionDao {
 
     @Query("DELETE FROM session_sets WHERE id = :setId")
     suspend fun deleteSetById(setId: Long)
+
+    @Query("DELETE FROM session_sets WHERE sessionId = :sessionId AND exerciseOrderIndex = :exerciseOrderIndex")
+    suspend fun deleteSetsForExerciseGroup(sessionId: Long, exerciseOrderIndex: Int)
+
+    @Query(
+        """
+        SELECT e.id AS exerciseId,
+               e.name AS exerciseName,
+               eq.name AS equipmentName
+        FROM exercises e
+        INNER JOIN equipment eq ON e.equipmentId = eq.id
+        WHERE e.id = :exerciseId
+        LIMIT 1
+        """
+    )
+    suspend fun getExerciseSnapshotInfo(exerciseId: Long): ExerciseSnapshotInfo?
 
     @Transaction
     suspend fun deleteSetAndRenumber(setId: Long) {

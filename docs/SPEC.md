@@ -10,7 +10,7 @@
 3. **Cronograma semanal com flexibilidade**: associação fixa de dias da semana (`Seg`–`Dom`) a um treino do plano ativo ou `Descanso`, permitindo iniciar qualquer outro treino do plano na tela **Hoje** para compensar faltas.
 4. **Execução ágil na academia**: registro de carga (`kg`) e repetições reais série a série, pré-preenchidos com os valores da sessão concluída mais recente daquele exercício, além de timer de descanso automático por exercício com vibração, notificação e controles rápidos.
 5. **Histórico de sessões, cargas e peso corporal**: listagem cronológica de sessões concluídas, detalhe da sessão, histórico de cargas por exercício usando snapshots imutáveis e acompanhamento de peso corporal (`kg`) com média móvel de 7 dias em gráfico `Canvas`.
-6. **Persistência offline e backup portátil**: armazenamento 100% local em Room/SQLite com exportação e restauração atômica em arquivo JSON versionado (`schemaVersion = 2`, retrocompatível com `v1`) e seleção de tema (`Escuro` padrão, `Claro`, `Sistema`).
+6. **Persistência offline e backup portátil**: armazenamento 100% local em Room/SQLite com exportação e restauração atômica em arquivo JSON versionado (`schemaVersion = 3`, retrocompatível com `v1` e `v2`) e seleção de tema (`Escuro` padrão, `Claro`, `Sistema`).
 
 ### Não-Escopo explícito do MVP v1
 - Login, cadastro de conta, servidor ou sincronização em nuvem (Firebase/Supabase/API remota).
@@ -40,7 +40,7 @@
 - **Arquitetura**: MVVM unidirecional (`StateFlow` de UI + eventos) com camada de repositórios.
 - **Injeção de Dependência**: Hilt (`@HiltAndroidApp`, `@AndroidEntryPoint`, `@HiltViewModel`).
 - **Persistência Local**: Room + KSP (`GymSlutDatabase`) e DataStore Preferences.
-- **Serialização**: `kotlinx.serialization` (`kotlinx-serialization-json`) para backup/restauração em JSON (`schemaVersion = 2`, mantendo restauração retrocompatível de `schemaVersion = 1`).
+- **Serialização**: `kotlinx.serialization` (`kotlinx-serialization-json`) para backup/restauração em JSON (`schemaVersion = 3`, mantendo restauração retrocompatível de `schemaVersion = 1` e `2`).
 - **Compatibilidade Android**: `minSdk = 26` (Android 8.0+), `compileSdk` / `targetSdk` alinhados ao SDK instalado (`36`/`37` conforme plataforma estável configurada).
 - **Tooling CLI**: Gradle Wrapper (`./gradlew`), OpenJDK 21 (`javac 21`) e Android SDK Command Line Tools (`sdkmanager`, `adb`), sem dependência de Android Studio.
 
@@ -155,6 +155,7 @@ Todas as entidades ficam em `com.gymslut.app.data.local.entity`.
    - `reps: Int`
    - `completed: Boolean`
    - `completedAtEpochMs: Long?`
+   - `restSeconds: Int?` (`nullable` para retrocompatibilidade com sessões pré-v3; persistido ao iniciar ou substituir exercício na sessão)
 
 9. **`body_weights`** (`BodyWeightEntity`)
    - `id: Long` (PK, autoGenerate)
@@ -190,19 +191,19 @@ Todas as entidades ficam em `com.gymslut.app.data.local.entity`.
 
 ### Rotas Secundárias (fora da barra inferior)
 - **`BodyWeightScreen`**: registro manual de peso (`kg`, aceitando vírgula ou ponto) com data/hora manual (padrão `CurrentDateProvider.today()` + hora atual), orientação de pesagem padronizada, edição e exclusão com confirmação, série diária baseada na 1ª pesagem cronológica do dia, média móvel de 7 dias (`[D-6 .. D]`, sem preencher lacunas, exibida a partir de 2 dias válidos na janela, limitada à data efetiva de `CurrentDateProvider.today()`) e gráfico em Compose `Canvas`.
-- **`ActiveWorkoutScreen`**: execução do treino ativo (edição inline de `weightKg` e `reps`, marcação de série concluída, adicionar/remover série extra, barra persistente do timer de descanso com `-15s`, `+15s`, pausar/retomar e pular, finalizar ou descartar sessão).
+- **`ActiveWorkoutScreen`**: execução do treino ativo (edição inline de `weightKg` e `reps`, marcação de série concluída, adicionar/remover série extra, menu por exercício para **Substituir exercício** via catálogo com busca/filtro ou **Excluir exercício** com proteção do último exercício restante e opção desmarcada por padrão para propagar à ficha original, barra persistente do timer de descanso com `-15s`, `+15s`, pausar/retomar e pular, finalizar ou descartar sessão).
 - **`SettingsScreen`**: seleção de tema (`Escuro` padrão, `Claro`, `Sistema`) e exportação/importação de backup JSON via Storage Access Framework (`ACTION_CREATE_DOCUMENT` / `ACTION_OPEN_DOCUMENT`).
 
 ---
 
-## 7. Schema de Backup JSON (`schemaVersion = 2`)
+## 7. Schema de Backup JSON (`schemaVersion = 3`)
 
 Estrutura serializável via `kotlinx.serialization`:
 
 ```kotlin
 @Serializable
 data class BackupPayload(
-    val schemaVersion: Int = 2,
+    val schemaVersion: Int = 3,
     val exportedAtEpochMs: Long,
     val equipment: List<EquipmentBackupDto> = emptyList(),
     val exercises: List<ExerciseBackupDto> = emptyList(),
@@ -217,9 +218,9 @@ data class BackupPayload(
 ```
 
 ### Regras de Exportação e Restauração
-- **Exportação**: lê todas as 9 tabelas em transação de leitura consistente e grava JSON formatado no URI selecionado pelo usuário (`schemaVersion = 2`).
+- **Exportação**: lê todas as 9 tabelas em transação de leitura consistente e grava JSON formatado no URI selecionado pelo usuário (`schemaVersion = 3`, incluindo `restSeconds` em `sessionSets`).
 - **Importação**:
-  1. Faz parse do JSON e valida `schemaVersion in 1..2` (backups `schemaVersion = 1` são aceitos sem o campo `bodyWeights`, importando lista vazia de pesagens).
+  1. Faz parse do JSON e valida `schemaVersion in 1..3` (backups `schemaVersion = 1` importam `bodyWeights` vazio; `v1` e `v2` importam `restSeconds = null` e rejeitam `restSeconds` preenchido antes da `v3`).
   2. Valida integridade referencial antes de tocar no banco (FKs entre exercícios -> aparelhos, templates -> planos, workout_exercises -> templates/exercícios, weekly_schedule -> planos/templates e `dayOfWeek in 1..7`, session_sets -> sessões, pesagens com `weightKg > 0` e `measuredAtEpochMs >= 0`, e garantia de no máximo 1 plano ativo).
   3. Executa substituição atômica em uma única transação Room (`@Transaction`): limpa as tabelas em ordem segura e insere todos os registros do backup.
   4. Se qualquer validação falhar, aborta sem modificar os dados existentes e exibe mensagem de erro clara em PT-BR.

@@ -53,10 +53,35 @@ class RestTimerSessionManager internal constructor(
         }
     }
 
-    fun start(exerciseName: String, durationSeconds: Int) {
+    fun start(
+        exerciseName: String,
+        durationSeconds: Int,
+        ownerSessionId: Long? = null,
+        ownerExerciseOrderIndex: Int? = null
+    ) {
         if (durationSeconds <= 0) return
-        controller.start(exerciseName, durationSeconds)
+        controller.start(exerciseName, durationSeconds, ownerSessionId, ownerExerciseOrderIndex)
         serviceController.start()
+    }
+
+    fun onSessionExerciseReplaced(sessionId: Long, exerciseOrderIndex: Int) {
+        val current = state.value
+        if (current.isActive &&
+            current.ownerSessionId == sessionId &&
+            current.ownerExerciseOrderIndex == exerciseOrderIndex
+        ) {
+            cancel()
+        }
+    }
+
+    fun onSessionExerciseRemoved(sessionId: Long, removedOrderIndex: Int) {
+        val current = state.value
+        if (!current.isActive || current.ownerSessionId != sessionId) return
+        if (current.ownerExerciseOrderIndex == removedOrderIndex) {
+            cancel()
+        } else {
+            controller.updateOwnerOrderAfterRemoval(sessionId, removedOrderIndex)
+        }
     }
 
     fun addSeconds(deltaSeconds: Int) {

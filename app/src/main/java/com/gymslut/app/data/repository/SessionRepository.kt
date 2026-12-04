@@ -1,8 +1,10 @@
 package com.gymslut.app.data.repository
 
+import com.gymslut.app.data.local.DatabaseTransactionRunner
 import com.gymslut.app.data.local.dao.PlanDao
 import com.gymslut.app.data.local.dao.SessionDao
 import com.gymslut.app.data.local.entity.SessionSetEntity
+import com.gymslut.app.data.local.entity.WorkoutExerciseEntity
 import com.gymslut.app.data.local.entity.WorkoutSessionEntity
 import com.gymslut.app.data.model.ExerciseHistoryRow
 import com.gymslut.app.data.model.SessionWithSets
@@ -32,6 +34,21 @@ interface SessionRepository {
     suspend fun updateSetCompleted(setId: Long, completed: Boolean, completedAtEpochMs: Long?)
     suspend fun addExtraSet(sessionId: Long, exerciseOrderIndex: Int): Long
     suspend fun removeSet(setId: Long)
+
+    suspend fun replaceSessionExercise(
+        sessionId: Long,
+        exerciseOrderIndex: Int,
+        newExerciseId: Long,
+        fallbackRestSeconds: Int,
+        alsoUpdateTemplate: Boolean
+    )
+
+    suspend fun removeSessionExercise(
+        sessionId: Long,
+        exerciseOrderIndex: Int,
+        alsoUpdateTemplate: Boolean
+    )
+
     suspend fun finishSession(sessionId: Long, finishedAtEpochMs: Long = System.currentTimeMillis())
     suspend fun discardSession(sessionId: Long)
 }
@@ -39,8 +56,20 @@ interface SessionRepository {
 @Singleton
 class RoomSessionRepository @Inject constructor(
     private val sessionDao: SessionDao,
-    private val planDao: PlanDao
+    private val planDao: PlanDao,
+    private val transactionRunner: DatabaseTransactionRunner
 ) : SessionRepository {
+
+    constructor(
+        sessionDao: SessionDao,
+        planDao: PlanDao
+    ) : this(
+        sessionDao = sessionDao,
+        planDao = planDao,
+        transactionRunner = object : DatabaseTransactionRunner {
+            override suspend fun <T> runInTransaction(block: suspend () -> T): T = block()
+        }
+    )
 
     override fun observeInProgressSession(): Flow<WorkoutSessionEntity?> =
         sessionDao.observeInProgressSession()
@@ -85,7 +114,8 @@ class RoomSessionRepository @Inject constructor(
                     weightKg = suggested?.weightKg ?: 0.0,
                     reps = suggested?.reps ?: detail.targetReps,
                     completed = false,
-                    completedAtEpochMs = null
+                    completedAtEpochMs = null,
+                    restSeconds = detail.restSeconds
                 )
             }
         }
@@ -139,13 +169,133 @@ class RoomSessionRepository @Inject constructor(
                 weightKg = templateSet.weightKg,
                 reps = templateSet.reps,
                 completed = false,
-                completedAtEpochMs = null
+                completedAtEpochMs = null,
+                restSeconds = templateSet.restSeconds
             )
         )
     }
 
     override suspend fun removeSet(setId: Long) {
         sessionDao.deleteSetAndRenumber(setId)
+    }
+
+    override suspend fun replaceSessionExercise(
+        sessionId: Long,
+        exerciseOrderIndex: Int,
+        newExerciseId: Long,
+        fallbackRestSeconds: Int,
+        alsoUpdateTemplate: Boolean
+    ) {
+        transactionRunner.runInTransaction {
+            val allSets = sessionDao.getSetsForSession(sessionId)
+            val targetSets = allSets.filter { it.exerciseOrderIndex == exerciseOrderIndex }
+                .sortedBy { it.setNumber }
+            if (targetSets.isEmpty()) {
+                throw IllegalArgumentException("Exercício não encontrado na sessão.")
+            }
+
+            val newExerciseInfo = sessionDao.getExerciseSnapshotInfo(newExerciseId)
+                ?: throw IllegalArgumentException("Exercício substituto não encontrado no catálogo.")
+
+            val oldExerciseId = targetSets.first().exerciseId
+            val preservedRestSeconds = targetSets.first().restSeconds ?: fallbackRestSeconds
+            val setCount = targetSets.size.coerceAtLeast(1)
+
+            val previousSets = sessionDao.getLatestCompletedSetsForExercise(newExerciseId)
+            val fallbackLastSet = previousSets.lastOrNull()
+
+            val replacementSets = (1..setCount).map { setNumber ->
+                val suggested = previousSets.firstOrNull { it.setNumber == setNumber } ?: fallbackLastSet
+                val oldReps = targetSets.getOrNull(setNumber - 1)?.reps ?: targetSets.first().reps
+                SessionSetEntity(
+                    sessionId = sessionId,
+                    exerciseId = newExerciseInfo.exerciseId,
+                    exerciseNameSnapshot = newExerciseInfo.exerciseName,
+                    equipmentNameSnapshot = newExerciseInfo.equipmentName,
+                    exerciseOrderIndex = exerciseOrderIndex,
+                    setNumber = setNumber,
+                    weightKg = suggested?.weightKg ?: 0.0,
+                    reps = suggested?.reps ?: oldReps,
+                    completed = false,
+                    completedAtEpochMs = null,
+                    restSeconds = preservedRestSeconds
+                )
+            }
+
+            sessionDao.deleteSetsForExerciseGroup(sessionId, exerciseOrderIndex)
+            sessionDao.insertSets(replacementSets)
+
+            if (alsoUpdateTemplate) {
+                val match = findMatchingTemplateExercise(sessionId, exerciseOrderIndex, oldExerciseId)
+                if (match != null) {
+                    planDao.updateWorkoutExercise(match.copy(exerciseId = newExerciseId))
+                }
+            }
+        }
+    }
+
+    override suspend fun removeSessionExercise(
+        sessionId: Long,
+        exerciseOrderIndex: Int,
+        alsoUpdateTemplate: Boolean
+    ) {
+        transactionRunner.runInTransaction {
+            val allSets = sessionDao.getSetsForSession(sessionId)
+            val distinctIndices = allSets.map { it.exerciseOrderIndex }.distinct()
+            if (exerciseOrderIndex !in distinctIndices) return@runInTransaction
+            check(distinctIndices.size > 1) {
+                "Não é possível excluir o único exercício do treino."
+            }
+
+            val oldExerciseId = allSets
+                .firstOrNull { it.exerciseOrderIndex == exerciseOrderIndex }
+                ?.exerciseId
+
+            sessionDao.deleteSetsForExerciseGroup(sessionId, exerciseOrderIndex)
+
+            val remainingSets = allSets.filter { it.exerciseOrderIndex != exerciseOrderIndex }
+            val renumberedIndices = remainingSets
+                .map { it.exerciseOrderIndex }
+                .distinct()
+                .sorted()
+                .withIndex()
+                .associate { (newIndex, oldIndex) -> oldIndex to newIndex }
+
+            val setsToUpdate = remainingSets.mapNotNull { set ->
+                val newOrderIndex = renumberedIndices.getValue(set.exerciseOrderIndex)
+                if (newOrderIndex == set.exerciseOrderIndex) null else set.copy(exerciseOrderIndex = newOrderIndex)
+            }
+            if (setsToUpdate.isNotEmpty()) {
+                sessionDao.updateSets(setsToUpdate)
+            }
+
+            if (alsoUpdateTemplate) {
+                val match = findMatchingTemplateExercise(sessionId, exerciseOrderIndex, oldExerciseId)
+                if (match != null) {
+                    planDao.deleteWorkoutExerciseById(match.id)
+                    val remainingTemplateItems = planDao.getWorkoutExercises(match.workoutTemplateId)
+                    val reindexed = remainingTemplateItems.mapIndexedNotNull { index, item ->
+                        if (item.orderIndex == index) null else item.copy(orderIndex = index)
+                    }
+                    if (reindexed.isNotEmpty()) {
+                        planDao.updateWorkoutExercises(reindexed)
+                    }
+                }
+            }
+        }
+    }
+
+    private suspend fun findMatchingTemplateExercise(
+        sessionId: Long,
+        exerciseOrderIndex: Int,
+        oldExerciseId: Long?
+    ): WorkoutExerciseEntity? {
+        if (oldExerciseId == null) return null
+        val templateId = sessionDao.getSessionById(sessionId)?.workoutTemplateId ?: return null
+        val templateExercises = planDao.getWorkoutExercises(templateId)
+        return templateExercises.firstOrNull {
+            it.orderIndex == exerciseOrderIndex && it.exerciseId == oldExerciseId
+        } ?: templateExercises.firstOrNull { it.exerciseId == oldExerciseId }
     }
 
     override suspend fun finishSession(sessionId: Long, finishedAtEpochMs: Long) {

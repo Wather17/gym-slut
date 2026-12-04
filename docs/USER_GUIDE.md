@@ -45,7 +45,11 @@ Durante o **Treino Ativo**:
 2. **Registro rápido:** ajuste peso (`kg`) e repetições inline e marque a série como concluída.
 3. **Timer de descanso:** inicia automaticamente ao concluir uma série, com botões rápidos de `-15s`, `+15s`, **Pausar/Retomar** e **Pular**, além de vibração e notificação ao zerar.
 4. **Séries extras:** adicione ou remova séries sob demanda durante a execução.
-5. Ao terminar, toque em **Finalizar treino** para salvar no histórico (ou **Descartar** se abriu por engano).
+5. **Substituir ou excluir exercício na hora (aparelho ocupado):** toque no menu (`⋮`) do card do exercício para:
+   - **Substituir exercício:** abre o seletor do catálogo com busca por texto e filtro muscular mantendo as séries alvo e o tempo de descanso originais, pré-sugerindo a última carga do exercício substituto.
+   - **Excluir exercício:** remove o exercício desta sessão (bloqueado com aviso quando restar apenas 1 exercício, orientando a usar **Descartar**).
+   - Caso haja séries já concluídas no card substituído/excluído, o app exibe alerta antes de confirmar; se o exercício existir na ficha original, você também pode marcar opcionalmente **Também atualizar a ficha original** (desmarcado por padrão).
+6. Ao terminar, toque em **Finalizar treino** para salvar no histórico (ou **Descartar** se abriu por engano).
 
 ---
 
@@ -68,4 +72,4 @@ Na aba **Configurações**:
 
 - **Tema:** escolha entre **Escuro** (padrão), **Claro** ou **Seguir o sistema**.
 - **Exportar Backup (JSON):** gera um arquivo `.json` completo com todo o catálogo, planos, cronograma, histórico e pesagens corporais — ideal antes de trocar de celular.
-- **Restaurar Backup (JSON):** importa um arquivo exportado anteriormente (compatível também com backups v1 antigos), validando o formato antes de aplicar a restauração de forma atômica.
+- **Restaurar Backup (JSON):** importa um arquivo exportado anteriormente (compatível também com backups `v1` e `v2` antigos), validando o formato antes de aplicar a restauração de forma atômica.

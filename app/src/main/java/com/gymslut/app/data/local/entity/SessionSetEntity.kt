@@ -41,5 +41,6 @@ data class SessionSetEntity(
     val weightKg: Double,
     val reps: Int,
     val completed: Boolean = false,
-    val completedAtEpochMs: Long? = null
+    val completedAtEpochMs: Long? = null,
+    val restSeconds: Int? = null
 )

@@ -7,8 +7,14 @@ import androidx.sqlite.db.SupportSQLiteOpenHelper
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.core.app.ApplicationProvider
 import com.gymslut.app.data.local.GymSlutDatabase
+import com.gymslut.app.data.local.RoomDatabaseTransactionRunner
 import com.gymslut.app.data.local.entity.BodyWeightEntity
+import com.gymslut.app.data.local.entity.EquipmentCategory
+import com.gymslut.app.data.local.entity.MuscleGroup
 import com.gymslut.app.data.repository.RoomBodyWeightRepository
+import com.gymslut.app.data.repository.RoomCatalogRepository
+import com.gymslut.app.data.repository.RoomPlanRepository
+import com.gymslut.app.data.repository.RoomSessionRepository
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.Serializable
@@ -74,8 +80,10 @@ class GymSlutDatabaseMigrationTest {
 
         val v1Schema = loadSchema(1)
         val v2Schema = loadSchema(2)
+        val v3Schema = loadSchema(3)
         assertEquals(2, v2Schema.database.version)
         assertTrue(v2Schema.database.entities.any { it.tableName == "body_weights" })
+        assertEquals(3, v3Schema.database.version)
 
         val v1OpenHelper = FrameworkSQLiteOpenHelperFactory().create(
             SupportSQLiteOpenHelper.Configuration.builder(context)
@@ -132,19 +140,24 @@ class GymSlutDatabaseMigrationTest {
         v1OpenHelper.close()
 
         val migratedDb = Room.databaseBuilder(context, GymSlutDatabase::class.java, dbName)
-            .addMigrations(GymSlutDatabase.MIGRATION_1_2)
+            .addMigrations(
+                GymSlutDatabase.MIGRATION_1_2,
+                GymSlutDatabase.MIGRATION_2_3
+            )
             .allowMainThreadQueries()
             .build()
         try {
-            // Força abertura + execução da MIGRATION_1_2 + validação automática de schema do Room
+            // Força abertura + execução de MIGRATION_1_2 -> MIGRATION_2_3 + validação automática de schema do Room
             val sqliteDb = migratedDb.openHelper.writableDatabase
-            assertEquals(2, sqliteDb.version)
+            assertEquals(3, sqliteDb.version)
 
             assertEquals("Barra Olímpica", migratedDb.equipmentDao().getById(1L)?.name)
             assertEquals("Supino Reto", migratedDb.exerciseDao().getById(1L)?.name)
             assertEquals("ABC", migratedDb.backupDao().getAllPlans().first().name)
             assertEquals("Treino A", migratedDb.sessionDao().getSessionById(1L)?.workoutNameSnapshot)
-            assertEquals(80.0, migratedDb.sessionDao().getSetsForSession(1L).first().weightKg, 0.001)
+            val migratedSet = migratedDb.sessionDao().getSetsForSession(1L).first()
+            assertEquals(80.0, migratedSet.weightKg, 0.001)
+            assertNull(migratedSet.restSeconds)
 
             val bodyWeightRepo = RoomBodyWeightRepository(migratedDb.bodyWeightDao())
             val insertedId = bodyWeightRepo.addWeight(84.2, 5_000L)
@@ -153,6 +166,115 @@ class GymSlutDatabaseMigrationTest {
         } finally {
             migratedDb.close()
             context.deleteDatabase(dbName)
+        }
+    }
+
+    @Test
+    fun sessionRepository_replaceAndRemoveExerciseInTransactionAndUpdateHistoryCorrectly() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, GymSlutDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val catalogRepo = RoomCatalogRepository(db.equipmentDao(), db.exerciseDao())
+            val planRepo = RoomPlanRepository(db.planDao(), db.scheduleDao())
+            val sessionRepo = RoomSessionRepository(
+                sessionDao = db.sessionDao(),
+                planDao = db.planDao(),
+                transactionRunner = RoomDatabaseTransactionRunner(db)
+            )
+
+            val eq1 = catalogRepo.createEquipment("Barra", EquipmentCategory.FREE_WEIGHT)
+            val eq2 = catalogRepo.createEquipment("Máquina", EquipmentCategory.MACHINE)
+            val supino = catalogRepo.createExercise("Supino Reto", MuscleGroup.CHEST, MuscleGroup.TRICEPS, eq1)
+            val supinoMaq = catalogRepo.createExercise("Supino Máquina", MuscleGroup.CHEST, null, eq2)
+            val triceps = catalogRepo.createExercise("Tríceps Corda", MuscleGroup.TRICEPS, null, eq2)
+
+            // Histórico prévio para Supino Máquina (deve pré-preencher carga/reps ao substituir!)
+            val planId = planRepo.createPlan("ABC")
+            val prevTpl = planRepo.createWorkoutTemplate(planId, "Prev")
+            planRepo.addExerciseToWorkout(prevTpl, supinoMaq, targetSets = 2, targetReps = 12, restSeconds = 45)
+            val prevSession = sessionRepo.startWorkoutSession(prevTpl, startedAtEpochMs = 1_000L)
+            val prevSets = db.sessionDao().getSetsForSession(prevSession)
+            sessionRepo.updateSet(prevSets[0].copy(weightKg = 55.0, reps = 11, completed = true, completedAtEpochMs = 1_100L))
+            sessionRepo.updateSet(prevSets[1].copy(weightKg = 57.5, reps = 10, completed = true, completedAtEpochMs = 1_200L))
+            sessionRepo.finishSession(prevSession, finishedAtEpochMs = 1_500L)
+
+            // Ficha principal: Supino Reto (3x10, 90s) + Tríceps Corda (2x12, 60s)
+            val tplId = planRepo.createWorkoutTemplate(planId, "Treino A")
+            planRepo.addExerciseToWorkout(tplId, supino, targetSets = 3, targetReps = 10, restSeconds = 90)
+            planRepo.addExerciseToWorkout(tplId, triceps, targetSets = 2, targetReps = 12, restSeconds = 60)
+
+            val activeSession = sessionRepo.startWorkoutSession(tplId, startedAtEpochMs = 2_000L)
+            val initialSets = db.sessionDao().getSetsForSession(activeSession)
+            // Conclui série 1 do Supino Reto antes de substituir
+            sessionRepo.updateSet(initialSets[0].copy(weightKg = 80.0, reps = 10, completed = true, completedAtEpochMs = 2_100L))
+
+            // 1. Substituir Supino Reto por Supino Máquina SEM atualizar ficha original
+            sessionRepo.replaceSessionExercise(
+                sessionId = activeSession,
+                exerciseOrderIndex = 0,
+                newExerciseId = supinoMaq,
+                fallbackRestSeconds = 90,
+                alsoUpdateTemplate = false
+            )
+            val afterReplace1 = db.sessionDao().getSetsForSession(activeSession).filter { it.exerciseOrderIndex == 0 }
+            assertEquals(3, afterReplace1.size)
+            assertTrue(afterReplace1.all { it.exerciseId == supinoMaq && it.exerciseNameSnapshot == "Supino Máquina" })
+            assertTrue(afterReplace1.all { !it.completed && it.completedAtEpochMs == null && it.restSeconds == 90 })
+            assertEquals(55.0, afterReplace1[0].weightKg, 0.001)
+            assertEquals(11, afterReplace1[0].reps)
+            assertEquals(57.5, afterReplace1[1].weightKg, 0.001)
+            assertEquals(57.5, afterReplace1[2].weightKg, 0.001) // fallback última série concluída
+            // Ficha preservada com Supino Reto
+            assertEquals(supino, db.planDao().getWorkoutExercises(tplId).first().exerciseId)
+
+            // 2. Substituir Tríceps Corda por Supino Máquina (mesmo exercício já presente no card 0) SEM histórico -> 0.0 kg e reps do substituído
+            val customEx = catalogRepo.createExercise("Tríceps Testa", MuscleGroup.TRICEPS, null, eq1)
+            sessionRepo.replaceSessionExercise(
+                sessionId = activeSession,
+                exerciseOrderIndex = 1,
+                newExerciseId = customEx,
+                fallbackRestSeconds = 60,
+                alsoUpdateTemplate = true
+            )
+            val afterReplace2 = db.sessionDao().getSetsForSession(activeSession).filter { it.exerciseOrderIndex == 1 }
+            assertEquals(2, afterReplace2.size)
+            assertTrue(afterReplace2.all { it.weightKg == 0.0 && it.reps == 12 && it.restSeconds == 60 && !it.completed })
+            // Ficha atualizada no item 1 mantendo targetSets/reps/restSeconds
+            val updatedTemplateExercises = db.planDao().getWorkoutExercises(tplId)
+            assertEquals(customEx, updatedTemplateExercises[1].exerciseId)
+            assertEquals(2, updatedTemplateExercises[1].targetSets)
+            assertEquals(60, updatedTemplateExercises[1].restSeconds)
+
+            // 3. Excluir grupo 0 (Supino Máquina) sem atualizar ficha -> grupo 1 renumera para orderIndex = 0
+            sessionRepo.removeSessionExercise(
+                sessionId = activeSession,
+                exerciseOrderIndex = 0,
+                alsoUpdateTemplate = false
+            )
+            val remainingSets = db.sessionDao().getSetsForSession(activeSession)
+            assertEquals(2, remainingSets.size)
+            assertTrue(remainingSets.all { it.exerciseOrderIndex == 0 && it.exerciseId == customEx })
+            assertEquals(2, db.planDao().getWorkoutExercises(tplId).size)
+
+            // 4. Excluir último exercício restante deve falhar
+            try {
+                sessionRepo.removeSessionExercise(activeSession, 0, alsoUpdateTemplate = false)
+                fail("Deveria impedir remoção do último exercício")
+            } catch (_: IllegalStateException) {
+            }
+
+            // 5. Finalizar sessão e confirmar histórico consistente apenas com o exercício mantido
+            sessionRepo.updateSetCompleted(remainingSets.first().id, true, 2_500L)
+            sessionRepo.finishSession(activeSession, finishedAtEpochMs = 3_000L)
+            val completedSummaries = sessionRepo.observeCompletedSessionsWithSets().first()
+            val finishedActive = completedSummaries.first { it.session.id == activeSession }
+            assertTrue(finishedActive.sets.all { it.exerciseNameSnapshot == "Tríceps Testa" })
+            assertTrue(sessionRepo.observeExerciseHistory(supino).first().isEmpty())
+            assertEquals(2, sessionRepo.observeExerciseHistory(customEx).first().size)
+        } finally {
+            db.close()
         }
     }
 

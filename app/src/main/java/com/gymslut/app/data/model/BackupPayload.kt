@@ -28,7 +28,7 @@ data class BackupPayload(
     val bodyWeights: List<BodyWeightBackupDto> = emptyList()
 ) {
     companion object {
-        const val CURRENT_SCHEMA_VERSION = 2
+        const val CURRENT_SCHEMA_VERSION = 3
     }
 }
 
@@ -108,7 +108,8 @@ data class SessionSetBackupDto(
     val weightKg: Double,
     val reps: Int,
     val completed: Boolean = false,
-    val completedAtEpochMs: Long? = null
+    val completedAtEpochMs: Long? = null,
+    val restSeconds: Int? = null
 )
 
 @Serializable
@@ -150,12 +151,12 @@ fun WorkoutSessionBackupDto.toEntity() =
 
 fun SessionSetEntity.toBackupDto() = SessionSetBackupDto(
     id, sessionId, exerciseId, exerciseNameSnapshot, equipmentNameSnapshot,
-    exerciseOrderIndex, setNumber, weightKg, reps, completed, completedAtEpochMs
+    exerciseOrderIndex, setNumber, weightKg, reps, completed, completedAtEpochMs, restSeconds
 )
 
 fun SessionSetBackupDto.toEntity() = SessionSetEntity(
     id, sessionId, exerciseId, exerciseNameSnapshot, equipmentNameSnapshot,
-    exerciseOrderIndex, setNumber, weightKg, reps, completed, completedAtEpochMs
+    exerciseOrderIndex, setNumber, weightKg, reps, completed, completedAtEpochMs, restSeconds
 )
 
 fun BodyWeightEntity.toBackupDto() = BodyWeightBackupDto(id, weightKg, measuredAtEpochMs)
