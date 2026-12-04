@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -27,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gymslut.app.core.designsystem.GymSlutTheme
@@ -37,7 +39,9 @@ import com.gymslut.app.core.designsystem.components.GymSlutFilterChip
 import com.gymslut.app.core.designsystem.components.GymSlutPrimaryButton
 import com.gymslut.app.core.designsystem.components.GymSlutSecondaryButton
 import com.gymslut.app.core.designsystem.components.GymSlutStatusBadge
+import com.gymslut.app.core.designsystem.components.GymSlutTextField
 import com.gymslut.app.core.time.WeekdayLabels
+import com.gymslut.app.feature.bodyweight.BodyWeightFormatters
 
 private sealed interface PendingDestructiveAction {
     data class ApplyPreset(val preset: DebugMockPreset) : PendingDestructiveAction
@@ -68,6 +72,9 @@ fun DebugToolsScreen(
         onStartTestTimer5s = viewModel::startTestTimer5s,
         onTriggerAlertNow = viewModel::triggerAlertNow,
         onCancelActiveTimer = viewModel::cancelActiveTimer,
+        onInsertQuickWeight = viewModel::insertQuickWeight,
+        onLoadEightDayWeightScenario = viewModel::loadEightDayWeightScenario,
+        onClearSimulatedWeights = viewModel::clearSimulatedWeights,
         onApplyPreset = viewModel::applyPreset,
         onClearHistoryOnly = viewModel::clearHistoryOnly,
         onResetPreferences = viewModel::resetPreferences,
@@ -90,6 +97,9 @@ internal fun DebugToolsScreenContent(
     onStartTestTimer5s: () -> Unit,
     onTriggerAlertNow: () -> Unit,
     onCancelActiveTimer: () -> Unit,
+    onInsertQuickWeight: (String) -> Unit,
+    onLoadEightDayWeightScenario: () -> Unit,
+    onClearSimulatedWeights: () -> Unit,
     onApplyPreset: (DebugMockPreset) -> Unit,
     onClearHistoryOnly: () -> Unit,
     onResetPreferences: () -> Unit,
@@ -101,6 +111,7 @@ internal fun DebugToolsScreenContent(
     val snackbarHostState = remember { SnackbarHostState() }
     val diag = state.diagnostics
     var pendingAction by remember { mutableStateOf<PendingDestructiveAction?>(null) }
+    var quickWeightInput by remember { mutableStateOf("80,0") }
 
     LaunchedEffect(state.feedbackMessage) {
         val msg = state.feedbackMessage
@@ -311,6 +322,92 @@ internal fun DebugToolsScreenContent(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
+                            text = "Simulador de Peso",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f)
+                        )
+                        val trackedCount = state.simulatedWeightState.trackedIds.size
+                        GymSlutStatusBadge(
+                            text = if (trackedCount > 0) "$trackedCount SIMULADAS" else "VAZIO",
+                            containerColor = if (trackedCount > 0) {
+                                MaterialTheme.colorScheme.secondaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.primaryContainer
+                            },
+                            contentColor = if (trackedCount > 0) {
+                                MaterialTheme.colorScheme.onSecondaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            },
+                            borderColor = if (trackedCount > 0) {
+                                MaterialTheme.colorScheme.secondary
+                            } else {
+                                MaterialTheme.colorScheme.primary
+                            }
+                        )
+                    }
+                    Text(
+                        text = "Insere pesagens reais pelo repositório sem contaminar registros manuais. O cenário de 8 dias ancora o Dia 7 na data efetiva atual (${BodyWeightFormatters.formatDate(state.effectiveDate)}) e o Dia 8 em +1 dia.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    state.simulatedWeightState.anchorDay7Date?.let { anchor ->
+                        Text(
+                            text = "Âncora ativa: Dia 7 = ${BodyWeightFormatters.formatDate(anchor)} • Dia 8 = ${BodyWeightFormatters.formatDate(anchor.plusDays(1))}",
+                            style = GymSlutTheme.numericTypography.metricSmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        GymSlutTextField(
+                            value = quickWeightInput,
+                            onValueChange = { quickWeightInput = it },
+                            label = { Text("Peso (kg)") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            modifier = Modifier.weight(1f)
+                        )
+                        GymSlutSecondaryButton(
+                            onClick = { onInsertQuickWeight(quickWeightInput) },
+                            enabled = !state.isBusy
+                        ) {
+                            Text("Lançar hoje")
+                        }
+                    }
+                    GymSlutPrimaryButton(
+                        onClick = onLoadEightDayWeightScenario,
+                        enabled = !state.isBusy,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Carregar cenário de 8 dias")
+                    }
+                    GymSlutDestructiveButton(
+                        onClick = onClearSimulatedWeights,
+                        enabled = !state.isBusy && state.simulatedWeightState.trackedIds.isNotEmpty(),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Limpar cenário simulado")
+                    }
+                }
+            }
+
+            GymSlutCard(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(spacing.lg),
+                    verticalArrangement = Arrangement.spacedBy(spacing.sm)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
                             text = "Cenários Mockados",
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurface
@@ -462,6 +559,7 @@ internal fun DebugToolsScreenContent(
                     TableCountPairRow("Planos", counts.trainingPlans, "Fichas", counts.workoutTemplates)
                     TableCountPairRow("Prescrições", counts.workoutExercises, "Cronograma", counts.weeklySchedule)
                     TableCountPairRow("Sessões", counts.workoutSessions, "Séries", counts.sessionSets)
+                    TableCountPairRow("Pesagens", counts.bodyWeights, "Simuladas", state.simulatedWeightState.trackedIds.size)
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),

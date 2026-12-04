@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gymslut.app.core.notification.RestAlertNotifier
 import com.gymslut.app.core.preferences.PreferencesRepository
+import com.gymslut.app.feature.bodyweight.BodyWeightFormatters
+import com.gymslut.app.feature.bodyweight.BodyWeightInputResult
 import com.gymslut.app.feature.workout.RestTimerSessionManager
 import com.gymslut.app.feature.workout.RestTimerState
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -22,6 +24,7 @@ data class DebugToolsUiState(
     val effectiveDate: LocalDate = LocalDate.now(),
     val timerOverrideSeconds: Int? = null,
     val activeTimerState: RestTimerState = RestTimerState(),
+    val simulatedWeightState: DebugSimulatedWeightState = DebugSimulatedWeightState(),
     val isLoading: Boolean = false,
     val isBusy: Boolean = false,
     val feedbackMessage: String? = null
@@ -33,6 +36,7 @@ class DebugToolsViewModel @Inject constructor(
     private val debugDataManager: DebugDataManager,
     private val dateOverrideStore: DebugDateOverrideStore,
     private val timerOverrideStore: DebugTimerOverrideStore,
+    private val weightSimulator: DebugWeightSimulator,
     private val restTimerSessionManager: RestTimerSessionManager,
     private val restAlertNotifier: RestAlertNotifier,
     private val preferencesRepository: PreferencesRepository
@@ -44,6 +48,7 @@ class DebugToolsViewModel @Inject constructor(
             effectiveDate = dateOverrideStore.effectiveDate(),
             timerOverrideSeconds = timerOverrideStore.overrideSeconds.value,
             activeTimerState = restTimerSessionManager.state.value,
+            simulatedWeightState = weightSimulator.state.value,
             isLoading = true
         )
     )
@@ -63,6 +68,11 @@ class DebugToolsViewModel @Inject constructor(
         viewModelScope.launch {
             timerOverrideStore.overrideSeconds.collect { overrideSeconds ->
                 _uiState.update { it.copy(timerOverrideSeconds = overrideSeconds) }
+            }
+        }
+        viewModelScope.launch {
+            weightSimulator.state.collect { weightState ->
+                _uiState.update { it.copy(simulatedWeightState = weightState) }
             }
         }
         viewModelScope.launch {
@@ -173,6 +183,38 @@ class DebugToolsViewModel @Inject constructor(
     fun factoryReset() {
         runDataAction(successMessage = "Reset de fábrica concluído.") {
             debugDataManager.factoryReset()
+        }
+    }
+
+    fun insertQuickWeight(rawWeightInput: String) {
+        when (val parsed = BodyWeightFormatters.parseWeightKgInput(rawWeightInput)) {
+            is BodyWeightInputResult.Invalid -> {
+                _uiState.update { it.copy(feedbackMessage = parsed.errorMessage) }
+            }
+            is BodyWeightInputResult.Valid -> {
+                val formatted = BodyWeightFormatters.formatWeightKg(parsed.valueKg)
+                val dateLabel = DebugDateFormatter.formatShort(dateOverrideStore.effectiveDate())
+                runDataAction(
+                    successMessage = "Pesagem simulada ($formatted) lançada em $dateLabel."
+                ) {
+                    weightSimulator.insertQuickWeight(parsed.valueKg)
+                }
+            }
+        }
+    }
+
+    fun loadEightDayWeightScenario() {
+        val anchorLabel = DebugDateFormatter.formatShort(dateOverrideStore.effectiveDate())
+        runDataAction(
+            successMessage = "Cenário de peso (8 dias) carregado com Dia 7 = $anchorLabel."
+        ) {
+            weightSimulator.loadEightDayScenario()
+        }
+    }
+
+    fun clearSimulatedWeights() {
+        runDataAction(successMessage = "Pesagens simuladas removidas; registros manuais preservados.") {
+            weightSimulator.clearSimulatedWeights()
         }
     }
 
