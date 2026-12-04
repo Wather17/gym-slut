@@ -20,5 +20,6 @@ data class TodayUiState(
     val scheduledExercises: List<WorkoutExerciseDetail> = emptyList(),
     val allTemplates: List<WorkoutTemplateEntity> = emptyList(),
     val inProgressSession: WorkoutSessionEntity? = null,
-    val bodyWeightSummary: String? = null
+    val bodyWeightSummary: String? = null,
+    val waistSummary: String? = null
 )

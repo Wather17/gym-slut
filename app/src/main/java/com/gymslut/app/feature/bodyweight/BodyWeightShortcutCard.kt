@@ -46,7 +46,7 @@ internal fun BodyWeightShortcutCard(
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 Text(
-                    text = "Peso corporal",
+                    text = "Medidas corporais",
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurface
                 )

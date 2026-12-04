@@ -19,10 +19,13 @@ import com.gymslut.app.data.local.entity.WorkoutTemplateEntity
 import com.gymslut.app.data.model.ExerciseHistoryRow
 import com.gymslut.app.data.model.ExerciseWithEquipment
 import com.gymslut.app.data.model.WorkoutExerciseDetail
+import com.gymslut.app.feature.bodyweight.BodyMeasurementTab
 import com.gymslut.app.feature.bodyweight.BodyWeightDailyPoint
 import com.gymslut.app.feature.bodyweight.BodyWeightEntryItem
 import com.gymslut.app.feature.bodyweight.BodyWeightScreenContent
 import com.gymslut.app.feature.bodyweight.BodyWeightUiState
+import com.gymslut.app.feature.bodyweight.DailyMeasurementPoint
+import com.gymslut.app.feature.bodyweight.WaistEntryItem
 import com.gymslut.app.feature.catalog.CatalogScreenContent
 import com.gymslut.app.feature.catalog.CatalogTab
 import com.gymslut.app.feature.catalog.CatalogUiState
@@ -157,12 +160,18 @@ class ScreensScreenshotTest {
     @Test
     fun settingsScreenLight() = renderSettings(ThemeMode.LIGHT)
 
-    // 11. Peso Corporal
+    // 11. Medidas Corporais (Peso e Cintura)
     @Test
     fun bodyWeightScreenDark() = renderBodyWeight(ThemeMode.DARK)
 
     @Test
     fun bodyWeightScreenLight() = renderBodyWeight(ThemeMode.LIGHT)
+
+    @Test
+    fun waistMeasurementScreenDark() = renderWaistMeasurement(ThemeMode.DARK)
+
+    @Test
+    fun waistMeasurementScreenLight() = renderWaistMeasurement(ThemeMode.LIGHT)
 
     private fun renderToday(mode: ThemeMode) {
         composeRule.setContent {
@@ -385,7 +394,8 @@ class ScreensScreenshotTest {
                                 equipmentCategory = eq1.category
                             )
                         ),
-                        bodyWeightSummary = "98,8 kg • Tendência 7d: 99,40 kg"
+                        bodyWeightSummary = "98,8 kg • Tendência 7d: 99,40 kg",
+                        waistSummary = "93,0 cm • Tendência 7d: 93,50 cm"
                     ),
                     onOpenSessionDetail = {},
                     onOpenExerciseHistory = {},
@@ -570,6 +580,66 @@ class ScreensScreenshotTest {
         composeRule.onRoot().captureRoboImage()
     }
 
+    private fun renderWaistMeasurement(mode: ThemeMode) {
+        val baseDate = LocalDate.of(2026, 12, 7)
+        val waistPoints = listOf(
+            DailyMeasurementPoint(baseDate.minusDays(6), 1L, 94.0, 1_733_000_000_000L, null, 1),
+            DailyMeasurementPoint(baseDate.minusDays(5), 2L, 93.8, 1_733_086_400_000L, 93.9, 2),
+            DailyMeasurementPoint(baseDate.minusDays(3), 4L, 93.6, 1_733_259_200_000L, 93.8, 3),
+            DailyMeasurementPoint(baseDate.minusDays(2), 5L, 93.4, 1_733_345_600_000L, 93.7, 4),
+            DailyMeasurementPoint(baseDate.minusDays(1), 6L, 93.2, 1_733_432_000_000L, 93.6, 5),
+            DailyMeasurementPoint(baseDate, 7L, 93.0, 1_733_518_400_000L, 93.5, 6)
+        )
+        val waistEntries = listOf(
+            WaistEntryItem(
+                id = 3L,
+                circumferenceCm = 94.3,
+                formattedWaist = "94,3 cm",
+                measuredAtEpochMs = 1_733_129_600_000L,
+                date = baseDate.minusDays(5),
+                time = LocalTime.of(19, 30),
+                formattedDateTime = "02/12/2026 • 19:30",
+                isDayRepresentative = false,
+                hasMultipleOnSameDay = true
+            ),
+            WaistEntryItem(
+                id = 7L,
+                circumferenceCm = 93.0,
+                formattedWaist = "93 cm",
+                measuredAtEpochMs = 1_733_518_400_000L,
+                date = baseDate,
+                time = LocalTime.of(7, 30),
+                formattedDateTime = "07/12/2026 • 07:30",
+                isDayRepresentative = true,
+                hasMultipleOnSameDay = false
+            )
+        )
+        composeRule.setContent {
+            GymSlutTheme(themeMode = mode) {
+                BodyWeightScreenContent(
+                    state = BodyWeightUiState(
+                        selectedTab = BodyMeasurementTab.WAIST,
+                        effectiveToday = baseDate,
+                        waistDailyPoints = waistPoints,
+                        waistEntries = waistEntries,
+                        latestWaistLabel = "93 cm",
+                        latestWaistDateLabel = "07/12/2026",
+                        latestWaistTrendLabel = "93,50 cm",
+                        waistDeltaLabel = "-0,2 cm",
+                        waistSeriesDeltaLabel = "-1 cm",
+                        waistValidDaysCount = 6
+                    ),
+                    onSaveWeight = { _, _, _, _, _ -> },
+                    onDeleteWeight = {},
+                    onClearFormError = {},
+                    onClearFeedbackMessage = {}
+                )
+            }
+        }
+        composeRule.onNodeWithText("Cintura do dia").assertIsDisplayed()
+        composeRule.onRoot().captureRoboImage()
+    }
+
     private fun sampleTodayState(): TodayUiState {
         val plan = TrainingPlanEntity(1L, "ABC Hipertrofia", isActive = true, createdAtEpochMs = 1_730_000_000_000L)
         val templateA = WorkoutTemplateEntity(10L, 1L, "Treino A — Peito e Tríceps", 0)
@@ -595,7 +665,8 @@ class ScreensScreenshotTest {
                 workoutNameSnapshot = "Treino A — Peito e Tríceps",
                 startedAtEpochMs = 1_730_000_000_000L
             ),
-            bodyWeightSummary = "98,8 kg • Tendência 7d: 99,40 kg"
+            bodyWeightSummary = "98,8 kg • Tendência 7d: 99,40 kg",
+            waistSummary = "93,0 cm • Tendência 7d: 93,50 cm"
         )
     }
 

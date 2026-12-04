@@ -1,6 +1,7 @@
 package com.gymslut.app.feature.bodyweight
 
 import com.gymslut.app.data.local.entity.BodyWeightEntity
+import com.gymslut.app.data.local.entity.WaistMeasurementEntity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -161,5 +162,52 @@ class BodyWeightTrendCalculatorTest {
         // Em timestamps idênticos, menor ID desempata determinísticamente
         assertEquals(5L, analysis.dailyPoints.first().entryId)
         assertEquals(80.5, analysis.dailyPoints.first().weightKg, 0.0001)
+    }
+
+    @Test
+    fun genericMeasurementCalculator_computesWaistSevenDayTrendAndSeriesDelta() {
+        val d1 = LocalDate.of(2026, 12, 1)
+        fun waist(id: Long, date: LocalDate, hour: Int, cm: Double) = WaistMeasurementEntity(
+            id = id,
+            circumferenceCm = cm,
+            measuredAtEpochMs = date.atTime(LocalTime.of(hour, 0)).atZone(utc).toInstant().toEpochMilli()
+        )
+        val entries = listOf(
+            waist(1L, d1, 7, 94.0),
+            waist(2L, d1.plusDays(1), 7, 93.8),
+            waist(3L, d1.plusDays(1), 19, 94.3), // extra mesmo dia -> fora da série diária
+            waist(4L, d1.plusDays(3), 7, 93.6),
+            waist(5L, d1.plusDays(4), 7, 93.4),
+            waist(6L, d1.plusDays(5), 7, 93.2),
+            waist(7L, d1.plusDays(6), 7, 93.0),
+            waist(8L, d1.plusDays(7), 7, 92.8)
+        )
+
+        val day7Analysis = MeasurementTrendCalculator.calculate(
+            entries = entries,
+            referenceDate = d1.plusDays(6),
+            zoneId = utc,
+            idSelector = { it.id },
+            valueSelector = { it.circumferenceCm },
+            measuredAtSelector = { it.measuredAtEpochMs }
+        )
+        assertEquals(7, day7Analysis.visibleEntries.size)
+        assertEquals(6, day7Analysis.dailyPoints.size)
+        assertEquals(93.5, day7Analysis.latestDailyPoint!!.movingAverage!!, 0.0001)
+        assertEquals(-0.2, day7Analysis.deltaFromPreviousDay!!, 0.0001)
+        assertEquals(-1.0, day7Analysis.deltaFromStart!!, 0.0001)
+
+        val day8Analysis = MeasurementTrendCalculator.calculate(
+            entries = entries,
+            referenceDate = d1.plusDays(7),
+            zoneId = utc,
+            idSelector = { it.id },
+            valueSelector = { it.circumferenceCm },
+            measuredAtSelector = { it.measuredAtEpochMs }
+        )
+        assertEquals(8, day8Analysis.visibleEntries.size)
+        assertEquals(6, day8Analysis.latestDailyPoint!!.windowValidDaysCount)
+        assertEquals(93.3, day8Analysis.latestDailyPoint!!.movingAverage!!, 0.0001)
+        assertEquals(-1.2, day8Analysis.deltaFromStart!!, 0.0001)
     }
 }

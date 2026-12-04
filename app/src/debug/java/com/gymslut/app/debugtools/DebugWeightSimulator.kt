@@ -15,28 +15,24 @@ import java.time.ZoneId
 import javax.inject.Inject
 import javax.inject.Singleton
 
-data class DebugSimulatedWeightState(
+data class DebugSimulatedSeriesState(
     val trackedIds: List<Long> = emptyList(),
     val anchorDay7Date: LocalDate? = null
 )
 
-/**
- * Rastreia em [DEBUG_PREFS_NAME] apenas os IDs das pesagens geradas pelo simulador de Debug,
- * permitindo limpeza seletiva sem alterar o schema Room ou BackupPayload de produção.
- */
-@Singleton
-class DebugSimulatedWeightStore internal constructor(
-    private val storage: DebugPrefsStorage
-) {
-    @Inject
-    constructor(@ApplicationContext context: Context) : this(
-        storage = SharedPrefsDebugStorage(
-            context.getSharedPreferences(DEBUG_PREFS_NAME, Context.MODE_PRIVATE)
-        )
-    )
+typealias DebugSimulatedWeightState = DebugSimulatedSeriesState
 
+/**
+ * Base compartilhada para persistência em [DEBUG_PREFS_NAME] de IDs simulados pelo Debug,
+ * permitindo limpeza seletiva sem alterar schemas ou dados de produção.
+ */
+open class DebugSimulatedSeriesStore internal constructor(
+    private val storage: DebugPrefsStorage,
+    private val idsKey: String,
+    private val anchorDateKey: String
+) {
     private val _state = MutableStateFlow(readPersistedState())
-    val state: StateFlow<DebugSimulatedWeightState> = _state.asStateFlow()
+    val state: StateFlow<DebugSimulatedSeriesState> = _state.asStateFlow()
 
     fun getTrackedIds(): List<Long> = _state.value.trackedIds
 
@@ -55,33 +51,53 @@ class DebugSimulatedWeightStore internal constructor(
 
     private fun persist(ids: List<Long>, anchorDay7Date: LocalDate?) {
         storage.putString(
-            KEY_SIMULATED_WEIGHT_IDS,
+            idsKey,
             ids.takeIf { it.isNotEmpty() }?.joinToString(",")
         )
         storage.putString(
-            KEY_SIMULATED_WEIGHT_ANCHOR_DATE,
+            anchorDateKey,
             anchorDay7Date?.toString()
         )
-        _state.value = DebugSimulatedWeightState(
+        _state.value = DebugSimulatedSeriesState(
             trackedIds = ids,
             anchorDay7Date = anchorDay7Date
         )
     }
 
-    private fun readPersistedState(): DebugSimulatedWeightState {
-        val rawIds = storage.getString(KEY_SIMULATED_WEIGHT_IDS)
+    private fun readPersistedState(): DebugSimulatedSeriesState {
+        val rawIds = storage.getString(idsKey)
         val ids = rawIds
             ?.split(",")
             ?.mapNotNull { it.trim().toLongOrNull() }
             ?.distinct()
             .orEmpty()
-        val rawDate = storage.getString(KEY_SIMULATED_WEIGHT_ANCHOR_DATE)
+        val rawDate = storage.getString(anchorDateKey)
         val anchorDate = rawDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
-        return DebugSimulatedWeightState(
+        return DebugSimulatedSeriesState(
             trackedIds = ids,
             anchorDay7Date = anchorDate
         )
     }
+}
+
+/**
+ * Rastreia em [DEBUG_PREFS_NAME] apenas os IDs das pesagens geradas pelo simulador de Debug,
+ * permitindo limpeza seletiva sem alterar o schema Room ou BackupPayload de produção.
+ */
+@Singleton
+class DebugSimulatedWeightStore internal constructor(
+    storage: DebugPrefsStorage
+) : DebugSimulatedSeriesStore(
+    storage = storage,
+    idsKey = KEY_SIMULATED_WEIGHT_IDS,
+    anchorDateKey = KEY_SIMULATED_WEIGHT_ANCHOR_DATE
+) {
+    @Inject
+    constructor(@ApplicationContext context: Context) : this(
+        storage = SharedPrefsDebugStorage(
+            context.getSharedPreferences(DEBUG_PREFS_NAME, Context.MODE_PRIVATE)
+        )
+    )
 
     companion object {
         internal const val KEY_SIMULATED_WEIGHT_IDS = "simulated_body_weight_ids"

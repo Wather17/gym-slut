@@ -30,6 +30,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -46,6 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -60,10 +64,50 @@ import com.gymslut.app.core.designsystem.components.GymSlutSectionHeader
 import com.gymslut.app.core.designsystem.components.GymSlutStatusBadge
 import com.gymslut.app.core.designsystem.components.GymSlutTextButton
 import com.gymslut.app.core.designsystem.components.GymSlutTextField
+import com.gymslut.app.core.designsystem.components.gymSlutSegmentedButtonColors
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneOffset
+
+private data class MeasurementEntryRowModel(
+    val id: Long,
+    val rawValue: Double,
+    val formattedValue: String,
+    val date: LocalDate,
+    val time: LocalTime,
+    val formattedDateTime: String,
+    val isDayRepresentative: Boolean,
+    val hasMultipleOnSameDay: Boolean
+)
+
+private data class MeasurementTabRenderModel(
+    val currentValueTitle: String,
+    val latestValueLabel: String?,
+    val latestDateLabel: String?,
+    val latestTrendLabel: String?,
+    val deltaLabel: String?,
+    val seriesDeltaLabel: String?,
+    val validDaysCount: Int,
+    val primaryButtonLabel: String,
+    val chartPoints: List<TrendChartPoint>,
+    val dailyLegendLabel: String,
+    val chartEmptyStateText: String,
+    val unitSuffix: String,
+    val historySectionTitle: String,
+    val historySectionSubtitle: String,
+    val emptyHistoryTitle: String,
+    val emptyHistorySubtitle: String,
+    val editContentDescription: String,
+    val deleteContentDescription: String,
+    val dialogCreateTitle: String,
+    val dialogEditTitle: String,
+    val dialogGuideText: String,
+    val fieldLabel: String,
+    val fieldPlaceholder: String,
+    val deleteDialogTitle: String,
+    val entries: List<MeasurementEntryRowModel>
+)
 
 @Composable
 fun BodyWeightScreen(
@@ -79,8 +123,11 @@ fun BodyWeightScreen(
     BodyWeightScreenContent(
         state = state,
         defaultFormTime = viewModel::defaultFormTime,
+        onSelectTab = viewModel::selectTab,
         onSaveWeight = viewModel::saveWeight,
         onDeleteWeight = viewModel::deleteWeight,
+        onSaveWaist = viewModel::saveWaist,
+        onDeleteWaist = viewModel::deleteWaist,
         onClearFormError = viewModel::clearFormError,
         onClearFeedbackMessage = viewModel::clearFeedbackMessage
     )
@@ -90,8 +137,11 @@ fun BodyWeightScreen(
 internal fun BodyWeightScreenContent(
     state: BodyWeightUiState,
     defaultFormTime: () -> LocalTime = { LocalTime.of(7, 30) },
+    onSelectTab: (BodyMeasurementTab) -> Unit = {},
     onSaveWeight: (editingId: Long?, weightInput: String, date: LocalDate, time: LocalTime, onSuccess: () -> Unit) -> Unit,
     onDeleteWeight: (Long) -> Unit,
+    onSaveWaist: (editingId: Long?, waistInput: String, date: LocalDate, time: LocalTime, onSuccess: () -> Unit) -> Unit = { _, _, _, _, _ -> },
+    onDeleteWaist: (Long) -> Unit = {},
     onClearFormError: () -> Unit,
     onClearFeedbackMessage: () -> Unit
 ) {
@@ -99,9 +149,11 @@ internal fun BodyWeightScreenContent(
     val numeric = GymSlutTheme.numericTypography
     val snackbarHostState = remember { SnackbarHostState() }
 
-    var showFormDialog by remember { mutableStateOf(false) }
-    var editingEntry by remember { mutableStateOf<BodyWeightEntryItem?>(null) }
-    var deletingEntry by remember { mutableStateOf<BodyWeightEntryItem?>(null) }
+    var showFormDialog by remember(state.selectedTab) { mutableStateOf(false) }
+    var editingEntry by remember(state.selectedTab) { mutableStateOf<MeasurementEntryRowModel?>(null) }
+    var deletingEntry by remember(state.selectedTab) { mutableStateOf<MeasurementEntryRowModel?>(null) }
+
+    val activeRenderModel = remember(state) { state.toActiveRenderModel() }
 
     LaunchedEffect(state.feedbackMessage) {
         val msg = state.feedbackMessage
@@ -116,14 +168,45 @@ internal fun BodyWeightScreenContent(
         contentWindowInsets = WindowInsets(0),
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) }
     ) { innerPadding ->
-        LazyColumn(
+        Column(
             modifier = Modifier
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background)
-                .padding(innerPadding),
-            contentPadding = PaddingValues(spacing.lg, spacing.md, spacing.lg, spacing.xl),
-            verticalArrangement = Arrangement.spacedBy(spacing.md)
+                .padding(innerPadding)
         ) {
+            SingleChoiceSegmentedButtonRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = spacing.lg, vertical = spacing.sm)
+            ) {
+                BodyMeasurementTab.entries.forEachIndexed { index, tab ->
+                    SegmentedButton(
+                        selected = state.selectedTab == tab,
+                        onClick = { onSelectTab(tab) },
+                        shape = SegmentedButtonDefaults.itemShape(
+                            index = index,
+                            count = BodyMeasurementTab.entries.size,
+                            baseShape = MaterialTheme.shapes.small
+                        ),
+                        colors = gymSlutSegmentedButtonColors()
+                    ) {
+                        Text(
+                            text = tab.label,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                contentPadding = PaddingValues(spacing.lg, spacing.xs, spacing.lg, spacing.xl),
+                verticalArrangement = Arrangement.spacedBy(spacing.md)
+            ) {
+
             item {
                 GymSlutCard(modifier = Modifier.fillMaxWidth()) {
                     Column(
@@ -142,7 +225,7 @@ internal fun BodyWeightScreenContent(
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.primary
                             )
-                            state.deltaLabel?.let { delta ->
+                            activeRenderModel.deltaLabel?.let { delta ->
                                 GymSlutStatusBadge(text = delta)
                             }
                         }
@@ -155,17 +238,17 @@ internal fun BodyWeightScreenContent(
                                 verticalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
                                 Text(
-                                    text = "Peso do dia",
+                                    text = activeRenderModel.currentValueTitle,
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Text(
-                                    text = state.latestWeightLabel ?: "—",
+                                    text = activeRenderModel.latestValueLabel ?: "—",
                                     style = numeric.metricLarge,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    text = state.latestDateLabel ?: "Sem registros",
+                                    text = activeRenderModel.latestDateLabel ?: "Sem registros",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -180,16 +263,16 @@ internal fun BodyWeightScreenContent(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Text(
-                                    text = state.latestTrendLabel ?: "—",
+                                    text = activeRenderModel.latestTrendLabel ?: "—",
                                     style = numeric.metricLarge,
-                                    color = if (state.latestTrendLabel != null) {
+                                    color = if (activeRenderModel.latestTrendLabel != null) {
                                         MaterialTheme.colorScheme.primary
                                     } else {
                                         MaterialTheme.colorScheme.onSurface
                                     }
                                 )
                                 Text(
-                                    text = if (state.latestTrendLabel != null) {
+                                    text = if (activeRenderModel.latestTrendLabel != null) {
                                         "Média móvel [D-6..D]"
                                     } else {
                                         "Disponível com 2+ dias na janela"
@@ -199,6 +282,13 @@ internal fun BodyWeightScreenContent(
                                 )
                             }
                         }
+                        if (activeRenderModel.seriesDeltaLabel != null && activeRenderModel.validDaysCount >= 2) {
+                            Text(
+                                text = "Variação acumulada na série: ${activeRenderModel.seriesDeltaLabel}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                         GymSlutPrimaryButton(
                             onClick = {
                                 onClearFormError()
@@ -207,7 +297,7 @@ internal fun BodyWeightScreenContent(
                             },
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text("Registrar pesagem")
+                            Text(activeRenderModel.primaryButtonLabel)
                         }
                     }
                 }
@@ -217,17 +307,11 @@ internal fun BodyWeightScreenContent(
                 GymSlutCard(modifier = Modifier.fillMaxWidth()) {
                     MeasurementTrendChart(
                         title = "Evolução e tendência (7 dias)",
-                        points = state.dailyPoints.map { point ->
-                            TrendChartPoint(
-                                label = BodyWeightFormatters.formatShortDate(point.date),
-                                dailyValue = point.weightKg,
-                                movingAverage = point.movingAverageKg
-                            )
-                        },
-                        dailyLegendLabel = "1ª pesagem do dia",
+                        points = activeRenderModel.chartPoints,
+                        dailyLegendLabel = activeRenderModel.dailyLegendLabel,
                         trendLegendLabel = "Média móvel 7d",
-                        emptyStateText = "Registre sua primeira pesagem para visualizar a curva diária e a média móvel de 7 dias.",
-                        unitSuffix = "kg",
+                        emptyStateText = activeRenderModel.chartEmptyStateText,
+                        unitSuffix = activeRenderModel.unitSuffix,
                         modifier = Modifier.padding(spacing.lg)
                     )
                 }
@@ -235,12 +319,12 @@ internal fun BodyWeightScreenContent(
 
             item {
                 GymSlutSectionHeader(
-                    title = "Histórico de pesagens",
-                    subtitle = "Todas as medições ficam salvas aqui. Apenas a 1ª pesagem do dia representa o dia no gráfico."
+                    title = activeRenderModel.historySectionTitle,
+                    subtitle = activeRenderModel.historySectionSubtitle
                 )
             }
 
-            if (state.entries.isEmpty()) {
+            if (activeRenderModel.entries.isEmpty()) {
                 item {
                     GymSlutCard(modifier = Modifier.fillMaxWidth()) {
                         Column(
@@ -250,12 +334,12 @@ internal fun BodyWeightScreenContent(
                             verticalArrangement = Arrangement.spacedBy(spacing.xs)
                         ) {
                             Text(
-                                text = "Nenhuma pesagem registrada",
+                                text = activeRenderModel.emptyHistoryTitle,
                                 style = MaterialTheme.typography.titleSmall,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "Toque em Registrar pesagem para lançar sua primeira medida pela manhã.",
+                                text = activeRenderModel.emptyHistorySubtitle,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -263,7 +347,7 @@ internal fun BodyWeightScreenContent(
                     }
                 }
             } else {
-                items(state.entries, key = { it.id }) { entry ->
+                items(activeRenderModel.entries, key = { "${state.selectedTab.name}:${it.id}" }) { entry ->
                     GymSlutCard(modifier = Modifier.fillMaxWidth()) {
                         Row(
                             modifier = Modifier
@@ -281,7 +365,7 @@ internal fun BodyWeightScreenContent(
                                     horizontalArrangement = Arrangement.spacedBy(spacing.sm)
                                 ) {
                                     Text(
-                                        text = entry.formattedWeight,
+                                        text = entry.formattedValue,
                                         style = numeric.metricLarge,
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
@@ -321,14 +405,14 @@ internal fun BodyWeightScreenContent(
                             ) {
                                 Icon(
                                     Icons.Outlined.Edit,
-                                    contentDescription = "Editar pesagem",
+                                    contentDescription = activeRenderModel.editContentDescription,
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                             IconButton(onClick = { deletingEntry = entry }) {
                                 Icon(
                                     Icons.Outlined.Delete,
-                                    contentDescription = "Excluir pesagem",
+                                    contentDescription = activeRenderModel.deleteContentDescription,
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
@@ -337,12 +421,18 @@ internal fun BodyWeightScreenContent(
                 }
             }
         }
+        }
     }
 
     if (showFormDialog) {
         val editing = editingEntry
-        BodyWeightFormDialog(
+        MeasurementFormDialog(
             editingEntry = editing,
+            createTitle = activeRenderModel.dialogCreateTitle,
+            editTitle = activeRenderModel.dialogEditTitle,
+            guideText = activeRenderModel.dialogGuideText,
+            fieldLabel = activeRenderModel.fieldLabel,
+            fieldPlaceholder = activeRenderModel.fieldPlaceholder,
             defaultDate = editing?.date ?: state.effectiveToday,
             defaultTime = editing?.time ?: defaultFormTime(),
             errorText = state.formError,
@@ -351,9 +441,14 @@ internal fun BodyWeightScreenContent(
                 showFormDialog = false
             },
             onClearError = onClearFormError,
-            onConfirm = { weightInput, date, time ->
-                onSaveWeight(editing?.id, weightInput, date, time) {
-                    showFormDialog = false
+            onConfirm = { input, date, time ->
+                when (state.selectedTab) {
+                    BodyMeasurementTab.WEIGHT -> onSaveWeight(editing?.id, input, date, time) {
+                        showFormDialog = false
+                    }
+                    BodyMeasurementTab.WAIST -> onSaveWaist(editing?.id, input, date, time) {
+                        showFormDialog = false
+                    }
                 }
             }
         )
@@ -362,43 +457,143 @@ internal fun BodyWeightScreenContent(
     deletingEntry?.let { entry ->
         GymSlutConfirmDialog(
             onDismissRequest = { deletingEntry = null },
-            title = "Excluir pesagem",
-            message = "Deseja excluir o registro de ${entry.formattedWeight} em ${entry.formattedDateTime}?",
+            title = activeRenderModel.deleteDialogTitle,
+            message = "Deseja excluir o registro de ${entry.formattedValue} em ${entry.formattedDateTime}?",
             confirmLabel = "Excluir",
             isDestructive = true,
             onConfirm = {
                 deletingEntry = null
-                onDeleteWeight(entry.id)
+                when (state.selectedTab) {
+                    BodyMeasurementTab.WEIGHT -> onDeleteWeight(entry.id)
+                    BodyMeasurementTab.WAIST -> onDeleteWaist(entry.id)
+                }
             }
         )
     }
 }
 
+private fun BodyWeightUiState.toActiveRenderModel(): MeasurementTabRenderModel = when (selectedTab) {
+    BodyMeasurementTab.WEIGHT -> MeasurementTabRenderModel(
+        currentValueTitle = "Peso do dia",
+        latestValueLabel = latestWeightLabel,
+        latestDateLabel = latestDateLabel,
+        latestTrendLabel = latestTrendLabel,
+        deltaLabel = deltaLabel,
+        seriesDeltaLabel = null,
+        validDaysCount = validDaysCount,
+        primaryButtonLabel = "Registrar pesagem",
+        chartPoints = dailyPoints.map { point ->
+            TrendChartPoint(
+                label = BodyWeightFormatters.formatShortDate(point.date),
+                dailyValue = point.weightKg,
+                movingAverage = point.movingAverageKg
+            )
+        },
+        dailyLegendLabel = "1ª pesagem do dia",
+        chartEmptyStateText = "Registre sua primeira pesagem para visualizar a curva diária e a média móvel de 7 dias.",
+        unitSuffix = "kg",
+        historySectionTitle = "Histórico de pesagens",
+        historySectionSubtitle = "Todas as medições ficam salvas aqui. Apenas a 1ª pesagem do dia representa o dia no gráfico.",
+        emptyHistoryTitle = "Nenhuma pesagem registrada",
+        emptyHistorySubtitle = "Toque em Registrar pesagem para lançar sua primeira medida pela manhã.",
+        editContentDescription = "Editar pesagem",
+        deleteContentDescription = "Excluir pesagem",
+        dialogCreateTitle = "Registrar pesagem",
+        dialogEditTitle = "Editar pesagem",
+        dialogGuideText = "Pesagem padronizada: pese-se pela manhã, após ir ao banheiro, antes de comer, beber ou treinar, usando a mesma balança e roupas semelhantes.",
+        fieldLabel = "Peso (kg)",
+        fieldPlaceholder = "Ex.: 78,5",
+        deleteDialogTitle = "Excluir pesagem",
+        entries = entries.map {
+            MeasurementEntryRowModel(
+                id = it.id,
+                rawValue = it.weightKg,
+                formattedValue = it.formattedWeight,
+                date = it.date,
+                time = it.time,
+                formattedDateTime = it.formattedDateTime,
+                isDayRepresentative = it.isDayRepresentative,
+                hasMultipleOnSameDay = it.hasMultipleOnSameDay
+            )
+        }
+    )
+
+    BodyMeasurementTab.WAIST -> MeasurementTabRenderModel(
+        currentValueTitle = "Cintura do dia",
+        latestValueLabel = latestWaistLabel,
+        latestDateLabel = latestWaistDateLabel,
+        latestTrendLabel = latestWaistTrendLabel,
+        deltaLabel = waistDeltaLabel,
+        seriesDeltaLabel = waistSeriesDeltaLabel,
+        validDaysCount = waistValidDaysCount,
+        primaryButtonLabel = "Registrar cintura",
+        chartPoints = waistDailyPoints.map { point ->
+            TrendChartPoint(
+                label = BodyWeightFormatters.formatShortDate(point.date),
+                dailyValue = point.value,
+                movingAverage = point.movingAverage
+            )
+        },
+        dailyLegendLabel = "1ª medida do dia",
+        chartEmptyStateText = "Registre sua primeira medida da cintura para visualizar a curva diária e a média móvel de 7 dias.",
+        unitSuffix = "cm",
+        historySectionTitle = "Histórico de cintura",
+        historySectionSubtitle = "Todas as medições ficam salvas aqui. Apenas a 1ª medida do dia representa o dia no gráfico.",
+        emptyHistoryTitle = "Nenhuma medida registrada",
+        emptyHistorySubtitle = "Toque em Registrar cintura para lançar sua primeira medição padronizada.",
+        editContentDescription = "Editar medida",
+        deleteContentDescription = "Excluir medida",
+        dialogCreateTitle = "Registrar cintura",
+        dialogEditTitle = "Editar cintura",
+        dialogGuideText = "Medição padronizada: meça pela manhã em jejum, com o abdômen relaxado após expirar normalmente e a fita nivelada na altura do umbigo sem comprimir a pele.",
+        fieldLabel = "Cintura (cm)",
+        fieldPlaceholder = "Ex.: 93,5",
+        deleteDialogTitle = "Excluir medida",
+        entries = waistEntries.map {
+            MeasurementEntryRowModel(
+                id = it.id,
+                rawValue = it.circumferenceCm,
+                formattedValue = it.formattedWaist,
+                date = it.date,
+                time = it.time,
+                formattedDateTime = it.formattedDateTime,
+                isDayRepresentative = it.isDayRepresentative,
+                hasMultipleOnSameDay = it.hasMultipleOnSameDay
+            )
+        }
+    )
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun BodyWeightFormDialog(
-    editingEntry: BodyWeightEntryItem?,
+private fun MeasurementFormDialog(
+    editingEntry: MeasurementEntryRowModel?,
+    createTitle: String,
+    editTitle: String,
+    guideText: String,
+    fieldLabel: String,
+    fieldPlaceholder: String,
     defaultDate: LocalDate,
     defaultTime: LocalTime,
     errorText: String?,
     onDismiss: () -> Unit,
     onClearError: () -> Unit,
-    onConfirm: (weightInput: String, date: LocalDate, time: LocalTime) -> Unit
+    onConfirm: (valueInput: String, date: LocalDate, time: LocalTime) -> Unit
 ) {
     val spacing = GymSlutTheme.spacing
-    var weightInput by remember(editingEntry?.id) {
+    var valueInput by remember(editingEntry?.id, createTitle) {
         mutableStateOf(
-            editingEntry?.let { BodyWeightFormatters.formatInputWeight(it.weightKg) }.orEmpty()
+            editingEntry?.let { BodyWeightFormatters.formatInputWeight(it.rawValue) }.orEmpty()
         )
     }
-    var selectedDate by remember(editingEntry?.id, defaultDate) { mutableStateOf(defaultDate) }
-    var selectedTime by remember(editingEntry?.id, defaultTime) { mutableStateOf(defaultTime) }
+    var selectedDate by remember(editingEntry?.id, defaultDate, createTitle) { mutableStateOf(defaultDate) }
+    var selectedTime by remember(editingEntry?.id, defaultTime, createTitle) { mutableStateOf(defaultTime) }
     var showDatePicker by remember { mutableStateOf(false) }
     var showTimePicker by remember { mutableStateOf(false) }
 
     GymSlutDialog(
         onDismissRequest = onDismiss,
-        title = if (editingEntry == null) "Registrar pesagem" else "Editar pesagem",
+        title = if (editingEntry == null) createTitle else editTitle,
         text = {
             Column(
                 modifier = Modifier
@@ -412,7 +607,7 @@ private fun BodyWeightFormDialog(
                     border = BorderStroke(spacing.hairline, MaterialTheme.colorScheme.outlineVariant)
                 ) {
                     Text(
-                        text = "Pesagem padronizada: pese-se pela manhã, após ir ao banheiro, antes de comer, beber ou treinar, usando a mesma balança e roupas semelhantes.",
+                        text = guideText,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(spacing.md)
@@ -420,13 +615,13 @@ private fun BodyWeightFormDialog(
                 }
 
                 GymSlutTextField(
-                    value = weightInput,
+                    value = valueInput,
                     onValueChange = {
-                        weightInput = it
+                        valueInput = it
                         onClearError()
                     },
-                    label = { Text("Peso (kg)") },
-                    placeholder = { Text("Ex.: 78,5") },
+                    label = { Text(fieldLabel) },
+                    placeholder = { Text(fieldPlaceholder) },
                     errorText = errorText,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth()
@@ -490,7 +685,7 @@ private fun BodyWeightFormDialog(
         },
         confirmButton = {
             GymSlutTextButton(
-                onClick = { onConfirm(weightInput, selectedDate, selectedTime) }
+                onClick = { onConfirm(valueInput, selectedDate, selectedTime) }
             ) {
                 Text(if (editingEntry == null) "Salvar" else "Atualizar")
             }

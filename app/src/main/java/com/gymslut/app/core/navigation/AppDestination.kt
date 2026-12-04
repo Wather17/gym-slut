@@ -8,6 +8,7 @@ import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.gymslut.app.R
+import com.gymslut.app.feature.bodyweight.BodyMeasurementTab
 
 /**
  * Destinos de navegação principais e secundários do Gym Slut.
@@ -33,7 +34,10 @@ sealed class AppDestination(val route: String) {
     data object ExerciseHistory : AppDestination("exercise_history/{exerciseId}") {
         fun createRoute(exerciseId: Long): String = "exercise_history/$exerciseId"
     }
-    data object BodyWeight : AppDestination("body_weight")
+    data object BodyWeight : AppDestination("body_weight") {
+        const val ROUTE_WITH_TAB = "body_weight/{tab}"
+        fun createRoute(tab: BodyMeasurementTab): String = "body_weight/${tab.name}"
+    }
     data object DebugTools : AppDestination("debug_tools")
     data object DebugUiShowcase : AppDestination("debug_ui_showcase")
 }

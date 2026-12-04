@@ -18,6 +18,7 @@ import com.gymslut.app.core.preferences.ThemeMode
 import com.gymslut.app.core.preferences.WorkoutPreferences
 import com.gymslut.app.data.local.GymSlutDatabase
 import com.gymslut.app.data.repository.RoomBodyWeightRepository
+import com.gymslut.app.data.repository.RoomWaistMeasurementRepository
 import com.gymslut.app.feature.bodyweight.BodyWeightFormatters
 import com.gymslut.app.feature.bodyweight.BodyWeightTrendCalculator
 import com.gymslut.app.feature.workout.ElapsedTimeProvider
@@ -158,10 +159,18 @@ class DebugWeightSimulatorTest {
         val dateOverrideStore = DebugDateOverrideStore.inMemory { LocalDate.of(2026, 12, 7) }
         val currentDateProvider = DebugCurrentDateProvider(dateOverrideStore)
         val simulatedStore = DebugSimulatedWeightStore.inMemory()
+        val simulatedWaistStore = DebugSimulatedWaistStore.inMemory()
         val weightSimulator = DebugWeightSimulator(
             bodyWeightRepository = bodyWeightRepo,
             currentDateProvider = currentDateProvider,
             simulatedWeightStore = simulatedStore,
+            zoneId = ZoneOffset.UTC,
+            currentTimeProvider = { LocalTime.of(8, 0) }
+        )
+        val waistSimulator = DebugWaistSimulator(
+            waistMeasurementRepository = RoomWaistMeasurementRepository(db.waistMeasurementDao()),
+            currentDateProvider = currentDateProvider,
+            simulatedWaistStore = simulatedWaistStore,
             zoneId = ZoneOffset.UTC,
             currentTimeProvider = { LocalTime.of(8, 0) }
         )
@@ -186,7 +195,8 @@ class DebugWeightSimulatorTest {
             currentDateProvider = currentDateProvider,
             restTimerSessionManager = timerManager,
             datasetGenerator = DebugMockDatasetGenerator(),
-            simulatedWeightStore = simulatedStore
+            simulatedWeightStore = simulatedStore,
+            simulatedWaistStore = simulatedWaistStore
         )
         val viewModel = DebugToolsViewModel(
             diagnosticsRepository = DebugDiagnosticsRepository(db.backupDao(), prefs, timerManager),
@@ -194,6 +204,7 @@ class DebugWeightSimulatorTest {
             dateOverrideStore = dateOverrideStore,
             timerOverrideStore = DebugTimerOverrideStore.inMemory(),
             weightSimulator = weightSimulator,
+            waistSimulator = waistSimulator,
             restTimerSessionManager = timerManager,
             restAlertNotifier = notifier,
             preferencesRepository = prefs

@@ -25,6 +25,7 @@ data class DebugToolsUiState(
     val timerOverrideSeconds: Int? = null,
     val activeTimerState: RestTimerState = RestTimerState(),
     val simulatedWeightState: DebugSimulatedWeightState = DebugSimulatedWeightState(),
+    val simulatedWaistState: DebugSimulatedSeriesState = DebugSimulatedSeriesState(),
     val isLoading: Boolean = false,
     val isBusy: Boolean = false,
     val feedbackMessage: String? = null
@@ -37,6 +38,7 @@ class DebugToolsViewModel @Inject constructor(
     private val dateOverrideStore: DebugDateOverrideStore,
     private val timerOverrideStore: DebugTimerOverrideStore,
     private val weightSimulator: DebugWeightSimulator,
+    private val waistSimulator: DebugWaistSimulator,
     private val restTimerSessionManager: RestTimerSessionManager,
     private val restAlertNotifier: RestAlertNotifier,
     private val preferencesRepository: PreferencesRepository
@@ -49,6 +51,7 @@ class DebugToolsViewModel @Inject constructor(
             timerOverrideSeconds = timerOverrideStore.overrideSeconds.value,
             activeTimerState = restTimerSessionManager.state.value,
             simulatedWeightState = weightSimulator.state.value,
+            simulatedWaistState = waistSimulator.state.value,
             isLoading = true
         )
     )
@@ -73,6 +76,11 @@ class DebugToolsViewModel @Inject constructor(
         viewModelScope.launch {
             weightSimulator.state.collect { weightState ->
                 _uiState.update { it.copy(simulatedWeightState = weightState) }
+            }
+        }
+        viewModelScope.launch {
+            waistSimulator.state.collect { waistState ->
+                _uiState.update { it.copy(simulatedWaistState = waistState) }
             }
         }
         viewModelScope.launch {
@@ -215,6 +223,38 @@ class DebugToolsViewModel @Inject constructor(
     fun clearSimulatedWeights() {
         runDataAction(successMessage = "Pesagens simuladas removidas; registros manuais preservados.") {
             weightSimulator.clearSimulatedWeights()
+        }
+    }
+
+    fun insertQuickWaist(rawWaistInput: String) {
+        when (val parsed = BodyWeightFormatters.parseWaistCmInput(rawWaistInput)) {
+            is BodyWeightInputResult.Invalid -> {
+                _uiState.update { it.copy(feedbackMessage = parsed.errorMessage) }
+            }
+            is BodyWeightInputResult.Valid -> {
+                val formatted = BodyWeightFormatters.formatWaistCm(parsed.valueKg)
+                val dateLabel = DebugDateFormatter.formatShort(dateOverrideStore.effectiveDate())
+                runDataAction(
+                    successMessage = "Medida de cintura simulada ($formatted) lançada em $dateLabel."
+                ) {
+                    waistSimulator.insertQuickWaist(parsed.valueKg)
+                }
+            }
+        }
+    }
+
+    fun loadEightDayWaistScenario() {
+        val anchorLabel = DebugDateFormatter.formatShort(dateOverrideStore.effectiveDate())
+        runDataAction(
+            successMessage = "Cenário de cintura (8 dias) carregado com Dia 7 = $anchorLabel."
+        ) {
+            waistSimulator.loadEightDayScenario()
+        }
+    }
+
+    fun clearSimulatedWaistMeasurements() {
+        runDataAction(successMessage = "Medidas de cintura simuladas removidas; registros manuais preservados.") {
+            waistSimulator.clearSimulatedWaistMeasurements()
         }
     }
 

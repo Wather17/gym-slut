@@ -12,11 +12,13 @@ import com.gymslut.app.data.local.dao.ExerciseDao
 import com.gymslut.app.data.local.dao.PlanDao
 import com.gymslut.app.data.local.dao.ScheduleDao
 import com.gymslut.app.data.local.dao.SessionDao
+import com.gymslut.app.data.local.dao.WaistMeasurementDao
 import com.gymslut.app.data.local.entity.BodyWeightEntity
 import com.gymslut.app.data.local.entity.EquipmentEntity
 import com.gymslut.app.data.local.entity.ExerciseEntity
 import com.gymslut.app.data.local.entity.SessionSetEntity
 import com.gymslut.app.data.local.entity.TrainingPlanEntity
+import com.gymslut.app.data.local.entity.WaistMeasurementEntity
 import com.gymslut.app.data.local.entity.WeeklyScheduleEntity
 import com.gymslut.app.data.local.entity.WorkoutExerciseEntity
 import com.gymslut.app.data.local.entity.WorkoutSessionEntity
@@ -35,9 +37,10 @@ import com.gymslut.app.data.local.entity.WorkoutTemplateEntity
         WeeklyScheduleEntity::class,
         WorkoutSessionEntity::class,
         SessionSetEntity::class,
-        BodyWeightEntity::class
+        BodyWeightEntity::class,
+        WaistMeasurementEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -48,6 +51,7 @@ abstract class GymSlutDatabase : RoomDatabase() {
     abstract fun scheduleDao(): ScheduleDao
     abstract fun sessionDao(): SessionDao
     abstract fun bodyWeightDao(): BodyWeightDao
+    abstract fun waistMeasurementDao(): WaistMeasurementDao
     abstract fun backupDao(): BackupDao
 
     companion object {
@@ -71,6 +75,23 @@ abstract class GymSlutDatabase : RoomDatabase() {
         val MIGRATION_2_3 = object : Migration(2, 3) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE `session_sets` ADD COLUMN `restSeconds` INTEGER")
+            }
+        }
+
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `waist_measurements` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `circumferenceCm` REAL NOT NULL,
+                        `measuredAtEpochMs` INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_waist_measurements_measuredAtEpochMs` ON `waist_measurements` (`measuredAtEpochMs`)"
+                )
             }
         }
     }

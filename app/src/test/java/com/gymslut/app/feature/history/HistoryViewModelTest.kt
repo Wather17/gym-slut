@@ -7,6 +7,7 @@ import com.gymslut.app.data.local.entity.EquipmentCategory
 import com.gymslut.app.data.local.entity.EquipmentEntity
 import com.gymslut.app.data.local.entity.MuscleGroup
 import com.gymslut.app.data.local.entity.SessionSetEntity
+import com.gymslut.app.data.local.entity.WaistMeasurementEntity
 import com.gymslut.app.data.local.entity.WorkoutSessionEntity
 import com.gymslut.app.data.model.ExerciseHistoryRow
 import com.gymslut.app.data.model.ExerciseWithEquipment
@@ -14,6 +15,7 @@ import com.gymslut.app.data.model.SessionWithSets
 import com.gymslut.app.data.repository.BodyWeightRepository
 import com.gymslut.app.data.repository.CatalogRepository
 import com.gymslut.app.data.repository.SessionRepository
+import com.gymslut.app.data.repository.WaistMeasurementRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -43,6 +45,7 @@ class HistoryViewModelTest {
     private lateinit var sessionRepo: FakeHistorySessionRepository
     private lateinit var catalogRepo: FakeHistoryCatalogRepository
     private lateinit var bodyWeightRepo: FakeHistoryBodyWeightRepository
+    private lateinit var waistRepo: FakeHistoryWaistMeasurementRepository
     private var fixedDate: LocalDate = LocalDate.of(2026, 12, 4)
 
     @Before
@@ -51,6 +54,7 @@ class HistoryViewModelTest {
         sessionRepo = FakeHistorySessionRepository()
         catalogRepo = FakeHistoryCatalogRepository()
         bodyWeightRepo = FakeHistoryBodyWeightRepository()
+        waistRepo = FakeHistoryWaistMeasurementRepository()
     }
 
     @After
@@ -82,6 +86,7 @@ class HistoryViewModelTest {
             sessionRepo,
             catalogRepo,
             bodyWeightRepo,
+            waistRepo,
             CurrentDateProvider { fixedDate }
         )
         val job1 = launch { historyVm.uiState.collect() }
@@ -96,8 +101,11 @@ class HistoryViewModelTest {
         val day2Ms = LocalDate.of(2026, 12, 4).atTime(7, 30).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
         bodyWeightRepo.addWeight(80.0, day1Ms)
         bodyWeightRepo.addWeight(79.6, day2Ms)
+        waistRepo.addMeasurement(94.0, day1Ms)
+        waistRepo.addMeasurement(93.5, day2Ms)
         advanceUntilIdle()
         assertEquals("79,6 kg • Tendência 7d: 79,80 kg", historyVm.uiState.value.bodyWeightSummary)
+        assertEquals("93,5 cm • Tendência 7d: 93,75 cm", historyVm.uiState.value.waistSummary)
 
         fixedDate = LocalDate.of(2026, 12, 5)
         historyVm.refreshDate()
@@ -229,5 +237,22 @@ class HistoryViewModelTest {
         override suspend fun updateWeight(id: Long, weightKg: Double, measuredAtEpochMs: Long) = Unit
         override suspend fun deleteWeight(id: Long) = Unit
         override suspend fun deleteWeightsByIds(ids: List<Long>) = Unit
+    }
+
+    private class FakeHistoryWaistMeasurementRepository : WaistMeasurementRepository {
+        private val entries = MutableStateFlow<List<WaistMeasurementEntity>>(emptyList())
+        private var nextId = 1L
+
+        override fun observeMeasurements(): Flow<List<WaistMeasurementEntity>> = entries
+        override suspend fun getMeasurementById(id: Long) = entries.value.firstOrNull { it.id == id }
+        override suspend fun addMeasurement(circumferenceCm: Double, measuredAtEpochMs: Long): Long {
+            val id = nextId++
+            entries.value = entries.value + WaistMeasurementEntity(id, circumferenceCm, measuredAtEpochMs)
+            return id
+        }
+        override suspend fun addMeasurements(entries: List<WaistMeasurementEntity>): List<Long> = emptyList()
+        override suspend fun updateMeasurement(id: Long, circumferenceCm: Double, measuredAtEpochMs: Long) = Unit
+        override suspend fun deleteMeasurement(id: Long) = Unit
+        override suspend fun deleteMeasurementsByIds(ids: List<Long>) = Unit
     }
 }

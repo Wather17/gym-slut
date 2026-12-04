@@ -3,7 +3,9 @@ package com.gymslut.app.feature.bodyweight
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
@@ -13,6 +15,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import com.gymslut.app.core.designsystem.GymSlutTheme
 import com.gymslut.app.core.preferences.ThemeMode
@@ -100,5 +103,82 @@ class BodyWeightScreenTest {
         composeRule.onNodeWithText("Excluir").performClick()
         assertEquals(10L, deletedId)
         assertTrue(uiState.entries.isNotEmpty())
+    }
+
+    @Test
+    fun waistTab_switchesFromHubShowsStandardGuideValidatesAndDeletes() {
+        var savedWaist: String? = null
+        var deletedWaistId: Long? = null
+        var uiState by mutableStateOf(
+            BodyWeightUiState(
+                selectedTab = BodyMeasurementTab.WEIGHT,
+                effectiveToday = LocalDate.of(2026, 12, 4),
+                waistEntries = listOf(
+                    WaistEntryItem(
+                        id = 20L,
+                        circumferenceCm = 93.2,
+                        formattedWaist = "93,2 cm",
+                        measuredAtEpochMs = 1_733_299_200_000L,
+                        date = LocalDate.of(2026, 12, 4),
+                        time = LocalTime.of(7, 30),
+                        formattedDateTime = "04/12/2026 • 07:30",
+                        isDayRepresentative = true,
+                        hasMultipleOnSameDay = false
+                    )
+                ),
+                latestWaistLabel = "93,2 cm",
+                latestWaistDateLabel = "04/12/2026",
+                waistDeltaLabel = "-0,2 cm",
+                waistSeriesDeltaLabel = "-0,8 cm",
+                waistValidDaysCount = 2
+            )
+        )
+
+        composeRule.setContent {
+            GymSlutTheme(themeMode = ThemeMode.DARK) {
+                BodyWeightScreenContent(
+                    state = uiState,
+                    defaultFormTime = { LocalTime.of(7, 30) },
+                    onSelectTab = { uiState = uiState.copy(selectedTab = it, formError = null) },
+                    onSaveWeight = { _, _, _, _, _ -> },
+                    onDeleteWeight = {},
+                    onSaveWaist = { _, input, _, _, onSuccess ->
+                        if (input.isBlank()) {
+                            uiState = uiState.copy(formError = "Informe a medida da cintura em cm.")
+                        } else {
+                            savedWaist = input
+                            uiState = uiState.copy(formError = null)
+                            onSuccess()
+                        }
+                    },
+                    onDeleteWaist = { deletedWaistId = it },
+                    onClearFormError = { uiState = uiState.copy(formError = null) },
+                    onClearFeedbackMessage = { uiState = uiState.copy(feedbackMessage = null) }
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Cintura")
+            .assertIsDisplayed()
+            .assertHasClickAction()
+            .performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.onNodeWithText("Cintura do dia").assertIsDisplayed()
+        composeRule.onNodeWithText("Variação acumulada na série: -0,8 cm").assertIsDisplayed()
+
+        composeRule.onNodeWithText("Registrar cintura").performClick()
+        composeRule.onNodeWithText("Medição padronizada", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("Salvar").performClick()
+        composeRule.onNodeWithText("Informe a medida da cintura em cm.").assertIsDisplayed()
+
+        composeRule.onNodeWithText("Cintura (cm)").performTextInput("92,9")
+        composeRule.onNodeWithText("Salvar").performClick()
+        assertEquals("92,9", savedWaist)
+
+        composeRule.onNode(hasScrollToNodeAction())
+            .performScrollToNode(hasContentDescription("Excluir medida"))
+        composeRule.onNodeWithContentDescription("Excluir medida").performClick()
+        composeRule.onNodeWithText("Excluir medida").assertIsDisplayed()
+        composeRule.onNodeWithText("Excluir").performClick()
+        assertEquals(20L, deletedWaistId)
     }
 }

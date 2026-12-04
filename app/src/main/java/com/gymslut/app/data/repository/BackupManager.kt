@@ -45,7 +45,8 @@ class RoomBackupRepository @Inject constructor(
             weeklySchedule = snapshot.weeklySchedule.map { it.toBackupDto() },
             workoutSessions = snapshot.sessions.map { it.toBackupDto() },
             sessionSets = snapshot.sessionSets.map { it.toBackupDto() },
-            bodyWeights = snapshot.bodyWeights.map { it.toBackupDto() }
+            bodyWeights = snapshot.bodyWeights.map { it.toBackupDto() },
+            waistMeasurements = snapshot.waistMeasurements.map { it.toBackupDto() }
         )
         return json.encodeToString(BackupPayload.serializer(), payload)
     }
@@ -76,6 +77,11 @@ class RoomBackupRepository @Inject constructor(
         if (payload.schemaVersion < 3 && payload.sessionSets.any { it.restSeconds != null }) {
             throw BackupValidationException(
                 "Backup inválido: versão ${payload.schemaVersion} não suporta descanso por série."
+            )
+        }
+        if (payload.schemaVersion < 4 && payload.waistMeasurements.isNotEmpty()) {
+            throw BackupValidationException(
+                "Backup inválido: versão ${payload.schemaVersion} não suporta registros de cintura."
             )
         }
 
@@ -192,6 +198,17 @@ class RoomBackupRepository @Inject constructor(
             throw BackupValidationException("Backup inválido: pesagem com valores inválidos.")
         }
 
+        val waistIds = payload.waistMeasurements.map { it.id }.toSet()
+        if (waistIds.size != payload.waistMeasurements.size) {
+            throw BackupValidationException("Backup inválido: IDs de medidas de cintura duplicados.")
+        }
+        if (payload.waistMeasurements.any {
+                !it.circumferenceCm.isFinite() || it.circumferenceCm <= 0.0 || it.measuredAtEpochMs < 0L
+            }
+        ) {
+            throw BackupValidationException("Backup inválido: medida de cintura com valores inválidos.")
+        }
+
         return payload
     }
 
@@ -206,7 +223,8 @@ class RoomBackupRepository @Inject constructor(
             weeklySchedule = payload.weeklySchedule.map { it.toEntity() },
             sessions = payload.workoutSessions.map { it.toEntity() },
             sessionSets = payload.sessionSets.map { it.toEntity() },
-            bodyWeights = payload.bodyWeights.map { it.toEntity() }
+            bodyWeights = payload.bodyWeights.map { it.toEntity() },
+            waistMeasurements = payload.waistMeasurements.map { it.toEntity() }
         )
     }
 }

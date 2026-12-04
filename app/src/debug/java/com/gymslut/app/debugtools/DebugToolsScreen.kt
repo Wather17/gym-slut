@@ -75,6 +75,9 @@ fun DebugToolsScreen(
         onInsertQuickWeight = viewModel::insertQuickWeight,
         onLoadEightDayWeightScenario = viewModel::loadEightDayWeightScenario,
         onClearSimulatedWeights = viewModel::clearSimulatedWeights,
+        onInsertQuickWaist = viewModel::insertQuickWaist,
+        onLoadEightDayWaistScenario = viewModel::loadEightDayWaistScenario,
+        onClearSimulatedWaistMeasurements = viewModel::clearSimulatedWaistMeasurements,
         onApplyPreset = viewModel::applyPreset,
         onClearHistoryOnly = viewModel::clearHistoryOnly,
         onResetPreferences = viewModel::resetPreferences,
@@ -100,6 +103,9 @@ internal fun DebugToolsScreenContent(
     onInsertQuickWeight: (String) -> Unit,
     onLoadEightDayWeightScenario: () -> Unit,
     onClearSimulatedWeights: () -> Unit,
+    onInsertQuickWaist: (String) -> Unit = {},
+    onLoadEightDayWaistScenario: () -> Unit = {},
+    onClearSimulatedWaistMeasurements: () -> Unit = {},
     onApplyPreset: (DebugMockPreset) -> Unit,
     onClearHistoryOnly: () -> Unit,
     onResetPreferences: () -> Unit,
@@ -112,6 +118,7 @@ internal fun DebugToolsScreenContent(
     val diag = state.diagnostics
     var pendingAction by remember { mutableStateOf<PendingDestructiveAction?>(null) }
     var quickWeightInput by remember { mutableStateOf("80,0") }
+    var quickWaistInput by remember { mutableStateOf("93,0") }
 
     LaunchedEffect(state.feedbackMessage) {
         val msg = state.feedbackMessage
@@ -309,91 +316,43 @@ internal fun DebugToolsScreenContent(
                 }
             }
 
-            GymSlutCard(modifier = Modifier.fillMaxWidth()) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(spacing.lg),
-                    verticalArrangement = Arrangement.spacedBy(spacing.sm)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Simulador de Peso",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.weight(1f)
-                        )
-                        val trackedCount = state.simulatedWeightState.trackedIds.size
-                        GymSlutStatusBadge(
-                            text = if (trackedCount > 0) "$trackedCount SIMULADAS" else "VAZIO",
-                            containerColor = if (trackedCount > 0) {
-                                MaterialTheme.colorScheme.secondaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.primaryContainer
-                            },
-                            contentColor = if (trackedCount > 0) {
-                                MaterialTheme.colorScheme.onSecondaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.onPrimaryContainer
-                            },
-                            borderColor = if (trackedCount > 0) {
-                                MaterialTheme.colorScheme.secondary
-                            } else {
-                                MaterialTheme.colorScheme.primary
-                            }
-                        )
-                    }
-                    Text(
-                        text = "Insere pesagens reais pelo repositório sem contaminar registros manuais. O cenário de 8 dias ancora o Dia 7 na data efetiva atual (${BodyWeightFormatters.formatDate(state.effectiveDate)}) e o Dia 8 em +1 dia.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    state.simulatedWeightState.anchorDay7Date?.let { anchor ->
-                        Text(
-                            text = "Âncora ativa: Dia 7 = ${BodyWeightFormatters.formatDate(anchor)} • Dia 8 = ${BodyWeightFormatters.formatDate(anchor.plusDays(1))}",
-                            style = GymSlutTheme.numericTypography.metricSmall,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(spacing.sm),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        GymSlutTextField(
-                            value = quickWeightInput,
-                            onValueChange = { quickWeightInput = it },
-                            label = { Text("Peso (kg)") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            modifier = Modifier.weight(1f)
-                        )
-                        GymSlutSecondaryButton(
-                            onClick = { onInsertQuickWeight(quickWeightInput) },
-                            enabled = !state.isBusy
-                        ) {
-                            Text("Lançar hoje")
-                        }
-                    }
-                    GymSlutPrimaryButton(
-                        onClick = onLoadEightDayWeightScenario,
-                        enabled = !state.isBusy,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("Carregar cenário de 8 dias")
-                    }
-                    GymSlutDestructiveButton(
-                        onClick = onClearSimulatedWeights,
-                        enabled = !state.isBusy && state.simulatedWeightState.trackedIds.isNotEmpty(),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("Limpar cenário simulado")
-                    }
-                }
-            }
+            SimulatedMeasurementCard(
+                title = "Simulador de Peso",
+                trackedCount = state.simulatedWeightState.trackedIds.size,
+                activeBadgeText = "${state.simulatedWeightState.trackedIds.size} SIMULADAS",
+                emptyBadgeText = "VAZIO",
+                description = "Insere pesagens reais pelo repositório sem contaminar registros manuais. O cenário de 8 dias ancora o Dia 7 na data efetiva atual (${BodyWeightFormatters.formatDate(state.effectiveDate)}) e o Dia 8 em +1 dia.",
+                anchorDay7Date = state.simulatedWeightState.anchorDay7Date,
+                quickInput = quickWeightInput,
+                onQuickInputChange = { quickWeightInput = it },
+                inputLabel = "Peso (kg)",
+                insertButtonLabel = "Lançar hoje",
+                loadButtonLabel = "Carregar cenário de 8 dias",
+                clearButtonLabel = "Limpar cenário simulado",
+                isBusy = state.isBusy,
+                onInsertQuick = { onInsertQuickWeight(quickWeightInput) },
+                onLoadScenario = onLoadEightDayWeightScenario,
+                onClearSimulated = onClearSimulatedWeights
+            )
+
+            SimulatedMeasurementCard(
+                title = "Simulador de Cintura",
+                trackedCount = state.simulatedWaistState.trackedIds.size,
+                activeBadgeText = "${state.simulatedWaistState.trackedIds.size} CINTURAS",
+                emptyBadgeText = "SEM CINTURAS",
+                description = "Insere medidas de cintura em cm pelo repositório sem contaminar registros manuais. O cenário de 8 dias reproduz 93,50 cm no Dia 7 (${BodyWeightFormatters.formatDate(state.effectiveDate)}) e 93,30 cm no Dia 8.",
+                anchorDay7Date = state.simulatedWaistState.anchorDay7Date,
+                quickInput = quickWaistInput,
+                onQuickInputChange = { quickWaistInput = it },
+                inputLabel = "Cintura (cm)",
+                insertButtonLabel = "Lançar cintura hoje",
+                loadButtonLabel = "Carregar cenário de cintura (8 dias)",
+                clearButtonLabel = "Limpar cintura simulada",
+                isBusy = state.isBusy,
+                onInsertQuick = { onInsertQuickWaist(quickWaistInput) },
+                onLoadScenario = onLoadEightDayWaistScenario,
+                onClearSimulated = onClearSimulatedWaistMeasurements
+            )
 
             GymSlutCard(modifier = Modifier.fillMaxWidth()) {
                 Column(
@@ -560,6 +519,7 @@ internal fun DebugToolsScreenContent(
                     TableCountPairRow("Prescrições", counts.workoutExercises, "Cronograma", counts.weeklySchedule)
                     TableCountPairRow("Sessões", counts.workoutSessions, "Séries", counts.sessionSets)
                     TableCountPairRow("Pesagens", counts.bodyWeights, "Simuladas", state.simulatedWeightState.trackedIds.size)
+                    TableCountPairRow("Cintura", counts.waistMeasurements, "Simul. cintura", state.simulatedWaistState.trackedIds.size)
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -713,6 +673,112 @@ private fun TableCountPairRow(
                 style = numeric.metricSmall,
                 color = MaterialTheme.colorScheme.primary
             )
+        }
+    }
+}
+
+@Composable
+private fun SimulatedMeasurementCard(
+    title: String,
+    trackedCount: Int,
+    activeBadgeText: String,
+    emptyBadgeText: String,
+    description: String,
+    anchorDay7Date: java.time.LocalDate?,
+    quickInput: String,
+    onQuickInputChange: (String) -> Unit,
+    inputLabel: String,
+    insertButtonLabel: String,
+    loadButtonLabel: String,
+    clearButtonLabel: String,
+    isBusy: Boolean,
+    onInsertQuick: () -> Unit,
+    onLoadScenario: () -> Unit,
+    onClearSimulated: () -> Unit
+) {
+    val spacing = GymSlutTheme.spacing
+    GymSlutCard(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(spacing.lg),
+            verticalArrangement = Arrangement.spacedBy(spacing.sm)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f)
+                )
+                GymSlutStatusBadge(
+                    text = if (trackedCount > 0) activeBadgeText else emptyBadgeText,
+                    containerColor = if (trackedCount > 0) {
+                        MaterialTheme.colorScheme.secondaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.primaryContainer
+                    },
+                    contentColor = if (trackedCount > 0) {
+                        MaterialTheme.colorScheme.onSecondaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.onPrimaryContainer
+                    },
+                    borderColor = if (trackedCount > 0) {
+                        MaterialTheme.colorScheme.secondary
+                    } else {
+                        MaterialTheme.colorScheme.primary
+                    }
+                )
+            }
+            Text(
+                text = description,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            anchorDay7Date?.let { anchor ->
+                Text(
+                    text = "Âncora ativa: Dia 7 = ${BodyWeightFormatters.formatDate(anchor)} • Dia 8 = ${BodyWeightFormatters.formatDate(anchor.plusDays(1))}",
+                    style = GymSlutTheme.numericTypography.metricSmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                GymSlutTextField(
+                    value = quickInput,
+                    onValueChange = onQuickInputChange,
+                    label = { Text(inputLabel) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.weight(1f)
+                )
+                GymSlutSecondaryButton(
+                    onClick = onInsertQuick,
+                    enabled = !isBusy
+                ) {
+                    Text(insertButtonLabel)
+                }
+            }
+            GymSlutPrimaryButton(
+                onClick = onLoadScenario,
+                enabled = !isBusy,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(loadButtonLabel)
+            }
+            GymSlutDestructiveButton(
+                onClick = onClearSimulated,
+                enabled = !isBusy && trackedCount > 0,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(clearButtonLabel)
+            }
         }
     }
 }
