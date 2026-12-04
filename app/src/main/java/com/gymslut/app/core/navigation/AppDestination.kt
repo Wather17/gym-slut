@@ -33,6 +33,7 @@ sealed class AppDestination(val route: String) {
     data object ExerciseHistory : AppDestination("exercise_history/{exerciseId}") {
         fun createRoute(exerciseId: Long): String = "exercise_history/$exerciseId"
     }
+    data object BodyWeight : AppDestination("body_weight")
     data object DebugTools : AppDestination("debug_tools")
     data object DebugUiShowcase : AppDestination("debug_ui_showcase")
 }

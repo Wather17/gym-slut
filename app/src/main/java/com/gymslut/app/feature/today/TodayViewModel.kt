@@ -8,8 +8,10 @@ import com.gymslut.app.data.local.entity.TrainingPlanEntity
 import com.gymslut.app.data.local.entity.WeeklyScheduleEntity
 import com.gymslut.app.data.local.entity.WorkoutTemplateEntity
 import com.gymslut.app.data.model.WorkoutExerciseDetail
+import com.gymslut.app.data.repository.BodyWeightRepository
 import com.gymslut.app.data.repository.PlanRepository
 import com.gymslut.app.data.repository.SessionRepository
+import com.gymslut.app.feature.bodyweight.BodyWeightFormatters
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -28,6 +30,7 @@ import javax.inject.Inject
 class TodayViewModel @Inject constructor(
     private val planRepository: PlanRepository,
     private val sessionRepository: SessionRepository,
+    private val bodyWeightRepository: BodyWeightRepository,
     private val currentDateProvider: CurrentDateProvider
 ) : ViewModel() {
 
@@ -69,8 +72,9 @@ class TodayViewModel @Inject constructor(
         activePlanBundle,
         scheduledExercisesFlow,
         sessionRepository.observeInProgressSession(),
+        bodyWeightRepository.observeWeights(),
         currentDate
-    ) { bundle, exercises, inProgress, date ->
+    ) { bundle, exercises, inProgress, weights, date ->
         val todayDay = date.dayOfWeek.value
         val templatesById = bundle.templates.associateBy { it.id }
         val scheduleByDay = bundle.schedule.associateBy { it.dayOfWeek }
@@ -87,6 +91,8 @@ class TodayViewModel @Inject constructor(
             )
         }
 
+        val weightSummary = BodyWeightFormatters.formatCompactSummary(weights, date)
+
         TodayUiState(
             activePlan = bundle.plan,
             todayDayOfWeek = todayDay,
@@ -94,7 +100,8 @@ class TodayViewModel @Inject constructor(
             scheduledTemplate = scheduledTemplate,
             scheduledExercises = exercises,
             allTemplates = bundle.templates,
-            inProgressSession = inProgress
+            inProgressSession = inProgress,
+            bodyWeightSummary = weightSummary
         )
     }.stateIn(
         scope = viewModelScope,

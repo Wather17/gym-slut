@@ -1,6 +1,7 @@
 package com.gymslut.app.feature.today
 
 import com.gymslut.app.core.time.CurrentDateProvider
+import com.gymslut.app.data.local.entity.BodyWeightEntity
 import com.gymslut.app.data.local.entity.SessionSetEntity
 import com.gymslut.app.data.local.entity.TrainingPlanEntity
 import com.gymslut.app.data.local.entity.WeeklyScheduleEntity
@@ -9,6 +10,7 @@ import com.gymslut.app.data.local.entity.WorkoutTemplateEntity
 import com.gymslut.app.data.model.ExerciseHistoryRow
 import com.gymslut.app.data.model.SessionWithSets
 import com.gymslut.app.data.model.WorkoutExerciseDetail
+import com.gymslut.app.data.repository.BodyWeightRepository
 import com.gymslut.app.data.repository.PlanRepository
 import com.gymslut.app.data.repository.SessionRepository
 import kotlinx.coroutines.Dispatchers
@@ -38,6 +40,7 @@ class TodayViewModelTest {
     private val testDispatcher = StandardTestDispatcher()
     private lateinit var planRepo: FakeTodayPlanRepository
     private lateinit var sessionRepo: FakeTodaySessionRepository
+    private lateinit var bodyWeightRepo: FakeTodayBodyWeightRepository
     private var fixedDate: LocalDate = LocalDate.of(2026, 11, 25) // Quarta-feira (dayOfWeek = 3)
 
     @Before
@@ -45,6 +48,7 @@ class TodayViewModelTest {
         Dispatchers.setMain(testDispatcher)
         planRepo = FakeTodayPlanRepository()
         sessionRepo = FakeTodaySessionRepository()
+        bodyWeightRepo = FakeTodayBodyWeightRepository()
     }
 
     @After
@@ -54,7 +58,7 @@ class TodayViewModelTest {
 
     @Test
     fun noActivePlan_showsNullActivePlanAndEmptySchedule() = runTest(testDispatcher) {
-        val vm = TodayViewModel(planRepo, sessionRepo, CurrentDateProvider { fixedDate })
+        val vm = TodayViewModel(planRepo, sessionRepo, bodyWeightRepo, CurrentDateProvider { fixedDate })
         val job = launch { vm.uiState.collect() }
         advanceUntilIdle()
 
@@ -73,7 +77,7 @@ class TodayViewModelTest {
         planRepo.setScheduleDay(planId, 4, null) // Quinta = Descanso
 
         // Quarta-feira
-        val vmWednesday = TodayViewModel(planRepo, sessionRepo, CurrentDateProvider { fixedDate })
+        val vmWednesday = TodayViewModel(planRepo, sessionRepo, bodyWeightRepo, CurrentDateProvider { fixedDate })
         val job1 = launch { vmWednesday.uiState.collect() }
         advanceUntilIdle()
 
@@ -108,7 +112,7 @@ class TodayViewModelTest {
         job1.cancel()
 
         // Quinta-feira (Descanso)
-        val vmThursday = TodayViewModel(planRepo, sessionRepo, CurrentDateProvider { fixedDate })
+        val vmThursday = TodayViewModel(planRepo, sessionRepo, bodyWeightRepo, CurrentDateProvider { fixedDate })
         val job2 = launch { vmThursday.uiState.collect() }
         advanceUntilIdle()
 
@@ -236,5 +240,16 @@ class TodayViewModelTest {
                 inProgress.value = null
             }
         }
+    }
+
+    private class FakeTodayBodyWeightRepository : BodyWeightRepository {
+        private val weights = MutableStateFlow<List<BodyWeightEntity>>(emptyList())
+        override fun observeWeights(): Flow<List<BodyWeightEntity>> = weights
+        override suspend fun getWeightById(id: Long) = null
+        override suspend fun addWeight(weightKg: Double, measuredAtEpochMs: Long) = 0L
+        override suspend fun addWeights(entries: List<BodyWeightEntity>) = emptyList<Long>()
+        override suspend fun updateWeight(id: Long, weightKg: Double, measuredAtEpochMs: Long) = Unit
+        override suspend fun deleteWeight(id: Long) = Unit
+        override suspend fun deleteWeightsByIds(ids: List<Long>) = Unit
     }
 }

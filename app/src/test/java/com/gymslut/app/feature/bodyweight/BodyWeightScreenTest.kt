@@ -1,0 +1,104 @@
+package com.gymslut.app.feature.bodyweight
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextInput
+import com.gymslut.app.core.designsystem.GymSlutTheme
+import com.gymslut.app.core.preferences.ThemeMode
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.time.LocalDate
+import java.time.LocalTime
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class BodyWeightScreenTest {
+
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    @Test
+    fun emptyFormGuidanceValidationAndDeleteDialog_workAsExpected() {
+        var savedWeight: String? = null
+        var deletedId: Long? = null
+        var uiState by mutableStateOf(
+            BodyWeightUiState(
+                effectiveToday = LocalDate.of(2026, 12, 4),
+                entries = listOf(
+                    BodyWeightEntryItem(
+                        id = 10L,
+                        weightKg = 80.5,
+                        formattedWeight = "80,5 kg",
+                        measuredAtEpochMs = 1_733_299_200_000L,
+                        date = LocalDate.of(2026, 12, 4),
+                        time = LocalTime.of(7, 30),
+                        formattedDateTime = "04/12/2026 • 07:30",
+                        isDayRepresentative = true,
+                        hasMultipleOnSameDay = false
+                    )
+                ),
+                latestWeightLabel = "80,5 kg",
+                latestDateLabel = "04/12/2026"
+            )
+        )
+
+        composeRule.setContent {
+            GymSlutTheme(themeMode = ThemeMode.DARK) {
+                BodyWeightScreenContent(
+                    state = uiState,
+                    defaultFormTime = { LocalTime.of(7, 30) },
+                    onSaveWeight = { _, input, _, _, onSuccess ->
+                        if (input.isBlank()) {
+                            uiState = uiState.copy(formError = "Informe o peso em kg.")
+                        } else {
+                            savedWeight = input
+                            uiState = uiState.copy(formError = null)
+                            onSuccess()
+                        }
+                    },
+                    onDeleteWeight = { deletedId = it },
+                    onClearFormError = { uiState = uiState.copy(formError = null) },
+                    onClearFeedbackMessage = { uiState = uiState.copy(feedbackMessage = null) }
+                )
+            }
+        }
+
+        // Abre formulário e confere orientação padronizada + validação + envio
+        composeRule.onNodeWithText("Registrar pesagem").performClick()
+        composeRule.onNodeWithText("Pesagem padronizada", substring = true).assertIsDisplayed()
+        composeRule.onAllNodesWithText("04/12/2026").assertCountEquals(2)
+        composeRule.onNodeWithText("07:30").assertIsDisplayed()
+
+        composeRule.onNodeWithText("Salvar").performClick()
+        composeRule.onNodeWithText("Informe o peso em kg.").assertIsDisplayed()
+
+        composeRule.onNodeWithText("Peso (kg)").performTextInput("79,8")
+        composeRule.onNodeWithText("Salvar").performClick()
+        assertEquals("79,8", savedWeight)
+
+        // Excluir abre confirmação
+        composeRule.onNode(hasScrollToNodeAction())
+            .performScrollToNode(hasContentDescription("Excluir pesagem"))
+        composeRule.onNodeWithContentDescription("Excluir pesagem").performClick()
+        composeRule.onNodeWithText("Excluir pesagem").assertIsDisplayed()
+        composeRule.onNodeWithText("Excluir").performClick()
+        assertEquals(10L, deletedId)
+        assertTrue(uiState.entries.isNotEmpty())
+    }
+}

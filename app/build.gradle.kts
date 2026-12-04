@@ -129,6 +129,10 @@ android {
             isReturnDefaultValues = true
         }
     }
+
+    sourceSets {
+        getByName("test").resources.srcDirs("$projectDir/schemas")
+    }
 }
 
 roborazzi {

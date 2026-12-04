@@ -1,6 +1,8 @@
 package com.gymslut.app.feature.history
 
 import androidx.lifecycle.SavedStateHandle
+import com.gymslut.app.core.time.CurrentDateProvider
+import com.gymslut.app.data.local.entity.BodyWeightEntity
 import com.gymslut.app.data.local.entity.EquipmentCategory
 import com.gymslut.app.data.local.entity.EquipmentEntity
 import com.gymslut.app.data.local.entity.MuscleGroup
@@ -9,6 +11,7 @@ import com.gymslut.app.data.local.entity.WorkoutSessionEntity
 import com.gymslut.app.data.model.ExerciseHistoryRow
 import com.gymslut.app.data.model.ExerciseWithEquipment
 import com.gymslut.app.data.model.SessionWithSets
+import com.gymslut.app.data.repository.BodyWeightRepository
 import com.gymslut.app.data.repository.CatalogRepository
 import com.gymslut.app.data.repository.SessionRepository
 import kotlinx.coroutines.Dispatchers
@@ -29,6 +32,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.time.LocalDate
+import java.time.ZoneId
 import java.time.ZoneOffset
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -37,12 +42,15 @@ class HistoryViewModelTest {
     private val testDispatcher = StandardTestDispatcher()
     private lateinit var sessionRepo: FakeHistorySessionRepository
     private lateinit var catalogRepo: FakeHistoryCatalogRepository
+    private lateinit var bodyWeightRepo: FakeHistoryBodyWeightRepository
+    private var fixedDate: LocalDate = LocalDate.of(2026, 12, 4)
 
     @Before
     fun setup() {
         Dispatchers.setMain(testDispatcher)
         sessionRepo = FakeHistorySessionRepository()
         catalogRepo = FakeHistoryCatalogRepository()
+        bodyWeightRepo = FakeHistoryBodyWeightRepository()
     }
 
     @After
@@ -70,13 +78,30 @@ class HistoryViewModelTest {
 
     @Test
     fun historyAndSessionDetailAndExerciseHistory_workEndToEnd() = runTest(testDispatcher) {
-        val historyVm = HistoryViewModel(sessionRepo, catalogRepo)
+        val historyVm = HistoryViewModel(
+            sessionRepo,
+            catalogRepo,
+            bodyWeightRepo,
+            CurrentDateProvider { fixedDate }
+        )
         val job1 = launch { historyVm.uiState.collect() }
         advanceUntilIdle()
 
         assertEquals(2, historyVm.uiState.value.sessions.size)
         assertEquals(20L, historyVm.uiState.value.sessions.first().sessionId)
         assertEquals(1000.0, historyVm.uiState.value.sessions.first().totalVolumeKg, 0.001)
+        assertEquals(null, historyVm.uiState.value.bodyWeightSummary)
+
+        val day1Ms = LocalDate.of(2026, 12, 3).atTime(7, 30).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val day2Ms = LocalDate.of(2026, 12, 4).atTime(7, 30).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        bodyWeightRepo.addWeight(80.0, day1Ms)
+        bodyWeightRepo.addWeight(79.6, day2Ms)
+        advanceUntilIdle()
+        assertEquals("79,6 kg • Tendência 7d: 79,80 kg", historyVm.uiState.value.bodyWeightSummary)
+
+        fixedDate = LocalDate.of(2026, 12, 5)
+        historyVm.refreshDate()
+        advanceUntilIdle()
 
         val detailVm = SessionDetailViewModel(SavedStateHandle(mapOf("sessionId" to 20L)), sessionRepo)
         val job2 = launch { detailVm.uiState.collect() }
@@ -175,5 +200,22 @@ class HistoryViewModelTest {
         override suspend fun createExercise(name: String, primaryMuscle: MuscleGroup, secondaryMuscle: MuscleGroup?, equipmentId: Long, notes: String) = 0L
         override suspend fun updateExercise(id: Long, name: String, primaryMuscle: MuscleGroup, secondaryMuscle: MuscleGroup?, equipmentId: Long, notes: String) = Unit
         override suspend fun deleteExercise(id: Long) = Unit
+    }
+
+    private class FakeHistoryBodyWeightRepository : BodyWeightRepository {
+        private val entries = MutableStateFlow<List<BodyWeightEntity>>(emptyList())
+        private var nextId = 1L
+
+        override fun observeWeights(): Flow<List<BodyWeightEntity>> = entries
+        override suspend fun getWeightById(id: Long) = entries.value.firstOrNull { it.id == id }
+        override suspend fun addWeight(weightKg: Double, measuredAtEpochMs: Long): Long {
+            val id = nextId++
+            entries.value = entries.value + BodyWeightEntity(id, weightKg, measuredAtEpochMs)
+            return id
+        }
+        override suspend fun addWeights(entries: List<BodyWeightEntity>): List<Long> = emptyList()
+        override suspend fun updateWeight(id: Long, weightKg: Double, measuredAtEpochMs: Long) = Unit
+        override suspend fun deleteWeight(id: Long) = Unit
+        override suspend fun deleteWeightsByIds(ids: List<Long>) = Unit
     }
 }

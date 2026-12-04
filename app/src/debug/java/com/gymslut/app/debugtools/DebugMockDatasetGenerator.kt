@@ -37,7 +37,8 @@ class DebugMockDatasetGenerator @Inject constructor() {
                 workoutExercises = emptyList(),
                 weeklySchedule = emptyList(),
                 sessions = emptyList(),
-                sessionSets = emptyList()
+                sessionSets = emptyList(),
+                bodyWeights = emptyList()
             )
         }
 
@@ -349,7 +350,8 @@ class DebugMockDatasetGenerator @Inject constructor() {
             workoutExercises = workoutExercises,
             weeklySchedule = schedules,
             sessions = sessions,
-            sessionSets = sessionSets
+            sessionSets = sessionSets,
+            bodyWeights = emptyList()
         )
     }
 

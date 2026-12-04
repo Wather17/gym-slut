@@ -33,7 +33,8 @@ class DebugDataManager @Inject constructor(
             workoutExercises = snapshot.workoutExercises,
             weeklySchedule = snapshot.weeklySchedule,
             sessions = snapshot.sessions,
-            sessionSets = snapshot.sessionSets
+            sessionSets = snapshot.sessionSets,
+            bodyWeights = snapshot.bodyWeights
         )
     }
 

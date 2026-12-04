@@ -7,6 +7,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import com.gymslut.app.data.local.CatalogSeedData
 import com.gymslut.app.data.local.GymSlutDatabase
 import com.gymslut.app.data.local.dao.BackupDao
+import com.gymslut.app.data.local.dao.BodyWeightDao
 import com.gymslut.app.data.local.dao.EquipmentDao
 import com.gymslut.app.data.local.dao.ExerciseDao
 import com.gymslut.app.data.local.dao.PlanDao
@@ -46,6 +47,7 @@ object DatabaseModule {
             GymSlutDatabase::class.java,
             "gym_slut.db"
         )
+            .addMigrations(GymSlutDatabase.MIGRATION_1_2)
             .addCallback(
                 object : RoomDatabase.Callback() {
                     override fun onOpen(db: SupportSQLiteDatabase) {
@@ -91,6 +93,9 @@ object DatabaseModule {
 
     @Provides
     fun provideSessionDao(db: GymSlutDatabase): SessionDao = db.sessionDao()
+
+    @Provides
+    fun provideBodyWeightDao(db: GymSlutDatabase): BodyWeightDao = db.bodyWeightDao()
 
     @Provides
     fun provideBackupDao(db: GymSlutDatabase): BackupDao = db.backupDao()
