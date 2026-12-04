@@ -16,11 +16,13 @@ class DebugDataManager @Inject constructor(
     private val preferencesRepository: PreferencesRepository,
     private val currentDateProvider: CurrentDateProvider,
     private val restTimerSessionManager: RestTimerSessionManager,
-    private val datasetGenerator: DebugMockDatasetGenerator
+    private val datasetGenerator: DebugMockDatasetGenerator,
+    private val simulatedWeightStore: DebugSimulatedWeightStore
 ) {
 
     suspend fun applyPreset(preset: DebugMockPreset) {
         restTimerSessionManager.cancel()
+        simulatedWeightStore.clear()
         val snapshot = datasetGenerator.generate(
             preset = preset,
             referenceDate = currentDateProvider.today()

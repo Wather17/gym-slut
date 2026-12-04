@@ -21,6 +21,7 @@ import com.gymslut.app.data.local.entity.WeeklyScheduleEntity
 import com.gymslut.app.data.local.entity.WorkoutExerciseEntity
 import com.gymslut.app.data.local.entity.WorkoutSessionEntity
 import com.gymslut.app.data.local.entity.WorkoutTemplateEntity
+import com.gymslut.app.data.repository.BodyWeightRepository
 import com.gymslut.app.feature.workout.ElapsedTimeProvider
 import com.gymslut.app.feature.workout.RestTimerSessionManager
 import kotlinx.coroutines.Dispatchers
@@ -147,18 +148,27 @@ class DebugDiagnosticsTest {
             preferencesRepository = prefs,
             restTimerSessionManager = timerManager
         )
+        val simulatedWeightStore = DebugSimulatedWeightStore.inMemory()
+        val dateProvider = CurrentDateProvider { LocalDate.of(2026, 11, 29) }
+        val weightSimulator = DebugWeightSimulator(
+            bodyWeightRepository = StubBodyWeightRepository(),
+            currentDateProvider = dateProvider,
+            simulatedWeightStore = simulatedWeightStore
+        )
         val dataManager = DebugDataManager(
             backupDao = fakeDao,
             preferencesRepository = prefs,
-            currentDateProvider = CurrentDateProvider { LocalDate.of(2026, 11, 29) },
+            currentDateProvider = dateProvider,
             restTimerSessionManager = timerManager,
-            datasetGenerator = DebugMockDatasetGenerator()
+            datasetGenerator = DebugMockDatasetGenerator(),
+            simulatedWeightStore = simulatedWeightStore
         )
         val viewModel = DebugToolsViewModel(
             diagnosticsRepository = repository,
             debugDataManager = dataManager,
             dateOverrideStore = DebugDateOverrideStore.inMemory { LocalDate.of(2026, 11, 29) },
             timerOverrideStore = DebugTimerOverrideStore.inMemory(),
+            weightSimulator = weightSimulator,
             restTimerSessionManager = timerManager,
             restAlertNotifier = alertNotifier,
             preferencesRepository = prefs
@@ -235,18 +245,27 @@ class DebugDiagnosticsTest {
                 throw IllegalStateException("erro simulado")
             }
         }
+        val simulatedWeightStore = DebugSimulatedWeightStore.inMemory()
+        val dateProvider = CurrentDateProvider { LocalDate.of(2026, 11, 29) }
+        val weightSimulator = DebugWeightSimulator(
+            bodyWeightRepository = StubBodyWeightRepository(),
+            currentDateProvider = dateProvider,
+            simulatedWeightStore = simulatedWeightStore
+        )
         val dataManager = DebugDataManager(
             backupDao = failingDao,
             preferencesRepository = prefs,
-            currentDateProvider = CurrentDateProvider { LocalDate.of(2026, 11, 29) },
+            currentDateProvider = dateProvider,
             restTimerSessionManager = timerManager,
-            datasetGenerator = DebugMockDatasetGenerator()
+            datasetGenerator = DebugMockDatasetGenerator(),
+            simulatedWeightStore = simulatedWeightStore
         )
         val viewModel = DebugToolsViewModel(
             diagnosticsRepository = DebugDiagnosticsRepository(failingDao, prefs, timerManager),
             debugDataManager = dataManager,
             dateOverrideStore = DebugDateOverrideStore.inMemory { LocalDate.of(2026, 11, 29) },
             timerOverrideStore = DebugTimerOverrideStore.inMemory(),
+            weightSimulator = weightSimulator,
             restTimerSessionManager = timerManager,
             restAlertNotifier = alertNotifier,
             preferencesRepository = prefs
@@ -310,5 +329,15 @@ class DebugDiagnosticsTest {
         override suspend fun insertSessions(items: List<WorkoutSessionEntity>) = Unit
         override suspend fun insertSessionSets(items: List<SessionSetEntity>) = Unit
         override suspend fun insertBodyWeights(items: List<BodyWeightEntity>) = Unit
+    }
+
+    private class StubBodyWeightRepository : BodyWeightRepository {
+        override fun observeWeights(): Flow<List<BodyWeightEntity>> = MutableStateFlow(emptyList())
+        override suspend fun getWeightById(id: Long): BodyWeightEntity? = null
+        override suspend fun addWeight(weightKg: Double, measuredAtEpochMs: Long) = 0L
+        override suspend fun addWeights(entries: List<BodyWeightEntity>) = emptyList<Long>()
+        override suspend fun updateWeight(id: Long, weightKg: Double, measuredAtEpochMs: Long) = Unit
+        override suspend fun deleteWeight(id: Long) = Unit
+        override suspend fun deleteWeightsByIds(ids: List<Long>) = Unit
     }
 }
