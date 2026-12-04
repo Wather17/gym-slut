@@ -5,7 +5,9 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.gymslut.app.data.local.CatalogSeedData
+import com.gymslut.app.data.local.DatabaseTransactionRunner
 import com.gymslut.app.data.local.GymSlutDatabase
+import com.gymslut.app.data.local.RoomDatabaseTransactionRunner
 import com.gymslut.app.data.local.dao.BackupDao
 import com.gymslut.app.data.local.dao.BodyWeightDao
 import com.gymslut.app.data.local.dao.EquipmentDao
@@ -47,7 +49,10 @@ object DatabaseModule {
             GymSlutDatabase::class.java,
             "gym_slut.db"
         )
-            .addMigrations(GymSlutDatabase.MIGRATION_1_2)
+            .addMigrations(
+                GymSlutDatabase.MIGRATION_1_2,
+                GymSlutDatabase.MIGRATION_2_3
+            )
             .addCallback(
                 object : RoomDatabase.Callback() {
                     override fun onOpen(db: SupportSQLiteDatabase) {
@@ -99,4 +104,9 @@ object DatabaseModule {
 
     @Provides
     fun provideBackupDao(db: GymSlutDatabase): BackupDao = db.backupDao()
+
+    @Provides
+    @Singleton
+    fun provideDatabaseTransactionRunner(db: GymSlutDatabase): DatabaseTransactionRunner =
+        RoomDatabaseTransactionRunner(db)
 }

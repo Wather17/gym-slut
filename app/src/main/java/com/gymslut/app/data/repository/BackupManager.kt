@@ -73,6 +73,11 @@ class RoomBackupRepository @Inject constructor(
                 "Backup inválido: versão 1 não suporta registros de peso corporal."
             )
         }
+        if (payload.schemaVersion < 3 && payload.sessionSets.any { it.restSeconds != null }) {
+            throw BackupValidationException(
+                "Backup inválido: versão ${payload.schemaVersion} não suporta descanso por série."
+            )
+        }
 
         val equipmentIds = payload.equipment.map { it.id }.toSet()
         if (equipmentIds.size != payload.equipment.size) {
@@ -169,7 +174,8 @@ class RoomBackupRepository @Inject constructor(
                     it.exerciseOrderIndex < 0 ||
                     it.setNumber < 1 ||
                     it.weightKg < 0.0 ||
-                    it.reps < 0
+                    it.reps < 0 ||
+                    (it.restSeconds != null && it.restSeconds < 0)
             }
         ) {
             throw BackupValidationException("Backup inválido: série com referência ou valores inválidos.")

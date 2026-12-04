@@ -7,6 +7,7 @@ import com.gymslut.app.data.local.entity.MuscleGroup
 import com.gymslut.app.data.local.entity.WorkoutTemplateEntity
 import com.gymslut.app.data.model.ExerciseWithEquipment
 import com.gymslut.app.data.model.WorkoutExerciseDetail
+import com.gymslut.app.data.model.filterCatalog
 import com.gymslut.app.data.repository.CatalogRepository
 import com.gymslut.app.data.repository.PlanRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -56,16 +57,7 @@ class WorkoutEditorViewModel @Inject constructor(
             FilterMeta(q, m, err, fb)
         }
     ) { template, workoutExercises, catalog, meta ->
-        val query = meta.searchQuery.trim()
-        val filteredCatalog = catalog.filter { item ->
-            val matchesQuery = query.isEmpty() ||
-                item.exercise.name.contains(query, ignoreCase = true) ||
-                item.equipmentName.contains(query, ignoreCase = true)
-            val matchesMuscle = meta.muscle == null ||
-                item.exercise.primaryMuscle == meta.muscle ||
-                item.exercise.secondaryMuscle == meta.muscle
-            matchesQuery && matchesMuscle
-        }
+        val filteredCatalog = catalog.filterCatalog(meta.searchQuery, meta.muscle)
         WorkoutEditorUiState(
             template = template,
             workoutExercises = workoutExercises,

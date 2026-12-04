@@ -3,6 +3,7 @@ package com.gymslut.app.data.model
 import androidx.room.Embedded
 import com.gymslut.app.data.local.entity.EquipmentCategory
 import com.gymslut.app.data.local.entity.ExerciseEntity
+import com.gymslut.app.data.local.entity.MuscleGroup
 
 /**
  * Projeção de exercício combinado com os dados do aparelho associado.
@@ -12,6 +13,31 @@ data class ExerciseWithEquipment(
     val equipmentName: String,
     val equipmentCategory: EquipmentCategory
 )
+
+/**
+ * Snapshot mínimo de um exercício do catálogo e seu aparelho para inserção em sessão.
+ */
+data class ExerciseSnapshotInfo(
+    val exerciseId: Long,
+    val exerciseName: String,
+    val equipmentName: String
+)
+
+fun List<ExerciseWithEquipment>.filterCatalog(
+    searchQuery: String,
+    muscleFilter: MuscleGroup?
+): List<ExerciseWithEquipment> {
+    val query = searchQuery.trim()
+    return filter { item ->
+        val matchesQuery = query.isEmpty() ||
+            item.exercise.name.contains(query, ignoreCase = true) ||
+            item.equipmentName.contains(query, ignoreCase = true)
+        val matchesMuscle = muscleFilter == null ||
+            item.exercise.primaryMuscle == muscleFilter ||
+            item.exercise.secondaryMuscle == muscleFilter
+        matchesQuery && matchesMuscle
+    }
+}
 
 /**
  * Projeção de exercício prescrito em uma ficha com detalhes do catálogo.

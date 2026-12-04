@@ -37,7 +37,7 @@ import com.gymslut.app.data.local.entity.WorkoutTemplateEntity
         SessionSetEntity::class,
         BodyWeightEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -65,6 +65,12 @@ abstract class GymSlutDatabase : RoomDatabase() {
                 db.execSQL(
                     "CREATE INDEX IF NOT EXISTS `index_body_weights_measuredAtEpochMs` ON `body_weights` (`measuredAtEpochMs`)"
                 )
+            }
+        }
+
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `session_sets` ADD COLUMN `restSeconds` INTEGER")
             }
         }
     }

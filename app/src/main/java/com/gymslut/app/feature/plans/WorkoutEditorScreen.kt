@@ -1,6 +1,5 @@
 package com.gymslut.app.feature.plans
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -10,12 +9,9 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
@@ -23,7 +19,6 @@ import androidx.compose.material.icons.outlined.ArrowDownward
 import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -49,12 +44,12 @@ import com.gymslut.app.core.designsystem.components.GymSlutCard
 import com.gymslut.app.core.designsystem.components.GymSlutDialog
 import com.gymslut.app.core.designsystem.components.GymSlutEmptyState
 import com.gymslut.app.core.designsystem.components.GymSlutFab
-import com.gymslut.app.core.designsystem.components.GymSlutFilterChip
 import com.gymslut.app.core.designsystem.components.GymSlutTextButton
 import com.gymslut.app.core.designsystem.components.GymSlutTextField
 import com.gymslut.app.data.local.entity.MuscleGroup
 import com.gymslut.app.data.model.ExerciseWithEquipment
 import com.gymslut.app.data.model.WorkoutExerciseDetail
+import com.gymslut.app.feature.catalog.ExerciseCatalogPickerDialog
 
 @Composable
 fun WorkoutEditorScreen(
@@ -225,7 +220,7 @@ internal fun WorkoutEditorScreenContent(
     }
 
     if (showPickerDialog) {
-        ExercisePickerDialog(
+        ExerciseCatalogPickerDialog(
             exercises = state.catalogExercises,
             searchQuery = state.pickerSearchQuery,
             selectedMuscle = state.pickerMuscleFilter,
@@ -277,80 +272,6 @@ internal fun WorkoutEditorScreenContent(
             }
         )
     }
-}
-
-@Composable
-private fun ExercisePickerDialog(
-    exercises: List<ExerciseWithEquipment>,
-    searchQuery: String,
-    selectedMuscle: MuscleGroup?,
-    onSearchChange: (String) -> Unit,
-    onSelectMuscle: (MuscleGroup?) -> Unit,
-    onPickExercise: (ExerciseWithEquipment) -> Unit,
-    onDismiss: () -> Unit
-) {
-    val spacing = GymSlutTheme.spacing
-    GymSlutDialog(
-        onDismissRequest = onDismiss,
-        title = "Escolher exercício",
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
-                GymSlutTextField(
-                    value = searchQuery,
-                    onValueChange = onSearchChange,
-                    placeholder = { Text("Buscar exercício...") },
-                    leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(spacing.xs)
-                ) {
-                    GymSlutFilterChip(
-                        selected = selectedMuscle == null,
-                        onClick = { onSelectMuscle(null) },
-                        label = "Todos"
-                    )
-                    MuscleGroup.entries.forEach { muscle ->
-                        GymSlutFilterChip(
-                            selected = selectedMuscle == muscle,
-                            onClick = { onSelectMuscle(if (selectedMuscle == muscle) null else muscle) },
-                            label = muscle.labelPtBr
-                        )
-                    }
-                }
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 300.dp),
-                    verticalArrangement = Arrangement.spacedBy(spacing.xs)
-                ) {
-                    items(exercises, key = { it.exercise.id }) { item ->
-                        GymSlutCard(
-                            onClick = { onPickExercise(item) },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(modifier = Modifier.padding(spacing.md)) {
-                                Text(item.exercise.name, style = MaterialTheme.typography.titleSmall)
-                                Text(
-                                    text = "${item.exercise.primaryMuscle.labelPtBr} • ${item.equipmentName}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {},
-        dismissButton = {
-            GymSlutTextButton(onClick = onDismiss) {
-                Text("Fechar", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-    )
 }
 
 @Composable

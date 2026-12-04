@@ -32,7 +32,9 @@ data class RestTimerState(
     val isActive: Boolean = false,
     val exerciseName: String = "",
     val remainingSeconds: Int = 0,
-    val isPaused: Boolean = false
+    val isPaused: Boolean = false,
+    val ownerSessionId: Long? = null,
+    val ownerExerciseOrderIndex: Int? = null
 )
 
 /**
@@ -52,7 +54,12 @@ class RestTimerController(
     private var pausedRemainingMs: Long = 0L
     private var tickerJob: Job? = null
 
-    fun start(exerciseName: String, durationSeconds: Int) {
+    fun start(
+        exerciseName: String,
+        durationSeconds: Int,
+        ownerSessionId: Long? = null,
+        ownerExerciseOrderIndex: Int? = null
+    ) {
         if (durationSeconds <= 0) return
         tickerJob?.cancel()
         val durationMs = durationSeconds * 1_000L
@@ -62,9 +69,23 @@ class RestTimerController(
             isActive = true,
             exerciseName = exerciseName,
             remainingSeconds = durationSeconds,
-            isPaused = false
+            isPaused = false,
+            ownerSessionId = ownerSessionId,
+            ownerExerciseOrderIndex = ownerExerciseOrderIndex
         )
         launchTicker()
+    }
+
+    fun updateOwnerOrderAfterRemoval(sessionId: Long, removedOrderIndex: Int) {
+        val current = _state.value
+        val currentOwnerIndex = current.ownerExerciseOrderIndex
+        if (current.isActive &&
+            current.ownerSessionId == sessionId &&
+            currentOwnerIndex != null &&
+            currentOwnerIndex > removedOrderIndex
+        ) {
+            _state.value = current.copy(ownerExerciseOrderIndex = currentOwnerIndex - 1)
+        }
     }
 
     fun addSeconds(deltaSeconds: Int) {

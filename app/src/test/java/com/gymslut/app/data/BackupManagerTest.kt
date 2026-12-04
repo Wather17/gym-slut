@@ -63,13 +63,15 @@ class BackupManagerTest {
 
         val sessionId = sessionRepo.startWorkoutSession(templateId, startedAtEpochMs = 1_000L)
         val sets = db.sessionDao().getSetsForSession(sessionId)
+        assertEquals(90, sets.first().restSeconds)
         sessionRepo.updateSet(sets.first().copy(weightKg = 80.0, reps = 10, completed = true, completedAtEpochMs = 1_100L))
         sessionRepo.finishSession(sessionId, finishedAtEpochMs = 2_000L)
         bodyWeightRepo.addWeight(weightKg = 84.5, measuredAtEpochMs = 3_000L)
 
         val exportedJson = backupRepo.exportToJson(exportedAtEpochMs = 5_000L)
-        assertTrue(exportedJson.contains("\"schemaVersion\": 2"))
+        assertTrue(exportedJson.contains("\"schemaVersion\": 3"))
         assertTrue(exportedJson.contains("\"bodyWeights\""))
+        assertTrue(exportedJson.contains("\"restSeconds\": 90"))
 
         db.backupDao().replaceAllData(
             emptyList(), emptyList(), emptyList(), emptyList(),
@@ -87,8 +89,30 @@ class BackupManagerTest {
         assertEquals(7, db.backupDao().getAllWeeklySchedules().size)
         assertEquals(1, db.backupDao().getAllSessions().size)
         assertEquals(3, db.backupDao().getAllSessionSets().size)
+        assertEquals(90, db.backupDao().getAllSessionSets().first().restSeconds)
         assertEquals(1, db.backupDao().getAllBodyWeights().size)
         assertEquals(84.5, db.backupDao().getAllBodyWeights().first().weightKg, 0.001)
+
+        // Backup legado schemaVersion = 2 (com bodyWeights, sem restSeconds em sessionSets)
+        val v2Json = """
+            {
+              "schemaVersion": 2,
+              "exportedAtEpochMs": 200,
+              "workoutSessions": [
+                {"id": 1, "planId": null, "workoutTemplateId": null, "workoutNameSnapshot": "Treino V2", "startedAtEpochMs": 10, "finishedAtEpochMs": 20}
+              ],
+              "sessionSets": [
+                {"id": 1, "sessionId": 1, "exerciseId": null, "exerciseNameSnapshot": "Supino", "equipmentNameSnapshot": "Barra", "exerciseOrderIndex": 0, "setNumber": 1, "weightKg": 70.0, "reps": 10, "completed": true, "completedAtEpochMs": 15}
+              ],
+              "bodyWeights": [
+                {"id": 1, "weightKg": 82.0, "measuredAtEpochMs": 100}
+              ]
+            }
+        """.trimIndent()
+        backupRepo.restoreFromJson(v2Json)
+        assertEquals(1, db.backupDao().getAllSessions().size)
+        assertEquals(null, db.backupDao().getAllSessionSets().first().restSeconds)
+        assertEquals(1, db.backupDao().getAllBodyWeights().size)
 
         // Backup legado schemaVersion = 1 (sem bodyWeights) com FKs nulas e 0 planos ativos
         val snapshotOnlyJson = """
@@ -164,7 +188,9 @@ class BackupManagerTest {
             """{"schemaVersion":2,"exportedAtEpochMs":1,"bodyWeights":[{"id":1,"weightKg":0.0,"measuredAtEpochMs":100}]}""",
             """{"schemaVersion":2,"exportedAtEpochMs":1,"bodyWeights":[{"id":1,"weightKg":-75.0,"measuredAtEpochMs":100}]}""",
             """{"schemaVersion":2,"exportedAtEpochMs":1,"bodyWeights":[{"id":1,"weightKg":75.0,"measuredAtEpochMs":-1}]}""",
-            """{"schemaVersion":2,"exportedAtEpochMs":1,"unknownField":true}"""
+            """{"schemaVersion":2,"exportedAtEpochMs":1,"workoutSessions":[{"id":1,"workoutNameSnapshot":"T","startedAtEpochMs":1}],"sessionSets":[{"id":1,"sessionId":1,"exerciseNameSnapshot":"X","equipmentNameSnapshot":"Y","exerciseOrderIndex":0,"setNumber":1,"weightKg":10.0,"reps":10,"restSeconds":60}]}""",
+            """{"schemaVersion":3,"exportedAtEpochMs":1,"workoutSessions":[{"id":1,"workoutNameSnapshot":"T","startedAtEpochMs":1}],"sessionSets":[{"id":1,"sessionId":1,"exerciseNameSnapshot":"X","equipmentNameSnapshot":"Y","exerciseOrderIndex":0,"setNumber":1,"weightKg":10.0,"reps":10,"restSeconds":-5}]}""",
+            """{"schemaVersion":3,"exportedAtEpochMs":1,"unknownField":true}"""
         )
 
         for (badInput in invalidInputs) {

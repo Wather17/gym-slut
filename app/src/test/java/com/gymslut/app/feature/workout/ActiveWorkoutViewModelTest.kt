@@ -7,14 +7,20 @@ import com.gymslut.app.core.preferences.PreferencesRepository
 import com.gymslut.app.core.preferences.ThemeMode
 import com.gymslut.app.core.preferences.WorkoutPreferences
 import com.gymslut.app.core.workout.RestTimerDurationResolver
+import com.gymslut.app.data.local.entity.EquipmentCategory
+import com.gymslut.app.data.local.entity.EquipmentEntity
+import com.gymslut.app.data.local.entity.ExerciseEntity
+import com.gymslut.app.data.local.entity.MuscleGroup
 import com.gymslut.app.data.local.entity.SessionSetEntity
 import com.gymslut.app.data.local.entity.TrainingPlanEntity
 import com.gymslut.app.data.local.entity.WeeklyScheduleEntity
 import com.gymslut.app.data.local.entity.WorkoutSessionEntity
 import com.gymslut.app.data.local.entity.WorkoutTemplateEntity
 import com.gymslut.app.data.model.ExerciseHistoryRow
+import com.gymslut.app.data.model.ExerciseWithEquipment
 import com.gymslut.app.data.model.SessionWithSets
 import com.gymslut.app.data.model.WorkoutExerciseDetail
+import com.gymslut.app.data.repository.CatalogRepository
 import com.gymslut.app.data.repository.PlanRepository
 import com.gymslut.app.data.repository.SessionRepository
 import kotlinx.coroutines.Dispatchers
@@ -46,6 +52,7 @@ class ActiveWorkoutViewModelTest {
     private val testDispatcher = StandardTestDispatcher()
     private lateinit var sessionRepo: FakeWorkoutSessionRepository
     private lateinit var planRepo: FakeWorkoutPlanRepository
+    private lateinit var catalogRepo: FakeWorkoutCatalogRepository
     private lateinit var prefsRepo: FakeWorkoutPreferencesRepository
     private lateinit var notifier: FakeRestNotifier
     private lateinit var serviceController: FakeRestServiceController
@@ -56,6 +63,7 @@ class ActiveWorkoutViewModelTest {
         Dispatchers.setMain(testDispatcher)
         sessionRepo = FakeWorkoutSessionRepository()
         planRepo = FakeWorkoutPlanRepository()
+        catalogRepo = FakeWorkoutCatalogRepository()
         prefsRepo = FakeWorkoutPreferencesRepository()
         notifier = FakeRestNotifier()
         serviceController = FakeRestServiceController()
@@ -90,6 +98,7 @@ class ActiveWorkoutViewModelTest {
             SavedStateHandle(mapOf("sessionId" to 1L)),
             sessionRepo,
             planRepo,
+            catalogRepo,
             prefsRepo,
             timerManager
         )
@@ -192,6 +201,7 @@ class ActiveWorkoutViewModelTest {
             SavedStateHandle(mapOf("sessionId" to 1L)),
             sessionRepo,
             planRepo,
+            catalogRepo,
             prefsRepo,
             timerManager
         )
@@ -232,6 +242,7 @@ class ActiveWorkoutViewModelTest {
             SavedStateHandle(mapOf("sessionId" to 1L)),
             sessionRepo,
             planRepo,
+            catalogRepo,
             prefsRepo,
             timerManager
         )
@@ -280,6 +291,7 @@ class ActiveWorkoutViewModelTest {
             SavedStateHandle(mapOf("sessionId" to 1L)),
             sessionRepo,
             planRepo,
+            catalogRepo,
             prefsRepo,
             timerManager
         )
@@ -313,6 +325,7 @@ class ActiveWorkoutViewModelTest {
             SavedStateHandle(mapOf("sessionId" to 1L)),
             sessionRepo,
             planRepo,
+            catalogRepo,
             prefsRepo,
             timerManager
         )
@@ -335,6 +348,7 @@ class ActiveWorkoutViewModelTest {
             SavedStateHandle(mapOf("sessionId" to 1L)),
             sessionRepo,
             planRepo,
+            catalogRepo,
             prefsRepo,
             timerManager,
             RestTimerDurationResolver { defaultSeconds -> if (defaultSeconds > 0) 5 else 0 }
@@ -351,6 +365,180 @@ class ActiveWorkoutViewModelTest {
         assertEquals("Supino Reto", vm.timerState.value.exerciseName)
 
         vm.skipTimer()
+        job.cancel()
+    }
+
+    @Test
+    fun catalogSearchAndFilterAndResetWorkInActiveWorkout() = runTest(testDispatcher) {
+        val timerManager = RestTimerSessionManager(
+            ElapsedTimeProvider { nowMs },
+            prefsRepo,
+            notifier,
+            serviceController,
+            backgroundScope
+        )
+        val vm = ActiveWorkoutViewModel(
+            SavedStateHandle(mapOf("sessionId" to 1L)),
+            sessionRepo,
+            planRepo,
+            catalogRepo,
+            prefsRepo,
+            timerManager
+        )
+        val job = launch { vm.uiState.collect() }
+        advanceUntilIdle()
+
+        assertEquals(3, vm.uiState.value.catalogExercises.size)
+
+        vm.updatePickerSearch("Supino")
+        runCurrent()
+        assertEquals(listOf("Supino Reto", "Supino Inclinado com Halteres"), vm.uiState.value.catalogExercises.map { it.exercise.name })
+
+        vm.selectPickerMuscle(MuscleGroup.BACK)
+        runCurrent()
+        assertTrue(vm.uiState.value.catalogExercises.isEmpty())
+
+        vm.resetPickerFilters()
+        runCurrent()
+        assertEquals("", vm.uiState.value.pickerSearchQuery)
+        assertNull(vm.uiState.value.pickerMuscleFilter)
+        assertEquals(3, vm.uiState.value.catalogExercises.size)
+
+        job.cancel()
+    }
+
+    @Test
+    fun replaceExercise_preservesRestAcrossRecreationAndCancelsOnlyOwnedTimer() = runTest(testDispatcher) {
+        sessionRepo.setsFlow.value = listOf(
+            SessionSetEntity(1L, 1L, 5L, "Supino Reto", "Banco Reto", 0, 1, 80.0, 10, restSeconds = 90),
+            SessionSetEntity(2L, 1L, 5L, "Supino Reto", "Banco Reto", 0, 2, 80.0, 10, restSeconds = 90),
+            SessionSetEntity(3L, 1L, 7L, "Puxada Frontal", "Polia Alta", 1, 1, 60.0, 12, restSeconds = 60)
+        )
+        planRepo.exercises = listOf(
+            WorkoutExerciseDetail(1L, 10L, 5L, 0, 2, 10, 90, "Supino Reto", "Banco Reto"),
+            WorkoutExerciseDetail(2L, 10L, 7L, 1, 1, 12, 60, "Puxada Frontal", "Polia Alta")
+        )
+        val timerManager = RestTimerSessionManager(
+            ElapsedTimeProvider { nowMs },
+            prefsRepo,
+            notifier,
+            serviceController,
+            backgroundScope
+        )
+        val vm = ActiveWorkoutViewModel(
+            SavedStateHandle(mapOf("sessionId" to 1L)),
+            sessionRepo,
+            planRepo,
+            catalogRepo,
+            prefsRepo,
+            timerManager
+        )
+        val job = launch { vm.uiState.collect() }
+        advanceUntilIdle()
+
+        assertTrue(vm.uiState.value.canDeleteExercise)
+        val firstGroup = vm.uiState.value.exerciseGroups[0]
+        val secondGroup = vm.uiState.value.exerciseGroups[1]
+        assertTrue(firstGroup.existsInTemplate)
+
+        // Timer ativo no card 1 não deve ser cancelado ao substituir card 0
+        vm.toggleSetCompleted(secondGroup.sets.first(), secondGroup.restSeconds)
+        runCurrent()
+        assertTrue(vm.timerState.value.isActive)
+        assertEquals(1, vm.timerState.value.ownerExerciseOrderIndex)
+
+        vm.replaceExercise(firstGroup, newExerciseId = 6L, alsoUpdateTemplate = true)
+        runCurrent()
+        assertTrue(vm.timerState.value.isActive)
+        assertEquals(listOf(Triple(10L, 5L, 6L)), sessionRepo.templateReplacements)
+
+        val replacedGroup = vm.uiState.value.exerciseGroups[0]
+        assertEquals(6L, replacedGroup.exerciseId)
+        assertEquals("Supino Inclinado com Halteres", replacedGroup.exerciseName)
+        assertEquals(90, replacedGroup.restSeconds)
+
+        // Recriar ViewModel mantém descanso herdado mesmo após substituição
+        val recreatedVm = ActiveWorkoutViewModel(
+            SavedStateHandle(mapOf("sessionId" to 1L)),
+            sessionRepo,
+            planRepo,
+            catalogRepo,
+            prefsRepo,
+            timerManager
+        )
+        val recreatedJob = launch { recreatedVm.uiState.collect() }
+        advanceUntilIdle()
+        assertEquals(90, recreatedVm.uiState.value.exerciseGroups[0].restSeconds)
+
+        // Timer ativo NO card substituído é cancelado
+        recreatedVm.toggleSetCompleted(recreatedVm.uiState.value.exerciseGroups[0].sets.first(), 90)
+        runCurrent()
+        assertEquals(0, recreatedVm.timerState.value.ownerExerciseOrderIndex)
+
+        recreatedVm.replaceExercise(recreatedVm.uiState.value.exerciseGroups[0], newExerciseId = 5L, alsoUpdateTemplate = false)
+        runCurrent()
+        assertFalse(recreatedVm.timerState.value.isActive)
+
+        recreatedJob.cancel()
+        job.cancel()
+    }
+
+    @Test
+    fun removeExercise_blocksLastItemShiftsEarlierTimerOwnerAndCancelsOwnedTimer() = runTest(testDispatcher) {
+        sessionRepo.setsFlow.value = listOf(
+            SessionSetEntity(1L, 1L, 5L, "Supino Reto", "Banco Reto", 0, 1, 80.0, 10, restSeconds = 90),
+            SessionSetEntity(2L, 1L, 7L, "Puxada Frontal", "Polia Alta", 1, 1, 60.0, 12, restSeconds = 60)
+        )
+        planRepo.exercises = listOf(
+            WorkoutExerciseDetail(1L, 10L, 5L, 0, 1, 10, 90, "Supino Reto", "Banco Reto"),
+            WorkoutExerciseDetail(2L, 10L, 7L, 1, 1, 12, 60, "Puxada Frontal", "Polia Alta")
+        )
+        val timerManager = RestTimerSessionManager(
+            ElapsedTimeProvider { nowMs },
+            prefsRepo,
+            notifier,
+            serviceController,
+            backgroundScope
+        )
+        val vm = ActiveWorkoutViewModel(
+            SavedStateHandle(mapOf("sessionId" to 1L)),
+            sessionRepo,
+            planRepo,
+            catalogRepo,
+            prefsRepo,
+            timerManager
+        )
+        val job = launch { vm.uiState.collect() }
+        advanceUntilIdle()
+
+        // Timer no exercício 1 -> remover exercício 0 reindexa ownerExerciseOrderIndex para 0 sem cancelar
+        vm.toggleSetCompleted(vm.uiState.value.exerciseGroups[1].sets.first(), 60)
+        runCurrent()
+        assertEquals(1, vm.timerState.value.ownerExerciseOrderIndex)
+
+        vm.removeExercise(vm.uiState.value.exerciseGroups[0], alsoUpdateTemplate = false)
+        runCurrent()
+        assertEquals(1, vm.uiState.value.exerciseGroups.size)
+        assertFalse(vm.uiState.value.canDeleteExercise)
+        assertTrue(vm.timerState.value.isActive)
+        assertEquals(0, vm.timerState.value.ownerExerciseOrderIndex)
+
+        // Último exercício não pode ser excluído
+        vm.removeExercise(vm.uiState.value.exerciseGroups[0], alsoUpdateTemplate = true)
+        runCurrent()
+        assertEquals(1, vm.uiState.value.exerciseGroups.size)
+
+        // Com 2 exercícios novamente, excluir o exercício dono do timer o cancela e respeita template
+        sessionRepo.setsFlow.value = sessionRepo.setsFlow.value + SessionSetEntity(
+            3L, 1L, 5L, "Supino Reto", "Banco Reto", 1, 1, 80.0, 10, restSeconds = 90
+        )
+        runCurrent()
+        assertTrue(vm.uiState.value.canDeleteExercise)
+        vm.removeExercise(vm.uiState.value.exerciseGroups[0], alsoUpdateTemplate = true)
+        runCurrent()
+        assertFalse(vm.timerState.value.isActive)
+        assertEquals(listOf(10L to 7L), sessionRepo.templateRemovals)
+
         job.cancel()
     }
 
@@ -403,12 +591,14 @@ class ActiveWorkoutViewModelTest {
         val sessionFlow = MutableStateFlow<WorkoutSessionEntity?>(
             WorkoutSessionEntity(1L, 1L, 10L, "Treino A", 1000L, null)
         )
-        private val setsFlow = MutableStateFlow(
+        val setsFlow = MutableStateFlow(
             listOf(
                 SessionSetEntity(1L, 1L, 5L, "Supino Reto", "Supino Reto", 0, 1, 80.0, 10),
                 SessionSetEntity(2L, 1L, 5L, "Supino Reto", "Supino Reto", 0, 2, 80.0, 10)
             )
         )
+        val templateReplacements = mutableListOf<Triple<Long, Long?, Long>>()
+        val templateRemovals = mutableListOf<Pair<Long, Long?>>()
         private var nextId = 10L
 
         override fun observeInProgressSession(): Flow<WorkoutSessionEntity?> = sessionFlow
@@ -453,6 +643,65 @@ class ActiveWorkoutViewModelTest {
             setsFlow.value = setsFlow.value.filterNot { it.id == setId }
         }
 
+        override suspend fun replaceSessionExercise(
+            sessionId: Long,
+            exerciseOrderIndex: Int,
+            newExerciseId: Long,
+            fallbackRestSeconds: Int,
+            alsoUpdateTemplate: Boolean
+        ) {
+            val catalog = catalogExercisesFixture.first { it.exercise.id == newExerciseId }
+            val currentGroup = setsFlow.value.filter { it.exerciseOrderIndex == exerciseOrderIndex }
+            val preservedRest = currentGroup.firstOrNull()?.restSeconds ?: fallbackRestSeconds
+            val oldExerciseId = currentGroup.firstOrNull()?.exerciseId
+            val replacementSets = currentGroup.indices.map { idx ->
+                SessionSetEntity(
+                    id = nextId++,
+                    sessionId = sessionId,
+                    exerciseId = newExerciseId,
+                    exerciseNameSnapshot = catalog.exercise.name,
+                    equipmentNameSnapshot = catalog.equipmentName,
+                    exerciseOrderIndex = exerciseOrderIndex,
+                    setNumber = idx + 1,
+                    weightKg = 0.0,
+                    reps = currentGroup[idx].reps,
+                    completed = false,
+                    completedAtEpochMs = null,
+                    restSeconds = preservedRest
+                )
+            }
+            setsFlow.value = (setsFlow.value.filterNot { it.exerciseOrderIndex == exerciseOrderIndex } + replacementSets)
+                .sortedWith(compareBy({ it.exerciseOrderIndex }, { it.setNumber }))
+            if (alsoUpdateTemplate) {
+                sessionFlow.value?.workoutTemplateId?.let { templateId ->
+                    templateReplacements += Triple(templateId, oldExerciseId, newExerciseId)
+                }
+            }
+        }
+
+        override suspend fun removeSessionExercise(
+            sessionId: Long,
+            exerciseOrderIndex: Int,
+            alsoUpdateTemplate: Boolean
+        ) {
+            val removedGroup = setsFlow.value.filter { it.exerciseOrderIndex == exerciseOrderIndex }
+            val oldExerciseId = removedGroup.firstOrNull()?.exerciseId
+            val remainingGroups = setsFlow.value
+                .filterNot { it.exerciseOrderIndex == exerciseOrderIndex }
+                .groupBy { it.exerciseOrderIndex }
+                .toSortedMap()
+                .values
+                .flatMapIndexed { newOrder, list ->
+                    list.map { it.copy(exerciseOrderIndex = newOrder) }
+                }
+            setsFlow.value = remainingGroups
+            if (alsoUpdateTemplate) {
+                sessionFlow.value?.workoutTemplateId?.let { templateId ->
+                    templateRemovals += templateId to oldExerciseId
+                }
+            }
+        }
+
         override suspend fun finishSession(sessionId: Long, finishedAtEpochMs: Long) {
             sessionFlow.value = sessionFlow.value?.copy(finishedAtEpochMs = finishedAtEpochMs)
         }
@@ -490,5 +739,38 @@ class ActiveWorkoutViewModelTest {
         override suspend fun removeWorkoutExercise(id: Long) = Unit
         override suspend fun moveWorkoutExercise(workoutTemplateId: Long, workoutExerciseId: Long, moveUp: Boolean) = Unit
         override suspend fun setScheduleDay(planId: Long, dayOfWeek: Int, workoutTemplateId: Long?) = Unit
+    }
+
+    private class FakeWorkoutCatalogRepository : CatalogRepository {
+        override fun observeEquipment(): Flow<List<EquipmentEntity>> = flowOf(emptyList())
+        override fun observeExercisesWithEquipment(): Flow<List<ExerciseWithEquipment>> =
+            flowOf(catalogExercisesFixture)
+
+        override suspend fun createEquipment(name: String, category: EquipmentCategory, notes: String) = 0L
+        override suspend fun updateEquipment(id: Long, name: String, category: EquipmentCategory, notes: String) = Unit
+        override suspend fun deleteEquipment(id: Long) = Unit
+        override suspend fun createExercise(name: String, primaryMuscle: MuscleGroup, secondaryMuscle: MuscleGroup?, equipmentId: Long, notes: String) = 0L
+        override suspend fun updateExercise(id: Long, name: String, primaryMuscle: MuscleGroup, secondaryMuscle: MuscleGroup?, equipmentId: Long, notes: String) = Unit
+        override suspend fun deleteExercise(id: Long) = Unit
+    }
+
+    companion object {
+        private val catalogExercisesFixture = listOf(
+            ExerciseWithEquipment(
+                exercise = ExerciseEntity(5L, "Supino Reto", MuscleGroup.CHEST, MuscleGroup.TRICEPS, 1L),
+                equipmentName = "Banco Reto",
+                equipmentCategory = EquipmentCategory.FREE_WEIGHT
+            ),
+            ExerciseWithEquipment(
+                exercise = ExerciseEntity(6L, "Supino Inclinado com Halteres", MuscleGroup.CHEST, MuscleGroup.SHOULDERS, 2L),
+                equipmentName = "Halteres",
+                equipmentCategory = EquipmentCategory.FREE_WEIGHT
+            ),
+            ExerciseWithEquipment(
+                exercise = ExerciseEntity(7L, "Puxada Frontal", MuscleGroup.BACK, MuscleGroup.BICEPS, 3L),
+                equipmentName = "Polia Alta",
+                equipmentCategory = EquipmentCategory.CABLE
+            )
+        )
     }
 }

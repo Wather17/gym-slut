@@ -8,9 +8,12 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -29,8 +32,12 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -69,9 +76,13 @@ import com.gymslut.app.core.designsystem.GymSlutTheme
 import com.gymslut.app.core.designsystem.components.GymSlutCard
 import com.gymslut.app.core.designsystem.components.GymSlutConfirmDialog
 import com.gymslut.app.core.designsystem.components.GymSlutDestructiveButton
+import com.gymslut.app.core.designsystem.components.GymSlutDialog
 import com.gymslut.app.core.designsystem.components.GymSlutPrimaryButton
 import com.gymslut.app.core.designsystem.components.GymSlutTextButton
+import com.gymslut.app.data.local.entity.MuscleGroup
 import com.gymslut.app.data.local.entity.SessionSetEntity
+import com.gymslut.app.data.model.ExerciseWithEquipment
+import com.gymslut.app.feature.catalog.ExerciseCatalogPickerDialog
 import java.util.Locale
 
 @Composable
@@ -132,6 +143,11 @@ fun ActiveWorkoutScreen(
         },
         onAddExtraSet = viewModel::addExtraSet,
         onRemoveSet = viewModel::removeSet,
+        onUpdatePickerSearch = viewModel::updatePickerSearch,
+        onSelectPickerMuscle = viewModel::selectPickerMuscle,
+        onResetPickerFilters = viewModel::resetPickerFilters,
+        onReplaceExercise = viewModel::replaceExercise,
+        onRemoveExercise = viewModel::removeExercise,
         onSubtractTimer15s = { viewModel.addTimerSeconds(-15) },
         onAddTimer15s = { viewModel.addTimerSeconds(15) },
         onToggleTimerPause = viewModel::toggleTimerPause,
@@ -164,6 +180,11 @@ internal fun ActiveWorkoutScreenContent(
     onToggleCompleted: (SessionSetEntity, Int) -> Unit,
     onAddExtraSet: (Int) -> Unit,
     onRemoveSet: (Long) -> Unit,
+    onUpdatePickerSearch: (String) -> Unit = {},
+    onSelectPickerMuscle: (MuscleGroup?) -> Unit = {},
+    onResetPickerFilters: () -> Unit = {},
+    onReplaceExercise: (ActiveExerciseGroup, Long, Boolean) -> Unit = { _, _, _ -> },
+    onRemoveExercise: (ActiveExerciseGroup, Boolean) -> Unit = { _, _ -> },
     onSubtractTimer15s: () -> Unit,
     onAddTimer15s: () -> Unit,
     onToggleTimerPause: () -> Unit,
@@ -175,6 +196,9 @@ internal fun ActiveWorkoutScreenContent(
     val numeric = GymSlutTheme.numericTypography
     var showFinishDialog by remember { mutableStateOf(false) }
     var showDiscardDialog by remember { mutableStateOf(false) }
+    var replacingGroup by remember { mutableStateOf<ActiveExerciseGroup?>(null) }
+    var pendingReplace by remember { mutableStateOf<Pair<ActiveExerciseGroup, ExerciseWithEquipment>?>(null) }
+    var pendingDeleteGroup by remember { mutableStateOf<ActiveExerciseGroup?>(null) }
 
     val session = state.session
     if (session == null) {
@@ -257,11 +281,17 @@ internal fun ActiveWorkoutScreenContent(
             items(state.exerciseGroups, key = { it.exerciseOrderIndex }) { group ->
                 ActiveExerciseCard(
                     group = group,
+                    canDeleteExercise = state.canDeleteExercise,
                     onWeightChange = onWeightChange,
                     onRepsChange = onRepsChange,
                     onToggleCompleted = { set -> onToggleCompleted(set, group.restSeconds) },
                     onAddExtraSet = { onAddExtraSet(group.exerciseOrderIndex) },
-                    onRemoveSet = onRemoveSet
+                    onRemoveSet = onRemoveSet,
+                    onOpenReplacePicker = {
+                        onResetPickerFilters()
+                        replacingGroup = group
+                    },
+                    onRequestDelete = { pendingDeleteGroup = group }
                 )
             }
 
@@ -321,20 +351,142 @@ internal fun ActiveWorkoutScreenContent(
             }
         )
     }
+
+    replacingGroup?.let { group ->
+        ExerciseCatalogPickerDialog(
+            title = "Substituir ${group.exerciseName}",
+            exercises = state.catalogExercises,
+            searchQuery = state.pickerSearchQuery,
+            selectedMuscle = state.pickerMuscleFilter,
+            onSearchChange = onUpdatePickerSearch,
+            onSelectMuscle = onSelectPickerMuscle,
+            onPickExercise = { chosen ->
+                replacingGroup = null
+                pendingReplace = group to chosen
+            },
+            onDismiss = { replacingGroup = null }
+        )
+    }
+
+    pendingReplace?.let { (group, newExercise) ->
+        ExerciseActionConfirmDialog(
+            title = "Substituir exercício",
+            message = "Substituir \"${group.exerciseName}\" por \"${newExercise.exercise.name}\"?",
+            completedSetsCount = group.completedSetsCount,
+            showUpdateTemplateOption = group.existsInTemplate,
+            confirmLabel = "Substituir",
+            isDestructive = group.hasCompletedSets,
+            onDismiss = { pendingReplace = null },
+            onConfirm = { alsoUpdateTemplate ->
+                pendingReplace = null
+                onReplaceExercise(group, newExercise.exercise.id, alsoUpdateTemplate)
+            }
+        )
+    }
+
+    pendingDeleteGroup?.let { group ->
+        ExerciseActionConfirmDialog(
+            title = "Excluir exercício",
+            message = "Remover \"${group.exerciseName}\" deste treino?",
+            completedSetsCount = group.completedSetsCount,
+            showUpdateTemplateOption = group.existsInTemplate,
+            confirmLabel = "Excluir",
+            isDestructive = true,
+            onDismiss = { pendingDeleteGroup = null },
+            onConfirm = { alsoUpdateTemplate ->
+                pendingDeleteGroup = null
+                onRemoveExercise(group, alsoUpdateTemplate)
+            }
+        )
+    }
 }
 
 @Composable
+private fun ExerciseActionConfirmDialog(
+    title: String,
+    message: String,
+    completedSetsCount: Int,
+    showUpdateTemplateOption: Boolean,
+    confirmLabel: String,
+    isDestructive: Boolean,
+    onDismiss: () -> Unit,
+    onConfirm: (alsoUpdateTemplate: Boolean) -> Unit
+) {
+    val spacing = GymSlutTheme.spacing
+    var alsoUpdateTemplate by remember(title, message) { mutableStateOf(false) }
+
+    GymSlutDialog(
+        onDismissRequest = onDismiss,
+        title = title,
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                Text(
+                    text = message,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (completedSetsCount > 0) {
+                    Text(
+                        text = "$completedSetsCount série(s) já concluída(s) deste exercício nesta sessão serão descartadas.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+                if (showUpdateTemplateOption) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = spacing.minTouchTarget)
+                            .clickable { alsoUpdateTemplate = !alsoUpdateTemplate },
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(spacing.xs)
+                    ) {
+                        Checkbox(
+                            checked = alsoUpdateTemplate,
+                            onCheckedChange = { alsoUpdateTemplate = it }
+                        )
+                        Text(
+                            text = "Também atualizar a ficha original",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            GymSlutTextButton(
+                onClick = { onConfirm(alsoUpdateTemplate) },
+                destructive = isDestructive
+            ) {
+                Text(confirmLabel)
+            }
+        },
+        dismissButton = {
+            GymSlutTextButton(onClick = onDismiss) {
+                Text("Cancelar", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
 private fun ActiveExerciseCard(
     group: ActiveExerciseGroup,
+    canDeleteExercise: Boolean,
     onWeightChange: (SessionSetEntity, String) -> Unit,
     onRepsChange: (SessionSetEntity, String) -> Unit,
     onToggleCompleted: (SessionSetEntity) -> Unit,
     onAddExtraSet: () -> Unit,
-    onRemoveSet: (Long) -> Unit
+    onRemoveSet: (Long) -> Unit,
+    onOpenReplacePicker: () -> Unit,
+    onRequestDelete: () -> Unit
 ) {
     val spacing = GymSlutTheme.spacing
     val numeric = GymSlutTheme.numericTypography
     val canRemove = group.sets.size > 1
+    var menuExpanded by remember { mutableStateOf(false) }
 
     GymSlutCard(modifier = Modifier.fillMaxWidth()) {
         Column(
@@ -343,31 +495,83 @@ private fun ActiveExerciseCard(
                 .padding(spacing.md),
             verticalArrangement = Arrangement.spacedBy(spacing.sm)
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = group.exerciseName,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(spacing.xs),
-                    verticalAlignment = Alignment.CenterVertically
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     Text(
-                        text = group.equipmentName,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        text = group.exerciseName,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
                     )
-                    Text(
-                        text = "•",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(
-                        text = "Descanso ${group.restSeconds}s",
-                        style = numeric.metricSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                        itemVerticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "${group.equipmentName} •",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = "Descanso ${group.restSeconds}s",
+                            style = numeric.metricSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1
+                        )
+                    }
+                }
+
+                Box {
+                    IconButton(onClick = { menuExpanded = true }) {
+                        Icon(
+                            imageVector = Icons.Outlined.MoreVert,
+                            contentDescription = "Ações de ${group.exerciseName}",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    DropdownMenu(
+                        expanded = menuExpanded,
+                        onDismissRequest = { menuExpanded = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("Substituir exercício") },
+                            leadingIcon = {
+                                Icon(Icons.Outlined.SwapHoriz, contentDescription = null)
+                            },
+                            onClick = {
+                                menuExpanded = false
+                                onOpenReplacePicker()
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = {
+                                Column {
+                                    Text("Excluir exercício")
+                                    if (!canDeleteExercise) {
+                                        Text(
+                                            text = "Use Descartar para cancelar o treino",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            },
+                            leadingIcon = {
+                                Icon(Icons.Outlined.Delete, contentDescription = null)
+                            },
+                            enabled = canDeleteExercise,
+                            onClick = {
+                                menuExpanded = false
+                                onRequestDelete()
+                            }
+                        )
+                    }
                 }
             }
 
