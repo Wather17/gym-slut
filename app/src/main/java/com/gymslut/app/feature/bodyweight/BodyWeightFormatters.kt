@@ -1,6 +1,7 @@
 package com.gymslut.app.feature.bodyweight
 
 import com.gymslut.app.data.local.entity.BodyWeightEntity
+import com.gymslut.app.data.local.entity.WaistMeasurementEntity
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
 import java.time.Instant
@@ -10,6 +11,7 @@ import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.math.abs
 
 sealed interface BodyWeightInputResult {
     data class Valid(val valueKg: Double) : BodyWeightInputResult
@@ -30,53 +32,82 @@ object BodyWeightFormatters {
     private val dateTimeFormatter: DateTimeFormatter =
         DateTimeFormatter.ofPattern("dd/MM/yyyy • HH:mm", ptBrLocale)
 
-    fun parseWeightKgInput(rawInput: String): BodyWeightInputResult {
+    fun parseWeightKgInput(rawInput: String): BodyWeightInputResult = parsePositiveMeasurement(
+        rawInput = rawInput,
+        emptyMessage = "Informe o peso em kg.",
+        separatorMessage = "Use apenas vírgula ou ponto como separador decimal (ex.: 78,5).",
+        invalidNumberMessage = "Informe um peso numérico válido (ex.: 78,5).",
+        nonPositiveMessage = "O peso deve ser maior que zero."
+    )
+
+    fun parseWaistCmInput(rawInput: String): BodyWeightInputResult = parsePositiveMeasurement(
+        rawInput = rawInput,
+        emptyMessage = "Informe a medida da cintura em cm.",
+        separatorMessage = "Use apenas vírgula ou ponto como separador decimal (ex.: 93,5).",
+        invalidNumberMessage = "Informe uma medida numérica válida (ex.: 93,5).",
+        nonPositiveMessage = "A medida da cintura deve ser maior que zero."
+    )
+
+    private fun parsePositiveMeasurement(
+        rawInput: String,
+        emptyMessage: String,
+        separatorMessage: String,
+        invalidNumberMessage: String,
+        nonPositiveMessage: String
+    ): BodyWeightInputResult {
         val trimmed = rawInput.trim()
         if (trimmed.isEmpty()) {
-            return BodyWeightInputResult.Invalid("Informe o peso em kg.")
+            return BodyWeightInputResult.Invalid(emptyMessage)
         }
         if (trimmed.contains(',') && trimmed.contains('.')) {
-            return BodyWeightInputResult.Invalid(
-                "Use apenas vírgula ou ponto como separador decimal (ex.: 78,5)."
-            )
+            return BodyWeightInputResult.Invalid(separatorMessage)
         }
         val normalized = trimmed.replace(',', '.')
         val parsed = normalized.toDoubleOrNull()
         if (parsed == null || !parsed.isFinite()) {
-            return BodyWeightInputResult.Invalid("Informe um peso numérico válido (ex.: 78,5).")
+            return BodyWeightInputResult.Invalid(invalidNumberMessage)
         }
         if (parsed <= 0.0) {
-            return BodyWeightInputResult.Invalid("O peso deve ser maior que zero.")
+            return BodyWeightInputResult.Invalid(nonPositiveMessage)
         }
         return BodyWeightInputResult.Valid(parsed)
     }
 
-    fun formatWeightKg(weightKg: Double): String {
+    fun formatWeightKg(weightKg: Double): String = formatValueWithUnit(weightKg, "kg")
+
+    fun formatWaistCm(circumferenceCm: Double): String = formatValueWithUnit(circumferenceCm, "cm")
+
+    fun formatTrendKg(movingAverageKg: Double): String = formatTrendWithUnit(movingAverageKg, "kg")
+
+    fun formatTrendCm(movingAverageCm: Double): String = formatTrendWithUnit(movingAverageCm, "cm")
+
+    fun formatDeltaKg(deltaKg: Double): String = formatDeltaWithUnit(deltaKg, "kg")
+
+    fun formatDeltaCm(deltaCm: Double): String = formatDeltaWithUnit(deltaCm, "cm")
+
+    private fun formatValueWithUnit(value: Double, unit: String): String {
         val decimalFormat = DecimalFormat("0.##", ptBrSymbols)
-        return "${decimalFormat.format(weightKg)} kg"
+        return "${decimalFormat.format(value)} $unit"
     }
 
-    fun formatTrendKg(movingAverageKg: Double): String {
-        return String.format(ptBrLocale, "%.2f kg", movingAverageKg)
-    }
+    private fun formatTrendWithUnit(movingAverage: Double, unit: String): String =
+        String.format(ptBrLocale, "%.2f %s", movingAverage, unit)
 
-    fun formatDeltaKg(deltaKg: Double): String {
+    private fun formatDeltaWithUnit(delta: Double, unit: String): String {
         val decimalFormat = DecimalFormat("0.##", ptBrSymbols)
-        val formatted = decimalFormat.format(kotlin.math.abs(deltaKg))
+        val formatted = decimalFormat.format(abs(delta))
         return when {
-            formatted == "0" -> "0 kg"
-            deltaKg > 0.0 -> "+$formatted kg"
-            else -> "-$formatted kg"
+            formatted == "0" -> "0 $unit"
+            delta > 0.0 -> "+$formatted $unit"
+            else -> "-$formatted $unit"
         }
     }
 
-    fun formatInputWeight(weightKg: Double): String {
-        return DecimalFormat("0.##", ptBrSymbols).format(weightKg)
-    }
+    fun formatInputWeight(weightKg: Double): String =
+        DecimalFormat("0.##", ptBrSymbols).format(weightKg)
 
-    fun formatAxisValue(value: Double): String {
-        return DecimalFormat("0.#", ptBrSymbols).format(value)
-    }
+    fun formatAxisValue(value: Double): String =
+        DecimalFormat("0.#", ptBrSymbols).format(value)
 
     fun formatDate(date: LocalDate): String = date.format(fullDateFormatter)
 
@@ -103,10 +134,45 @@ object BodyWeightFormatters {
     ): String? {
         val latest = BodyWeightTrendCalculator.calculate(entries, referenceDate, zoneId).latestDailyPoint
             ?: return null
-        val base = formatWeightKg(latest.weightKg)
-        val trend = latest.movingAverageKg?.let { avg ->
-            " • Tendência 7d: ${formatTrendKg(avg)}"
-        }.orEmpty()
-        return "$base$trend"
+        return formatMetricSummary(
+            valueText = formatWeightKg(latest.weightKg),
+            trendText = latest.movingAverageKg?.let(::formatTrendKg)
+        )
+    }
+
+    fun formatCompactWaistSummary(
+        entries: List<WaistMeasurementEntity>,
+        referenceDate: LocalDate,
+        zoneId: ZoneId = ZoneId.systemDefault()
+    ): String? {
+        val latest = MeasurementTrendCalculator.calculate(
+            entries = entries,
+            referenceDate = referenceDate,
+            zoneId = zoneId,
+            idSelector = { it.id },
+            valueSelector = { it.circumferenceCm },
+            measuredAtSelector = { it.measuredAtEpochMs }
+        ).latestDailyPoint ?: return null
+        return formatMetricSummary(
+            valueText = formatWaistCm(latest.value),
+            trendText = latest.movingAverage?.let(::formatTrendCm)
+        )
+    }
+
+    fun formatBodyMeasurementsSubtitle(
+        weightSummary: String?,
+        waistSummary: String?,
+        emptyFallback: String
+    ): String = when {
+        weightSummary != null && waistSummary != null ->
+            "Peso: $weightSummary\nCintura: $waistSummary"
+        weightSummary != null -> "Peso: $weightSummary"
+        waistSummary != null -> "Cintura: $waistSummary"
+        else -> emptyFallback
+    }
+
+    private fun formatMetricSummary(valueText: String, trendText: String?): String {
+        val trendPart = trendText?.let { " • Tendência 7d: $it" }.orEmpty()
+        return "$valueText$trendPart"
     }
 }

@@ -17,7 +17,9 @@ import com.gymslut.app.data.repository.RoomBodyWeightRepository
 import com.gymslut.app.data.repository.RoomCatalogRepository
 import com.gymslut.app.data.repository.RoomPlanRepository
 import com.gymslut.app.data.repository.RoomSessionRepository
+import com.gymslut.app.data.repository.RoomWaistMeasurementRepository
 import com.gymslut.app.data.repository.SessionRepository
+import com.gymslut.app.data.repository.WaistMeasurementRepository
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -75,6 +77,12 @@ abstract class RepositoryModule {
     abstract fun bindBodyWeightRepository(
         impl: RoomBodyWeightRepository
     ): BodyWeightRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindWaistMeasurementRepository(
+        impl: RoomWaistMeasurementRepository
+    ): WaistMeasurementRepository
 
     @Binds
     @Singleton

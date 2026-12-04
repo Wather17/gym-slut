@@ -35,6 +35,7 @@ import com.gymslut.app.core.designsystem.components.GymSlutEmptyState
 import com.gymslut.app.core.designsystem.components.GymSlutSecondaryButton
 import com.gymslut.app.core.designsystem.components.GymSlutTextButton
 import com.gymslut.app.core.designsystem.components.GymSlutTextField
+import com.gymslut.app.feature.bodyweight.BodyWeightFormatters
 import com.gymslut.app.feature.bodyweight.BodyWeightShortcutCard
 
 @Composable
@@ -82,8 +83,11 @@ internal fun HistoryScreenContent(
             verticalArrangement = Arrangement.spacedBy(spacing.sm)
         ) {
             BodyWeightShortcutCard(
-                subtitle = state.bodyWeightSummary
-                    ?: "Registrar pesagens e acompanhar tendência de 7 dias",
+                subtitle = BodyWeightFormatters.formatBodyMeasurementsSubtitle(
+                    weightSummary = state.bodyWeightSummary,
+                    waistSummary = state.waistSummary,
+                    emptyFallback = "Registrar peso, cintura e acompanhar tendência de 7 dias"
+                ),
                 onClick = onOpenBodyWeight
             )
 

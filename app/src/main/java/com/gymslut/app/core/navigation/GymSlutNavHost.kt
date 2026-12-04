@@ -61,7 +61,8 @@ fun GymSlutAppShell(
         AppDestination.ActiveWorkout.route -> stringResource(R.string.nav_active_workout)
         AppDestination.SessionDetail.route -> stringResource(R.string.nav_session_detail)
         AppDestination.ExerciseHistory.route -> stringResource(R.string.nav_exercise_history)
-        AppDestination.BodyWeight.route -> stringResource(R.string.nav_body_weight)
+        AppDestination.BodyWeight.route,
+        AppDestination.BodyWeight.ROUTE_WITH_TAB -> stringResource(R.string.nav_body_weight)
         AppDestination.DebugTools.route -> stringResource(R.string.nav_debug_tools)
         AppDestination.DebugUiShowcase.route -> stringResource(R.string.nav_debug_ui_showcase)
         else -> stringResource(R.string.app_name)
@@ -207,6 +208,12 @@ fun GymSlutAppShell(
                 )
             }
             composable(AppDestination.BodyWeight.route) {
+                BodyWeightScreen()
+            }
+            composable(
+                route = AppDestination.BodyWeight.ROUTE_WITH_TAB,
+                arguments = listOf(navArgument("tab") { type = NavType.StringType })
+            ) {
                 BodyWeightScreen()
             }
             composable(

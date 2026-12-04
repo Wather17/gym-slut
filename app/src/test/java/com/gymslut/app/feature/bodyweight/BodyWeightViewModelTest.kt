@@ -1,8 +1,11 @@
 package com.gymslut.app.feature.bodyweight
 
+import androidx.lifecycle.SavedStateHandle
 import com.gymslut.app.core.time.CurrentDateProvider
 import com.gymslut.app.data.local.entity.BodyWeightEntity
+import com.gymslut.app.data.local.entity.WaistMeasurementEntity
 import com.gymslut.app.data.repository.BodyWeightRepository
+import com.gymslut.app.data.repository.WaistMeasurementRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -31,12 +34,14 @@ class BodyWeightViewModelTest {
 
     private val testDispatcher = StandardTestDispatcher()
     private lateinit var repo: FakeBodyWeightRepository
+    private lateinit var waistRepo: FakeWaistMeasurementRepository
     private var fixedDate: LocalDate = LocalDate.of(2026, 12, 4)
 
     @Before
     fun setup() {
         Dispatchers.setMain(testDispatcher)
         repo = FakeBodyWeightRepository()
+        waistRepo = FakeWaistMeasurementRepository()
     }
 
     @After
@@ -48,6 +53,7 @@ class BodyWeightViewModelTest {
     fun saveEditDeleteAndDateCutoff_workEndToEnd() = runTest(testDispatcher) {
         val vm = BodyWeightViewModel(
             bodyWeightRepository = repo,
+            waistMeasurementRepository = waistRepo,
             currentDateProvider = CurrentDateProvider { fixedDate },
             zoneId = ZoneOffset.UTC,
             currentTimeProvider = { LocalTime.of(7, 30) }
@@ -120,6 +126,67 @@ class BodyWeightViewModelTest {
         job.cancel()
     }
 
+    @Test
+    fun waistTab_directNavigationSaveEditDeleteAndCutoff_workEndToEnd() = runTest(testDispatcher) {
+        val vm = BodyWeightViewModel(
+            savedStateHandle = SavedStateHandle(mapOf("tab" to "WAIST")),
+            bodyWeightRepository = repo,
+            waistMeasurementRepository = waistRepo,
+            currentDateProvider = CurrentDateProvider { fixedDate }
+        )
+        val job = launch { vm.uiState.collect() }
+        advanceUntilIdle()
+
+        assertEquals(BodyMeasurementTab.WAIST, vm.uiState.value.selectedTab)
+
+        var callbackCount = 0
+        vm.saveWaist(null, "0", fixedDate, LocalTime.of(7, 0)) { callbackCount++ }
+        advanceUntilIdle()
+        assertEquals(0, callbackCount)
+        assertNotNull(vm.uiState.value.formError)
+
+        // Trocar aba limpa erro de formulário
+        vm.selectTab(BodyMeasurementTab.WEIGHT)
+        advanceUntilIdle()
+        assertNull(vm.uiState.value.formError)
+        vm.selectTab(BodyMeasurementTab.WAIST)
+
+        vm.saveWaist(null, "94,0", fixedDate.minusDays(1), LocalTime.of(7, 0)) { callbackCount++ }
+        vm.saveWaist(null, "93.6", fixedDate, LocalTime.of(7, 15)) { callbackCount++ }
+        vm.saveWaist(null, "94,2", fixedDate, LocalTime.of(20, 0)) { callbackCount++ }
+        advanceUntilIdle()
+
+        assertEquals(3, callbackCount)
+        assertEquals(3, vm.uiState.value.waistEntries.size)
+        assertEquals("93,6 cm", vm.uiState.value.latestWaistLabel)
+        assertEquals("93,80 cm", vm.uiState.value.latestWaistTrendLabel)
+        assertEquals("-0,4 cm", vm.uiState.value.waistDeltaLabel)
+        assertEquals("-0,4 cm", vm.uiState.value.waistSeriesDeltaLabel)
+
+        // Futuro não aparece até a data avançar
+        vm.saveWaist(null, "93,0", fixedDate.plusDays(1), LocalTime.of(7, 0)) { callbackCount++ }
+        advanceUntilIdle()
+        assertEquals(3, vm.uiState.value.waistEntries.size)
+        fixedDate = fixedDate.plusDays(1)
+        vm.refreshDate()
+        advanceUntilIdle()
+        assertEquals(4, vm.uiState.value.waistEntries.size)
+        assertEquals("93 cm", vm.uiState.value.latestWaistLabel)
+
+        // Editar e excluir
+        val first = vm.uiState.value.waistEntries.first()
+        vm.saveWaist(first.id, "92,8", first.date, first.time) { callbackCount++ }
+        advanceUntilIdle()
+        assertEquals("92,8 cm", vm.uiState.value.latestWaistLabel)
+
+        vm.deleteWaist(first.id)
+        advanceUntilIdle()
+        assertEquals(3, vm.uiState.value.waistEntries.size)
+        assertEquals("Medida de cintura excluída.", vm.uiState.value.feedbackMessage)
+
+        job.cancel()
+    }
+
     private class FakeBodyWeightRepository : BodyWeightRepository {
         private val flow = MutableStateFlow<List<BodyWeightEntity>>(emptyList())
         private var nextId = 1L
@@ -146,6 +213,37 @@ class BodyWeightViewModelTest {
         }
 
         override suspend fun deleteWeightsByIds(ids: List<Long>) {
+            val idSet = ids.toSet()
+            flow.value = flow.value.filterNot { it.id in idSet }
+        }
+    }
+
+    private class FakeWaistMeasurementRepository : WaistMeasurementRepository {
+        private val flow = MutableStateFlow<List<WaistMeasurementEntity>>(emptyList())
+        private var nextId = 1L
+
+        override fun observeMeasurements(): Flow<List<WaistMeasurementEntity>> = flow
+        override suspend fun getMeasurementById(id: Long) = flow.value.firstOrNull { it.id == id }
+        override suspend fun addMeasurement(circumferenceCm: Double, measuredAtEpochMs: Long): Long {
+            val id = nextId++
+            flow.value = (flow.value + WaistMeasurementEntity(id, circumferenceCm, measuredAtEpochMs))
+                .sortedByDescending { it.measuredAtEpochMs }
+            return id
+        }
+
+        override suspend fun addMeasurements(entries: List<WaistMeasurementEntity>): List<Long> = emptyList()
+
+        override suspend fun updateMeasurement(id: Long, circumferenceCm: Double, measuredAtEpochMs: Long) {
+            flow.value = flow.value.map {
+                if (it.id == id) it.copy(circumferenceCm = circumferenceCm, measuredAtEpochMs = measuredAtEpochMs) else it
+            }.sortedByDescending { it.measuredAtEpochMs }
+        }
+
+        override suspend fun deleteMeasurement(id: Long) {
+            flow.value = flow.value.filterNot { it.id == id }
+        }
+
+        override suspend fun deleteMeasurementsByIds(ids: List<Long>) {
             val idSet = ids.toSet()
             flow.value = flow.value.filterNot { it.id in idSet }
         }

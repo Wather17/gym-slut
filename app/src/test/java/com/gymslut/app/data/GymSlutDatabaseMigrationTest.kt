@@ -11,10 +11,12 @@ import com.gymslut.app.data.local.RoomDatabaseTransactionRunner
 import com.gymslut.app.data.local.entity.BodyWeightEntity
 import com.gymslut.app.data.local.entity.EquipmentCategory
 import com.gymslut.app.data.local.entity.MuscleGroup
+import com.gymslut.app.data.local.entity.WaistMeasurementEntity
 import com.gymslut.app.data.repository.RoomBodyWeightRepository
 import com.gymslut.app.data.repository.RoomCatalogRepository
 import com.gymslut.app.data.repository.RoomPlanRepository
 import com.gymslut.app.data.repository.RoomSessionRepository
+import com.gymslut.app.data.repository.RoomWaistMeasurementRepository
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.Serializable
@@ -81,9 +83,12 @@ class GymSlutDatabaseMigrationTest {
         val v1Schema = loadSchema(1)
         val v2Schema = loadSchema(2)
         val v3Schema = loadSchema(3)
+        val v4Schema = loadSchema(4)
         assertEquals(2, v2Schema.database.version)
         assertTrue(v2Schema.database.entities.any { it.tableName == "body_weights" })
         assertEquals(3, v3Schema.database.version)
+        assertEquals(4, v4Schema.database.version)
+        assertTrue(v4Schema.database.entities.any { it.tableName == "waist_measurements" })
 
         val v1OpenHelper = FrameworkSQLiteOpenHelperFactory().create(
             SupportSQLiteOpenHelper.Configuration.builder(context)
@@ -142,14 +147,15 @@ class GymSlutDatabaseMigrationTest {
         val migratedDb = Room.databaseBuilder(context, GymSlutDatabase::class.java, dbName)
             .addMigrations(
                 GymSlutDatabase.MIGRATION_1_2,
-                GymSlutDatabase.MIGRATION_2_3
+                GymSlutDatabase.MIGRATION_2_3,
+                GymSlutDatabase.MIGRATION_3_4
             )
             .allowMainThreadQueries()
             .build()
         try {
-            // Força abertura + execução de MIGRATION_1_2 -> MIGRATION_2_3 + validação automática de schema do Room
+            // Força abertura + execução de MIGRATION_1_2 -> 2_3 -> 3_4 + validação de schema v4 do Room
             val sqliteDb = migratedDb.openHelper.writableDatabase
-            assertEquals(3, sqliteDb.version)
+            assertEquals(4, sqliteDb.version)
 
             assertEquals("Barra Olímpica", migratedDb.equipmentDao().getById(1L)?.name)
             assertEquals("Supino Reto", migratedDb.exerciseDao().getById(1L)?.name)
@@ -163,6 +169,59 @@ class GymSlutDatabaseMigrationTest {
             val insertedId = bodyWeightRepo.addWeight(84.2, 5_000L)
             assertNotNull(bodyWeightRepo.getWeightById(insertedId))
             assertEquals(84.2, bodyWeightRepo.observeWeights().first().first().weightKg, 0.001)
+
+            val waistRepo = RoomWaistMeasurementRepository(migratedDb.waistMeasurementDao())
+            val waistId = waistRepo.addMeasurement(93.4, 6_000L)
+            assertEquals(93.4, waistRepo.getMeasurementById(waistId)!!.circumferenceCm, 0.001)
+        } finally {
+            migratedDb.close()
+            context.deleteDatabase(dbName)
+        }
+    }
+
+    @Test
+    fun migrate3To4_preservesBodyWeightAndSessionsAndCreatesWaistTable() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val dbName = "migration-3-to-4-test.db"
+        context.deleteDatabase(dbName)
+
+        val v3Schema = loadSchema(3)
+        val helper = FrameworkSQLiteOpenHelperFactory().create(
+            SupportSQLiteOpenHelper.Configuration.builder(context)
+                .name(dbName)
+                .callback(
+                    object : SupportSQLiteOpenHelper.Callback(3) {
+                        override fun onCreate(db: SupportSQLiteDatabase) {
+                            v3Schema.database.entities.forEach { entity ->
+                                db.execSQL(entity.createSql.replace("\${TABLE_NAME}", entity.tableName))
+                                entity.indices.forEach { index ->
+                                    db.execSQL(index.createSql.replace("\${TABLE_NAME}", entity.tableName))
+                                }
+                            }
+                            v3Schema.database.setupQueries.forEach { db.execSQL(it) }
+                        }
+
+                        override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+                    }
+                )
+                .build()
+        )
+        helper.writableDatabase.use { v3Db ->
+            v3Db.execSQL("INSERT INTO body_weights (id, weightKg, measuredAtEpochMs) VALUES (1, 82.4, 1500)")
+        }
+        helper.close()
+
+        val migratedDb = Room.databaseBuilder(context, GymSlutDatabase::class.java, dbName)
+            .addMigrations(GymSlutDatabase.MIGRATION_3_4)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            assertEquals(4, migratedDb.openHelper.writableDatabase.version)
+            assertEquals(82.4, migratedDb.bodyWeightDao().getById(1L)!!.weightKg, 0.001)
+
+            val waistRepo = RoomWaistMeasurementRepository(migratedDb.waistMeasurementDao())
+            val inserted = waistRepo.addMeasurement(92.8, 2_500L)
+            assertEquals(92.8, waistRepo.observeMeasurements().first().first { it.id == inserted }.circumferenceCm, 0.001)
         } finally {
             migratedDb.close()
             context.deleteDatabase(dbName)
@@ -338,6 +397,53 @@ class GymSlutDatabaseMigrationTest {
             repo.deleteWeight(id1)
             assertNull(repo.getWeightById(id1))
             assertEquals(1, repo.observeWeights().first().size)
+
+            val waistRepo = RoomWaistMeasurementRepository(db.waistMeasurementDao())
+            val wId1 = waistRepo.addMeasurement(94.0, 1_000L)
+            val wId2 = waistRepo.addMeasurement(93.6, 2_000L)
+            assertEquals(listOf(wId2, wId1), waistRepo.observeMeasurements().first().map { it.id })
+            waistRepo.updateMeasurement(wId1, 93.8, 1_500L)
+            assertEquals(93.8, waistRepo.getMeasurementById(wId1)!!.circumferenceCm, 0.001)
+
+            try {
+                waistRepo.addMeasurement(0.0, 1_000L)
+                fail("Esperado erro para cintura 0")
+            } catch (_: IllegalArgumentException) {
+            }
+            try {
+                waistRepo.addMeasurement(-5.0, 1_000L)
+                fail("Esperado erro para cintura negativa")
+            } catch (_: IllegalArgumentException) {
+            }
+            try {
+                waistRepo.addMeasurement(Double.NaN, 1_000L)
+                fail("Esperado erro para NaN")
+            } catch (_: IllegalArgumentException) {
+            }
+            try {
+                waistRepo.addMeasurement(90.0, -1L)
+                fail("Esperado erro para epoch negativo")
+            } catch (_: IllegalArgumentException) {
+            }
+            try {
+                waistRepo.updateMeasurement(9999L, 90.0, 1_000L)
+                fail("Esperado erro para id inexistente")
+            } catch (_: IllegalArgumentException) {
+            }
+
+            assertTrue(waistRepo.addMeasurements(emptyList()).isEmpty())
+            val batchWaistIds = waistRepo.addMeasurements(
+                listOf(
+                    WaistMeasurementEntity(circumferenceCm = 93.4, measuredAtEpochMs = 3_000L),
+                    WaistMeasurementEntity(circumferenceCm = 93.2, measuredAtEpochMs = 4_000L)
+                )
+            )
+            assertEquals(2, batchWaistIds.size)
+            waistRepo.deleteMeasurementsByIds(emptyList())
+            waistRepo.deleteMeasurementsByIds(batchWaistIds)
+            assertEquals(2, waistRepo.observeMeasurements().first().size)
+            waistRepo.deleteMeasurement(wId1)
+            assertNull(waistRepo.getMeasurementById(wId1))
         } finally {
             db.close()
         }

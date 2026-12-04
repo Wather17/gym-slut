@@ -4,6 +4,7 @@ import com.gymslut.app.core.time.CurrentDateProvider
 import com.gymslut.app.data.local.entity.BodyWeightEntity
 import com.gymslut.app.data.local.entity.SessionSetEntity
 import com.gymslut.app.data.local.entity.TrainingPlanEntity
+import com.gymslut.app.data.local.entity.WaistMeasurementEntity
 import com.gymslut.app.data.local.entity.WeeklyScheduleEntity
 import com.gymslut.app.data.local.entity.WorkoutSessionEntity
 import com.gymslut.app.data.local.entity.WorkoutTemplateEntity
@@ -13,6 +14,7 @@ import com.gymslut.app.data.model.WorkoutExerciseDetail
 import com.gymslut.app.data.repository.BodyWeightRepository
 import com.gymslut.app.data.repository.PlanRepository
 import com.gymslut.app.data.repository.SessionRepository
+import com.gymslut.app.data.repository.WaistMeasurementRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -41,6 +43,7 @@ class TodayViewModelTest {
     private lateinit var planRepo: FakeTodayPlanRepository
     private lateinit var sessionRepo: FakeTodaySessionRepository
     private lateinit var bodyWeightRepo: FakeTodayBodyWeightRepository
+    private lateinit var waistRepo: FakeTodayWaistMeasurementRepository
     private var fixedDate: LocalDate = LocalDate.of(2026, 11, 25) // Quarta-feira (dayOfWeek = 3)
 
     @Before
@@ -49,6 +52,7 @@ class TodayViewModelTest {
         planRepo = FakeTodayPlanRepository()
         sessionRepo = FakeTodaySessionRepository()
         bodyWeightRepo = FakeTodayBodyWeightRepository()
+        waistRepo = FakeTodayWaistMeasurementRepository()
     }
 
     @After
@@ -58,7 +62,7 @@ class TodayViewModelTest {
 
     @Test
     fun noActivePlan_showsNullActivePlanAndEmptySchedule() = runTest(testDispatcher) {
-        val vm = TodayViewModel(planRepo, sessionRepo, bodyWeightRepo, CurrentDateProvider { fixedDate })
+        val vm = TodayViewModel(planRepo, sessionRepo, bodyWeightRepo, waistRepo, CurrentDateProvider { fixedDate })
         val job = launch { vm.uiState.collect() }
         advanceUntilIdle()
 
@@ -77,7 +81,7 @@ class TodayViewModelTest {
         planRepo.setScheduleDay(planId, 4, null) // Quinta = Descanso
 
         // Quarta-feira
-        val vmWednesday = TodayViewModel(planRepo, sessionRepo, bodyWeightRepo, CurrentDateProvider { fixedDate })
+        val vmWednesday = TodayViewModel(planRepo, sessionRepo, bodyWeightRepo, waistRepo, CurrentDateProvider { fixedDate })
         val job1 = launch { vmWednesday.uiState.collect() }
         advanceUntilIdle()
 
@@ -112,7 +116,7 @@ class TodayViewModelTest {
         job1.cancel()
 
         // Quinta-feira (Descanso)
-        val vmThursday = TodayViewModel(planRepo, sessionRepo, bodyWeightRepo, CurrentDateProvider { fixedDate })
+        val vmThursday = TodayViewModel(planRepo, sessionRepo, bodyWeightRepo, waistRepo, CurrentDateProvider { fixedDate })
         val job2 = launch { vmThursday.uiState.collect() }
         advanceUntilIdle()
 
@@ -263,5 +267,16 @@ class TodayViewModelTest {
         override suspend fun updateWeight(id: Long, weightKg: Double, measuredAtEpochMs: Long) = Unit
         override suspend fun deleteWeight(id: Long) = Unit
         override suspend fun deleteWeightsByIds(ids: List<Long>) = Unit
+    }
+
+    private class FakeTodayWaistMeasurementRepository : WaistMeasurementRepository {
+        private val entries = MutableStateFlow<List<WaistMeasurementEntity>>(emptyList())
+        override fun observeMeasurements(): Flow<List<WaistMeasurementEntity>> = entries
+        override suspend fun getMeasurementById(id: Long) = null
+        override suspend fun addMeasurement(circumferenceCm: Double, measuredAtEpochMs: Long) = 0L
+        override suspend fun addMeasurements(entries: List<WaistMeasurementEntity>) = emptyList<Long>()
+        override suspend fun updateMeasurement(id: Long, circumferenceCm: Double, measuredAtEpochMs: Long) = Unit
+        override suspend fun deleteMeasurement(id: Long) = Unit
+        override suspend fun deleteMeasurementsByIds(ids: List<Long>) = Unit
     }
 }

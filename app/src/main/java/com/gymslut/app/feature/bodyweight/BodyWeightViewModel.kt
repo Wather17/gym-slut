@@ -1,10 +1,13 @@
 package com.gymslut.app.feature.bodyweight
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gymslut.app.core.time.CurrentDateProvider
 import com.gymslut.app.data.repository.BodyWeightRepository
+import com.gymslut.app.data.repository.WaistMeasurementRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -16,6 +19,16 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import javax.inject.Inject
+
+enum class BodyMeasurementTab(val label: String) {
+    WEIGHT("Peso"),
+    WAIST("Cintura");
+
+    companion object {
+        fun fromRouteArg(raw: String?): BodyMeasurementTab =
+            entries.firstOrNull { it.name.equals(raw, ignoreCase = true) } ?: WEIGHT
+    }
+}
 
 data class BodyWeightEntryItem(
     val id: Long,
@@ -29,7 +42,20 @@ data class BodyWeightEntryItem(
     val hasMultipleOnSameDay: Boolean
 )
 
+data class WaistEntryItem(
+    val id: Long,
+    val circumferenceCm: Double,
+    val formattedWaist: String,
+    val measuredAtEpochMs: Long,
+    val date: LocalDate,
+    val time: LocalTime,
+    val formattedDateTime: String,
+    val isDayRepresentative: Boolean,
+    val hasMultipleOnSameDay: Boolean
+)
+
 data class BodyWeightUiState(
+    val selectedTab: BodyMeasurementTab = BodyMeasurementTab.WEIGHT,
     val effectiveToday: LocalDate = LocalDate.now(),
     val dailyPoints: List<BodyWeightDailyPoint> = emptyList(),
     val entries: List<BodyWeightEntryItem> = emptyList(),
@@ -38,6 +64,14 @@ data class BodyWeightUiState(
     val latestTrendLabel: String? = null,
     val deltaLabel: String? = null,
     val validDaysCount: Int = 0,
+    val waistDailyPoints: List<DailyMeasurementPoint> = emptyList(),
+    val waistEntries: List<WaistEntryItem> = emptyList(),
+    val latestWaistLabel: String? = null,
+    val latestWaistDateLabel: String? = null,
+    val latestWaistTrendLabel: String? = null,
+    val waistDeltaLabel: String? = null,
+    val waistSeriesDeltaLabel: String? = null,
+    val waistValidDaysCount: Int = 0,
     val formError: String? = null,
     val feedbackMessage: String? = null
 )
@@ -45,39 +79,66 @@ data class BodyWeightUiState(
 @HiltViewModel
 class BodyWeightViewModel internal constructor(
     private val bodyWeightRepository: BodyWeightRepository,
+    private val waistMeasurementRepository: WaistMeasurementRepository,
     private val currentDateProvider: CurrentDateProvider,
     private val zoneId: ZoneId,
-    private val currentTimeProvider: () -> LocalTime
+    private val currentTimeProvider: () -> LocalTime,
+    initialTab: BodyMeasurementTab = BodyMeasurementTab.WEIGHT
 ) : ViewModel() {
 
     @Inject
     constructor(
+        savedStateHandle: SavedStateHandle,
         bodyWeightRepository: BodyWeightRepository,
+        waistMeasurementRepository: WaistMeasurementRepository,
         currentDateProvider: CurrentDateProvider
     ) : this(
         bodyWeightRepository = bodyWeightRepository,
+        waistMeasurementRepository = waistMeasurementRepository,
         currentDateProvider = currentDateProvider,
         zoneId = ZoneId.systemDefault(),
-        currentTimeProvider = { LocalTime.now().withSecond(0).withNano(0) }
+        currentTimeProvider = { LocalTime.now().withSecond(0).withNano(0) },
+        initialTab = BodyMeasurementTab.fromRouteArg(savedStateHandle["tab"])
     )
 
+    private val selectedTab = MutableStateFlow(initialTab)
     private val referenceDate = MutableStateFlow(currentDateProvider.today())
     private val formError = MutableStateFlow<String?>(null)
     private val feedbackMessage = MutableStateFlow<String?>(null)
 
-    val uiState: StateFlow<BodyWeightUiState> = combine(
-        bodyWeightRepository.observeWeights(),
+    private data class ControlState(
+        val selectedTab: BodyMeasurementTab,
+        val referenceDate: LocalDate,
+        val formError: String?,
+        val feedbackMessage: String?
+    )
+
+    private val controlFlow: Flow<ControlState> = combine(
+        selectedTab,
         referenceDate,
         formError,
         feedbackMessage
-    ) { rawWeights, today, error, feedback ->
-        val analysis = BodyWeightTrendCalculator.calculate(
+    ) { tab, today, error, feedback ->
+        ControlState(
+            selectedTab = tab,
+            referenceDate = today,
+            formError = error,
+            feedbackMessage = feedback
+        )
+    }
+
+    val uiState: StateFlow<BodyWeightUiState> = combine(
+        bodyWeightRepository.observeWeights(),
+        waistMeasurementRepository.observeMeasurements(),
+        controlFlow
+    ) { rawWeights, rawWaists, control ->
+        val today = control.referenceDate
+        val weightAnalysis = BodyWeightTrendCalculator.calculate(
             entries = rawWeights,
             referenceDate = today,
             zoneId = zoneId
         )
-
-        val entriesUi = analysis.visibleEntries.map { entity ->
+        val weightEntriesUi = weightAnalysis.visibleEntries.map { entity ->
             val zoned = Instant.ofEpochMilli(entity.measuredAtEpochMs).atZone(zoneId)
             val date = zoned.toLocalDate()
             BodyWeightEntryItem(
@@ -88,29 +149,73 @@ class BodyWeightViewModel internal constructor(
                 date = date,
                 time = zoned.toLocalTime().withSecond(0).withNano(0),
                 formattedDateTime = BodyWeightFormatters.formatEpochDateTime(entity.measuredAtEpochMs, zoneId),
-                isDayRepresentative = entity.id in analysis.representativeEntryIds,
-                hasMultipleOnSameDay = (analysis.dayEntryCounts[date] ?: 0) > 1
+                isDayRepresentative = entity.id in weightAnalysis.representativeEntryIds,
+                hasMultipleOnSameDay = (weightAnalysis.dayEntryCounts[date] ?: 0) > 1
             )
         }
+        val latestWeightPoint = weightAnalysis.latestDailyPoint
 
-        val latestPoint = analysis.latestDailyPoint
+        val waistAnalysis = MeasurementTrendCalculator.calculate(
+            entries = rawWaists,
+            referenceDate = today,
+            zoneId = zoneId,
+            idSelector = { it.id },
+            valueSelector = { it.circumferenceCm },
+            measuredAtSelector = { it.measuredAtEpochMs }
+        )
+        val waistEntriesUi = waistAnalysis.visibleEntries.map { entity ->
+            val zoned = Instant.ofEpochMilli(entity.measuredAtEpochMs).atZone(zoneId)
+            val date = zoned.toLocalDate()
+            WaistEntryItem(
+                id = entity.id,
+                circumferenceCm = entity.circumferenceCm,
+                formattedWaist = BodyWeightFormatters.formatWaistCm(entity.circumferenceCm),
+                measuredAtEpochMs = entity.measuredAtEpochMs,
+                date = date,
+                time = zoned.toLocalTime().withSecond(0).withNano(0),
+                formattedDateTime = BodyWeightFormatters.formatEpochDateTime(entity.measuredAtEpochMs, zoneId),
+                isDayRepresentative = entity.id in waistAnalysis.representativeEntryIds,
+                hasMultipleOnSameDay = (waistAnalysis.dayEntryCounts[date] ?: 0) > 1
+            )
+        }
+        val latestWaistPoint = waistAnalysis.latestDailyPoint
+
         BodyWeightUiState(
+            selectedTab = control.selectedTab,
             effectiveToday = today,
-            dailyPoints = analysis.dailyPoints,
-            entries = entriesUi,
-            latestWeightLabel = latestPoint?.let { BodyWeightFormatters.formatWeightKg(it.weightKg) },
-            latestDateLabel = latestPoint?.let { BodyWeightFormatters.formatDate(it.date) },
-            latestTrendLabel = latestPoint?.movingAverageKg?.let { BodyWeightFormatters.formatTrendKg(it) },
-            deltaLabel = analysis.deltaFromPreviousDayKg?.let { BodyWeightFormatters.formatDeltaKg(it) },
-            validDaysCount = analysis.dailyPoints.size,
-            formError = error,
-            feedbackMessage = feedback
+            dailyPoints = weightAnalysis.dailyPoints,
+            entries = weightEntriesUi,
+            latestWeightLabel = latestWeightPoint?.let { BodyWeightFormatters.formatWeightKg(it.weightKg) },
+            latestDateLabel = latestWeightPoint?.let { BodyWeightFormatters.formatDate(it.date) },
+            latestTrendLabel = latestWeightPoint?.movingAverageKg?.let { BodyWeightFormatters.formatTrendKg(it) },
+            deltaLabel = weightAnalysis.deltaFromPreviousDayKg?.let { BodyWeightFormatters.formatDeltaKg(it) },
+            validDaysCount = weightAnalysis.dailyPoints.size,
+            waistDailyPoints = waistAnalysis.dailyPoints,
+            waistEntries = waistEntriesUi,
+            latestWaistLabel = latestWaistPoint?.let { BodyWeightFormatters.formatWaistCm(it.value) },
+            latestWaistDateLabel = latestWaistPoint?.let { BodyWeightFormatters.formatDate(it.date) },
+            latestWaistTrendLabel = latestWaistPoint?.movingAverage?.let { BodyWeightFormatters.formatTrendCm(it) },
+            waistDeltaLabel = waistAnalysis.deltaFromPreviousDay?.let { BodyWeightFormatters.formatDeltaCm(it) },
+            waistSeriesDeltaLabel = waistAnalysis.deltaFromStart?.let { BodyWeightFormatters.formatDeltaCm(it) },
+            waistValidDaysCount = waistAnalysis.dailyPoints.size,
+            formError = control.formError,
+            feedbackMessage = control.feedbackMessage
         )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = BodyWeightUiState(effectiveToday = currentDateProvider.today())
+        initialValue = BodyWeightUiState(
+            selectedTab = initialTab,
+            effectiveToday = currentDateProvider.today()
+        )
     )
+
+    fun selectTab(tab: BodyMeasurementTab) {
+        if (selectedTab.value != tab) {
+            selectedTab.value = tab
+            formError.value = null
+        }
+    }
 
     fun refreshDate() {
         val latest = currentDateProvider.today()
@@ -128,7 +233,51 @@ class BodyWeightViewModel internal constructor(
         time: LocalTime,
         onSuccess: () -> Unit
     ) {
-        when (val parsed = BodyWeightFormatters.parseWeightKgInput(weightInput)) {
+        saveMeasurementInternal(
+            editingId = editingId,
+            rawInput = weightInput,
+            date = date,
+            time = time,
+            nounLabel = "Pesagem",
+            parser = BodyWeightFormatters::parseWeightKgInput,
+            onInsert = bodyWeightRepository::addWeight,
+            onUpdate = bodyWeightRepository::updateWeight,
+            onSuccess = onSuccess
+        )
+    }
+
+    fun saveWaist(
+        editingId: Long?,
+        waistInput: String,
+        date: LocalDate,
+        time: LocalTime,
+        onSuccess: () -> Unit
+    ) {
+        saveMeasurementInternal(
+            editingId = editingId,
+            rawInput = waistInput,
+            date = date,
+            time = time,
+            nounLabel = "Medida de cintura",
+            parser = BodyWeightFormatters::parseWaistCmInput,
+            onInsert = waistMeasurementRepository::addMeasurement,
+            onUpdate = waistMeasurementRepository::updateMeasurement,
+            onSuccess = onSuccess
+        )
+    }
+
+    private fun saveMeasurementInternal(
+        editingId: Long?,
+        rawInput: String,
+        date: LocalDate,
+        time: LocalTime,
+        nounLabel: String,
+        parser: (String) -> BodyWeightInputResult,
+        onInsert: suspend (Double, Long) -> Long,
+        onUpdate: suspend (Long, Double, Long) -> Unit,
+        onSuccess: () -> Unit
+    ) {
+        when (val parsed = parser(rawInput)) {
             is BodyWeightInputResult.Invalid -> {
                 formError.value = parsed.errorMessage
             }
@@ -138,18 +287,18 @@ class BodyWeightViewModel internal constructor(
                     val today = currentDateProvider.today()
                     referenceDate.value = today
                     if (editingId == null) {
-                        bodyWeightRepository.addWeight(parsed.valueKg, epochMs)
+                        onInsert(parsed.valueKg, epochMs)
                         feedbackMessage.value = if (date.isAfter(today)) {
-                            "Pesagem salva para ${BodyWeightFormatters.formatDate(date)} (visível a partir dessa data)."
+                            "$nounLabel salva para ${BodyWeightFormatters.formatDate(date)} (visível a partir dessa data)."
                         } else {
-                            "Pesagem registrada."
+                            "$nounLabel registrada."
                         }
                     } else {
-                        bodyWeightRepository.updateWeight(editingId, parsed.valueKg, epochMs)
+                        onUpdate(editingId, parsed.valueKg, epochMs)
                         feedbackMessage.value = if (date.isAfter(today)) {
-                            "Pesagem atualizada para ${BodyWeightFormatters.formatDate(date)} (visível a partir dessa data)."
+                            "$nounLabel atualizada para ${BodyWeightFormatters.formatDate(date)} (visível a partir dessa data)."
                         } else {
-                            "Pesagem atualizada."
+                            "$nounLabel atualizada."
                         }
                     }
                     formError.value = null
@@ -163,6 +312,13 @@ class BodyWeightViewModel internal constructor(
         viewModelScope.launch {
             bodyWeightRepository.deleteWeight(id)
             feedbackMessage.value = "Pesagem excluída."
+        }
+    }
+
+    fun deleteWaist(id: Long) {
+        viewModelScope.launch {
+            waistMeasurementRepository.deleteMeasurement(id)
+            feedbackMessage.value = "Medida de cintura excluída."
         }
     }
 

@@ -59,10 +59,11 @@ Na aba **Histórico**:
 
 - Veja todas as sessões concluídas em ordem cronológica e toque em qualquer uma para abrir os detalhes de cada série.
 - Consulte também o **histórico por exercício** para visualizar rapidamente suas últimas cargas e repetições realizadas.
-- Acesse **Peso corporal** (também disponível pelo atalho na aba **Hoje**) para registrar e acompanhar seu peso em `kg`:
-  - **Padronização:** pese-se preferencialmente pela manhã, após ir ao banheiro e antes de comer, beber ou treinar.
-  - **Múltiplas pesagens no mesmo dia:** todas ficam listadas no histórico para consulta, edição ou exclusão, mas apenas a **1ª pesagem cronológica do dia** representa o dia no gráfico e na curva de tendência.
-  - **Tendência de 7 dias:** a linha de média móvel aparece a partir de 2 dias válidos na janela dos últimos 7 dias (`[D-6 .. D]`), sem inventar valores para dias sem registro.
+- Acesse **Medidas corporais** (também disponível pelo atalho na aba **Hoje**) para alternar entre **Peso (kg)** e **Cintura (cm)**:
+  - **Padronização (Peso):** pese-se preferencialmente pela manhã, após ir ao banheiro e antes de comer, beber ou treinar.
+  - **Padronização (Cintura):** meça pela manhã em jejum, com o abdômen relaxado após expirar normalmente e com a fita nivelada na altura do umbigo sem comprimir a pele.
+  - **Múltiplas medições no mesmo dia:** todas ficam listadas no histórico para consulta, edição ou exclusão, mas apenas a **1ª medição cronológica do dia** representa o dia no gráfico e na curva de tendência.
+  - **Tendência de 7 dias:** a linha de média móvel aparece a partir de 2 dias válidos na janela dos últimos 7 dias (`[D-6 .. D]`), sem inventar valores para dias sem registro, destacando também a variação recente em `kg` ou `cm`.
 
 ---
 
@@ -71,5 +72,5 @@ Na aba **Histórico**:
 Na aba **Configurações**:
 
 - **Tema:** escolha entre **Escuro** (padrão), **Claro** ou **Seguir o sistema**.
-- **Exportar Backup (JSON):** gera um arquivo `.json` completo com todo o catálogo, planos, cronograma, histórico e pesagens corporais — ideal antes de trocar de celular.
-- **Restaurar Backup (JSON):** importa um arquivo exportado anteriormente (compatível também com backups `v1` e `v2` antigos), validando o formato antes de aplicar a restauração de forma atômica.
+- **Exportar Backup (JSON):** gera um arquivo `.json` completo com todo o catálogo, planos, cronograma, histórico, pesagens e medidas de cintura — ideal antes de trocar de celular.
+- **Restaurar Backup (JSON):** importa um arquivo exportado anteriormente (compatível também com backups `v1`, `v2` e `v3` antigos), validando o formato antes de aplicar a restauração de forma atômica.

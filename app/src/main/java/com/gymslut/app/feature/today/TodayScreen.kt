@@ -42,6 +42,7 @@ import com.gymslut.app.core.designsystem.components.GymSlutTextButton
 import com.gymslut.app.core.time.WeekdayLabels
 import com.gymslut.app.data.local.entity.WorkoutSessionEntity
 import com.gymslut.app.data.local.entity.WorkoutTemplateEntity
+import com.gymslut.app.feature.bodyweight.BodyWeightFormatters
 import com.gymslut.app.feature.bodyweight.BodyWeightShortcutCard
 
 @Composable
@@ -364,7 +365,11 @@ internal fun TodayScreenContent(
 
         item {
             BodyWeightShortcutCard(
-                subtitle = state.bodyWeightSummary ?: "Registrar pesagem de hoje",
+                subtitle = BodyWeightFormatters.formatBodyMeasurementsSubtitle(
+                    weightSummary = state.bodyWeightSummary,
+                    waistSummary = state.waistSummary,
+                    emptyFallback = "Registrar peso e cintura de hoje"
+                ),
                 onClick = onOpenBodyWeight
             )
         }

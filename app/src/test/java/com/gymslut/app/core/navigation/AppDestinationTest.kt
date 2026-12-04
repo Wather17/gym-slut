@@ -1,6 +1,7 @@
 package com.gymslut.app.core.navigation
 
 import com.gymslut.app.R
+import com.gymslut.app.feature.bodyweight.BodyMeasurementTab
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -38,6 +39,9 @@ class AppDestinationTest {
         assertEquals("session_detail/15", AppDestination.SessionDetail.createRoute(15L))
         assertEquals("exercise_history/8", AppDestination.ExerciseHistory.createRoute(8L))
         assertEquals("body_weight", AppDestination.BodyWeight.route)
+        assertEquals("body_weight/{tab}", AppDestination.BodyWeight.ROUTE_WITH_TAB)
+        assertEquals("body_weight/WAIST", AppDestination.BodyWeight.createRoute(BodyMeasurementTab.WAIST))
+        assertEquals("body_weight/WEIGHT", AppDestination.BodyWeight.createRoute(BodyMeasurementTab.WEIGHT))
         assertEquals("debug_tools", AppDestination.DebugTools.route)
         assertEquals("debug_ui_showcase", AppDestination.DebugUiShowcase.route)
     }

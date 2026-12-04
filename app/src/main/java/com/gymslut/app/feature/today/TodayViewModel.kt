@@ -11,6 +11,7 @@ import com.gymslut.app.data.model.WorkoutExerciseDetail
 import com.gymslut.app.data.repository.BodyWeightRepository
 import com.gymslut.app.data.repository.PlanRepository
 import com.gymslut.app.data.repository.SessionRepository
+import com.gymslut.app.data.repository.WaistMeasurementRepository
 import com.gymslut.app.feature.bodyweight.BodyWeightFormatters
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -31,8 +32,16 @@ class TodayViewModel @Inject constructor(
     private val planRepository: PlanRepository,
     private val sessionRepository: SessionRepository,
     private val bodyWeightRepository: BodyWeightRepository,
+    private val waistMeasurementRepository: WaistMeasurementRepository,
     private val currentDateProvider: CurrentDateProvider
 ) : ViewModel() {
+
+    private data class TodayCoreSnapshot(
+        val bundle: PlanBundle,
+        val exercises: List<WorkoutExerciseDetail>,
+        val inProgress: com.gymslut.app.data.local.entity.WorkoutSessionEntity?,
+        val today: java.time.LocalDate
+    )
 
     private data class PlanBundle(
         val plan: TrainingPlanEntity?,
@@ -68,13 +77,24 @@ class TodayViewModel @Inject constructor(
             }
         }
 
-    val uiState: StateFlow<TodayUiState> = combine(
+    private val coreSnapshotFlow: Flow<TodayCoreSnapshot> = combine(
         activePlanBundle,
         scheduledExercisesFlow,
         sessionRepository.observeInProgressSession(),
-        bodyWeightRepository.observeWeights(),
         currentDate
-    ) { bundle, exercises, inProgress, weights, date ->
+    ) { bundle, exercises, inProgress, date ->
+        TodayCoreSnapshot(bundle, exercises, inProgress, date)
+    }
+
+    val uiState: StateFlow<TodayUiState> = combine(
+        coreSnapshotFlow,
+        bodyWeightRepository.observeWeights(),
+        waistMeasurementRepository.observeMeasurements()
+    ) { core, weights, waists ->
+        val bundle = core.bundle
+        val exercises = core.exercises
+        val inProgress = core.inProgress
+        val date = core.today
         val todayDay = date.dayOfWeek.value
         val templatesById = bundle.templates.associateBy { it.id }
         val scheduleByDay = bundle.schedule.associateBy { it.dayOfWeek }
@@ -92,6 +112,7 @@ class TodayViewModel @Inject constructor(
         }
 
         val weightSummary = BodyWeightFormatters.formatCompactSummary(weights, date)
+        val waistSummary = BodyWeightFormatters.formatCompactWaistSummary(waists, date)
 
         TodayUiState(
             activePlan = bundle.plan,
@@ -101,7 +122,8 @@ class TodayViewModel @Inject constructor(
             scheduledExercises = exercises,
             allTemplates = bundle.templates,
             inProgressSession = inProgress,
-            bodyWeightSummary = weightSummary
+            bodyWeightSummary = weightSummary,
+            waistSummary = waistSummary
         )
     }.stateIn(
         scope = viewModelScope,

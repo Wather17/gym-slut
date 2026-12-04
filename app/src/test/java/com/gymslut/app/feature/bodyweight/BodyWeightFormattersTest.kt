@@ -1,6 +1,7 @@
 package com.gymslut.app.feature.bodyweight
 
 import com.gymslut.app.data.local.entity.BodyWeightEntity
+import com.gymslut.app.data.local.entity.WaistMeasurementEntity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -62,5 +63,35 @@ class BodyWeightFormattersTest {
             "99,6 kg • Tendência 7d: 99,80 kg",
             BodyWeightFormatters.formatCompactSummary(listOf(day1, day2), date, ZoneOffset.UTC)
         )
+
+        assertEquals("93,5 cm", BodyWeightFormatters.formatWaistCm(93.5))
+        assertEquals("93,50 cm", BodyWeightFormatters.formatTrendCm(93.5))
+        assertEquals("93,30 cm", BodyWeightFormatters.formatTrendCm(93.3))
+        assertEquals("-0,2 cm", BodyWeightFormatters.formatDeltaCm(-0.2))
+        assertEquals("+0,4 cm", BodyWeightFormatters.formatDeltaCm(0.4))
+        assertEquals("0 cm", BodyWeightFormatters.formatDeltaCm(0.0))
+
+        val waistComma = BodyWeightFormatters.parseWaistCmInput(" 93,5 ")
+        assertTrue(waistComma is BodyWeightInputResult.Valid)
+        assertEquals(93.5, (waistComma as BodyWeightInputResult.Valid).valueKg, 0.0001)
+        listOf("", "  ", "abc", "93,5.1", "0", "-1").forEach { bad ->
+            assertTrue(BodyWeightFormatters.parseWaistCmInput(bad) is BodyWeightInputResult.Invalid)
+        }
+
+        val w1 = WaistMeasurementEntity(1L, 94.0, BodyWeightFormatters.combineDateAndTime(date.minusDays(1), time, ZoneOffset.UTC))
+        val w2 = WaistMeasurementEntity(2L, 93.6, BodyWeightFormatters.combineDateAndTime(date, time, ZoneOffset.UTC))
+        assertEquals(
+            "93,6 cm • Tendência 7d: 93,80 cm",
+            BodyWeightFormatters.formatCompactWaistSummary(listOf(w1, w2), date, ZoneOffset.UTC)
+        )
+        assertEquals(
+            "Peso: 99,6 kg • Tendência 7d: 99,80 kg\nCintura: 93,6 cm • Tendência 7d: 93,80 cm",
+            BodyWeightFormatters.formatBodyMeasurementsSubtitle(
+                weightSummary = "99,6 kg • Tendência 7d: 99,80 kg",
+                waistSummary = "93,6 cm • Tendência 7d: 93,80 cm",
+                emptyFallback = "Vazio"
+            )
+        )
+        assertEquals("Vazio", BodyWeightFormatters.formatBodyMeasurementsSubtitle(null, null, "Vazio"))
     }
 }

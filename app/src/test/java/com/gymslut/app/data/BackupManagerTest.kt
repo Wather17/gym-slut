@@ -12,6 +12,7 @@ import com.gymslut.app.data.repository.RoomBodyWeightRepository
 import com.gymslut.app.data.repository.RoomCatalogRepository
 import com.gymslut.app.data.repository.RoomPlanRepository
 import com.gymslut.app.data.repository.RoomSessionRepository
+import com.gymslut.app.data.repository.RoomWaistMeasurementRepository
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -32,6 +33,7 @@ class BackupManagerTest {
     private lateinit var planRepo: RoomPlanRepository
     private lateinit var sessionRepo: RoomSessionRepository
     private lateinit var bodyWeightRepo: RoomBodyWeightRepository
+    private lateinit var waistRepo: RoomWaistMeasurementRepository
     private lateinit var backupRepo: RoomBackupRepository
 
     @Before
@@ -44,6 +46,7 @@ class BackupManagerTest {
         planRepo = RoomPlanRepository(db.planDao(), db.scheduleDao())
         sessionRepo = RoomSessionRepository(db.sessionDao(), db.planDao())
         bodyWeightRepo = RoomBodyWeightRepository(db.bodyWeightDao())
+        waistRepo = RoomWaistMeasurementRepository(db.waistMeasurementDao())
         backupRepo = RoomBackupRepository(db.backupDao())
     }
 
@@ -67,15 +70,17 @@ class BackupManagerTest {
         sessionRepo.updateSet(sets.first().copy(weightKg = 80.0, reps = 10, completed = true, completedAtEpochMs = 1_100L))
         sessionRepo.finishSession(sessionId, finishedAtEpochMs = 2_000L)
         bodyWeightRepo.addWeight(weightKg = 84.5, measuredAtEpochMs = 3_000L)
+        waistRepo.addMeasurement(circumferenceCm = 93.2, measuredAtEpochMs = 4_000L)
 
         val exportedJson = backupRepo.exportToJson(exportedAtEpochMs = 5_000L)
-        assertTrue(exportedJson.contains("\"schemaVersion\": 3"))
+        assertTrue(exportedJson.contains("\"schemaVersion\": 4"))
         assertTrue(exportedJson.contains("\"bodyWeights\""))
+        assertTrue(exportedJson.contains("\"waistMeasurements\""))
         assertTrue(exportedJson.contains("\"restSeconds\": 90"))
 
         db.backupDao().replaceAllData(
             emptyList(), emptyList(), emptyList(), emptyList(),
-            emptyList(), emptyList(), emptyList(), emptyList(), emptyList()
+            emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList()
         )
         assertEquals(0, db.equipmentDao().getAll().size)
 
@@ -92,6 +97,30 @@ class BackupManagerTest {
         assertEquals(90, db.backupDao().getAllSessionSets().first().restSeconds)
         assertEquals(1, db.backupDao().getAllBodyWeights().size)
         assertEquals(84.5, db.backupDao().getAllBodyWeights().first().weightKg, 0.001)
+        assertEquals(1, db.backupDao().getAllWaistMeasurements().size)
+        assertEquals(93.2, db.backupDao().getAllWaistMeasurements().first().circumferenceCm, 0.001)
+
+        // Backup legado schemaVersion = 3 (sem waistMeasurements, com restSeconds)
+        val v3Json = """
+            {
+              "schemaVersion": 3,
+              "exportedAtEpochMs": 300,
+              "workoutSessions": [
+                {"id": 1, "planId": null, "workoutTemplateId": null, "workoutNameSnapshot": "Treino V3", "startedAtEpochMs": 10, "finishedAtEpochMs": 20}
+              ],
+              "sessionSets": [
+                {"id": 1, "sessionId": 1, "exerciseId": null, "exerciseNameSnapshot": "Supino", "equipmentNameSnapshot": "Barra", "exerciseOrderIndex": 0, "setNumber": 1, "weightKg": 75.0, "reps": 10, "completed": true, "completedAtEpochMs": 15, "restSeconds": 60}
+              ],
+              "bodyWeights": [
+                {"id": 1, "weightKg": 81.5, "measuredAtEpochMs": 100}
+              ]
+            }
+        """.trimIndent()
+        backupRepo.restoreFromJson(v3Json)
+        assertEquals(1, db.backupDao().getAllSessions().size)
+        assertEquals(60, db.backupDao().getAllSessionSets().first().restSeconds)
+        assertEquals(1, db.backupDao().getAllBodyWeights().size)
+        assertTrue(db.backupDao().getAllWaistMeasurements().isEmpty())
 
         // Backup legado schemaVersion = 2 (com bodyWeights, sem restSeconds em sessionSets)
         val v2Json = """
@@ -131,6 +160,7 @@ class BackupManagerTest {
         assertEquals(1, db.backupDao().getAllSessions().size)
         assertEquals(1, db.backupDao().getAllSessionSets().size)
         assertTrue(db.backupDao().getAllBodyWeights().isEmpty())
+        assertTrue(db.backupDao().getAllWaistMeasurements().isEmpty())
     }
 
     @Test
@@ -190,7 +220,12 @@ class BackupManagerTest {
             """{"schemaVersion":2,"exportedAtEpochMs":1,"bodyWeights":[{"id":1,"weightKg":75.0,"measuredAtEpochMs":-1}]}""",
             """{"schemaVersion":2,"exportedAtEpochMs":1,"workoutSessions":[{"id":1,"workoutNameSnapshot":"T","startedAtEpochMs":1}],"sessionSets":[{"id":1,"sessionId":1,"exerciseNameSnapshot":"X","equipmentNameSnapshot":"Y","exerciseOrderIndex":0,"setNumber":1,"weightKg":10.0,"reps":10,"restSeconds":60}]}""",
             """{"schemaVersion":3,"exportedAtEpochMs":1,"workoutSessions":[{"id":1,"workoutNameSnapshot":"T","startedAtEpochMs":1}],"sessionSets":[{"id":1,"sessionId":1,"exerciseNameSnapshot":"X","equipmentNameSnapshot":"Y","exerciseOrderIndex":0,"setNumber":1,"weightKg":10.0,"reps":10,"restSeconds":-5}]}""",
-            """{"schemaVersion":3,"exportedAtEpochMs":1,"unknownField":true}"""
+            """{"schemaVersion":3,"exportedAtEpochMs":1,"waistMeasurements":[{"id":1,"circumferenceCm":92.0,"measuredAtEpochMs":100}]}""",
+            """{"schemaVersion":4,"exportedAtEpochMs":1,"waistMeasurements":[{"id":1,"circumferenceCm":92.0,"measuredAtEpochMs":100},{"id":1,"circumferenceCm":91.5,"measuredAtEpochMs":200}]}""",
+            """{"schemaVersion":4,"exportedAtEpochMs":1,"waistMeasurements":[{"id":1,"circumferenceCm":0.0,"measuredAtEpochMs":100}]}""",
+            """{"schemaVersion":4,"exportedAtEpochMs":1,"waistMeasurements":[{"id":1,"circumferenceCm":-90.0,"measuredAtEpochMs":100}]}""",
+            """{"schemaVersion":4,"exportedAtEpochMs":1,"waistMeasurements":[{"id":1,"circumferenceCm":90.0,"measuredAtEpochMs":-1}]}""",
+            """{"schemaVersion":4,"exportedAtEpochMs":1,"unknownField":true}"""
         )
 
         for (badInput in invalidInputs) {

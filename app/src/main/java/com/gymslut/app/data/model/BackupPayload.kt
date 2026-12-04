@@ -7,6 +7,7 @@ import com.gymslut.app.data.local.entity.ExerciseEntity
 import com.gymslut.app.data.local.entity.MuscleGroup
 import com.gymslut.app.data.local.entity.SessionSetEntity
 import com.gymslut.app.data.local.entity.TrainingPlanEntity
+import com.gymslut.app.data.local.entity.WaistMeasurementEntity
 import com.gymslut.app.data.local.entity.WeeklyScheduleEntity
 import com.gymslut.app.data.local.entity.WorkoutExerciseEntity
 import com.gymslut.app.data.local.entity.WorkoutSessionEntity
@@ -25,10 +26,11 @@ data class BackupPayload(
     val weeklySchedule: List<WeeklyScheduleBackupDto> = emptyList(),
     val workoutSessions: List<WorkoutSessionBackupDto> = emptyList(),
     val sessionSets: List<SessionSetBackupDto> = emptyList(),
-    val bodyWeights: List<BodyWeightBackupDto> = emptyList()
+    val bodyWeights: List<BodyWeightBackupDto> = emptyList(),
+    val waistMeasurements: List<WaistMeasurementBackupDto> = emptyList()
 ) {
     companion object {
-        const val CURRENT_SCHEMA_VERSION = 3
+        const val CURRENT_SCHEMA_VERSION = 4
     }
 }
 
@@ -119,6 +121,13 @@ data class BodyWeightBackupDto(
     val measuredAtEpochMs: Long
 )
 
+@Serializable
+data class WaistMeasurementBackupDto(
+    val id: Long,
+    val circumferenceCm: Double,
+    val measuredAtEpochMs: Long
+)
+
 fun EquipmentEntity.toBackupDto() = EquipmentBackupDto(id, name, category, notes, isCustom)
 fun EquipmentBackupDto.toEntity() = EquipmentEntity(id, name, category, notes, isCustom)
 
@@ -161,3 +170,6 @@ fun SessionSetBackupDto.toEntity() = SessionSetEntity(
 
 fun BodyWeightEntity.toBackupDto() = BodyWeightBackupDto(id, weightKg, measuredAtEpochMs)
 fun BodyWeightBackupDto.toEntity() = BodyWeightEntity(id, weightKg, measuredAtEpochMs)
+
+fun WaistMeasurementEntity.toBackupDto() = WaistMeasurementBackupDto(id, circumferenceCm, measuredAtEpochMs)
+fun WaistMeasurementBackupDto.toEntity() = WaistMeasurementEntity(id, circumferenceCm, measuredAtEpochMs)

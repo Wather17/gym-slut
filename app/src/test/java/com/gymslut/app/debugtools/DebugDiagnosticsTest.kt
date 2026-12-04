@@ -17,11 +17,13 @@ import com.gymslut.app.data.local.entity.ExerciseEntity
 import com.gymslut.app.data.local.entity.MuscleGroup
 import com.gymslut.app.data.local.entity.SessionSetEntity
 import com.gymslut.app.data.local.entity.TrainingPlanEntity
+import com.gymslut.app.data.local.entity.WaistMeasurementEntity
 import com.gymslut.app.data.local.entity.WeeklyScheduleEntity
 import com.gymslut.app.data.local.entity.WorkoutExerciseEntity
 import com.gymslut.app.data.local.entity.WorkoutSessionEntity
 import com.gymslut.app.data.local.entity.WorkoutTemplateEntity
 import com.gymslut.app.data.repository.BodyWeightRepository
+import com.gymslut.app.data.repository.WaistMeasurementRepository
 import com.gymslut.app.feature.workout.ElapsedTimeProvider
 import com.gymslut.app.feature.workout.RestTimerSessionManager
 import kotlinx.coroutines.Dispatchers
@@ -110,12 +112,14 @@ class DebugDiagnosticsTest {
         assertEquals(1, snapshot.tableCounts.workoutSessions)
         assertEquals(1, snapshot.tableCounts.sessionSets)
         assertEquals(1, snapshot.tableCounts.bodyWeights)
+        assertEquals(1, snapshot.tableCounts.waistMeasurements)
 
         val report = snapshot.formatAsClipboardReport()
         assertTrue(report.contains("Gym Slut — Diagnóstico Debug"))
         assertTrue(report.contains("Tema: LIGHT (Claro)"))
         assertTrue(report.contains("workout_sessions=1"))
         assertTrue(report.contains("body_weights=1"))
+        assertTrue(report.contains("waist_measurements=1"))
         assertTrue(report.contains("Timer: active=false"))
     }
 
@@ -149,11 +153,17 @@ class DebugDiagnosticsTest {
             restTimerSessionManager = timerManager
         )
         val simulatedWeightStore = DebugSimulatedWeightStore.inMemory()
+        val simulatedWaistStore = DebugSimulatedWaistStore.inMemory()
         val dateProvider = CurrentDateProvider { LocalDate.of(2026, 11, 29) }
         val weightSimulator = DebugWeightSimulator(
             bodyWeightRepository = StubBodyWeightRepository(),
             currentDateProvider = dateProvider,
             simulatedWeightStore = simulatedWeightStore
+        )
+        val waistSimulator = DebugWaistSimulator(
+            waistMeasurementRepository = StubWaistMeasurementRepository(),
+            currentDateProvider = dateProvider,
+            simulatedWaistStore = simulatedWaistStore
         )
         val dataManager = DebugDataManager(
             backupDao = fakeDao,
@@ -161,7 +171,8 @@ class DebugDiagnosticsTest {
             currentDateProvider = dateProvider,
             restTimerSessionManager = timerManager,
             datasetGenerator = DebugMockDatasetGenerator(),
-            simulatedWeightStore = simulatedWeightStore
+            simulatedWeightStore = simulatedWeightStore,
+            simulatedWaistStore = simulatedWaistStore
         )
         val viewModel = DebugToolsViewModel(
             diagnosticsRepository = repository,
@@ -169,6 +180,7 @@ class DebugDiagnosticsTest {
             dateOverrideStore = DebugDateOverrideStore.inMemory { LocalDate.of(2026, 11, 29) },
             timerOverrideStore = DebugTimerOverrideStore.inMemory(),
             weightSimulator = weightSimulator,
+            waistSimulator = waistSimulator,
             restTimerSessionManager = timerManager,
             restAlertNotifier = alertNotifier,
             preferencesRepository = prefs
@@ -246,11 +258,17 @@ class DebugDiagnosticsTest {
             }
         }
         val simulatedWeightStore = DebugSimulatedWeightStore.inMemory()
+        val simulatedWaistStore = DebugSimulatedWaistStore.inMemory()
         val dateProvider = CurrentDateProvider { LocalDate.of(2026, 11, 29) }
         val weightSimulator = DebugWeightSimulator(
             bodyWeightRepository = StubBodyWeightRepository(),
             currentDateProvider = dateProvider,
             simulatedWeightStore = simulatedWeightStore
+        )
+        val waistSimulator = DebugWaistSimulator(
+            waistMeasurementRepository = StubWaistMeasurementRepository(),
+            currentDateProvider = dateProvider,
+            simulatedWaistStore = simulatedWaistStore
         )
         val dataManager = DebugDataManager(
             backupDao = failingDao,
@@ -258,7 +276,8 @@ class DebugDiagnosticsTest {
             currentDateProvider = dateProvider,
             restTimerSessionManager = timerManager,
             datasetGenerator = DebugMockDatasetGenerator(),
-            simulatedWeightStore = simulatedWeightStore
+            simulatedWeightStore = simulatedWeightStore,
+            simulatedWaistStore = simulatedWaistStore
         )
         val viewModel = DebugToolsViewModel(
             diagnosticsRepository = DebugDiagnosticsRepository(failingDao, prefs, timerManager),
@@ -266,6 +285,7 @@ class DebugDiagnosticsTest {
             dateOverrideStore = DebugDateOverrideStore.inMemory { LocalDate.of(2026, 11, 29) },
             timerOverrideStore = DebugTimerOverrideStore.inMemory(),
             weightSimulator = weightSimulator,
+            waistSimulator = waistSimulator,
             restTimerSessionManager = timerManager,
             restAlertNotifier = alertNotifier,
             preferencesRepository = prefs
@@ -301,6 +321,7 @@ class DebugDiagnosticsTest {
         private val sessions = listOf(WorkoutSessionEntity(1L, 1L, 1L, "Treino A", 1000L, 2000L))
         private val sets = listOf(SessionSetEntity(1L, 1L, 1L, "Supino", "Barra", 0, 1, 80.0, 10, true))
         private val bodyWeights = listOf(BodyWeightEntity(1L, 80.0, 1000L))
+        private val waistMeasurements = listOf(WaistMeasurementEntity(1L, 93.0, 1000L))
 
         override suspend fun getAllEquipment() = eq
         override suspend fun getAllExercises() = ex
@@ -311,6 +332,8 @@ class DebugDiagnosticsTest {
         override suspend fun getAllSessions() = sessions
         override suspend fun getAllSessionSets() = sets
         override suspend fun getAllBodyWeights() = bodyWeights
+        override suspend fun getAllWaistMeasurements() = waistMeasurements
+        override suspend fun clearWaistMeasurements() = Unit
         override suspend fun clearBodyWeights() = Unit
         override suspend fun clearSessionSets() = Unit
         override suspend fun clearSessions() = Unit
@@ -329,6 +352,7 @@ class DebugDiagnosticsTest {
         override suspend fun insertSessions(items: List<WorkoutSessionEntity>) = Unit
         override suspend fun insertSessionSets(items: List<SessionSetEntity>) = Unit
         override suspend fun insertBodyWeights(items: List<BodyWeightEntity>) = Unit
+        override suspend fun insertWaistMeasurements(items: List<WaistMeasurementEntity>) = Unit
     }
 
     private class StubBodyWeightRepository : BodyWeightRepository {
@@ -339,5 +363,15 @@ class DebugDiagnosticsTest {
         override suspend fun updateWeight(id: Long, weightKg: Double, measuredAtEpochMs: Long) = Unit
         override suspend fun deleteWeight(id: Long) = Unit
         override suspend fun deleteWeightsByIds(ids: List<Long>) = Unit
+    }
+
+    private class StubWaistMeasurementRepository : WaistMeasurementRepository {
+        override fun observeMeasurements(): Flow<List<WaistMeasurementEntity>> = MutableStateFlow(emptyList())
+        override suspend fun getMeasurementById(id: Long): WaistMeasurementEntity? = null
+        override suspend fun addMeasurement(circumferenceCm: Double, measuredAtEpochMs: Long) = 0L
+        override suspend fun addMeasurements(entries: List<WaistMeasurementEntity>) = emptyList<Long>()
+        override suspend fun updateMeasurement(id: Long, circumferenceCm: Double, measuredAtEpochMs: Long) = Unit
+        override suspend fun deleteMeasurement(id: Long) = Unit
+        override suspend fun deleteMeasurementsByIds(ids: List<Long>) = Unit
     }
 }

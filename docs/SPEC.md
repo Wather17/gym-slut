@@ -9,12 +9,12 @@
 2. **Planos de treino e fichas**: suporte a múltiplos planos salvos com exatamente 1 plano ativo por vez, contendo treinos (A, B, C...) e prescrição minimalista por exercício.
 3. **Cronograma semanal com flexibilidade**: associação fixa de dias da semana (`Seg`–`Dom`) a um treino do plano ativo ou `Descanso`, permitindo iniciar qualquer outro treino do plano na tela **Hoje** para compensar faltas.
 4. **Execução ágil na academia**: registro de carga (`kg`) e repetições reais série a série, pré-preenchidos com os valores da sessão concluída mais recente daquele exercício, além de timer de descanso automático por exercício com vibração, notificação e controles rápidos.
-5. **Histórico de sessões, cargas e peso corporal**: listagem cronológica de sessões concluídas, detalhe da sessão, histórico de cargas por exercício usando snapshots imutáveis e acompanhamento de peso corporal (`kg`) com média móvel de 7 dias em gráfico `Canvas`.
-6. **Persistência offline e backup portátil**: armazenamento 100% local em Room/SQLite com exportação e restauração atômica em arquivo JSON versionado (`schemaVersion = 3`, retrocompatível com `v1` e `v2`) e seleção de tema (`Escuro` padrão, `Claro`, `Sistema`).
+5. **Histórico de sessões, cargas e medidas corporais**: listagem cronológica de sessões concluídas, detalhe da sessão, histórico de cargas por exercício usando snapshots imutáveis e acompanhamento de **Peso corporal** (`kg`) e **Cintura** (`cm`) com média móvel de 7 dias em gráfico `Canvas`.
+6. **Persistência offline e backup portátil**: armazenamento 100% local em Room/SQLite com exportação e restauração atômica em arquivo JSON versionado (`schemaVersion = 4`, retrocompatível com `v1`, `v2` e `v3`) e seleção de tema (`Escuro` padrão, `Claro`, `Sistema`).
 
 ### Não-Escopo explícito do MVP v1
 - Login, cadastro de conta, servidor ou sincronização em nuvem (Firebase/Supabase/API remota).
-- Estimativa de 1RM, badges de recorde pessoal (PR) ou gráficos de carga por exercício (apenas o fluxo offline de peso corporal conta com gráfico próprio de tendência de 7 dias).
+- Estimativa de 1RM, badges de recorde pessoal (PR) ou gráficos de carga por exercício (apenas o hub offline de medidas corporais — peso em `kg` e cintura em `cm` — conta com gráfico próprio de tendência de 7 dias).
 - Tipos avançados de série na prescrição da ficha (aquecimento, drop-set, bi-set, falha) ou notas técnicas na prescrição.
 - Cronograma por ciclo rotativo (`A -> B -> C` independente do dia da semana) na v1.
 - Integrações com Samsung Health, wearables, Health Connect ou importação de terceiros.
@@ -40,7 +40,7 @@
 - **Arquitetura**: MVVM unidirecional (`StateFlow` de UI + eventos) com camada de repositórios.
 - **Injeção de Dependência**: Hilt (`@HiltAndroidApp`, `@AndroidEntryPoint`, `@HiltViewModel`).
 - **Persistência Local**: Room + KSP (`GymSlutDatabase`) e DataStore Preferences.
-- **Serialização**: `kotlinx.serialization` (`kotlinx-serialization-json`) para backup/restauração em JSON (`schemaVersion = 3`, mantendo restauração retrocompatível de `schemaVersion = 1` e `2`).
+- **Serialização**: `kotlinx.serialization` (`kotlinx-serialization-json`) para backup/restauração em JSON (`schemaVersion = 4`, mantendo restauração retrocompatível de `schemaVersion = 1`, `2` e `3`).
 - **Compatibilidade Android**: `minSdk = 26` (Android 8.0+), `compileSdk` / `targetSdk` alinhados ao SDK instalado (`36`/`37` conforme plataforma estável configurada).
 - **Tooling CLI**: Gradle Wrapper (`./gradlew`), OpenJDK 21 (`javac 21`) e Android SDK Command Line Tools (`sdkmanager`, `adb`), sem dependência de Android Studio.
 
@@ -162,6 +162,11 @@ Todas as entidades ficam em `com.gymslut.app.data.local.entity`.
    - `weightKg: Double` (> 0)
    - `measuredAtEpochMs: Long` (indexado)
 
+10. **`waist_measurements`** (`WaistMeasurementEntity`)
+    - `id: Long` (PK, autoGenerate)
+    - `circumferenceCm: Double` (> 0)
+    - `measuredAtEpochMs: Long` (indexado)
+
 ---
 
 ## 6. Navegação e Fluxos de Tela
@@ -173,7 +178,7 @@ Todas as entidades ficam em `com.gymslut.app.data.local.entity`.
    - Banner de retomada caso exista uma `WorkoutSession` em andamento (`finishedAtEpochMs == null`).
    - Card principal do treino agendado para hoje (ou estado de `Descanso`) com lista resumida dos exercícios (`séries x reps`) e botão **Iniciar treino**.
    - Seletor secundário **Escolher outro treino** listando todos os treinos do plano ativo para compensar faltas.
-   - Card compacto **Peso corporal** com acesso direto à tela de pesagens e resumo da última medida/tendência.
+   - Card compacto **Medidas corporais** com acesso direto ao hub de peso e cintura com resumo da última medida/tendência.
    - Estado vazio orientando a criar/ativar um plano quando não houver plano ativo.
 2. **`Planos`** (`PlansScreen`):
    - Lista de planos salvos com indicação do plano ativo, ações para criar, renomear, excluir e ativar.
@@ -184,26 +189,26 @@ Todas as entidades ficam em `com.gymslut.app.data.local.entity`.
    - Busca por texto e filtros por `MuscleGroup` e `Equipment`.
    - CRUD de aparelhos e exercícios customizados com proteção amigável contra exclusão de itens referenciados.
 4. **`Histórico`** (`HistoryScreen`):
-   - Atalho **Peso corporal** no topo abrindo `BodyWeightScreen`.
+   - Atalho **Medidas corporais** no topo abrindo `BodyWeightScreen`.
    - Lista reversa cronológica das sessões concluídas (`finishedAtEpochMs != null`) com data, nome do treino, duração, séries concluídas e volume total (`kg`).
    - `SessionDetailScreen`: detalhe completo dos exercícios e séries executadas.
    - `ExerciseHistoryScreen`: histórico de datas, séries, cargas e repetições para um exercício específico.
 
 ### Rotas Secundárias (fora da barra inferior)
-- **`BodyWeightScreen`**: registro manual de peso (`kg`, aceitando vírgula ou ponto) com data/hora manual (padrão `CurrentDateProvider.today()` + hora atual), orientação de pesagem padronizada, edição e exclusão com confirmação, série diária baseada na 1ª pesagem cronológica do dia, média móvel de 7 dias (`[D-6 .. D]`, sem preencher lacunas, exibida a partir de 2 dias válidos na janela, limitada à data efetiva de `CurrentDateProvider.today()`) e gráfico em Compose `Canvas`.
+- **`BodyWeightScreen` (Hub Medidas Corporais)**: alternância clara entre **Peso (`kg`)** e **Cintura (`cm`)** via seletor segmentado (com suporte opcional à navegação direta `body_weight/{tab}`), registro manual com vírgula ou ponto, seleção manual de data/hora (padrão `CurrentDateProvider.today()` + hora atual), orientação de medição padronizada para peso e cintura, edição e exclusão com confirmação, série diária baseada na 1ª medição cronológica do dia, média móvel de 7 dias (`[D-6 .. D]`, sem preencher lacunas, exibida a partir de 2 dias válidos na janela, limitada à data efetiva de `CurrentDateProvider.today()`), destaque de variação recente/acumulada na série e gráfico compartilhado em Compose `Canvas`.
 - **`ActiveWorkoutScreen`**: execução do treino ativo (edição inline de `weightKg` e `reps`, marcação de série concluída, adicionar/remover série extra, menu por exercício para **Substituir exercício** via catálogo com busca/filtro ou **Excluir exercício** com proteção do último exercício restante e opção desmarcada por padrão para propagar à ficha original, barra persistente do timer de descanso com `-15s`, `+15s`, pausar/retomar e pular, finalizar ou descartar sessão).
 - **`SettingsScreen`**: seleção de tema (`Escuro` padrão, `Claro`, `Sistema`) e exportação/importação de backup JSON via Storage Access Framework (`ACTION_CREATE_DOCUMENT` / `ACTION_OPEN_DOCUMENT`).
 
 ---
 
-## 7. Schema de Backup JSON (`schemaVersion = 3`)
+## 7. Schema de Backup JSON (`schemaVersion = 4`)
 
 Estrutura serializável via `kotlinx.serialization`:
 
 ```kotlin
 @Serializable
 data class BackupPayload(
-    val schemaVersion: Int = 3,
+    val schemaVersion: Int = 4,
     val exportedAtEpochMs: Long,
     val equipment: List<EquipmentBackupDto> = emptyList(),
     val exercises: List<ExerciseBackupDto> = emptyList(),
@@ -213,15 +218,16 @@ data class BackupPayload(
     val weeklySchedule: List<WeeklyScheduleBackupDto> = emptyList(),
     val workoutSessions: List<WorkoutSessionBackupDto> = emptyList(),
     val sessionSets: List<SessionSetBackupDto> = emptyList(),
-    val bodyWeights: List<BodyWeightBackupDto> = emptyList()
+    val bodyWeights: List<BodyWeightBackupDto> = emptyList(),
+    val waistMeasurements: List<WaistMeasurementBackupDto> = emptyList()
 )
 ```
 
 ### Regras de Exportação e Restauração
-- **Exportação**: lê todas as 9 tabelas em transação de leitura consistente e grava JSON formatado no URI selecionado pelo usuário (`schemaVersion = 3`, incluindo `restSeconds` em `sessionSets`).
+- **Exportação**: lê todas as 10 tabelas em transação de leitura consistente e grava JSON formatado no URI selecionado pelo usuário (`schemaVersion = 4`, incluindo `restSeconds` em `sessionSets` e `waistMeasurements`).
 - **Importação**:
-  1. Faz parse do JSON e valida `schemaVersion in 1..3` (backups `schemaVersion = 1` importam `bodyWeights` vazio; `v1` e `v2` importam `restSeconds = null` e rejeitam `restSeconds` preenchido antes da `v3`).
-  2. Valida integridade referencial antes de tocar no banco (FKs entre exercícios -> aparelhos, templates -> planos, workout_exercises -> templates/exercícios, weekly_schedule -> planos/templates e `dayOfWeek in 1..7`, session_sets -> sessões, pesagens com `weightKg > 0` e `measuredAtEpochMs >= 0`, e garantia de no máximo 1 plano ativo).
+  1. Faz parse do JSON e valida `schemaVersion in 1..4` (`schemaVersion = 1` importa `bodyWeights` e `waistMeasurements` vazios; `v1` e `v2` rejeitam `restSeconds` preenchido; `v1..v3` rejeitam `waistMeasurements` preenchido).
+  2. Valida integridade referencial antes de tocar no banco (FKs entre exercícios -> aparelhos, templates -> planos, workout_exercises -> templates/exercícios, weekly_schedule -> planos/templates e `dayOfWeek in 1..7`, session_sets -> sessões, pesagens com `weightKg > 0`, medidas de cintura com `circumferenceCm > 0` e `measuredAtEpochMs >= 0`, além de no máximo 1 plano ativo).
   3. Executa substituição atômica em uma única transação Room (`@Transaction`): limpa as tabelas em ordem segura e insere todos os registros do backup.
   4. Se qualquer validação falhar, aborta sem modificar os dados existentes e exibe mensagem de erro clara em PT-BR.
 

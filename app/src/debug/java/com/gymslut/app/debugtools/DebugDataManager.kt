@@ -17,12 +17,14 @@ class DebugDataManager @Inject constructor(
     private val currentDateProvider: CurrentDateProvider,
     private val restTimerSessionManager: RestTimerSessionManager,
     private val datasetGenerator: DebugMockDatasetGenerator,
-    private val simulatedWeightStore: DebugSimulatedWeightStore
+    private val simulatedWeightStore: DebugSimulatedWeightStore,
+    private val simulatedWaistStore: DebugSimulatedWaistStore
 ) {
 
     suspend fun applyPreset(preset: DebugMockPreset) {
         restTimerSessionManager.cancel()
         simulatedWeightStore.clear()
+        simulatedWaistStore.clear()
         val snapshot = datasetGenerator.generate(
             preset = preset,
             referenceDate = currentDateProvider.today()
@@ -36,7 +38,8 @@ class DebugDataManager @Inject constructor(
             weeklySchedule = snapshot.weeklySchedule,
             sessions = snapshot.sessions,
             sessionSets = snapshot.sessionSets,
-            bodyWeights = snapshot.bodyWeights
+            bodyWeights = snapshot.bodyWeights,
+            waistMeasurements = snapshot.waistMeasurements
         )
     }
 
