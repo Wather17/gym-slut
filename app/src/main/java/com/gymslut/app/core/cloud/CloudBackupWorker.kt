@@ -6,6 +6,7 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
+import kotlinx.coroutines.CancellationException
 
 @HiltWorker
 class CloudBackupWorker @AssistedInject constructor(
@@ -34,6 +35,8 @@ class CloudBackupWorker @AssistedInject constructor(
                 CloudBackupErrorCategory.NOT_FOUND,
                 CloudBackupErrorCategory.UNKNOWN -> Result.failure()
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Throwable) {
             Result.failure()
         }

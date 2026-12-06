@@ -226,7 +226,7 @@ class R2S3Client @Inject constructor(
             401, 403 -> CloudBackupErrorCategory.AUTH
             404 -> CloudBackupErrorCategory.NOT_FOUND
             400 -> CloudBackupErrorCategory.INVALID_CONFIG
-            in 500..599 -> CloudBackupErrorCategory.SERVER
+            408, 429, in 500..599 -> CloudBackupErrorCategory.SERVER
             else -> CloudBackupErrorCategory.UNKNOWN
         }
         val message = when (category) {

@@ -8,8 +8,11 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -92,6 +95,15 @@ class WorkManagerCloudBackupScheduler internal constructor(
             ExistingPeriodicWorkPolicy.UPDATE,
             request
         )
+
+        val pendingPostWorkout = withContext(Dispatchers.IO) {
+            runCatching {
+                workManager.getWorkInfosForUniqueWork(POST_WORKOUT_WORK_NAME).get()
+            }.getOrNull().orEmpty()
+        }
+        if (pendingPostWorkout.any { it.state == WorkInfo.State.ENQUEUED }) {
+            schedulePostWorkoutBackup()
+        }
     }
 
     override fun cancelAll() {

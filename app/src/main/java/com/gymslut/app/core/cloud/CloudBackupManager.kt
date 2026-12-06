@@ -4,9 +4,15 @@ import android.content.Context
 import com.gymslut.app.data.repository.BackupRepository
 import com.gymslut.app.data.repository.PreparedBackup
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
@@ -44,6 +50,8 @@ class CloudBackupManager internal constructor(
     )
 
     private val uploadMutex = Mutex()
+    private val _isSyncing = MutableStateFlow(false)
+    val isSyncing: StateFlow<Boolean> = _isSyncing.asStateFlow()
 
     suspend fun uploadBackupNow(): RemoteBackupObject = uploadMutex.withLock {
         val config = credentialsStore.getConfig()
@@ -52,62 +60,85 @@ class CloudBackupManager internal constructor(
                 message = "Cloudflare R2 não configurado."
             )
 
-        val previousStatus = preferencesStore.status.first()
+        val rawPreviousStatus = preferencesStore.status.first()
+        val previousStatus = if (rawPreviousStatus.lastStatus == CloudSyncStatus.RUNNING) {
+            rawPreviousStatus.copy(lastStatus = CloudSyncStatus.IDLE)
+        } else {
+            rawPreviousStatus
+        }
         val nowMs = clockEpochMs()
-        preferencesStore.updateStatus(
-            previousStatus.copy(
-                lastStatus = CloudSyncStatus.RUNNING,
-                lastAttemptEpochMs = nowMs,
-                lastErrorMessage = null
-            )
-        )
-
-        val workDir = File(cacheRootDir, CLOUD_BACKUP_CACHE_DIR).apply { mkdirs() }
-        val fileName = formatBackupFileName(nowMs)
-        val tempZipFile = File(workDir, fileName)
-        val remoteKey = "${config.keyPrefix}$fileName"
-
+        _isSyncing.value = true
         try {
-            FileOutputStream(tempZipFile).use { output ->
-                backupRepository.exportToZip(output)
-            }
-            val fileSize = tempZipFile.length()
-            cloudClient.uploadObject(config, remoteKey, tempZipFile)
-
-            val retentionCount = preferencesStore.getSettings().retentionCount.coerceIn(1, 50)
-            runCatching { rotateOldBackups(config, retentionCount) }
-
-            val finishedMs = clockEpochMs()
             preferencesStore.updateStatus(
-                CloudBackupStatus(
-                    lastStatus = CloudSyncStatus.SUCCESS,
+                previousStatus.copy(
+                    lastStatus = CloudSyncStatus.RUNNING,
                     lastAttemptEpochMs = nowMs,
-                    lastSuccessEpochMs = finishedMs,
-                    lastUploadedKey = remoteKey,
-                    lastUploadedBytes = fileSize,
                     lastErrorMessage = null
                 )
             )
-            RemoteBackupObject(
-                key = remoteKey,
-                lastModifiedEpochMs = finishedMs,
-                sizeBytes = fileSize
-            )
-        } catch (t: Throwable) {
-            val friendlyMessage = (t as? CloudBackupException)?.message
-                ?: "Falha ao enviar backup para a nuvem: ${t.message ?: "erro desconhecido"}"
-            preferencesStore.updateStatus(
-                previousStatus.copy(
-                    lastStatus = CloudSyncStatus.ERROR,
-                    lastAttemptEpochMs = nowMs,
-                    lastErrorMessage = friendlyMessage
+
+            val workDir = File(cacheRootDir, CLOUD_BACKUP_CACHE_DIR).apply { mkdirs() }
+            cleanupOrphanBackupZips(workDir)
+            val fileName = formatBackupFileName(nowMs)
+            val tempZipFile = File(workDir, fileName)
+            val remoteKey = "${config.keyPrefix}$fileName"
+
+            try {
+                FileOutputStream(tempZipFile).use { output ->
+                    backupRepository.exportToZip(output)
+                }
+                val fileSize = tempZipFile.length()
+                cloudClient.uploadObject(config, remoteKey, tempZipFile)
+
+                val stillSameConfig = credentialsStore.getConfig() == config
+                val finishedMs = clockEpochMs()
+                if (stillSameConfig) {
+                    val retentionCount = preferencesStore.getSettings().retentionCount.coerceIn(1, 50)
+                    runCatching { rotateOldBackups(config, retentionCount) }
+
+                    preferencesStore.updateStatus(
+                        CloudBackupStatus(
+                            lastStatus = CloudSyncStatus.SUCCESS,
+                            lastAttemptEpochMs = nowMs,
+                            lastSuccessEpochMs = finishedMs,
+                            lastUploadedKey = remoteKey,
+                            lastUploadedBytes = fileSize,
+                            lastErrorMessage = null
+                        )
+                    )
+                }
+                RemoteBackupObject(
+                    key = remoteKey,
+                    lastModifiedEpochMs = finishedMs,
+                    sizeBytes = fileSize
                 )
-            )
-            throw t
-        } finally {
-            if (tempZipFile.exists()) {
-                tempZipFile.delete()
+            } catch (ce: CancellationException) {
+                withContext(NonCancellable) {
+                    if (credentialsStore.getConfig() == config) {
+                        preferencesStore.updateStatus(previousStatus)
+                    }
+                }
+                throw ce
+            } catch (t: Throwable) {
+                if (credentialsStore.getConfig() == config) {
+                    val friendlyMessage = (t as? CloudBackupException)?.message
+                        ?: "Falha ao enviar backup para a nuvem: ${t.message ?: "erro desconhecido"}"
+                    preferencesStore.updateStatus(
+                        previousStatus.copy(
+                            lastStatus = CloudSyncStatus.ERROR,
+                            lastAttemptEpochMs = nowMs,
+                            lastErrorMessage = friendlyMessage
+                        )
+                    )
+                }
+                throw t
+            } finally {
+                if (tempZipFile.exists()) {
+                    tempZipFile.delete()
+                }
             }
+        } finally {
+            _isSyncing.value = false
         }
     }
 
@@ -141,6 +172,14 @@ class CloudBackupManager internal constructor(
         } finally {
             if (tempFile.exists()) {
                 tempFile.delete()
+            }
+        }
+    }
+
+    private fun cleanupOrphanBackupZips(workDir: File) {
+        workDir.listFiles()?.forEach { file ->
+            if (file.isFile && file.name.startsWith(BACKUP_FILE_PREFIX) && file.name.endsWith(BACKUP_FILE_SUFFIX)) {
+                runCatching { file.delete() }
             }
         }
     }
