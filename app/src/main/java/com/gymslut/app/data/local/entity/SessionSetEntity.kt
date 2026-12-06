@@ -42,5 +42,8 @@ data class SessionSetEntity(
     val reps: Int,
     val completed: Boolean = false,
     val completedAtEpochMs: Long? = null,
-    val restSeconds: Int? = null
+    val restSeconds: Int? = null,
+    val trackingTypeSnapshot: ExerciseTrackingType = ExerciseTrackingType.WEIGHT_REPS,
+    val durationSeconds: Int? = null,
+    val distanceKm: Double? = null
 )

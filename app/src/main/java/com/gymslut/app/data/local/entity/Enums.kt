@@ -28,3 +28,13 @@ enum class MuscleGroup(val labelPtBr: String) {
     CORE("Abdômen / Core"),
     FULL_BODY("Corpo Inteiro")
 }
+
+/**
+ * Modo de rastreamento de séries/execução de um exercício.
+ */
+enum class ExerciseTrackingType(val labelPtBr: String) {
+    WEIGHT_REPS("Carga × Repetições"),
+    BODYWEIGHT_REPS("Peso Corporal"),
+    DURATION("Tempo (Isometria)"),
+    CARDIO_TIME_DISTANCE("Cardio (Tempo + km)")
+}

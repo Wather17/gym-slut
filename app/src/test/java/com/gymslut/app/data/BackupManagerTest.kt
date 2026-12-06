@@ -9,6 +9,7 @@ import com.gymslut.app.core.media.AndroidCatalogMediaStorage
 import com.gymslut.app.core.media.MediaKind
 import com.gymslut.app.data.local.GymSlutDatabase
 import com.gymslut.app.data.local.entity.EquipmentCategory
+import com.gymslut.app.data.local.entity.ExerciseTrackingType
 import com.gymslut.app.data.local.entity.MuscleGroup
 import com.gymslut.app.data.repository.BackupValidationException
 import com.gymslut.app.data.repository.RoomBackupRepository
@@ -89,7 +90,7 @@ class BackupManagerTest {
         waistRepo.addMeasurement(circumferenceCm = 93.2, measuredAtEpochMs = 4_000L)
 
         val exportedJson = backupRepo.exportToJson(exportedAtEpochMs = 5_000L)
-        assertTrue(exportedJson.contains("\"schemaVersion\": 5"))
+        assertTrue(exportedJson.contains("\"schemaVersion\": 6"))
         assertTrue(exportedJson.contains("\"bodyWeights\""))
         assertTrue(exportedJson.contains("\"waistMeasurements\""))
         assertTrue(exportedJson.contains("\"restSeconds\": 90"))
@@ -244,7 +245,11 @@ class BackupManagerTest {
             """{"schemaVersion":4,"exportedAtEpochMs":1,"equipment":[{"id":1,"name":"Barra","category":"FREE_WEIGHT"}],"exercises":[{"id":1,"name":"Supino","primaryMuscle":"CHEST","equipmentId":1,"youtubeUrl":"https://evil.com/video"}]}""",
             """{"schemaVersion":4,"exportedAtEpochMs":1,"equipment":[{"id":1,"name":"Barra","category":"FREE_WEIGHT","customImagePath":"../secret.jpg"}]}""",
             """{"schemaVersion":4,"exportedAtEpochMs":1,"equipment":[{"id":1,"name":"Barra","category":"FREE_WEIGHT"}],"exercises":[{"id":1,"name":"Supino","primaryMuscle":"CHEST","equipmentId":1,"customImagePath":"/etc/passwd"}]}""",
-            """{"schemaVersion":4,"exportedAtEpochMs":1,"unknownField":true}"""
+            """{"schemaVersion":4,"exportedAtEpochMs":1,"unknownField":true}""",
+            """{"schemaVersion":6,"exportedAtEpochMs":1,"equipment":[{"id":1,"name":"Barra","category":"BODYWEIGHT"}],"exercises":[{"id":1,"name":"Prancha","primaryMuscle":"CORE","equipmentId":1,"trackingType":"DURATION"}],"trainingPlans":[{"id":1,"name":"P","isActive":true,"createdAtEpochMs":1}],"workoutTemplates":[{"id":1,"planId":1,"name":"T","orderIndex":0}],"workoutExercises":[{"id":1,"workoutTemplateId":1,"exerciseId":1,"orderIndex":0,"targetSets":3,"targetReps":10,"targetDurationSeconds":0}]}""",
+            """{"schemaVersion":6,"exportedAtEpochMs":1,"equipment":[{"id":1,"name":"Esteira","category":"MACHINE"}],"exercises":[{"id":1,"name":"Corrida","primaryMuscle":"FULL_BODY","equipmentId":1,"trackingType":"CARDIO_TIME_DISTANCE"}],"trainingPlans":[{"id":1,"name":"P","isActive":true,"createdAtEpochMs":1}],"workoutTemplates":[{"id":1,"planId":1,"name":"T","orderIndex":0}],"workoutExercises":[{"id":1,"workoutTemplateId":1,"exerciseId":1,"orderIndex":0,"targetSets":1,"targetReps":1,"targetDistanceKm":-1.5}]}""",
+            """{"schemaVersion":6,"exportedAtEpochMs":1,"workoutSessions":[{"id":1,"workoutNameSnapshot":"T","startedAtEpochMs":1}],"sessionSets":[{"id":1,"sessionId":1,"exerciseNameSnapshot":"X","equipmentNameSnapshot":"Y","exerciseOrderIndex":0,"setNumber":1,"weightKg":0.0,"reps":0,"durationSeconds":-1}]}""",
+            """{"schemaVersion":6,"exportedAtEpochMs":1,"workoutSessions":[{"id":1,"workoutNameSnapshot":"T","startedAtEpochMs":1}],"sessionSets":[{"id":1,"sessionId":1,"exerciseNameSnapshot":"X","equipmentNameSnapshot":"Y","exerciseOrderIndex":0,"setNumber":1,"weightKg":0.0,"reps":0,"distanceKm":-0.2}]}"""
         )
 
         for (badInput in invalidInputs) {
@@ -396,5 +401,82 @@ class BackupManagerTest {
         backupRepo.confirmRestore(preparedLegacy)
         assertEquals(0, mediaStorage.inspectStats().fileCount)
         assertNull(mediaStorage.resolveFile(existingPath))
+    }
+
+    @Test
+    fun exportAndRestore_preservesTrackingTypesAndExtendedMetrics_andAcceptsLegacyJson() = runTest {
+        val eqId = catalogRepo.createEquipment("Peso Corporal", EquipmentCategory.BODYWEIGHT, "")
+        val exId = catalogRepo.createExercise(
+            name = "Corrida",
+            primaryMuscle = MuscleGroup.FULL_BODY,
+            secondaryMuscle = MuscleGroup.QUADS,
+            equipmentId = eqId,
+            notes = "",
+            trackingType = ExerciseTrackingType.CARDIO_TIME_DISTANCE
+        )
+        val planId = planRepo.createPlan("Cardio Plan", createdAtEpochMs = 100L)
+        val templateId = planRepo.createWorkoutTemplate(planId, "Treino Cardio")
+        db.planDao().insertWorkoutExercise(
+            com.gymslut.app.data.local.entity.WorkoutExerciseEntity(
+                workoutTemplateId = templateId,
+                exerciseId = exId,
+                orderIndex = 0,
+                targetSets = 1,
+                targetReps = 1,
+                restSeconds = 60,
+                targetDurationSeconds = 1800,
+                targetDistanceKm = 5.25
+            )
+        )
+        val sessionId = db.sessionDao().insertSession(
+            com.gymslut.app.data.local.entity.WorkoutSessionEntity(
+                workoutTemplateId = templateId,
+                workoutNameSnapshot = "Treino Cardio",
+                startedAtEpochMs = 1_000L,
+                finishedAtEpochMs = 2_000L
+            )
+        )
+        db.sessionDao().insertSets(
+            listOf(
+                com.gymslut.app.data.local.entity.SessionSetEntity(
+                    sessionId = sessionId,
+                    exerciseId = exId,
+                    exerciseNameSnapshot = "Corrida",
+                    equipmentNameSnapshot = "Peso Corporal",
+                    exerciseOrderIndex = 0,
+                    setNumber = 1,
+                    weightKg = 0.0,
+                    reps = 1,
+                    restSeconds = 60,
+                    trackingTypeSnapshot = ExerciseTrackingType.CARDIO_TIME_DISTANCE,
+                    durationSeconds = 1750,
+                    distanceKm = 5.3,
+                    completed = true,
+                    completedAtEpochMs = 2_000L
+                )
+            )
+        )
+
+        val exported = backupRepo.exportToJson(exportedAtEpochMs = 9_000L)
+        db.backupDao().replaceAllData(
+            emptyList(), emptyList(), emptyList(), emptyList(),
+            emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList()
+        )
+        backupRepo.restoreFromJson(exported)
+
+        val restoredEx = db.exerciseDao().getAll().first { it.name == "Corrida" }
+        assertEquals(ExerciseTrackingType.CARDIO_TIME_DISTANCE, restoredEx.trackingType)
+        val restoredWe = db.backupDao().getAllWorkoutExercises().first()
+        assertEquals(1800, restoredWe.targetDurationSeconds)
+        assertEquals(5.25, restoredWe.targetDistanceKm!!, 0.001)
+        val restoredSet = db.backupDao().getAllSessionSets().first()
+        assertEquals(ExerciseTrackingType.CARDIO_TIME_DISTANCE, restoredSet.trackingTypeSnapshot)
+        assertEquals(1750, restoredSet.durationSeconds)
+        assertEquals(5.3, restoredSet.distanceKm!!, 0.001)
+
+        // JSON legado v5 sem trackingType/targetDurationSeconds/distanceKm -> defaults seguros
+        val legacyV5Json = """{"schemaVersion":5,"exportedAtEpochMs":500,"equipment":[{"id":1,"name":"Barra","category":"FREE_WEIGHT"}],"exercises":[{"id":1,"name":"Supino","primaryMuscle":"CHEST","equipmentId":1}]}"""
+        backupRepo.restoreFromJson(legacyV5Json)
+        assertEquals(ExerciseTrackingType.WEIGHT_REPS, db.exerciseDao().getAll().first().trackingType)
     }
 }

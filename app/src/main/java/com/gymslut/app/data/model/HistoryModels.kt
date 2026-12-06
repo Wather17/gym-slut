@@ -2,6 +2,7 @@ package com.gymslut.app.data.model
 
 import androidx.room.Embedded
 import androidx.room.Relation
+import com.gymslut.app.data.local.entity.ExerciseTrackingType
 import com.gymslut.app.data.local.entity.SessionSetEntity
 import com.gymslut.app.data.local.entity.WorkoutSessionEntity
 
@@ -30,5 +31,8 @@ data class ExerciseHistoryRow(
     val setNumber: Int,
     val weightKg: Double,
     val reps: Int,
-    val completed: Boolean
+    val completed: Boolean,
+    val trackingTypeSnapshot: ExerciseTrackingType = ExerciseTrackingType.WEIGHT_REPS,
+    val durationSeconds: Int? = null,
+    val distanceKm: Double? = null
 )

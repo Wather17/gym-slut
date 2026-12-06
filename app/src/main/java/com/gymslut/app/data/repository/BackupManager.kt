@@ -463,7 +463,9 @@ class RoomBackupRepository @Inject constructor(
                     it.orderIndex < 0 ||
                     it.targetSets < 1 ||
                     it.targetReps < 1 ||
-                    it.restSeconds < 0
+                    it.restSeconds < 0 ||
+                    (it.targetDurationSeconds != null && it.targetDurationSeconds < 1) ||
+                    (it.targetDistanceKm != null && (!it.targetDistanceKm.isFinite() || it.targetDistanceKm < 0.0))
             }
         ) {
             throw BackupValidationException("Backup inválido: prescrição de treino com referência ou valores inválidos.")
@@ -510,7 +512,9 @@ class RoomBackupRepository @Inject constructor(
                     set.setNumber < 1 ||
                     set.weightKg < 0.0 ||
                     set.reps < 0 ||
-                    (set.restSeconds != null && set.restSeconds < 0)
+                    (set.restSeconds != null && set.restSeconds < 0) ||
+                    (set.durationSeconds != null && set.durationSeconds < 0) ||
+                    (set.distanceKm != null && (!set.distanceKm.isFinite() || set.distanceKm < 0.0))
             }
         ) {
             throw BackupValidationException("Backup inválido: série com referência ou valores inválidos.")

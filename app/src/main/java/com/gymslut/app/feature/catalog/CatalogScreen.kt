@@ -71,6 +71,7 @@ import com.gymslut.app.core.designsystem.components.GymSlutTextField
 import com.gymslut.app.core.designsystem.components.gymSlutSegmentedButtonColors
 import com.gymslut.app.data.local.entity.EquipmentCategory
 import com.gymslut.app.data.local.entity.EquipmentEntity
+import com.gymslut.app.data.local.entity.ExerciseTrackingType
 import com.gymslut.app.data.local.entity.MuscleGroup
 import com.gymslut.app.data.model.ExerciseWithEquipment
 
@@ -131,6 +132,7 @@ internal fun CatalogScreenContent(
         existingCustomImagePath: String?,
         pendingImageUri: Uri?,
         removeCustomImage: Boolean,
+        trackingType: ExerciseTrackingType,
         onSuccess: () -> Unit
     ) -> Unit,
     onDeleteExercise: (ExerciseWithEquipment) -> Unit,
@@ -339,7 +341,7 @@ internal fun CatalogScreenContent(
                 onClearFormError()
                 showExerciseDialog = false
             },
-            onConfirm = { name, primary, secondary, equipmentId, notes, youtubeUrl, pendingUri, removeCustom ->
+            onConfirm = { name, primary, secondary, equipmentId, notes, youtubeUrl, pendingUri, removeCustom, trackingType ->
                 onSaveExercise(
                     editingExercise?.exercise?.id,
                     name,
@@ -350,7 +352,8 @@ internal fun CatalogScreenContent(
                     youtubeUrl,
                     editingExercise?.exercise?.customImagePath,
                     pendingUri,
-                    removeCustom
+                    removeCustom,
+                    trackingType
                 ) {
                     showExerciseDialog = false
                 }
@@ -546,8 +549,15 @@ private fun ExerciseList(
                                 append(it.labelPtBr)
                             }
                         }
+                        val subtitle = buildString {
+                            append("$muscles • ${item.equipmentName}")
+                            if (item.exercise.trackingType != ExerciseTrackingType.WEIGHT_REPS) {
+                                append(" • ")
+                                append(item.exercise.trackingType.labelPtBr)
+                            }
+                        }
                         Text(
-                            text = "$muscles • ${item.equipmentName}",
+                            text = subtitle,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -845,7 +855,8 @@ private fun ExerciseFormDialog(
         notes: String,
         youtubeUrl: String?,
         pendingImageUri: Uri?,
-        removeCustomImage: Boolean
+        removeCustomImage: Boolean,
+        trackingType: ExerciseTrackingType
     ) -> Unit
 ) {
     val spacing = GymSlutTheme.spacing
@@ -861,6 +872,10 @@ private fun ExerciseFormDialog(
     }
     var notes by remember(initial) { mutableStateOf(initial?.exercise?.notes ?: "") }
     var youtubeUrl by remember(initial) { mutableStateOf(initial?.exercise?.youtubeUrl ?: "") }
+    var trackingType by remember(initial) {
+        mutableStateOf(initial?.exercise?.trackingType ?: ExerciseTrackingType.WEIGHT_REPS)
+    }
+    var userEditedTrackingType by remember(initial) { mutableStateOf(false) }
 
     var pendingImageUri by remember(initial) { mutableStateOf<Uri?>(null) }
     var pendingCameraFile by remember(initial) { mutableStateOf<File?>(null) }
@@ -896,6 +911,7 @@ private fun ExerciseFormDialog(
     var primaryExpanded by remember { mutableStateOf(false) }
     var secondaryExpanded by remember { mutableStateOf(false) }
     var equipmentExpanded by remember { mutableStateOf(false) }
+    var trackingExpanded by remember { mutableStateOf(false) }
 
     val effectiveCustomPath = if (removeCustomImage) null else initial?.exercise?.customImagePath
     val previewResolved = CatalogImageResolver.resolveExercise(
@@ -1049,7 +1065,40 @@ private fun ExerciseFormDialog(
                                 text = { Text(eq.name) },
                                 onClick = {
                                     selectedEquipmentId = eq.id
+                                    if (initial == null && !userEditedTrackingType && eq.category == EquipmentCategory.BODYWEIGHT) {
+                                        trackingType = ExerciseTrackingType.BODYWEIGHT_REPS
+                                    }
                                     equipmentExpanded = false
+                                }
+                            )
+                        }
+                    }
+                }
+                ExposedDropdownMenuBox(
+                    expanded = trackingExpanded,
+                    onExpandedChange = { trackingExpanded = !trackingExpanded }
+                ) {
+                    GymSlutTextField(
+                        value = trackingType.labelPtBr,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Tipo de registro") },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = trackingExpanded) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                    )
+                    ExposedDropdownMenu(
+                        expanded = trackingExpanded,
+                        onDismissRequest = { trackingExpanded = false }
+                    ) {
+                        ExerciseTrackingType.entries.forEach { option ->
+                            DropdownMenuItem(
+                                text = { Text(option.labelPtBr) },
+                                onClick = {
+                                    trackingType = option
+                                    userEditedTrackingType = true
+                                    trackingExpanded = false
                                 }
                             )
                         }
@@ -1085,7 +1134,8 @@ private fun ExerciseFormDialog(
                         notes,
                         youtubeUrl.takeIf { it.isNotBlank() },
                         pendingImageUri,
-                        removeCustomImage
+                        removeCustomImage,
+                        trackingType
                     )
                 }
             ) {

@@ -36,10 +36,10 @@ com.gymslut.app
 ├── data
 │   ├── local
 │   │   ├── dao        # EquipmentDao, ExerciseDao, PlanDao, ScheduleDao, SessionDao, BodyWeightDao, WaistMeasurementDao, BackupDao
-│   │   ├── entity     # 10 entidades Room + Enums (EquipmentCategory, MuscleGroup)
-│   │   ├── CatalogSeedData.kt   # Seed idempotente versionado (SEED_VERSION = 4)
+│   │   ├── entity     # 10 entidades Room + Enums (EquipmentCategory, MuscleGroup, ExerciseTrackingType)
+│   │   ├── CatalogSeedData.kt   # Seed idempotente versionado (SEED_VERSION = 5)
 │   │   ├── Converters.kt        # TypeConverters para enums
-│   │   └── GymSlutDatabase.kt   # @Database(version = 6, exportSchema = true) + MIGRATION_1_2..5_6
+│   │   └── GymSlutDatabase.kt   # @Database(version = 7, exportSchema = true) + MIGRATION_1_2..6_7
 │   ├── model          # DTOs de leitura, exceções de domínio e BackupPayload (JSON)
 │   └── repository     # Implementações Room*Repository e BackupManager
 ├── di                 # DatabaseModule, RepositoryModule, AppModule (Hilt)
@@ -64,6 +64,7 @@ com.gymslut.app
 - **Migração `3 -> 4` (`GymSlutDatabase.MIGRATION_3_4`):** cria a tabela `waist_measurements` com índice em `measuredAtEpochMs`, preservando todos os dados pré-existentes de treino, catálogo e pesagens.
 - **Migração `4 -> 5` (`GymSlutDatabase.MIGRATION_4_5`):** adiciona a coluna `youtubeUrl TEXT DEFAULT NULL` na tabela `exercises` para suporte a links de execução no YouTube, preservando todos os registros existentes.
 - **Migração `5 -> 6` (`GymSlutDatabase.MIGRATION_5_6`):** adiciona as colunas `defaultImageKey TEXT DEFAULT NULL` e `customImagePath TEXT DEFAULT NULL` nas tabelas `equipment` e `exercises` para suporte a fotos locais e ilustrações embutidas.
+- **Migração `6 -> 7` (`GymSlutDatabase.MIGRATION_6_7`):** adiciona `trackingType` (`ExerciseTrackingType`, padrão `WEIGHT_REPS`) em `exercises`, `targetDurationSeconds`/`targetDistanceKm` em `workout_exercises`, e `trackingTypeSnapshot`/`durationSeconds`/`distanceKm` em `session_sets`.
 - **Mutações atômicas na sessão ativa:** `RoomSessionRepository.replaceSessionExercise` e `removeSessionExercise` executam em transação (`DatabaseTransactionRunner` / `withTransaction`), preservando `restSeconds` ao substituir com fallback do catálogo/última carga, reindexando `exerciseOrderIndex` de forma contígua ao excluir e propagando opcionalmente para a ficha original somente quando o usuário opta explicitamente. O `RestTimerSessionManager` mantém dono `(ownerSessionId, ownerExerciseOrderIndex)` para cancelar apenas o timer do card substituído/excluído e ajustar o índice quando um exercício anterior é removido.
 - **Snapshots históricos:** `WorkoutSessionEntity` e `SessionSetEntity` armazenam snapshots de nome do treino, exercício e aparelho no momento da execução, preservando o histórico mesmo se planos ou fichas forem renomeados ou removidos.
 - **Regras de integridade:** exclusão de aparelhos ou exercícios em uso lança `ResourceInUseException`; nomes duplicados (case-insensitive) lançam `DuplicateResourceException`.
@@ -75,10 +76,10 @@ com.gymslut.app
 - `CatalogSeedData.seedIfNeeded(..., fromVersion)` é **incremental e idempotente**: em upgrades, insere apenas itens com `introducedInVersion > effectiveFromVersion` (detectando bancos v1 pré-existentes sem preferência gravada), evitando ressuscitar itens padrão apagados ou duplicar itens renomeados pelo usuário.
 - Em `DatabaseModule`, o callback `RoomDatabase.Callback.onOpen` serializa o seed via `Mutex` e só atualiza `catalog_seed_version` em `SharedPreferences` quando a rotina conclui com sucesso.
 
-### Backup e Restauração Portátil (`.zip` `schemaVersion = 5` e `.json` legado)
+### Backup e Restauração Portátil (`.zip` `schemaVersion = 6` e `.json` legado)
 - Serializado com `kotlinx.serialization` (`BackupPayload`).
-- Exporta pacote `.zip` padrão (`java.util.zip`) contendo `backup.json` (`schemaVersion = 5`) e `media/{equipment|exercises}/...` com as fotos locais referenciadas (sanitizando referências ausentes no disco).
-- A restauração detecta automaticamente `.zip` vs `.json` legado (`schemaVersion in 1..5`), extrai em diretório `staging` com proteção contra **Zip Slip** e **Zip Bomb** (limites de entradas e tamanho), valida integridade referencial e realiza swap reversível da pasta de mídia junto da transação atômica no Room (`BackupDao`).
+- Exporta pacote `.zip` padrão (`java.util.zip`) contendo `backup.json` (`schemaVersion = 6`, incluindo `trackingType`, `trackingTypeSnapshot`, `targetDurationSeconds`, `targetDistanceKm`, `durationSeconds` e `distanceKm`) e `media/{equipment|exercises}/...` com as fotos locais referenciadas (sanitizando referências ausentes no disco).
+- A restauração detecta automaticamente `.zip` vs `.json` legado (`schemaVersion in 1..6`), extrai em diretório `staging` com proteção contra **Zip Slip** e **Zip Bomb** (limites de entradas e tamanho), valida integridade referencial e realiza swap reversível da pasta de mídia junto da transação atômica no Room (`BackupDao`).
 
 ---
 

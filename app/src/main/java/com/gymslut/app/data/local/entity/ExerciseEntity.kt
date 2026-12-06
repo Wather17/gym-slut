@@ -31,5 +31,6 @@ data class ExerciseEntity(
     val isCustom: Boolean = false,
     val youtubeUrl: String? = null,
     val defaultImageKey: String? = null,
-    val customImagePath: String? = null
+    val customImagePath: String? = null,
+    val trackingType: ExerciseTrackingType = ExerciseTrackingType.WEIGHT_REPS
 )

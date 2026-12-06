@@ -5,6 +5,7 @@ import com.gymslut.app.data.local.dao.EquipmentDao
 import com.gymslut.app.data.local.dao.ExerciseDao
 import com.gymslut.app.data.local.entity.EquipmentCategory
 import com.gymslut.app.data.local.entity.EquipmentEntity
+import com.gymslut.app.data.local.entity.ExerciseTrackingType
 import com.gymslut.app.data.local.entity.ExerciseEntity
 import com.gymslut.app.data.local.entity.MuscleGroup
 
@@ -13,7 +14,7 @@ import com.gymslut.app.data.local.entity.MuscleGroup
  */
 object CatalogSeedData {
 
-    const val SEED_VERSION: Int = 4
+    const val SEED_VERSION: Int = 5
 
     data class SeedEquipment(
         val name: String,
@@ -31,7 +32,8 @@ object CatalogSeedData {
         val notes: String = "",
         val introducedInVersion: Int = 1,
         val youtubeUrl: String? = null,
-        val defaultImageKey: String? = null
+        val defaultImageKey: String? = null,
+        val trackingType: ExerciseTrackingType = ExerciseTrackingType.WEIGHT_REPS
     )
 
     val defaultEquipment: List<SeedEquipment> = listOf(
@@ -106,8 +108,8 @@ object CatalogSeedData {
         SeedExercise("Crucifixo Inclinado com Halteres", MuscleGroup.CHEST, MuscleGroup.SHOULDERS, "Banco Regulável", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=uy9Xk3SVrms"),
         SeedExercise("Crucifixo no Cross Over", MuscleGroup.CHEST, null, "Cross Over", youtubeUrl = "https://www.youtube.com/watch?v=jqTlJt3JXzQ"),
         SeedExercise("Voador (Peck Deck)", MuscleGroup.CHEST, null, "Peck Deck", youtubeUrl = "https://www.youtube.com/watch?v=wjlX-5DTjBQ"),
-        SeedExercise("Flexão de Braço", MuscleGroup.CHEST, MuscleGroup.TRICEPS, "Peso Corporal", youtubeUrl = "https://www.youtube.com/watch?v=dHgoYiCraCw"),
-        SeedExercise("Mergulho para Peito", MuscleGroup.CHEST, MuscleGroup.TRICEPS, "Paralelas", youtubeUrl = "https://www.youtube.com/watch?v=TCVj8cliLNo"),
+        SeedExercise("Flexão de Braço", MuscleGroup.CHEST, MuscleGroup.TRICEPS, "Peso Corporal", youtubeUrl = "https://www.youtube.com/watch?v=dHgoYiCraCw", trackingType = ExerciseTrackingType.BODYWEIGHT_REPS),
+        SeedExercise("Mergulho para Peito", MuscleGroup.CHEST, MuscleGroup.TRICEPS, "Paralelas", youtubeUrl = "https://www.youtube.com/watch?v=TCVj8cliLNo", trackingType = ExerciseTrackingType.BODYWEIGHT_REPS),
 
         // Costas
         SeedExercise("Puxada Frontal Aberta", MuscleGroup.BACK, MuscleGroup.BICEPS, "Polia Alta", youtubeUrl = "https://www.youtube.com/watch?v=pJM_rHhluK8"),
@@ -120,8 +122,8 @@ object CatalogSeedData {
         SeedExercise("Remada Unilateral (Serrote)", MuscleGroup.BACK, MuscleGroup.BICEPS, "Halteres", youtubeUrl = "https://www.youtube.com/watch?v=m4h4jT9patY"),
         SeedExercise("Pull-down com Corda", MuscleGroup.BACK, null, "Polia Alta", youtubeUrl = "https://www.youtube.com/watch?v=v6-QIOY0nW0"),
         SeedExercise("Pullover com Halter", MuscleGroup.BACK, MuscleGroup.CHEST, "Halteres", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=m4h4jT9patY"),
-        SeedExercise("Barra Fixa Pronada", MuscleGroup.BACK, MuscleGroup.BICEPS, "Barra Fixa", youtubeUrl = "https://www.youtube.com/watch?v=thg6cGXSlvY"),
-        SeedExercise("Barra Fixa Supinada", MuscleGroup.BACK, MuscleGroup.BICEPS, "Barra Fixa", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=thg6cGXSlvY"),
+        SeedExercise("Barra Fixa Pronada", MuscleGroup.BACK, MuscleGroup.BICEPS, "Barra Fixa", youtubeUrl = "https://www.youtube.com/watch?v=thg6cGXSlvY", trackingType = ExerciseTrackingType.BODYWEIGHT_REPS),
+        SeedExercise("Barra Fixa Supinada", MuscleGroup.BACK, MuscleGroup.BICEPS, "Barra Fixa", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=thg6cGXSlvY", trackingType = ExerciseTrackingType.BODYWEIGHT_REPS),
         SeedExercise("Barra Fixa no Graviton", MuscleGroup.BACK, MuscleGroup.BICEPS, "Graviton", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=thg6cGXSlvY"),
         SeedExercise("Levantamento Terra", MuscleGroup.BACK, MuscleGroup.HAMSTRINGS, "Barra Reta", youtubeUrl = "https://www.youtube.com/watch?v=50AkPBZwACQ"),
         SeedExercise("Hiperextensão Lombar", MuscleGroup.BACK, MuscleGroup.GLUTES, "Banco Romano (Lombar)", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=z0rx9swRDR0"),
@@ -164,7 +166,7 @@ object CatalogSeedData {
         SeedExercise("Tríceps Francês com Halter", MuscleGroup.TRICEPS, null, "Halteres", youtubeUrl = "https://www.youtube.com/watch?v=PyKv23F-fVM"),
         SeedExercise("Tríceps Coice com Halter", MuscleGroup.TRICEPS, null, "Halteres", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=PyKv23F-fVM"),
         SeedExercise("Tríceps Banco", MuscleGroup.TRICEPS, MuscleGroup.CHEST, "Banco Regulável", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=PyKv23F-fVM"),
-        SeedExercise("Mergulho nas Paralelas", MuscleGroup.TRICEPS, MuscleGroup.CHEST, "Paralelas", youtubeUrl = "https://www.youtube.com/watch?v=LJz40nTE_sI"),
+        SeedExercise("Mergulho nas Paralelas", MuscleGroup.TRICEPS, MuscleGroup.CHEST, "Paralelas", youtubeUrl = "https://www.youtube.com/watch?v=LJz40nTE_sI", trackingType = ExerciseTrackingType.BODYWEIGHT_REPS),
         SeedExercise("Mergulho no Graviton", MuscleGroup.TRICEPS, MuscleGroup.CHEST, "Graviton", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=TCVj8cliLNo"),
 
         // Quadríceps
@@ -208,21 +210,28 @@ object CatalogSeedData {
 
         // Abdômen / Core e Corpo Inteiro
         SeedExercise("Abdominal Máquina", MuscleGroup.CORE, null, "Abdominal Máquina", introducedInVersion = 2, youtubeUrl = "https://www.youtube.com/watch?v=T-kDIxPlMY8"),
-        SeedExercise("Abdominal Supra no Solo", MuscleGroup.CORE, null, "Peso Corporal", youtubeUrl = "https://www.youtube.com/watch?v=7YxVRiATugo"),
-        SeedExercise("Abdominal Infra no Solo", MuscleGroup.CORE, null, "Peso Corporal", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=ixJcUH8AlL8"),
+        SeedExercise("Abdominal Supra no Solo", MuscleGroup.CORE, null, "Peso Corporal", youtubeUrl = "https://www.youtube.com/watch?v=7YxVRiATugo", trackingType = ExerciseTrackingType.BODYWEIGHT_REPS),
+        SeedExercise("Abdominal Infra no Solo", MuscleGroup.CORE, null, "Peso Corporal", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=ixJcUH8AlL8", trackingType = ExerciseTrackingType.BODYWEIGHT_REPS),
         SeedExercise("Abdominal na Polia Alta", MuscleGroup.CORE, null, "Polia Alta", youtubeUrl = "https://www.youtube.com/watch?v=7YxVRiATugo"),
         SeedExercise("Abdominal na Roda", MuscleGroup.CORE, null, "Roda Abdominal", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=7YxVRiATugo"),
-        SeedExercise("Elevação de Pernas Suspenso", MuscleGroup.CORE, null, "Barra Fixa", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=ptK0azwOXwM"),
-        SeedExercise("Prancha Isométrica", MuscleGroup.CORE, null, "Peso Corporal", youtubeUrl = "https://www.youtube.com/watch?v=qNRqGqESAWU"),
-        SeedExercise("Prancha Lateral", MuscleGroup.CORE, null, "Peso Corporal", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=qNRqGqESAWU"),
+        SeedExercise("Elevação de Pernas Suspenso", MuscleGroup.CORE, null, "Barra Fixa", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=ptK0azwOXwM", trackingType = ExerciseTrackingType.BODYWEIGHT_REPS),
+        SeedExercise("Prancha Isométrica", MuscleGroup.CORE, null, "Peso Corporal", youtubeUrl = "https://www.youtube.com/watch?v=qNRqGqESAWU", trackingType = ExerciseTrackingType.DURATION),
+        SeedExercise("Prancha Lateral", MuscleGroup.CORE, null, "Peso Corporal", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=qNRqGqESAWU", trackingType = ExerciseTrackingType.DURATION),
         SeedExercise("Pallof Press com Elástico", MuscleGroup.CORE, null, "Elástico / Superband", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=GC0NIcCGRvw"),
-        SeedExercise("Caminhada / Trote na Esteira", MuscleGroup.FULL_BODY, null, "Esteira", introducedInVersion = 2, youtubeUrl = "https://www.youtube.com/watch?v=msGx6m-Q6Ro"),
-        SeedExercise("Bicicleta Ergométrica", MuscleGroup.FULL_BODY, MuscleGroup.QUADS, "Bicicleta Ergométrica", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=JF7P6b94bDs"),
-        SeedExercise("Elíptico", MuscleGroup.FULL_BODY, null, "Elíptico", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=IIMsaR58o6o"),
-        SeedExercise("Simulador de Escada", MuscleGroup.FULL_BODY, MuscleGroup.GLUTES, "Simulador de Escada", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=vG9w6agzl6Q"),
+        SeedExercise("Caminhada / Trote na Esteira", MuscleGroup.FULL_BODY, null, "Esteira", introducedInVersion = 2, youtubeUrl = "https://www.youtube.com/watch?v=msGx6m-Q6Ro", trackingType = ExerciseTrackingType.CARDIO_TIME_DISTANCE),
+        SeedExercise("Bicicleta Ergométrica", MuscleGroup.FULL_BODY, MuscleGroup.QUADS, "Bicicleta Ergométrica", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=JF7P6b94bDs", trackingType = ExerciseTrackingType.CARDIO_TIME_DISTANCE),
+        SeedExercise("Elíptico", MuscleGroup.FULL_BODY, null, "Elíptico", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=IIMsaR58o6o", trackingType = ExerciseTrackingType.CARDIO_TIME_DISTANCE),
+        SeedExercise("Simulador de Escada", MuscleGroup.FULL_BODY, MuscleGroup.GLUTES, "Simulador de Escada", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=vG9w6agzl6Q", trackingType = ExerciseTrackingType.CARDIO_TIME_DISTANCE),
         SeedExercise("Farmer's Walk", MuscleGroup.FULL_BODY, MuscleGroup.CORE, "Halteres", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=4d-4gKn_lKk"),
-        SeedExercise("Barra Fixa Assistida com Elástico", MuscleGroup.FULL_BODY, MuscleGroup.BACK, "Elástico / Superband", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=thg6cGXSlvY"),
-        SeedExercise("Burpee", MuscleGroup.FULL_BODY, null, "Peso Corporal", youtubeUrl = "https://www.youtube.com/watch?v=ApxlA_sn2yc")
+        SeedExercise("Barra Fixa Assistida com Elástico", MuscleGroup.FULL_BODY, MuscleGroup.BACK, "Elástico / Superband", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=thg6cGXSlvY", trackingType = ExerciseTrackingType.BODYWEIGHT_REPS),
+        SeedExercise("Burpee", MuscleGroup.FULL_BODY, null, "Peso Corporal", youtubeUrl = "https://www.youtube.com/watch?v=ApxlA_sn2yc", trackingType = ExerciseTrackingType.BODYWEIGHT_REPS),
+        SeedExercise("Agachamento Livre (Peso Corporal)", MuscleGroup.QUADS, MuscleGroup.GLUTES, "Peso Corporal", introducedInVersion = 5, youtubeUrl = "https://www.youtube.com/watch?v=Svwrs2CAcXE", trackingType = ExerciseTrackingType.BODYWEIGHT_REPS),
+        SeedExercise("Afundo (Peso Corporal)", MuscleGroup.QUADS, MuscleGroup.GLUTES, "Peso Corporal", introducedInVersion = 5, youtubeUrl = "https://www.youtube.com/watch?v=Umzor-_g-tQ", trackingType = ExerciseTrackingType.BODYWEIGHT_REPS),
+        SeedExercise("Elevação Pélvica no Solo", MuscleGroup.GLUTES, MuscleGroup.HAMSTRINGS, "Peso Corporal", introducedInVersion = 5, youtubeUrl = "https://www.youtube.com/watch?v=SXjYxozrJL4", trackingType = ExerciseTrackingType.BODYWEIGHT_REPS),
+        SeedExercise("Panturrilha em Pé (Peso Corporal)", MuscleGroup.CALVES, null, "Peso Corporal", introducedInVersion = 5, youtubeUrl = "https://www.youtube.com/watch?v=sv-eyvgdruo", trackingType = ExerciseTrackingType.BODYWEIGHT_REPS),
+        SeedExercise("Flexão Inclinada", MuscleGroup.CHEST, MuscleGroup.TRICEPS, "Peso Corporal", "Mãos apoiadas em banco ou parede — progressão para iniciantes", introducedInVersion = 5, youtubeUrl = "https://www.youtube.com/watch?v=dHgoYiCraCw", trackingType = ExerciseTrackingType.BODYWEIGHT_REPS),
+        SeedExercise("Polichinelo", MuscleGroup.FULL_BODY, MuscleGroup.CALVES, "Peso Corporal", introducedInVersion = 5, youtubeUrl = "https://www.youtube.com/watch?v=ApxlA_sn2yc", trackingType = ExerciseTrackingType.BODYWEIGHT_REPS),
+        SeedExercise("Corrida / Caminhada ao Ar Livre", MuscleGroup.FULL_BODY, MuscleGroup.QUADS, "Peso Corporal", introducedInVersion = 5, youtubeUrl = "https://www.youtube.com/watch?v=msGx6m-Q6Ro", trackingType = ExerciseTrackingType.CARDIO_TIME_DISTANCE)
     )
 
     /**
@@ -279,13 +288,28 @@ object CatalogSeedData {
             val exerciseKey = "${exercise.name.trim().lowercase()}|$equipmentId"
             val existing = existingExercisesByKey[exerciseKey]
             if (existing != null) {
-                if (!existing.isCustom &&
-                    existing.youtubeUrl.isNullOrBlank() &&
-                    !exercise.youtubeUrl.isNullOrBlank()
-                ) {
-                    val updated = existing.copy(youtubeUrl = exercise.youtubeUrl)
-                    exerciseDao.update(updated)
-                    existingExercisesByKey[exerciseKey] = updated
+                if (!existing.isCustom) {
+                    val backfilledYoutube = if (existing.youtubeUrl.isNullOrBlank() && !exercise.youtubeUrl.isNullOrBlank()) {
+                        exercise.youtubeUrl
+                    } else {
+                        existing.youtubeUrl
+                    }
+                    val backfilledTracking = if (
+                        existing.trackingType == ExerciseTrackingType.WEIGHT_REPS &&
+                        exercise.trackingType != ExerciseTrackingType.WEIGHT_REPS
+                    ) {
+                        exercise.trackingType
+                    } else {
+                        existing.trackingType
+                    }
+                    if (backfilledYoutube != existing.youtubeUrl || backfilledTracking != existing.trackingType) {
+                        val updated = existing.copy(
+                            youtubeUrl = backfilledYoutube,
+                            trackingType = backfilledTracking
+                        )
+                        exerciseDao.update(updated)
+                        existingExercisesByKey[exerciseKey] = updated
+                    }
                 }
                 continue
             }
@@ -299,7 +323,8 @@ object CatalogSeedData {
                 notes = exercise.notes,
                 isCustom = false,
                 youtubeUrl = exercise.youtubeUrl,
-                defaultImageKey = exercise.defaultImageKey
+                defaultImageKey = exercise.defaultImageKey,
+                trackingType = exercise.trackingType
             )
             val newId = exerciseDao.insert(inserted)
             existingExercisesByKey[exerciseKey] = inserted.copy(id = newId)
