@@ -2,6 +2,7 @@ package com.gymslut.app.core.navigation
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -48,6 +49,7 @@ fun GymSlutAppShell(
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
     val currentRoute = currentDestination?.route
+    val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     val isTopLevelTab = BottomNavTabs.any { it.destination.route == currentRoute }
 
     val topBarTitle = when (currentRoute) {
@@ -84,7 +86,7 @@ fun GymSlutAppShell(
                 },
                 showBackButton = !isTopLevelTab,
                 backContentDescription = stringResource(R.string.action_back),
-                onBackClick = { navController.popBackStack() },
+                onBackClick = { backDispatcher?.onBackPressed() ?: navController.popBackStack() },
                 showSettingsAction = isTopLevelTab,
                 settingsContentDescription = stringResource(R.string.nav_settings),
                 onSettingsClick = { navController.navigate(AppDestination.Settings.route) }

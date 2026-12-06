@@ -1,6 +1,8 @@
 package com.gymslut.app.core.cloud
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -71,5 +73,46 @@ class S3ListXmlParserTest {
         assertEquals(1, result.size)
         assertEquals("gymslut/single.zip", result[0].key)
         assertEquals(512L, result[0].sizeBytes)
+    }
+
+    @Test
+    fun `parsePage extracts IsTruncated and NextContinuationToken`() {
+        val xml = """
+            <ListBucketResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/">
+                <IsTruncated>true</IsTruncated>
+                <NextContinuationToken>token-page-2</NextContinuationToken>
+                <Contents>
+                    <Key>gymslut/a.zip</Key>
+                    <LastModified>2026-12-06T09:15:00Z</LastModified>
+                    <Size>100</Size>
+                </Contents>
+            </ListBucketResult>
+        """.trimIndent()
+
+        val page = parser.parsePage(xml.byteInputStream())
+        assertTrue(page.isTruncated)
+        assertEquals("token-page-2", page.nextContinuationToken)
+        assertEquals(1, page.items.size)
+    }
+
+    @Test
+    fun `parsePage rejects DTD and external entities`() {
+        val xxe = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <!DOCTYPE foo [ <!ENTITY xxe SYSTEM "file:///etc/passwd"> ]>
+            <ListBucketResult><Contents><Key>&xxe;</Key></Contents></ListBucketResult>
+        """.trimIndent()
+
+        assertThrows(CloudBackupException::class.java) {
+            parser.parsePage(xxe.byteInputStream())
+        }
+    }
+
+    @Test
+    fun `parsePage rejects XML payload exceeding maxBytes`() {
+        val xml = "<ListBucketResult><Contents><Key>a.zip</Key></Contents></ListBucketResult>"
+        assertThrows(CloudBackupException::class.java) {
+            parser.parsePage(xml.byteInputStream(), maxBytes = 16L)
+        }
     }
 }

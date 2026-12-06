@@ -243,7 +243,22 @@ object CatalogSeedData {
     suspend fun seedIfNeeded(
         equipmentDao: EquipmentDao,
         exerciseDao: ExerciseDao,
-        fromVersion: Int = 0
+        fromVersion: Int = 0,
+        transactionRunner: DatabaseTransactionRunner? = null
+    ) {
+        if (transactionRunner != null) {
+            transactionRunner.runInTransaction {
+                seedInternal(equipmentDao, exerciseDao, fromVersion)
+            }
+        } else {
+            seedInternal(equipmentDao, exerciseDao, fromVersion)
+        }
+    }
+
+    private suspend fun seedInternal(
+        equipmentDao: EquipmentDao,
+        exerciseDao: ExerciseDao,
+        fromVersion: Int
     ) {
         val existingEquipment = equipmentDao.getAll()
         val effectiveFromVersion = if (fromVersion == 0 && existingEquipment.isNotEmpty()) {
@@ -326,7 +341,11 @@ object CatalogSeedData {
                 defaultImageKey = exercise.defaultImageKey,
                 trackingType = exercise.trackingType
             )
-            val newId = exerciseDao.insert(inserted)
+            val newId = try {
+                exerciseDao.insert(inserted)
+            } catch (_: SQLiteConstraintException) {
+                continue
+            }
             existingExercisesByKey[exerciseKey] = inserted.copy(id = newId)
         }
     }

@@ -211,6 +211,8 @@ class RoomCatalogRepository @Inject constructor(
         if (existing != null && existing.id != id) {
             throw DuplicateResourceException("Já existe o exercício \"$cleanName\" neste aparelho.")
         }
+        val editedSeededMetadata = !current.isCustom &&
+            (trackingType != current.trackingType || normalizedYoutubeUrl != current.youtubeUrl)
         transactionRunner.runInTransaction {
             exerciseDao.update(
                 current.copy(
@@ -219,6 +221,7 @@ class RoomCatalogRepository @Inject constructor(
                     secondaryMuscle = secondaryMuscle?.takeIf { it != primaryMuscle },
                     equipmentId = equipmentId,
                     notes = notes.trim(),
+                    isCustom = current.isCustom || editedSeededMetadata,
                     youtubeUrl = normalizedYoutubeUrl,
                     customImagePath = validatedImagePath,
                     trackingType = trackingType

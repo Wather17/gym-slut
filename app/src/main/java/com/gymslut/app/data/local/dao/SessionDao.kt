@@ -176,9 +176,11 @@ interface SessionDao {
     @Transaction
     suspend fun deleteSetAndRenumber(setId: Long) {
         val target = getSetById(setId) ?: return
-        deleteSetById(setId)
-        val remaining = getSetsForSession(target.sessionId)
+        val groupSets = getSetsForSession(target.sessionId)
             .filter { it.exerciseOrderIndex == target.exerciseOrderIndex }
+        if (groupSets.size <= 1) return
+        deleteSetById(setId)
+        val remaining = groupSets.filterNot { it.id == setId }
         val renumbered = remaining.mapIndexedNotNull { index, set ->
             val expectedNumber = index + 1
             if (set.setNumber == expectedNumber) null else set.copy(setNumber = expectedNumber)
