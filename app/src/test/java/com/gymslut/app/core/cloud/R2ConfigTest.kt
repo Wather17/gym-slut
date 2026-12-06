@@ -98,4 +98,33 @@ class R2ConfigTest {
         val httpsConfig = httpConfig.copy(customEndpointUrl = "https://custom.r2.example.com/").validated()
         assertEquals("https://custom.r2.example.com", httpsConfig.resolveBaseUrl())
     }
+
+    @Test
+    fun `validated normalizes accountId to lowercase and rejects spoofing or extra URI parts in endpoint`() {
+        val upperAccount = R2Config(
+            accountId = "  ACC123DEF  ",
+            bucketName = "valid-bucket",
+            accessKeyId = "ak",
+            secretAccessKey = "sk"
+        ).validated()
+        assertEquals("acc123def", upperAccount.accountId)
+
+        val invalidEndpoints = listOf(
+            "http://localhost.evil.com:8080",
+            "https://user:pass@custom.r2.example.com",
+            "https://custom.r2.example.com?foo=bar",
+            "https://custom.r2.example.com#frag"
+        )
+        for (badEndpoint in invalidEndpoints) {
+            val badConfig = R2Config(
+                accountId = "",
+                bucketName = "valid-bucket",
+                accessKeyId = "ak",
+                secretAccessKey = "sk",
+                customEndpointUrl = badEndpoint,
+                allowInsecureLocalhostForTesting = true
+            )
+            assertThrows(CloudBackupException::class.java) { badConfig.validated() }
+        }
+    }
 }
