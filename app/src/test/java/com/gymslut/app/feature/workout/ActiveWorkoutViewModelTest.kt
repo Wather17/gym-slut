@@ -94,13 +94,22 @@ class ActiveWorkoutViewModelTest {
             serviceController,
             backgroundScope
         )
+        var scheduleCalls = 0
+        val recordingScheduler = object : com.gymslut.app.core.cloud.CloudBackupScheduler {
+            override suspend fun schedulePostWorkoutBackup() {
+                scheduleCalls++
+            }
+            override suspend fun syncPeriodicSchedule() = Unit
+            override fun cancelAll() = Unit
+        }
         val vm = ActiveWorkoutViewModel(
             SavedStateHandle(mapOf("sessionId" to 1L)),
             sessionRepo,
             planRepo,
             catalogRepo,
             prefsRepo,
-            timerManager
+            timerManager,
+            cloudBackupScheduler = recordingScheduler
         )
         val job = launch { vm.uiState.collect() }
         advanceUntilIdle()
@@ -184,6 +193,7 @@ class ActiveWorkoutViewModelTest {
         assertTrue(finished)
         assertFalse(vm.timerState.value.isActive)
         assertNotNull(sessionRepo.sessionFlow.value?.finishedAtEpochMs)
+        assertEquals(1, scheduleCalls)
         job.cancel()
     }
 

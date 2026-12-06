@@ -11,8 +11,14 @@ plugins {
 
 val releaseVersionName: String =
     (project.findProperty("versionName") as String?)?.takeIf { it.isNotBlank() } ?: "1.0.0-dev"
-val releaseVersionCode: Int =
-    (project.findProperty("versionCode") as String?)?.toIntOrNull() ?: 1
+val rawVersionCodeProp: String? =
+    (project.findProperty("versionCode") as String?)?.takeIf { it.isNotBlank() }
+val releaseVersionCode: Int = if (rawVersionCodeProp == null) {
+    1
+} else {
+    rawVersionCodeProp.toIntOrNull()?.takeIf { it > 0 }
+        ?: throw GradleException("Propriedade -PversionCode inválida: '$rawVersionCodeProp' (esperado inteiro > 0).")
+}
 
 fun readSigningValue(envName: String, propName: String): String? =
     System.getenv(envName)?.takeIf { it.isNotBlank() }
