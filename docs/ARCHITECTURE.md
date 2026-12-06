@@ -37,7 +37,7 @@ com.gymslut.app
 │   ├── local
 │   │   ├── dao        # EquipmentDao, ExerciseDao, PlanDao, ScheduleDao, SessionDao, BodyWeightDao, WaistMeasurementDao, BackupDao
 │   │   ├── entity     # 10 entidades Room + Enums (EquipmentCategory, MuscleGroup)
-│   │   ├── CatalogSeedData.kt   # Seed idempotente versionado (SEED_VERSION = 3)
+│   │   ├── CatalogSeedData.kt   # Seed idempotente versionado (SEED_VERSION = 4)
 │   │   ├── Converters.kt        # TypeConverters para enums
 │   │   └── GymSlutDatabase.kt   # @Database(version = 6, exportSchema = true) + MIGRATION_1_2..5_6
 │   ├── model          # DTOs de leitura, exceções de domínio e BackupPayload (JSON)
