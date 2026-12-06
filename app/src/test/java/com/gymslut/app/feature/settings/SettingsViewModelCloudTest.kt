@@ -184,6 +184,44 @@ class SettingsViewModelCloudTest {
         job.cancel()
     }
 
+    @Test
+    fun `CloudBackupUiState toString masks credentials and editing preserves saved secret when left blank`() = runTest(testDispatcher) {
+        val job = launch { viewModel.uiState.collect() }
+        advanceUntilIdle()
+
+        // Saving without secret when none exists should fail validation
+        viewModel.openCloudConfigDialog()
+        viewModel.testAndSaveCloudConfig("acc123", "valid-bucket", "MY_ACCESS_KEY_123", "", "gymslut-debug/")
+        advanceUntilIdle()
+        assertFalse(viewModel.uiState.value.cloudBackup.isConfigured)
+        assertNotNull(viewModel.uiState.value.cloudBackup.configDialogError)
+
+        // Initial save with explicit secret
+        viewModel.testAndSaveCloudConfig("acc123", "valid-bucket", "MY_ACCESS_KEY_123", "MY_SUPER_SECRET_456", "gymslut-debug/")
+        advanceUntilIdle()
+
+        val uiState = viewModel.uiState.value.cloudBackup
+        assertTrue(uiState.isConfigured)
+        assertTrue(uiState.hasSavedSecretKey)
+        val rendered = uiState.toString()
+        assertFalse(rendered.contains("MY_ACCESS_KEY_123"))
+        assertFalse(rendered.contains("MY_SUPER_SECRET_456"))
+        assertTrue(rendered.contains("accessKeyId=***"))
+
+        // Editing bucketName/keyPrefix with blank secret reuses existing secret
+        viewModel.openCloudConfigDialog()
+        viewModel.testAndSaveCloudConfig("acc123", "renamed-bucket", "MY_ACCESS_KEY_123", "", "custom-prefix/")
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.cloudBackup.isConfigured)
+        assertFalse(viewModel.uiState.value.cloudBackup.showConfigDialog)
+        assertEquals("renamed-bucket", viewModel.uiState.value.cloudBackup.bucketName)
+        assertEquals("custom-prefix/", viewModel.uiState.value.cloudBackup.keyPrefix)
+        assertEquals("MY_SUPER_SECRET_456", credentialsStore.getConfig()?.secretAccessKey)
+
+        job.cancel()
+    }
+
     private class RecordingCloudBackupScheduler : CloudBackupScheduler {
         var syncCalls = 0
         var cancelCalls = 0
