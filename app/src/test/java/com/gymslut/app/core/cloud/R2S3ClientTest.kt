@@ -15,6 +15,10 @@ import java.io.InputStream
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
+import java.net.URL
+import java.time.Instant
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 
@@ -42,7 +46,17 @@ class R2S3ClientTest {
     private var lastAuthHeader: String? = null
 
     @Volatile
+<<<<<<< HEAD
     private var customListResponseProvider: ((String) -> ByteArray)? = null
+=======
+    private var lastPath: String? = null
+
+    @Volatile
+    private var lastAmzDate: String? = null
+
+    @Volatile
+    private var lastContentSha256: String? = null
+>>>>>>> origin/main
 
     @Before
     fun setup() {
@@ -107,6 +121,9 @@ class R2S3ClientTest {
 
             lastMethod = method
             lastAuthHeader = headers["authorization"]
+            lastPath = path
+            lastAmzDate = headers["x-amz-date"]
+            lastContentSha256 = headers["x-amz-content-sha256"]
 
             val out = s.getOutputStream()
             val forced = forcedStatusCode
@@ -255,6 +272,8 @@ class R2S3ClientTest {
             403 to CloudBackupErrorCategory.AUTH,
             404 to CloudBackupErrorCategory.NOT_FOUND,
             400 to CloudBackupErrorCategory.INVALID_CONFIG,
+            408 to CloudBackupErrorCategory.SERVER,
+            429 to CloudBackupErrorCategory.SERVER,
             503 to CloudBackupErrorCategory.SERVER
         )
 
@@ -341,5 +360,44 @@ class R2S3ClientTest {
 
         assertEquals(CloudBackupErrorCategory.SERVER, error.category)
         assertFalse(dest.exists())
+    }
+
+    @Test
+    fun `PUT, GET and DELETE with spaces and accents match single-encoded SigV4 signature on wire`() = runTest {
+        val uploadFile = tempFolder.newFile("accent.zip")
+        val payload = "ACCENT-PAYLOAD-123".toByteArray()
+        uploadFile.writeBytes(payload)
+
+        val key = "meus treinos/série/backup 2026.zip"
+        val expectedPath = "/test-bucket/meus%20treinos/s%C3%A9rie/backup%202026.zip"
+        val signer = AwsSigV4Signer()
+        val amzDateFormatter = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'").withZone(ZoneOffset.UTC)
+
+        fun assertWireSignatureMatches(method: String) {
+            assertEquals(expectedPath, lastPath)
+            val instant = Instant.from(amzDateFormatter.parse(lastAmzDate!!))
+            val expectedHeaders = signer.sign(
+                method = method,
+                url = URL("${config.resolveBaseUrl()}$expectedPath"),
+                payloadSha256Hex = lastContentSha256!!,
+                accessKeyId = config.accessKeyId,
+                secretAccessKey = config.secretAccessKey,
+                nowUtc = instant,
+                canonicalUri = expectedPath
+            )
+            assertEquals(expectedHeaders["Authorization"], lastAuthHeader)
+        }
+
+        client.uploadObject(config, key, uploadFile)
+        assertWireSignatureMatches("PUT")
+
+        val downloaded = tempFolder.newFile("accent-out.zip")
+        downloaded.delete()
+        client.downloadObject(config, key, downloaded)
+        assertWireSignatureMatches("GET")
+        assertEquals(payload.toList(), downloaded.readBytes().toList())
+
+        client.deleteObject(config, key)
+        assertWireSignatureMatches("DELETE")
     }
 }

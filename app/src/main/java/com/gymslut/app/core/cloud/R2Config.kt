@@ -2,6 +2,7 @@ package com.gymslut.app.core.cloud
 
 import com.gymslut.app.BuildConfig
 import java.net.URI
+import java.util.Locale
 
 enum class CloudBackupErrorCategory {
     AUTH,
@@ -34,7 +35,7 @@ data class R2Config(
             validateEndpoint(trimmedEndpoint, allowInsecureLocalhostForTesting)
         }
 
-        val trimmedAccountId = accountId.trim()
+        val trimmedAccountId = accountId.trim().lowercase(Locale.US)
         if (trimmedEndpoint == null) {
             if (trimmedAccountId.isEmpty() || !ACCOUNT_ID_REGEX.matches(trimmedAccountId)) {
                 throw CloudBackupException(
@@ -97,7 +98,7 @@ data class R2Config(
     }
 
     companion object {
-        private val ACCOUNT_ID_REGEX = Regex("^[A-Za-z0-9-]+$")
+        private val ACCOUNT_ID_REGEX = Regex("^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$")
         private val BUCKET_NAME_REGEX = Regex("^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$")
 
         fun defaultKeyPrefix(isDebug: Boolean = BuildConfig.DEBUG): String =
@@ -123,22 +124,28 @@ data class R2Config(
         }
 
         private fun validateEndpoint(endpoint: String, allowInsecureLocalhost: Boolean) {
-            val isHttps = endpoint.startsWith("https://", ignoreCase = true)
-            val isAllowedLocalHttp = allowInsecureLocalhost && (
-                endpoint.startsWith("http://127.0.0.1", ignoreCase = true) ||
-                    endpoint.startsWith("http://localhost", ignoreCase = true)
+            val uri = runCatching { URI(endpoint) }.getOrNull()
+            val host = uri?.host?.lowercase(Locale.US)
+            if (
+                uri == null ||
+                host.isNullOrBlank() ||
+                uri.userInfo != null ||
+                uri.query != null ||
+                uri.fragment != null
+            ) {
+                throw CloudBackupException(
+                    category = CloudBackupErrorCategory.INVALID_CONFIG,
+                    message = "URL de endpoint inválida."
                 )
+            }
+            val isHttps = uri.scheme.equals("https", ignoreCase = true)
+            val isAllowedLocalHttp = allowInsecureLocalhost &&
+                uri.scheme.equals("http", ignoreCase = true) &&
+                (host == "127.0.0.1" || host == "localhost")
             if (!isHttps && !isAllowedLocalHttp) {
                 throw CloudBackupException(
                     category = CloudBackupErrorCategory.INVALID_CONFIG,
                     message = "Endpoint personalizado deve usar HTTPS."
-                )
-            }
-            val uri = runCatching { URI(endpoint) }.getOrNull()
-            if (uri == null || uri.host.isNullOrBlank()) {
-                throw CloudBackupException(
-                    category = CloudBackupErrorCategory.INVALID_CONFIG,
-                    message = "URL de endpoint inválida."
                 )
             }
         }
