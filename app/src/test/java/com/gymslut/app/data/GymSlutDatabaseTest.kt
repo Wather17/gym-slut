@@ -178,12 +178,19 @@ class GymSlutDatabaseTest {
         val eq1 = catalogRepo.createEquipment("Polia Articulada", EquipmentCategory.CABLE, "  obs  ")
         val eq2 = catalogRepo.createEquipment("Barra Livre", EquipmentCategory.FREE_WEIGHT)
 
-        // Duplicidade ignorando caixa e espaços
+        // Duplicidade ignorando caixa Unicode PT-BR e espaços
         try {
             catalogRepo.createEquipment("  polia articulada ", EquipmentCategory.CABLE)
             fail("Deveria lançar DuplicateResourceException")
         } catch (_: DuplicateResourceException) {
         }
+        val eqAccented = catalogRepo.createEquipment("Tríceps Máquina", EquipmentCategory.MACHINE)
+        try {
+            catalogRepo.createEquipment("TRÍCEPS MÁQUINA", EquipmentCategory.MACHINE)
+            fail("Deveria lançar DuplicateResourceException para acentos em maiúsculas")
+        } catch (_: DuplicateResourceException) {
+        }
+        catalogRepo.deleteEquipment(eqAccented)
 
         // Update próprio nome com case diferente permitido; colidir com eq2 proibido; id inexistente falha
         catalogRepo.updateEquipment(eq1, "polia articulada v2", EquipmentCategory.MACHINE, "nova obs")
@@ -218,9 +225,9 @@ class GymSlutDatabaseTest {
         assertNull(joined.first().exercise.secondaryMuscle)
         assertEquals("foco cotovelo", joined.first().exercise.notes)
 
-        // Duplicidade de exercício no mesmo aparelho bloqueada; mesmo nome em outro aparelho permitido
+        // Duplicidade de exercício no mesmo aparelho bloqueada (inclusive acentos em maiúsculas); mesmo nome em outro aparelho permitido
         try {
-            catalogRepo.createExercise("  tríceps unilateral ", MuscleGroup.TRICEPS, null, eq1)
+            catalogRepo.createExercise("  TRÍCEPS UNILATERAL ", MuscleGroup.TRICEPS, null, eq1)
             fail("Esperado DuplicateResourceException para exercício duplicado no mesmo aparelho")
         } catch (_: DuplicateResourceException) {
         }

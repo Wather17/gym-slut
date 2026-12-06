@@ -8,6 +8,7 @@ import com.gymslut.app.data.local.entity.MuscleGroup
 import com.gymslut.app.data.model.DuplicateResourceException
 import com.gymslut.app.data.model.ExerciseWithEquipment
 import com.gymslut.app.data.model.ResourceInUseException
+import com.gymslut.app.data.model.filterCatalog
 import com.gymslut.app.data.repository.CatalogRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -242,6 +243,46 @@ class CatalogViewModelTest {
         assertTrue(updated)
         val updatedExercise = viewModel.uiState.value.exercises.first { it.exercise.id == createdExercise.exercise.id }
         assertEquals(ExerciseTrackingType.BODYWEIGHT_REPS, updatedExercise.exercise.trackingType)
+
+        collectJob.cancel()
+    }
+
+    @Test
+    fun accentInsensitiveSearch_allExercisesPreservedAndOrphanEquipmentFilterCleared() = runTest(testDispatcher) {
+        val collectJob = launch { viewModel.uiState.collect() }
+        advanceUntilIdle()
+
+        viewModel.saveEquipment(null, "Tríceps Máquina", EquipmentCategory.MACHINE, "", null, null, false) {}
+        advanceUntilIdle()
+        val machineId = viewModel.uiState.value.allEquipment.first { it.name == "Tríceps Máquina" }.id
+        viewModel.saveExercise(
+            null, "Agachamento Búlgaro", MuscleGroup.QUADS, null, machineId, "", null, null, null, false
+        ) {}
+        advanceUntilIdle()
+
+        // Busca sem acento encontra itens acentuados e allExercises permanece completo
+        viewModel.updateSearchQuery("triceps")
+        advanceUntilIdle()
+        assertEquals(1, viewModel.uiState.value.exercises.size)
+        assertEquals(1, viewModel.uiState.value.filteredEquipment.size)
+        assertEquals(3, viewModel.uiState.value.allExercises.size)
+
+        val pickerFiltered = viewModel.uiState.value.allExercises.filterCatalog("bulgaro", null)
+        assertEquals(1, pickerFiltered.size)
+
+        // Excluir aparelho selecionado limpa selectedEquipmentId automaticamente
+        viewModel.updateSearchQuery("")
+        viewModel.selectEquipmentFilter(machineId)
+        advanceUntilIdle()
+        assertEquals(machineId, viewModel.uiState.value.selectedEquipmentId)
+
+        val equipmentEntity = viewModel.uiState.value.allEquipment.first { it.id == machineId }
+        val exerciseItem = viewModel.uiState.value.allExercises.first { it.exercise.equipmentId == machineId }
+        viewModel.deleteExercise(exerciseItem)
+        advanceUntilIdle()
+        viewModel.deleteEquipment(equipmentEntity)
+        advanceUntilIdle()
+        assertNull(viewModel.uiState.value.selectedEquipmentId)
 
         collectJob.cancel()
     }
