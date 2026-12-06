@@ -4,9 +4,12 @@ import com.gymslut.app.data.model.BackupPayload
 import com.gymslut.app.data.repository.BackupRepository
 import com.gymslut.app.data.repository.PreparedBackup
 import com.gymslut.app.data.repository.PreparedBackupSummary
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -136,6 +139,71 @@ class CloudBackupManagerTest {
 
         assertEquals(2, prepared.summary.planCount)
         assertEquals(0, File(cacheDir, CloudBackupManager.CLOUD_BACKUP_CACHE_DIR).listFiles()?.size ?: 0)
+    }
+
+    @Test
+    fun `uploadBackupNow restores previousStatus and resets isSyncing when cancelled`() = runTest {
+        credentialsStore.saveConfig(sampleConfig)
+        prefsStore.updateStatus(CloudBackupStatus(lastStatus = CloudSyncStatus.SUCCESS, lastSuccessEpochMs = 100L))
+        val uploadStarted = CompletableDeferred<Unit>()
+        val releaseUpload = CompletableDeferred<Unit>()
+        val blockingClient = object : CloudBackupClient by fakeClient {
+            override suspend fun uploadObject(config: R2Config, key: String, file: File, contentType: String) {
+                uploadStarted.complete(Unit)
+                releaseUpload.await()
+                fakeClient.uploadObject(config, key, file, contentType)
+            }
+        }
+        val manager = CloudBackupManager(
+            cacheRootDir = cacheDir,
+            credentialsStore = credentialsStore,
+            cloudClient = blockingClient,
+            backupRepository = fakeBackupRepo,
+            preferencesStore = prefsStore,
+            clockEpochMs = { 1_796_558_400_000L }
+        )
+
+        val job = launch { manager.uploadBackupNow() }
+        uploadStarted.await()
+        assertTrue(manager.isSyncing.value)
+
+        job.cancel(CancellationException("user cancelled"))
+        job.join()
+
+        assertFalse(manager.isSyncing.value)
+        assertEquals(CloudSyncStatus.SUCCESS, prefsStore.status.first().lastStatus)
+        assertEquals(0, File(cacheDir, CloudBackupManager.CLOUD_BACKUP_CACHE_DIR).listFiles()?.size ?: 0)
+    }
+
+    @Test
+    fun `uploadBackupNow does not overwrite cleared status when disconnected mid-upload`() = runTest {
+        credentialsStore.saveConfig(sampleConfig)
+        val uploadStarted = CompletableDeferred<Unit>()
+        val releaseUpload = CompletableDeferred<Unit>()
+        val blockingClient = object : CloudBackupClient by fakeClient {
+            override suspend fun uploadObject(config: R2Config, key: String, file: File, contentType: String) {
+                uploadStarted.complete(Unit)
+                releaseUpload.await()
+                fakeClient.uploadObject(config, key, file, contentType)
+            }
+        }
+        val manager = CloudBackupManager(
+            cacheRootDir = cacheDir,
+            credentialsStore = credentialsStore,
+            cloudClient = blockingClient,
+            backupRepository = fakeBackupRepo,
+            preferencesStore = prefsStore,
+            clockEpochMs = { 1_796_558_400_000L }
+        )
+
+        val job = launch { manager.uploadBackupNow() }
+        uploadStarted.await()
+        credentialsStore.clearConfig()
+        prefsStore.clearStatus()
+        releaseUpload.complete(Unit)
+        job.join()
+
+        assertEquals(CloudSyncStatus.IDLE, prefsStore.status.first().lastStatus)
     }
 }
 

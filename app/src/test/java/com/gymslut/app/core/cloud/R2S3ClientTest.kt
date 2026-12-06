@@ -247,6 +247,8 @@ class R2S3ClientTest {
             403 to CloudBackupErrorCategory.AUTH,
             404 to CloudBackupErrorCategory.NOT_FOUND,
             400 to CloudBackupErrorCategory.INVALID_CONFIG,
+            408 to CloudBackupErrorCategory.SERVER,
+            429 to CloudBackupErrorCategory.SERVER,
             503 to CloudBackupErrorCategory.SERVER
         )
 

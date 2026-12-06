@@ -3,6 +3,7 @@ package com.gymslut.app.core.cloud
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.Configuration
+import androidx.work.NetworkType
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.testing.WorkManagerTestInitHelper
@@ -76,5 +77,27 @@ class CloudBackupSchedulerTest {
             .getWorkInfosForUniqueWork(WorkManagerCloudBackupScheduler.PERIODIC_WORK_NAME)
             .get()
         assertTrue(afterCancel.isEmpty() || afterCancel[0].state == WorkInfo.State.CANCELLED)
+    }
+
+    @Test
+    fun `syncPeriodicSchedule updates pending post-workout work constraints when wifiOnly changes`() = runTest {
+        credentialsStore.saveConfig(R2Config("acc123", "valid-bucket", "AK", "SK"))
+        prefsStore.setAutoBackupEnabled(true)
+        prefsStore.setWifiOnly(true)
+        scheduler.schedulePostWorkoutBackup()
+
+        val initial = workManager
+            .getWorkInfosForUniqueWork(WorkManagerCloudBackupScheduler.POST_WORKOUT_WORK_NAME)
+            .get()
+        assertEquals(NetworkType.UNMETERED, initial[0].constraints.requiredNetworkType)
+
+        prefsStore.setWifiOnly(false)
+        scheduler.syncPeriodicSchedule()
+
+        val updated = workManager
+            .getWorkInfosForUniqueWork(WorkManagerCloudBackupScheduler.POST_WORKOUT_WORK_NAME)
+            .get()
+        assertEquals(1, updated.size)
+        assertEquals(NetworkType.CONNECTED, updated[0].constraints.requiredNetworkType)
     }
 }
