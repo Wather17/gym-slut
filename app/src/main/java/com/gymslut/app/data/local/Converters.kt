@@ -15,14 +15,16 @@ class Converters {
 
     @TypeConverter
     fun toEquipmentCategory(raw: String): EquipmentCategory =
-        EquipmentCategory.valueOf(raw)
+        runCatching { EquipmentCategory.valueOf(raw) }.getOrDefault(EquipmentCategory.OTHER)
 
     @TypeConverter
     fun fromMuscleGroup(value: MuscleGroup?): String? = value?.name
 
     @TypeConverter
     fun toMuscleGroup(raw: String?): MuscleGroup? =
-        raw?.let { MuscleGroup.valueOf(it) }
+        raw?.let { name ->
+            runCatching { MuscleGroup.valueOf(name) }.getOrDefault(MuscleGroup.FULL_BODY)
+        }
 
     @TypeConverter
     fun fromExerciseTrackingType(value: ExerciseTrackingType): String = value.name

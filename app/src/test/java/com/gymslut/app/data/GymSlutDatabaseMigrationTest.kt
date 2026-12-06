@@ -638,4 +638,65 @@ class GymSlutDatabaseMigrationTest {
             db.close()
         }
     }
+
+    @Test
+    fun migrate2To7_preservesBodyWeightAndMigratesThroughAllVersions() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val dbName = "migration-2-to-7-test.db"
+        context.deleteDatabase(dbName)
+
+        val v2Schema = loadSchema(2)
+        val v2OpenHelper = FrameworkSQLiteOpenHelperFactory().create(
+            SupportSQLiteOpenHelper.Configuration.builder(context)
+                .name(dbName)
+                .callback(
+                    object : SupportSQLiteOpenHelper.Callback(2) {
+                        override fun onCreate(db: SupportSQLiteDatabase) {
+                            v2Schema.database.entities.forEach { entity ->
+                                db.execSQL(entity.createSql.replace("\${TABLE_NAME}", entity.tableName))
+                                entity.indices.forEach { index ->
+                                    db.execSQL(index.createSql.replace("\${TABLE_NAME}", entity.tableName))
+                                }
+                            }
+                            db.execSQL(
+                                "INSERT INTO body_weights (id, weightKg, measuredAtEpochMs) VALUES (1, 80.5, 5000)"
+                            )
+                        }
+
+                        override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+                    }
+                )
+                .build()
+        )
+        v2OpenHelper.writableDatabase.close()
+        v2OpenHelper.close()
+
+        val db = Room.databaseBuilder(context, GymSlutDatabase::class.java, dbName)
+            .addMigrations(
+                GymSlutDatabase.MIGRATION_1_2,
+                GymSlutDatabase.MIGRATION_2_3,
+                GymSlutDatabase.MIGRATION_3_4,
+                GymSlutDatabase.MIGRATION_4_5,
+                GymSlutDatabase.MIGRATION_5_6,
+                GymSlutDatabase.MIGRATION_6_7
+            )
+            .allowMainThreadQueries()
+            .build()
+
+        try {
+            val weights = db.bodyWeightDao().observeAll().first()
+            assertEquals(1, weights.size)
+            assertEquals(80.5, weights[0].weightKg, 0.001)
+            val cols = mutableListOf<String>()
+            db.openHelper.writableDatabase.query("PRAGMA table_info(exercises)").use { c ->
+                val nameIdx = c.getColumnIndex("name")
+                while (c.moveToNext()) cols.add(c.getString(nameIdx))
+            }
+            assertTrue(cols.contains("trackingType"))
+            assertTrue(cols.contains("customImagePath"))
+        } finally {
+            db.close()
+            context.deleteDatabase(dbName)
+        }
+    }
 }
