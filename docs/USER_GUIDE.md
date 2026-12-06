@@ -28,8 +28,9 @@ Na aba **Planos**:
 
 1. **Crie um plano** (ex.: `Adaptação`, `ABC`, `Push / Pull / Legs`). Você pode ter vários planos salvos e escolher qual fica **Ativo**.
 2. **Adicione fichas de treino** dentro do plano (ex.: `Empurrar`, `Puxar`, `Pernas`).
-3. **Monte cada ficha** selecionando exercícios do catálogo e definindo **séries**, **repetições alvo** e **tempo de descanso (em segundos)**.
+3. **Monte cada ficha** selecionando exercícios do catálogo e definindo **séries**, **repetições alvo** (ou **tempo/distância**) e **tempo de descanso (em segundos)**.
 4. **Configure o cronograma semanal (Seg–Dom):** associe cada dia da semana a uma ficha ou deixe como **Descanso**.
+5. **Importar, exportar e gerar planos com IA (JSON):** toque em **Prompt para IA** para copiar seu catálogo e o contrato JSON, gere o treino com sua IA (ou use a skill `workout-plan-builder` no repositório) e importe em **Importar JSON** (de forma aditiva, sem apagar histórico nem planos existentes). No detalhe de qualquer plano, use **Exportar JSON** para copiar ou salvar um arquivo `.json`.
 
 ---
 
