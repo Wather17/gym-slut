@@ -165,31 +165,32 @@ class RoomSessionRepository @Inject constructor(
         sessionDao.updateSetCompleted(setId, completed, completedAtEpochMs)
     }
 
-    override suspend fun addExtraSet(sessionId: Long, exerciseOrderIndex: Int): Long {
-        val currentSets = sessionDao.getSetsForSession(sessionId)
-            .filter { it.exerciseOrderIndex == exerciseOrderIndex }
-        val templateSet = currentSets.lastOrNull()
-            ?: throw IllegalArgumentException("Exercício não encontrado na sessão.")
-        val nextSetNumber = (currentSets.maxOfOrNull { it.setNumber } ?: 0) + 1
-        return sessionDao.insertSet(
-            SessionSetEntity(
-                sessionId = sessionId,
-                exerciseId = templateSet.exerciseId,
-                exerciseNameSnapshot = templateSet.exerciseNameSnapshot,
-                equipmentNameSnapshot = templateSet.equipmentNameSnapshot,
-                exerciseOrderIndex = exerciseOrderIndex,
-                setNumber = nextSetNumber,
-                weightKg = templateSet.weightKg,
-                reps = templateSet.reps,
-                completed = false,
-                completedAtEpochMs = null,
-                restSeconds = templateSet.restSeconds,
-                trackingTypeSnapshot = templateSet.trackingTypeSnapshot,
-                durationSeconds = templateSet.durationSeconds,
-                distanceKm = templateSet.distanceKm
+    override suspend fun addExtraSet(sessionId: Long, exerciseOrderIndex: Int): Long =
+        transactionRunner.runInTransaction {
+            val currentSets = sessionDao.getSetsForSession(sessionId)
+                .filter { it.exerciseOrderIndex == exerciseOrderIndex }
+            val templateSet = currentSets.lastOrNull()
+                ?: throw IllegalArgumentException("Exercício não encontrado na sessão.")
+            val nextSetNumber = (currentSets.maxOfOrNull { it.setNumber } ?: 0) + 1
+            sessionDao.insertSet(
+                SessionSetEntity(
+                    sessionId = sessionId,
+                    exerciseId = templateSet.exerciseId,
+                    exerciseNameSnapshot = templateSet.exerciseNameSnapshot,
+                    equipmentNameSnapshot = templateSet.equipmentNameSnapshot,
+                    exerciseOrderIndex = exerciseOrderIndex,
+                    setNumber = nextSetNumber,
+                    weightKg = templateSet.weightKg,
+                    reps = templateSet.reps,
+                    completed = false,
+                    completedAtEpochMs = null,
+                    restSeconds = templateSet.restSeconds,
+                    trackingTypeSnapshot = templateSet.trackingTypeSnapshot,
+                    durationSeconds = templateSet.durationSeconds,
+                    distanceKm = templateSet.distanceKm
+                )
             )
-        )
-    }
+        }
 
     override suspend fun removeSet(setId: Long) {
         sessionDao.deleteSetAndRenumber(setId)
