@@ -100,10 +100,11 @@ class DebugDataManagerTest {
             restTimerSessionManager = timerManager,
             datasetGenerator = DebugMockDatasetGenerator(),
             simulatedWeightStore = simulatedWeightStore,
-            simulatedWaistStore = simulatedWaistStore
+            simulatedWaistStore = simulatedWaistStore,
+            ioDispatcher = testDispatcher
         )
         val viewModel = DebugToolsViewModel(
-            diagnosticsRepository = DebugDiagnosticsRepository(dao, prefs, timerManager),
+            diagnosticsRepository = DebugDiagnosticsRepository(dao, prefs, timerManager, ioDispatcher = testDispatcher),
             debugDataManager = manager,
             dateOverrideStore = DebugDateOverrideStore.inMemory { LocalDate.of(2026, 11, 29) },
             timerOverrideStore = DebugTimerOverrideStore.inMemory(),
@@ -190,10 +191,11 @@ class DebugDataManagerTest {
             restTimerSessionManager = timerManager,
             datasetGenerator = DebugMockDatasetGenerator(),
             simulatedWeightStore = simulatedWeightStore,
-            simulatedWaistStore = simulatedWaistStore
+            simulatedWaistStore = simulatedWaistStore,
+            ioDispatcher = testDispatcher
         )
         val viewModel = DebugToolsViewModel(
-            diagnosticsRepository = DebugDiagnosticsRepository(failingDao, prefs, timerManager),
+            diagnosticsRepository = DebugDiagnosticsRepository(failingDao, prefs, timerManager, ioDispatcher = testDispatcher),
             debugDataManager = manager,
             dateOverrideStore = DebugDateOverrideStore.inMemory { LocalDate.of(2026, 11, 29) },
             timerOverrideStore = DebugTimerOverrideStore.inMemory(),

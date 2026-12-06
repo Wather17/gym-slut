@@ -375,7 +375,8 @@ class DebugMockDatasetGenerator @Inject constructor() {
                 name = item.name,
                 category = item.category,
                 notes = item.notes,
-                isCustom = false
+                isCustom = false,
+                defaultImageKey = item.defaultImageKey
             )
         }
         val equipmentIdByName = equipment.associate { it.name to it.id }

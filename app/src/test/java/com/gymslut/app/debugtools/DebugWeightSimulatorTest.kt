@@ -196,10 +196,11 @@ class DebugWeightSimulatorTest {
             restTimerSessionManager = timerManager,
             datasetGenerator = DebugMockDatasetGenerator(),
             simulatedWeightStore = simulatedStore,
-            simulatedWaistStore = simulatedWaistStore
+            simulatedWaistStore = simulatedWaistStore,
+            ioDispatcher = testDispatcher
         )
         val viewModel = DebugToolsViewModel(
-            diagnosticsRepository = DebugDiagnosticsRepository(db.backupDao(), prefs, timerManager),
+            diagnosticsRepository = DebugDiagnosticsRepository(db.backupDao(), prefs, timerManager, ioDispatcher = testDispatcher),
             debugDataManager = dataManager,
             dateOverrideStore = dateOverrideStore,
             timerOverrideStore = DebugTimerOverrideStore.inMemory(),

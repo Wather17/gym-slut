@@ -245,7 +245,7 @@ class SettingsViewModelCloudTest {
     private class RecordingCloudBackupScheduler : CloudBackupScheduler {
         var syncCalls = 0
         var cancelCalls = 0
-        override suspend fun schedulePostWorkoutBackup() = Unit
+        override suspend fun schedulePostWorkoutBackup(): Boolean = true
         override suspend fun syncPeriodicSchedule() {
             syncCalls++
         }
