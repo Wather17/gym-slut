@@ -3,6 +3,8 @@ package com.gymslut.app.feature.workout
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gymslut.app.core.cloud.CloudBackupScheduler
+import com.gymslut.app.core.cloud.NoOpCloudBackupScheduler
 import com.gymslut.app.core.media.CatalogMediaStorage
 import com.gymslut.app.core.media.NoOpCatalogMediaStorage
 import com.gymslut.app.core.workout.ExerciseMetricsFormatter
@@ -44,7 +46,8 @@ class ActiveWorkoutViewModel @Inject constructor(
     private val preferencesRepository: PreferencesRepository,
     private val restTimerSessionManager: RestTimerSessionManager,
     private val restTimerDurationResolver: RestTimerDurationResolver = DefaultRestTimerDurationResolver(),
-    private val mediaStorage: CatalogMediaStorage = NoOpCatalogMediaStorage
+    private val mediaStorage: CatalogMediaStorage = NoOpCatalogMediaStorage,
+    private val cloudBackupScheduler: CloudBackupScheduler = NoOpCloudBackupScheduler
 ) : ViewModel() {
 
     fun resolveMediaFile(relativePath: String?): File? = mediaStorage.resolveFile(relativePath)
@@ -283,6 +286,7 @@ class ActiveWorkoutViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 sessionRepository.finishSession(sessionId)
+                runCatching { cloudBackupScheduler.schedulePostWorkoutBackup() }
                 onFinished()
             } finally {
                 isClosingSession = false

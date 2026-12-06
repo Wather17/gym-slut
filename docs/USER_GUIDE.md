@@ -80,3 +80,29 @@ Na aba **Configurações**:
 - **Tema:** escolha entre **Escuro** (padrão), **Claro** ou **Seguir o sistema**.
 - **Exportar backup (.zip):** gera um pacote `.zip` completo com catálogo, planos, cronograma, histórico, pesagens, medidas de cintura e fotos customizadas — ideal antes de trocar de celular.
 - **Restaurar backup (.zip ou .json):** importa um arquivo `.zip` ou `.json` legado (`v1`..`v4`) exportado anteriormente, exibindo um resumo antes de aplicar a restauração de forma atômica.
+
+---
+
+## 7. Backup Automático na Nuvem (Cloudflare R2)
+
+Você pode conectar seu próprio bucket no **Cloudflare R2** (10 GB gratuitos no plano Free) para enviar backups `.zip` completos (dados + fotos) automaticamente após cada treino e uma vez por dia, mantendo rotação automática das últimas versões (`3`, `5`, `10` ou `20` backups).
+
+### Como criar o bucket e o token no Cloudflare R2
+
+1. Acesse o painel da [Cloudflare](https://dash.cloudflare.com/) e abra **R2 Object Storage**.
+2. Copie seu **Account ID** (visível na barra lateral direita da página do R2).
+3. Clique em **Create bucket**, escolha um nome em letras minúsculas (ex.: `gymslut-backups`) e confirme.
+4. Na página do R2, clique em **Manage R2 API Tokens** → **Create API token**:
+   - **Token name:** `gym-slut-backup`
+   - **Permissions:** selecione **Object Read & Write**
+   - **Specify bucket(s):** selecione **Apply to specific buckets only** e marque apenas o bucket criado (`gymslut-backups`).
+5. Crie o token e copie os dois valores exibidos uma única vez:
+   - **Access Key ID**
+   - **Secret Access Key**
+
+### Configurando no Gym Slut
+
+1. Abra **Configurações** → **Backup na Nuvem (Cloudflare R2)** → **Configurar Cloudflare R2**.
+2. Preencha **Account ID**, **Bucket**, **Access Key ID**, **Secret Access Key** e mantenha o **Prefixo** padrão (`gymslut/` em produção ou `gymslut-debug/` no build Debug).
+3. Toque em **Testar e salvar**. As chaves são criptografadas com o **Android Keystore** e nunca saem do aparelho nem entram nos arquivos `.zip`.
+4. Ajuste **Backup automático**, **Somente no Wi-Fi** (ligado por padrão) e **Manter últimos backups**. Use **Fazer backup agora** para envio imediato ou **Restaurar da nuvem** para baixar e validar qualquer snapshot salvo.
