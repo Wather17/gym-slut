@@ -13,9 +13,11 @@ import javax.inject.Singleton
 
 @Singleton
 class R2S3Client @Inject constructor(
-    private val signer: AwsSigV4Signer = AwsSigV4Signer(),
-    private val xmlParser: S3ListXmlParser = S3ListXmlParser()
+    private val signer: AwsSigV4Signer,
+    private val xmlParser: S3ListXmlParser
 ) : CloudBackupClient {
+
+    constructor() : this(AwsSigV4Signer(), S3ListXmlParser())
 
     override suspend fun testConnection(config: R2Config) = withContext(Dispatchers.IO) {
         val valid = config.validated()

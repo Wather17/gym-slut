@@ -2,6 +2,17 @@ package com.gymslut.app.feature.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gymslut.app.core.cloud.CloudBackupClient
+import com.gymslut.app.core.cloud.CloudBackupException
+import com.gymslut.app.core.cloud.CloudBackupManager
+import com.gymslut.app.core.cloud.CloudBackupPreferencesStore
+import com.gymslut.app.core.cloud.CloudBackupScheduler
+import com.gymslut.app.core.cloud.CloudBackupSettings
+import com.gymslut.app.core.cloud.CloudBackupStatus
+import com.gymslut.app.core.cloud.NoOpCloudBackupScheduler
+import com.gymslut.app.core.cloud.R2Config
+import com.gymslut.app.core.cloud.R2CredentialsStore
+import com.gymslut.app.core.cloud.RemoteBackupObject
 import com.gymslut.app.core.preferences.PreferencesRepository
 import com.gymslut.app.core.preferences.ThemeMode
 import com.gymslut.app.core.preferences.WorkoutPreferences
@@ -10,46 +21,121 @@ import com.gymslut.app.data.repository.BackupValidationException
 import com.gymslut.app.data.repository.PreparedBackup
 import com.gymslut.app.data.repository.PreparedBackupSummary
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.InputStream
 import java.io.OutputStream
 import javax.inject.Inject
+
+data class CloudBackupUiState(
+    val isConfigured: Boolean = false,
+    val accountId: String = "",
+    val bucketName: String? = null,
+    val keyPrefix: String = R2Config.defaultKeyPrefix(),
+    val accessKeyId: String = "",
+    val secretAccessKey: String = "",
+    val settings: CloudBackupSettings = CloudBackupSettings(),
+    val status: CloudBackupStatus = CloudBackupStatus(),
+    val showConfigDialog: Boolean = false,
+    val isTestingConnection: Boolean = false,
+    val configDialogError: String? = null,
+    val showRestoreListDialog: Boolean = false,
+    val isLoadingRemoteBackups: Boolean = false,
+    val remoteBackupsError: String? = null,
+    val remoteBackups: List<RemoteBackupObject> = emptyList(),
+    val isDownloadingRestore: Boolean = false
+)
 
 data class SettingsUiState(
     val themeMode: ThemeMode = ThemeMode.DEFAULT,
     val workoutPreferences: WorkoutPreferences = WorkoutPreferences(),
     val pendingRestore: PreparedBackupSummary? = null,
     val feedbackMessage: String? = null,
-    val isError: Boolean = false
+    val isError: Boolean = false,
+    val cloudBackup: CloudBackupUiState = CloudBackupUiState()
+)
+
+private data class CloudDialogTransientState(
+    val showConfigDialog: Boolean = false,
+    val isTestingConnection: Boolean = false,
+    val configDialogError: String? = null,
+    val showRestoreListDialog: Boolean = false,
+    val isLoadingRemoteBackups: Boolean = false,
+    val remoteBackupsError: String? = null,
+    val remoteBackups: List<RemoteBackupObject> = emptyList(),
+    val isDownloadingRestore: Boolean = false
 )
 
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val preferencesRepository: PreferencesRepository,
-    private val backupRepository: BackupRepository
+    private val backupRepository: BackupRepository,
+    private val r2CredentialsStore: R2CredentialsStore? = null,
+    private val cloudBackupClient: CloudBackupClient? = null,
+    private val cloudBackupPreferencesStore: CloudBackupPreferencesStore? = null,
+    private val cloudBackupManager: CloudBackupManager? = null,
+    private val cloudBackupScheduler: CloudBackupScheduler = NoOpCloudBackupScheduler
 ) : ViewModel() {
 
     private val pendingRestoreSummary = MutableStateFlow<PreparedBackupSummary?>(null)
     private val feedbackState = MutableStateFlow<Pair<String?, Boolean>>(null to false)
+    private val cloudTransientState = MutableStateFlow(CloudDialogTransientState())
     private var activePreparedBackup: PreparedBackup? = null
+
+    private val cloudConfigFlow: Flow<R2Config?> =
+        r2CredentialsStore?.observeConfig() ?: flowOf(null)
+    private val cloudSettingsFlow: Flow<CloudBackupSettings> =
+        cloudBackupPreferencesStore?.settings ?: flowOf(CloudBackupSettings())
+    private val cloudStatusFlow: Flow<CloudBackupStatus> =
+        cloudBackupPreferencesStore?.status ?: flowOf(CloudBackupStatus())
+
+    private val cloudUiStateFlow: Flow<CloudBackupUiState> = combine(
+        cloudConfigFlow,
+        cloudSettingsFlow,
+        cloudStatusFlow,
+        cloudTransientState
+    ) { config, settings, status, transient ->
+        CloudBackupUiState(
+            isConfigured = config != null,
+            accountId = config?.accountId.orEmpty(),
+            bucketName = config?.bucketName,
+            keyPrefix = config?.keyPrefix ?: R2Config.defaultKeyPrefix(),
+            accessKeyId = config?.accessKeyId.orEmpty(),
+            secretAccessKey = config?.secretAccessKey.orEmpty(),
+            settings = settings,
+            status = status,
+            showConfigDialog = transient.showConfigDialog,
+            isTestingConnection = transient.isTestingConnection,
+            configDialogError = transient.configDialogError,
+            showRestoreListDialog = transient.showRestoreListDialog,
+            isLoadingRemoteBackups = transient.isLoadingRemoteBackups,
+            remoteBackupsError = transient.remoteBackupsError,
+            remoteBackups = transient.remoteBackups,
+            isDownloadingRestore = transient.isDownloadingRestore
+        )
+    }
 
     val uiState: StateFlow<SettingsUiState> = combine(
         preferencesRepository.themeMode,
         preferencesRepository.workoutPreferences,
         pendingRestoreSummary,
-        feedbackState
-    ) { theme, workoutPrefs, pendingSummary, feedback ->
+        feedbackState,
+        cloudUiStateFlow
+    ) { theme, workoutPrefs, pendingSummary, feedback, cloudState ->
         SettingsUiState(
             themeMode = theme,
             workoutPreferences = workoutPrefs,
             pendingRestore = pendingSummary,
             feedbackMessage = feedback.first,
-            isError = feedback.second
+            isError = feedback.second,
+            cloudBackup = cloudState
         )
     }.stateIn(
         scope = viewModelScope,
@@ -84,6 +170,225 @@ class SettingsViewModel @Inject constructor(
     fun setRestTimerVibrationEnabled(enabled: Boolean) {
         viewModelScope.launch {
             preferencesRepository.setRestTimerVibrationEnabled(enabled)
+        }
+    }
+
+    fun openCloudConfigDialog() {
+        cloudTransientState.update {
+            it.copy(
+                showConfigDialog = true,
+                isTestingConnection = false,
+                configDialogError = null
+            )
+        }
+    }
+
+    fun dismissCloudConfigDialog() {
+        cloudTransientState.update {
+            it.copy(
+                showConfigDialog = false,
+                isTestingConnection = false,
+                configDialogError = null
+            )
+        }
+    }
+
+    fun testAndSaveCloudConfig(
+        accountId: String,
+        bucketName: String,
+        accessKeyId: String,
+        secretAccessKey: String,
+        keyPrefix: String
+    ) {
+        val store = r2CredentialsStore ?: return
+        val client = cloudBackupClient ?: return
+        viewModelScope.launch {
+            cloudTransientState.update {
+                it.copy(isTestingConnection = true, configDialogError = null)
+            }
+            try {
+                val config = R2Config(
+                    accountId = accountId,
+                    bucketName = bucketName,
+                    accessKeyId = accessKeyId,
+                    secretAccessKey = secretAccessKey,
+                    keyPrefix = keyPrefix
+                ).validated()
+
+                client.testConnection(config)
+                store.saveConfig(config)
+                cloudBackupScheduler.syncPeriodicSchedule()
+
+                cloudTransientState.update {
+                    it.copy(
+                        showConfigDialog = false,
+                        isTestingConnection = false,
+                        configDialogError = null
+                    )
+                }
+                feedbackState.value = "Cloudflare R2 conectado com sucesso." to false
+            } catch (e: CloudBackupException) {
+                cloudTransientState.update {
+                    it.copy(
+                        isTestingConnection = false,
+                        configDialogError = e.message
+                    )
+                }
+            } catch (e: Exception) {
+                cloudTransientState.update {
+                    it.copy(
+                        isTestingConnection = false,
+                        configDialogError = e.message ?: "Não foi possível validar a conexão."
+                    )
+                }
+            }
+        }
+    }
+
+    fun disconnectCloudBackup() {
+        val store = r2CredentialsStore ?: return
+        viewModelScope.launch {
+            store.clearConfig()
+            cloudBackupPreferencesStore?.clearStatus()
+            cloudBackupScheduler.cancelAll()
+            cloudTransientState.update {
+                it.copy(
+                    showConfigDialog = false,
+                    isTestingConnection = false,
+                    configDialogError = null
+                )
+            }
+            feedbackState.value = "Cloudflare R2 desconectado." to false
+        }
+    }
+
+    fun setAutoBackupEnabled(enabled: Boolean) {
+        val prefs = cloudBackupPreferencesStore ?: return
+        viewModelScope.launch {
+            prefs.setAutoBackupEnabled(enabled)
+            cloudBackupScheduler.syncPeriodicSchedule()
+        }
+    }
+
+    fun setWifiOnly(wifiOnly: Boolean) {
+        val prefs = cloudBackupPreferencesStore ?: return
+        viewModelScope.launch {
+            prefs.setWifiOnly(wifiOnly)
+            cloudBackupScheduler.syncPeriodicSchedule()
+        }
+    }
+
+    fun setRetentionCount(count: Int) {
+        val prefs = cloudBackupPreferencesStore ?: return
+        viewModelScope.launch {
+            prefs.setRetentionCount(count)
+        }
+    }
+
+    fun triggerManualCloudBackup() {
+        val manager = cloudBackupManager ?: return
+        viewModelScope.launch {
+            try {
+                manager.uploadBackupNow()
+                feedbackState.value = "Backup enviado para o Cloudflare R2." to false
+            } catch (e: CloudBackupException) {
+                feedbackState.value = e.message to true
+            } catch (e: Exception) {
+                feedbackState.value = "Falha no backup em nuvem: ${e.message ?: "erro"}" to true
+            }
+        }
+    }
+
+    fun openCloudRestoreDialog() {
+        val manager = cloudBackupManager ?: return
+        viewModelScope.launch {
+            cloudTransientState.update {
+                it.copy(
+                    showRestoreListDialog = true,
+                    isLoadingRemoteBackups = true,
+                    remoteBackupsError = null,
+                    remoteBackups = emptyList(),
+                    isDownloadingRestore = false
+                )
+            }
+            try {
+                val items = manager.listRemoteBackups()
+                cloudTransientState.update {
+                    it.copy(
+                        isLoadingRemoteBackups = false,
+                        remoteBackups = items
+                    )
+                }
+            } catch (e: CloudBackupException) {
+                cloudTransientState.update {
+                    it.copy(
+                        isLoadingRemoteBackups = false,
+                        remoteBackupsError = e.message
+                    )
+                }
+            } catch (e: Exception) {
+                cloudTransientState.update {
+                    it.copy(
+                        isLoadingRemoteBackups = false,
+                        remoteBackupsError = e.message ?: "Não foi possível listar os backups."
+                    )
+                }
+            }
+        }
+    }
+
+    fun dismissCloudRestoreDialog() {
+        cloudTransientState.update {
+            it.copy(
+                showRestoreListDialog = false,
+                isLoadingRemoteBackups = false,
+                remoteBackupsError = null,
+                isDownloadingRestore = false
+            )
+        }
+    }
+
+    fun selectRemoteBackupForRestore(remoteKey: String) {
+        val manager = cloudBackupManager ?: return
+        viewModelScope.launch {
+            backupRepository.discardPreparedRestore(activePreparedBackup)
+            activePreparedBackup = null
+            pendingRestoreSummary.value = null
+            cloudTransientState.update {
+                it.copy(isDownloadingRestore = true, remoteBackupsError = null)
+            }
+            try {
+                val prepared = manager.prepareCloudRestore(remoteKey)
+                activePreparedBackup = prepared
+                pendingRestoreSummary.value = prepared.summary
+                cloudTransientState.update {
+                    it.copy(
+                        showRestoreListDialog = false,
+                        isDownloadingRestore = false
+                    )
+                }
+            } catch (e: BackupValidationException) {
+                cloudTransientState.update {
+                    it.copy(
+                        isDownloadingRestore = false,
+                        remoteBackupsError = e.message ?: "Arquivo de backup inválido."
+                    )
+                }
+            } catch (e: CloudBackupException) {
+                cloudTransientState.update {
+                    it.copy(
+                        isDownloadingRestore = false,
+                        remoteBackupsError = e.message
+                    )
+                }
+            } catch (e: Exception) {
+                cloudTransientState.update {
+                    it.copy(
+                        isDownloadingRestore = false,
+                        remoteBackupsError = "Erro ao baixar backup: ${e.message ?: "erro"}"
+                    )
+                }
+            }
         }
     }
 

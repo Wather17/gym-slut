@@ -1,0 +1,174 @@
+package com.gymslut.app.feature.settings
+
+import com.gymslut.app.core.cloud.CloudBackupErrorCategory
+import com.gymslut.app.core.cloud.CloudBackupException
+import com.gymslut.app.core.cloud.CloudBackupManager
+import com.gymslut.app.core.cloud.CloudBackupScheduler
+import com.gymslut.app.core.cloud.CloudSyncStatus
+import com.gymslut.app.core.cloud.FakeBackupRepository
+import com.gymslut.app.core.cloud.FakeCloudBackupClient
+import com.gymslut.app.core.cloud.InMemoryCloudBackupPreferencesStore
+import com.gymslut.app.core.cloud.InMemorySharedPreferences
+import com.gymslut.app.core.cloud.PassThroughCipher
+import com.gymslut.app.core.cloud.R2CredentialsStore
+import com.gymslut.app.core.preferences.PreferencesRepository
+import com.gymslut.app.core.preferences.ThemeMode
+import com.gymslut.app.core.preferences.WorkoutPreferences
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class SettingsViewModelCloudTest {
+
+    @get:Rule
+    val tempFolder = TemporaryFolder()
+
+    private val testDispatcher = StandardTestDispatcher()
+    private lateinit var credentialsStore: R2CredentialsStore
+    private lateinit var fakeClient: FakeCloudBackupClient
+    private lateinit var cloudPrefsStore: InMemoryCloudBackupPreferencesStore
+    private lateinit var cloudManager: CloudBackupManager
+    private lateinit var fakeScheduler: RecordingCloudBackupScheduler
+    private lateinit var viewModel: SettingsViewModel
+
+    @Before
+    fun setup() {
+        Dispatchers.setMain(testDispatcher)
+        credentialsStore = R2CredentialsStore(InMemorySharedPreferences(), PassThroughCipher())
+        fakeClient = FakeCloudBackupClient()
+        cloudPrefsStore = InMemoryCloudBackupPreferencesStore()
+        val backupRepo = FakeBackupRepository()
+        cloudManager = CloudBackupManager(
+            cacheRootDir = tempFolder.newFolder("cache"),
+            credentialsStore = credentialsStore,
+            cloudClient = fakeClient,
+            backupRepository = backupRepo,
+            preferencesStore = cloudPrefsStore,
+            clockEpochMs = { 1_796_558_400_000L }
+        )
+        fakeScheduler = RecordingCloudBackupScheduler()
+        viewModel = SettingsViewModel(
+            preferencesRepository = SimplePrefsRepo(),
+            backupRepository = backupRepo,
+            r2CredentialsStore = credentialsStore,
+            cloudBackupClient = fakeClient,
+            cloudBackupPreferencesStore = cloudPrefsStore,
+            cloudBackupManager = cloudManager,
+            cloudBackupScheduler = fakeScheduler
+        )
+    }
+
+    @After
+    fun teardown() {
+        Dispatchers.resetMain()
+    }
+
+    @Test
+    fun `testAndSaveCloudConfig saves credentials on success and shows error on failure`() = runTest(testDispatcher) {
+        val job = launch { viewModel.uiState.collect() }
+        advanceUntilIdle()
+
+        fakeClient.testConnectionException = CloudBackupException(
+            CloudBackupErrorCategory.AUTH,
+            "Credenciais inválidas"
+        )
+        viewModel.openCloudConfigDialog()
+        viewModel.testAndSaveCloudConfig("acc123", "valid-bucket", "AK", "SK", "gymslut-debug/")
+        advanceUntilIdle()
+
+        assertFalse(viewModel.uiState.value.cloudBackup.isConfigured)
+        assertEquals("Credenciais inválidas", viewModel.uiState.value.cloudBackup.configDialogError)
+
+        fakeClient.testConnectionException = null
+        viewModel.testAndSaveCloudConfig("acc123", "valid-bucket", "AK", "SK", "gymslut-debug/")
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.cloudBackup.isConfigured)
+        assertEquals("valid-bucket", viewModel.uiState.value.cloudBackup.bucketName)
+        assertFalse(viewModel.uiState.value.cloudBackup.showConfigDialog)
+        assertEquals(1, fakeScheduler.syncCalls)
+
+        job.cancel()
+    }
+
+    @Test
+    fun `manual backup, list restore, select snapshot and disconnect work end to end`() = runTest(testDispatcher) {
+        val job = launch { viewModel.uiState.collect() }
+        advanceUntilIdle()
+
+        viewModel.testAndSaveCloudConfig("acc123", "valid-bucket", "AK", "SK", "gymslut-debug/")
+        advanceUntilIdle()
+
+        viewModel.triggerManualCloudBackup()
+        advanceUntilIdle()
+        assertEquals(CloudSyncStatus.SUCCESS, viewModel.uiState.value.cloudBackup.status.lastStatus)
+
+        viewModel.openCloudRestoreDialog()
+        advanceUntilIdle()
+        val remotes = viewModel.uiState.value.cloudBackup.remoteBackups
+        assertEquals(1, remotes.size)
+
+        viewModel.selectRemoteBackupForRestore(remotes[0].key)
+        advanceUntilIdle()
+        assertNotNull(viewModel.uiState.value.pendingRestore)
+        assertFalse(viewModel.uiState.value.cloudBackup.showRestoreListDialog)
+
+        viewModel.confirmRestore()
+        advanceUntilIdle()
+        assertNull(viewModel.uiState.value.pendingRestore)
+
+        viewModel.disconnectCloudBackup()
+        advanceUntilIdle()
+        assertFalse(viewModel.uiState.value.cloudBackup.isConfigured)
+        assertEquals(1, fakeScheduler.cancelCalls)
+
+        job.cancel()
+    }
+
+    private class RecordingCloudBackupScheduler : CloudBackupScheduler {
+        var syncCalls = 0
+        var cancelCalls = 0
+        override suspend fun schedulePostWorkoutBackup() = Unit
+        override suspend fun syncPeriodicSchedule() {
+            syncCalls++
+        }
+
+        override fun cancelAll() {
+            cancelCalls++
+        }
+    }
+
+    private class SimplePrefsRepo : PreferencesRepository {
+        private val theme = MutableStateFlow(ThemeMode.DARK)
+        private val workout = MutableStateFlow(WorkoutPreferences())
+        override val themeMode: Flow<ThemeMode> = theme
+        override val workoutPreferences: Flow<WorkoutPreferences> = workout
+        override suspend fun setThemeMode(mode: ThemeMode) {
+            theme.value = mode
+        }
+
+        override suspend fun setKeepScreenOn(enabled: Boolean) = Unit
+        override suspend fun setHapticFeedbackEnabled(enabled: Boolean) = Unit
+        override suspend fun setAutoStartRestTimer(enabled: Boolean) = Unit
+        override suspend fun setRestTimerVibrationEnabled(enabled: Boolean) = Unit
+    }
+}

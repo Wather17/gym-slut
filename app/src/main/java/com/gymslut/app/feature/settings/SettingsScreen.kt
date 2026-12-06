@@ -6,6 +6,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -36,13 +38,17 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gymslut.app.BuildConfig
+import com.gymslut.app.core.cloud.CloudBackupSettings
+import com.gymslut.app.core.cloud.CloudSyncStatus
 import com.gymslut.app.core.designsystem.GymSlutTheme
 import com.gymslut.app.core.designsystem.components.GymSlutAccentCard
 import com.gymslut.app.core.designsystem.components.GymSlutCard
 import com.gymslut.app.core.designsystem.components.GymSlutConfirmDialog
+import com.gymslut.app.core.designsystem.components.GymSlutFilterChip
 import com.gymslut.app.core.designsystem.components.GymSlutPrimaryButton
 import com.gymslut.app.core.designsystem.components.GymSlutSecondaryButton
 import com.gymslut.app.core.designsystem.components.GymSlutStatusBadge
+import com.gymslut.app.core.designsystem.components.GymSlutTextButton
 import com.gymslut.app.core.designsystem.components.GymSlutWordmark
 import com.gymslut.app.core.preferences.ThemeMode
 import kotlinx.coroutines.Dispatchers
@@ -119,11 +125,23 @@ fun SettingsScreen(
         onConfirmRestore = viewModel::confirmRestore,
         onCancelRestore = viewModel::cancelRestore,
         onClearFeedback = viewModel::clearFeedback,
+        onOpenCloudConfig = viewModel::openCloudConfigDialog,
+        onDismissCloudConfig = viewModel::dismissCloudConfigDialog,
+        onTestAndSaveCloudConfig = viewModel::testAndSaveCloudConfig,
+        onDisconnectCloudBackup = viewModel::disconnectCloudBackup,
+        onSetAutoBackupEnabled = viewModel::setAutoBackupEnabled,
+        onSetWifiOnly = viewModel::setWifiOnly,
+        onSetRetentionCount = viewModel::setRetentionCount,
+        onTriggerManualCloudBackup = viewModel::triggerManualCloudBackup,
+        onOpenCloudRestore = viewModel::openCloudRestoreDialog,
+        onDismissCloudRestore = viewModel::dismissCloudRestoreDialog,
+        onSelectRemoteBackup = viewModel::selectRemoteBackupForRestore,
         showDebugTools = showDebugTools,
         onOpenDebugTools = onOpenDebugTools
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SettingsScreenContent(
     state: SettingsUiState,
@@ -137,6 +155,17 @@ internal fun SettingsScreenContent(
     onConfirmRestore: () -> Unit,
     onCancelRestore: () -> Unit,
     onClearFeedback: () -> Unit,
+    onOpenCloudConfig: () -> Unit = {},
+    onDismissCloudConfig: () -> Unit = {},
+    onTestAndSaveCloudConfig: (String, String, String, String, String) -> Unit = { _, _, _, _, _ -> },
+    onDisconnectCloudBackup: () -> Unit = {},
+    onSetAutoBackupEnabled: (Boolean) -> Unit = {},
+    onSetWifiOnly: (Boolean) -> Unit = {},
+    onSetRetentionCount: (Int) -> Unit = {},
+    onTriggerManualCloudBackup: () -> Unit = {},
+    onOpenCloudRestore: () -> Unit = {},
+    onDismissCloudRestore: () -> Unit = {},
+    onSelectRemoteBackup: (String) -> Unit = {},
     showDebugTools: Boolean = false,
     onOpenDebugTools: () -> Unit = {}
 ) {
@@ -284,6 +313,16 @@ internal fun SettingsScreenContent(
                 }
             }
 
+            CloudBackupSectionCard(
+                cloudState = state.cloudBackup,
+                onOpenCloudConfig = onOpenCloudConfig,
+                onSetAutoBackupEnabled = onSetAutoBackupEnabled,
+                onSetWifiOnly = onSetWifiOnly,
+                onSetRetentionCount = onSetRetentionCount,
+                onTriggerManualCloudBackup = onTriggerManualCloudBackup,
+                onOpenCloudRestore = onOpenCloudRestore
+            )
+
             GymSlutCard(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier
@@ -367,7 +406,201 @@ internal fun SettingsScreenContent(
             onConfirm = onConfirmRestore
         )
     }
+
+    if (state.cloudBackup.showConfigDialog) {
+        CloudBackupConfigDialog(
+            state = state.cloudBackup,
+            onDismiss = onDismissCloudConfig,
+            onTestAndSave = onTestAndSaveCloudConfig,
+            onDisconnect = onDisconnectCloudBackup
+        )
+    }
+
+    if (state.cloudBackup.showRestoreListDialog) {
+        CloudRestoreListDialog(
+            state = state.cloudBackup,
+            onDismiss = onDismissCloudRestore,
+            onSelectBackup = onSelectRemoteBackup,
+            onRetryList = onOpenCloudRestore
+        )
+    }
 }
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CloudBackupSectionCard(
+    cloudState: CloudBackupUiState,
+    onOpenCloudConfig: () -> Unit,
+    onSetAutoBackupEnabled: (Boolean) -> Unit,
+    onSetWifiOnly: (Boolean) -> Unit,
+    onSetRetentionCount: (Int) -> Unit,
+    onTriggerManualCloudBackup: () -> Unit,
+    onOpenCloudRestore: () -> Unit
+) {
+    val spacing = GymSlutTheme.spacing
+    val numeric = GymSlutTheme.numericTypography
+
+    val (badgeText, badgeContainer, badgeContent, badgeBorder) = when {
+        !cloudState.isConfigured -> Tuple4(
+            "NÃO CONFIGURADO",
+            MaterialTheme.colorScheme.surfaceVariant,
+            MaterialTheme.colorScheme.onSurfaceVariant,
+            MaterialTheme.colorScheme.outlineVariant
+        )
+        cloudState.status.lastStatus == CloudSyncStatus.RUNNING -> Tuple4(
+            "SINCRONIZANDO",
+            MaterialTheme.colorScheme.secondaryContainer,
+            MaterialTheme.colorScheme.onSecondaryContainer,
+            MaterialTheme.colorScheme.secondary
+        )
+        cloudState.status.lastStatus == CloudSyncStatus.ERROR -> Tuple4(
+            "ERRO",
+            MaterialTheme.colorScheme.errorContainer,
+            MaterialTheme.colorScheme.onErrorContainer,
+            MaterialTheme.colorScheme.error
+        )
+        else -> Tuple4(
+            "CONECTADO",
+            MaterialTheme.colorScheme.primaryContainer,
+            MaterialTheme.colorScheme.onPrimaryContainer,
+            MaterialTheme.colorScheme.primary
+        )
+    }
+
+    GymSlutCard(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(spacing.lg),
+            verticalArrangement = Arrangement.spacedBy(spacing.sm)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Backup na Nuvem (Cloudflare R2)",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f)
+                )
+                GymSlutStatusBadge(
+                    text = badgeText,
+                    containerColor = badgeContainer,
+                    contentColor = badgeContent,
+                    borderColor = badgeBorder
+                )
+            }
+
+            if (!cloudState.isConfigured) {
+                Text(
+                    text = "Envie seus backups .zip (dados e fotos) automaticamente para o seu próprio bucket Cloudflare R2, 100% sob seu controle.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(spacing.xs))
+                GymSlutPrimaryButton(
+                    onClick = onOpenCloudConfig,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Configurar Cloudflare R2")
+                }
+            } else {
+                Text(
+                    text = "${cloudState.bucketName} • ${cloudState.keyPrefix.ifEmpty { "/" }}",
+                    style = numeric.metricSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                val lastSuccessMs = cloudState.status.lastSuccessEpochMs
+                val lastBytes = cloudState.status.lastUploadedBytes
+                if (lastSuccessMs != null) {
+                    val sizeLabel = lastBytes?.let { " (${formatBytes(it)})" }.orEmpty()
+                    Text(
+                        text = "Último backup: ${formatEpochTimestamp(lastSuccessMs)}$sizeLabel",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                cloudState.status.lastErrorMessage?.let { errorMsg ->
+                    Text(
+                        text = errorMsg,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                PreferenceSwitchRow(
+                    title = "Backup automático",
+                    subtitle = "Envia ao finalizar treinos e 1× por dia",
+                    checked = cloudState.settings.autoBackupEnabled,
+                    onCheckedChange = onSetAutoBackupEnabled
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                PreferenceSwitchRow(
+                    title = "Somente no Wi-Fi",
+                    subtitle = "Evita consumo de dados móveis com fotos",
+                    checked = cloudState.settings.wifiOnly,
+                    onCheckedChange = onSetWifiOnly
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                Text(
+                    text = "Manter últimos backups",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                    verticalArrangement = Arrangement.spacedBy(spacing.xs)
+                ) {
+                    CloudBackupSettings.RETENTION_OPTIONS.forEach { option ->
+                        GymSlutFilterChip(
+                            selected = cloudState.settings.retentionCount == option,
+                            onClick = { onSetRetentionCount(option) },
+                            label = "$option"
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(spacing.xs))
+                val isSyncing = cloudState.status.lastStatus == CloudSyncStatus.RUNNING
+                GymSlutPrimaryButton(
+                    onClick = onTriggerManualCloudBackup,
+                    enabled = !isSyncing,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(if (isSyncing) "Sincronizando..." else "Fazer backup agora")
+                }
+                GymSlutSecondaryButton(
+                    onClick = onOpenCloudRestore,
+                    enabled = !isSyncing,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Restaurar da nuvem")
+                }
+                GymSlutTextButton(
+                    onClick = onOpenCloudConfig,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Configurar / Desconectar R2")
+                }
+            }
+        }
+    }
+}
+
+private data class Tuple4<A, B, C, D>(
+    val first: A,
+    val second: B,
+    val third: C,
+    val fourth: D
+)
 
 @Composable
 private fun PreferenceSwitchRow(
