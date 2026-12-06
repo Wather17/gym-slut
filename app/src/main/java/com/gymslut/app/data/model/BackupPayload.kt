@@ -40,7 +40,9 @@ data class EquipmentBackupDto(
     val name: String,
     val category: EquipmentCategory,
     val notes: String = "",
-    val isCustom: Boolean = false
+    val isCustom: Boolean = false,
+    val defaultImageKey: String? = null,
+    val customImagePath: String? = null
 )
 
 @Serializable
@@ -52,7 +54,9 @@ data class ExerciseBackupDto(
     val equipmentId: Long,
     val notes: String = "",
     val isCustom: Boolean = false,
-    val youtubeUrl: String? = null
+    val youtubeUrl: String? = null,
+    val defaultImageKey: String? = null,
+    val customImagePath: String? = null
 )
 
 @Serializable
@@ -129,14 +133,17 @@ data class WaistMeasurementBackupDto(
     val measuredAtEpochMs: Long
 )
 
-fun EquipmentEntity.toBackupDto() = EquipmentBackupDto(id, name, category, notes, isCustom)
-fun EquipmentBackupDto.toEntity() = EquipmentEntity(id, name, category, notes, isCustom)
+fun EquipmentEntity.toBackupDto() =
+    EquipmentBackupDto(id, name, category, notes, isCustom, defaultImageKey, customImagePath)
+
+fun EquipmentBackupDto.toEntity() =
+    EquipmentEntity(id, name, category, notes, isCustom, defaultImageKey, customImagePath)
 
 fun ExerciseEntity.toBackupDto() =
-    ExerciseBackupDto(id, name, primaryMuscle, secondaryMuscle, equipmentId, notes, isCustom, youtubeUrl)
+    ExerciseBackupDto(id, name, primaryMuscle, secondaryMuscle, equipmentId, notes, isCustom, youtubeUrl, defaultImageKey, customImagePath)
 
 fun ExerciseBackupDto.toEntity() =
-    ExerciseEntity(id, name, primaryMuscle, secondaryMuscle, equipmentId, notes, isCustom, youtubeUrl)
+    ExerciseEntity(id, name, primaryMuscle, secondaryMuscle, equipmentId, notes, isCustom, youtubeUrl, defaultImageKey, customImagePath)
 
 fun TrainingPlanEntity.toBackupDto() = TrainingPlanBackupDto(id, name, isActive, createdAtEpochMs)
 fun TrainingPlanBackupDto.toEntity() = TrainingPlanEntity(id, name, isActive, createdAtEpochMs)

@@ -346,9 +346,9 @@ class ScreensScreenshotTest {
                     onSelectMuscleFilter = {},
                     onSelectEquipmentFilter = {},
                     onSelectCategoryFilter = {},
-                    onSaveEquipment = { _, _, _, _, _ -> },
+                    onSaveEquipment = { _, _, _, _, _, _, _, _ -> },
                     onDeleteEquipment = {},
-                    onSaveExercise = { _, _, _, _, _, _, _, _ -> },
+                    onSaveExercise = { _, _, _, _, _, _, _, _, _, _, _ -> },
                     onDeleteExercise = {},
                     onClearFormError = {},
                     onClearFeedbackMessage = {}

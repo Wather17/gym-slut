@@ -17,5 +17,7 @@ data class EquipmentEntity(
     val name: String,
     val category: EquipmentCategory,
     val notes: String = "",
-    val isCustom: Boolean = false
+    val isCustom: Boolean = false,
+    val defaultImageKey: String? = null,
+    val customImagePath: String? = null
 )

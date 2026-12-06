@@ -1,5 +1,10 @@
 package com.gymslut.app.feature.catalog
 
+import android.content.ActivityNotFoundException
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -11,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -49,8 +55,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gymslut.app.core.media.CatalogImageResolver
 import com.gymslut.app.core.media.YouTubeLinkHelper
 import kotlinx.coroutines.launch
+import java.io.File
 import com.gymslut.app.core.designsystem.GymSlutTheme
 import com.gymslut.app.core.designsystem.components.GymSlutCard
 import com.gymslut.app.core.designsystem.components.GymSlutConfirmDialog
@@ -85,7 +93,10 @@ fun CatalogScreen(
         onSaveExercise = viewModel::saveExercise,
         onDeleteExercise = viewModel::deleteExercise,
         onClearFormError = viewModel::clearFormError,
-        onClearFeedbackMessage = viewModel::clearFeedbackMessage
+        onClearFeedbackMessage = viewModel::clearFeedbackMessage,
+        onResolveMediaFile = viewModel::resolveMediaFile,
+        onCreateTempCameraCapture = viewModel::createTempCameraCapture,
+        onDeleteTempCaptureFile = viewModel::deleteTempCaptureFile
     )
 }
 
@@ -98,7 +109,16 @@ internal fun CatalogScreenContent(
     onSelectMuscleFilter: (MuscleGroup?) -> Unit,
     onSelectEquipmentFilter: (Long?) -> Unit,
     onSelectCategoryFilter: (EquipmentCategory?) -> Unit,
-    onSaveEquipment: (editingId: Long?, name: String, category: EquipmentCategory, notes: String, onSuccess: () -> Unit) -> Unit,
+    onSaveEquipment: (
+        editingId: Long?,
+        name: String,
+        category: EquipmentCategory,
+        notes: String,
+        existingCustomImagePath: String?,
+        pendingImageUri: Uri?,
+        removeCustomImage: Boolean,
+        onSuccess: () -> Unit
+    ) -> Unit,
     onDeleteEquipment: (EquipmentEntity) -> Unit,
     onSaveExercise: (
         editingId: Long?,
@@ -108,12 +128,18 @@ internal fun CatalogScreenContent(
         equipmentId: Long?,
         notes: String,
         youtubeUrl: String?,
+        existingCustomImagePath: String?,
+        pendingImageUri: Uri?,
+        removeCustomImage: Boolean,
         onSuccess: () -> Unit
     ) -> Unit,
     onDeleteExercise: (ExerciseWithEquipment) -> Unit,
     onClearFormError: () -> Unit,
     onClearFeedbackMessage: () -> Unit,
-    onOpenYouTubeUrl: ((String) -> Boolean)? = null
+    onOpenYouTubeUrl: ((String) -> Boolean)? = null,
+    onResolveMediaFile: (String?) -> File? = { null },
+    onCreateTempCameraCapture: () -> Pair<Uri, File>? = { null },
+    onDeleteTempCaptureFile: (File?) -> Unit = {}
 ) {
     val spacing = GymSlutTheme.spacing
     val snackbarHostState = remember { SnackbarHostState() }
@@ -123,6 +149,7 @@ internal fun CatalogScreenContent(
     var showEquipmentDialog by remember { mutableStateOf(false) }
     var editingEquipment by remember { mutableStateOf<EquipmentEntity?>(null) }
     var deletingEquipment by remember { mutableStateOf<EquipmentEntity?>(null) }
+    var inspectingEquipment by remember { mutableStateOf<EquipmentEntity?>(null) }
 
     var showExerciseDialog by remember { mutableStateOf(false) }
     var editingExercise by remember { mutableStateOf<ExerciseWithEquipment?>(null) }
@@ -233,6 +260,7 @@ internal fun CatalogScreenContent(
                 Spacer(modifier = Modifier.height(spacing.sm))
                 ExerciseList(
                     items = state.exercises,
+                    fileResolver = onResolveMediaFile,
                     onInspect = { item -> inspectingExercise = item },
                     onEdit = { item ->
                         onClearFormError()
@@ -249,6 +277,8 @@ internal fun CatalogScreenContent(
                 Spacer(modifier = Modifier.height(spacing.sm))
                 EquipmentList(
                     items = state.filteredEquipment,
+                    fileResolver = onResolveMediaFile,
+                    onInspect = { eq -> inspectingEquipment = eq },
                     onEdit = { eq ->
                         onClearFormError()
                         editingEquipment = eq
@@ -264,12 +294,28 @@ internal fun CatalogScreenContent(
         EquipmentFormDialog(
             initial = editingEquipment,
             errorText = state.formError,
+            fileResolver = onResolveMediaFile,
+            onCreateTempCameraCapture = onCreateTempCameraCapture,
+            onDeleteTempCaptureFile = onDeleteTempCaptureFile,
+            onCameraUnavailable = {
+                coroutineScope.launch {
+                    snackbarHostState.showSnackbar("Nenhum aplicativo de câmera disponível.")
+                }
+            },
             onDismiss = {
                 onClearFormError()
                 showEquipmentDialog = false
             },
-            onConfirm = { name, category, notes ->
-                onSaveEquipment(editingEquipment?.id, name, category, notes) {
+            onConfirm = { name, category, notes, pendingUri, removeCustom ->
+                onSaveEquipment(
+                    editingEquipment?.id,
+                    name,
+                    category,
+                    notes,
+                    editingEquipment?.customImagePath,
+                    pendingUri,
+                    removeCustom
+                ) {
                     showEquipmentDialog = false
                 }
             }
@@ -281,11 +327,19 @@ internal fun CatalogScreenContent(
             initial = editingExercise,
             equipmentList = state.allEquipment,
             errorText = state.formError,
+            fileResolver = onResolveMediaFile,
+            onCreateTempCameraCapture = onCreateTempCameraCapture,
+            onDeleteTempCaptureFile = onDeleteTempCaptureFile,
+            onCameraUnavailable = {
+                coroutineScope.launch {
+                    snackbarHostState.showSnackbar("Nenhum aplicativo de câmera disponível.")
+                }
+            },
             onDismiss = {
                 onClearFormError()
                 showExerciseDialog = false
             },
-            onConfirm = { name, primary, secondary, equipmentId, notes, youtubeUrl ->
+            onConfirm = { name, primary, secondary, equipmentId, notes, youtubeUrl, pendingUri, removeCustom ->
                 onSaveExercise(
                     editingExercise?.exercise?.id,
                     name,
@@ -293,7 +347,10 @@ internal fun CatalogScreenContent(
                     secondary,
                     equipmentId,
                     notes,
-                    youtubeUrl
+                    youtubeUrl,
+                    editingExercise?.exercise?.customImagePath,
+                    pendingUri,
+                    removeCustom
                 ) {
                     showExerciseDialog = false
                 }
@@ -301,9 +358,25 @@ internal fun CatalogScreenContent(
         )
     }
 
+    inspectingEquipment?.let { target ->
+        EquipmentDetailSheet(
+            equipment = target,
+            linkedExercises = state.exercises.filter { it.exercise.equipmentId == target.id },
+            fileResolver = onResolveMediaFile,
+            onDismiss = { inspectingEquipment = null },
+            onEditEquipment = {
+                inspectingEquipment = null
+                onClearFormError()
+                editingEquipment = target
+                showEquipmentDialog = true
+            }
+        )
+    }
+
     inspectingExercise?.let { target ->
         ExerciseReferenceSheet(
             data = target.toReferenceUiData(),
+            fileResolver = onResolveMediaFile,
             onDismiss = { inspectingExercise = null },
             onOpenYouTubeUrl = { url ->
                 val opened = onOpenYouTubeUrl?.invoke(url)
@@ -427,6 +500,7 @@ private fun EquipmentFilterRow(
 @Composable
 private fun ExerciseList(
     items: List<ExerciseWithEquipment>,
+    fileResolver: (String?) -> File?,
     onInspect: (ExerciseWithEquipment) -> Unit,
     onEdit: (ExerciseWithEquipment) -> Unit,
     onDelete: (ExerciseWithEquipment) -> Unit
@@ -448,9 +522,14 @@ private fun ExerciseList(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = spacing.lg, end = spacing.xs, top = spacing.md, bottom = spacing.md),
+                        .padding(start = spacing.md, end = spacing.xs, top = spacing.md, bottom = spacing.md),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    CatalogMediaThumbnail(
+                        resolvedImage = CatalogImageResolver.resolveExercise(item, fileResolver),
+                        contentDescription = item.exercise.name
+                    )
+                    Spacer(modifier = Modifier.width(spacing.md))
                     Column(
                         modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(2.dp)
@@ -503,6 +582,8 @@ private fun ExerciseList(
 @Composable
 private fun EquipmentList(
     items: List<EquipmentEntity>,
+    fileResolver: (String?) -> File?,
+    onInspect: (EquipmentEntity) -> Unit,
     onEdit: (EquipmentEntity) -> Unit,
     onDelete: (EquipmentEntity) -> Unit
 ) {
@@ -516,13 +597,21 @@ private fun EquipmentList(
         verticalArrangement = Arrangement.spacedBy(spacing.sm)
     ) {
         items(items, key = { it.id }) { eq ->
-            GymSlutCard(modifier = Modifier.fillMaxWidth()) {
+            GymSlutCard(
+                onClick = { onInspect(eq) },
+                modifier = Modifier.fillMaxWidth()
+            ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = spacing.lg, end = spacing.xs, top = spacing.md, bottom = spacing.md),
+                        .padding(start = spacing.md, end = spacing.xs, top = spacing.md, bottom = spacing.md),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    CatalogMediaThumbnail(
+                        resolvedImage = CatalogImageResolver.resolveEquipment(eq, fileResolver),
+                        contentDescription = eq.name
+                    )
+                    Spacer(modifier = Modifier.width(spacing.md))
                     Column(
                         modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(2.dp)
@@ -570,8 +659,18 @@ private fun EquipmentList(
 private fun EquipmentFormDialog(
     initial: EquipmentEntity?,
     errorText: String?,
+    fileResolver: (String?) -> File?,
+    onCreateTempCameraCapture: () -> Pair<Uri, File>?,
+    onDeleteTempCaptureFile: (File?) -> Unit,
+    onCameraUnavailable: () -> Unit,
     onDismiss: () -> Unit,
-    onConfirm: (name: String, category: EquipmentCategory, notes: String) -> Unit
+    onConfirm: (
+        name: String,
+        category: EquipmentCategory,
+        notes: String,
+        pendingImageUri: Uri?,
+        removeCustomImage: Boolean
+    ) -> Unit
 ) {
     val spacing = GymSlutTheme.spacing
     var name by remember(initial) { mutableStateOf(initial?.name ?: "") }
@@ -579,11 +678,87 @@ private fun EquipmentFormDialog(
     var notes by remember(initial) { mutableStateOf(initial?.notes ?: "") }
     var categoryExpanded by remember { mutableStateOf(false) }
 
+    var pendingImageUri by remember(initial) { mutableStateOf<Uri?>(null) }
+    var pendingCameraFile by remember(initial) { mutableStateOf<File?>(null) }
+    var removeCustomImage by remember(initial) { mutableStateOf(false) }
+
+    val galleryLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            onDeleteTempCaptureFile(pendingCameraFile)
+            pendingCameraFile = null
+            pendingImageUri = uri
+            removeCustomImage = false
+        }
+    }
+
+    var activeCapturePair by remember { mutableStateOf<Pair<Uri, File>?>(null) }
+    val cameraLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.TakePicture()
+    ) { success ->
+        val capture = activeCapturePair
+        activeCapturePair = null
+        if (success && capture != null) {
+            onDeleteTempCaptureFile(pendingCameraFile)
+            pendingCameraFile = capture.second
+            pendingImageUri = capture.first
+            removeCustomImage = false
+        } else {
+            onDeleteTempCaptureFile(capture?.second)
+        }
+    }
+
+    val effectiveCustomPath = if (removeCustomImage) null else initial?.customImagePath
+    val previewResolved = CatalogImageResolver.resolveEquipment(
+        customImagePath = effectiveCustomPath,
+        defaultImageKey = initial?.defaultImageKey,
+        category = category,
+        fileResolver = fileResolver
+    )
+
     GymSlutDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = {
+            onDeleteTempCaptureFile(pendingCameraFile)
+            onDismiss()
+        },
         title = if (initial == null) "Novo aparelho" else "Editar aparelho",
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(spacing.sm)
+            ) {
+                MediaFormPickerSection(
+                    previewResolved = previewResolved,
+                    pendingUri = pendingImageUri,
+                    hasCustomPhoto = pendingImageUri != null || (!removeCustomImage && initial?.customImagePath != null),
+                    onPickGallery = {
+                        galleryLauncher.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                        )
+                    },
+                    onTakeCamera = {
+                        val capture = onCreateTempCameraCapture()
+                        if (capture == null) {
+                            onCameraUnavailable()
+                        } else {
+                            activeCapturePair = capture
+                            try {
+                                cameraLauncher.launch(capture.first)
+                            } catch (_: ActivityNotFoundException) {
+                                activeCapturePair = null
+                                onDeleteTempCaptureFile(capture.second)
+                                onCameraUnavailable()
+                            }
+                        }
+                    },
+                    onRemovePhoto = {
+                        onDeleteTempCaptureFile(pendingCameraFile)
+                        pendingCameraFile = null
+                        pendingImageUri = null
+                        removeCustomImage = true
+                    }
+                )
                 GymSlutTextField(
                     value = name,
                     onValueChange = { name = it },
@@ -632,12 +807,19 @@ private fun EquipmentFormDialog(
             }
         },
         confirmButton = {
-            GymSlutTextButton(onClick = { onConfirm(name, category, notes) }) {
+            GymSlutTextButton(
+                onClick = { onConfirm(name, category, notes, pendingImageUri, removeCustomImage) }
+            ) {
                 Text("Salvar")
             }
         },
         dismissButton = {
-            GymSlutTextButton(onClick = onDismiss) {
+            GymSlutTextButton(
+                onClick = {
+                    onDeleteTempCaptureFile(pendingCameraFile)
+                    onDismiss()
+                }
+            ) {
                 Text("Cancelar", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -650,6 +832,10 @@ private fun ExerciseFormDialog(
     initial: ExerciseWithEquipment?,
     equipmentList: List<EquipmentEntity>,
     errorText: String?,
+    fileResolver: (String?) -> File?,
+    onCreateTempCameraCapture: () -> Pair<Uri, File>?,
+    onDeleteTempCaptureFile: (File?) -> Unit,
+    onCameraUnavailable: () -> Unit,
     onDismiss: () -> Unit,
     onConfirm: (
         name: String,
@@ -657,7 +843,9 @@ private fun ExerciseFormDialog(
         secondary: MuscleGroup?,
         equipmentId: Long?,
         notes: String,
-        youtubeUrl: String?
+        youtubeUrl: String?,
+        pendingImageUri: Uri?,
+        removeCustomImage: Boolean
     ) -> Unit
 ) {
     val spacing = GymSlutTheme.spacing
@@ -674,18 +862,93 @@ private fun ExerciseFormDialog(
     var notes by remember(initial) { mutableStateOf(initial?.exercise?.notes ?: "") }
     var youtubeUrl by remember(initial) { mutableStateOf(initial?.exercise?.youtubeUrl ?: "") }
 
+    var pendingImageUri by remember(initial) { mutableStateOf<Uri?>(null) }
+    var pendingCameraFile by remember(initial) { mutableStateOf<File?>(null) }
+    var removeCustomImage by remember(initial) { mutableStateOf(false) }
+
+    val galleryLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            onDeleteTempCaptureFile(pendingCameraFile)
+            pendingCameraFile = null
+            pendingImageUri = uri
+            removeCustomImage = false
+        }
+    }
+
+    var activeCapturePair by remember { mutableStateOf<Pair<Uri, File>?>(null) }
+    val cameraLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.TakePicture()
+    ) { success ->
+        val capture = activeCapturePair
+        activeCapturePair = null
+        if (success && capture != null) {
+            onDeleteTempCaptureFile(pendingCameraFile)
+            pendingCameraFile = capture.second
+            pendingImageUri = capture.first
+            removeCustomImage = false
+        } else {
+            onDeleteTempCaptureFile(capture?.second)
+        }
+    }
+
     var primaryExpanded by remember { mutableStateOf(false) }
     var secondaryExpanded by remember { mutableStateOf(false) }
     var equipmentExpanded by remember { mutableStateOf(false) }
 
+    val effectiveCustomPath = if (removeCustomImage) null else initial?.exercise?.customImagePath
+    val previewResolved = CatalogImageResolver.resolveExercise(
+        exerciseCustomPath = effectiveCustomPath,
+        exerciseDefaultKey = initial?.exercise?.defaultImageKey,
+        equipmentCustomPath = initial?.equipmentCustomImagePath,
+        equipmentDefaultKey = initial?.equipmentDefaultImageKey,
+        primaryMuscle = primary,
+        fileResolver = fileResolver
+    )
+
     GymSlutDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = {
+            onDeleteTempCaptureFile(pendingCameraFile)
+            onDismiss()
+        },
         title = if (initial == null) "Novo exercício" else "Editar exercício",
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(spacing.sm)
             ) {
+                MediaFormPickerSection(
+                    previewResolved = previewResolved,
+                    pendingUri = pendingImageUri,
+                    hasCustomPhoto = pendingImageUri != null || (!removeCustomImage && initial?.exercise?.customImagePath != null),
+                    onPickGallery = {
+                        galleryLauncher.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                        )
+                    },
+                    onTakeCamera = {
+                        val capture = onCreateTempCameraCapture()
+                        if (capture == null) {
+                            onCameraUnavailable()
+                        } else {
+                            activeCapturePair = capture
+                            try {
+                                cameraLauncher.launch(capture.first)
+                            } catch (_: ActivityNotFoundException) {
+                                activeCapturePair = null
+                                onDeleteTempCaptureFile(capture.second)
+                                onCameraUnavailable()
+                            }
+                        }
+                    },
+                    onRemovePhoto = {
+                        onDeleteTempCaptureFile(pendingCameraFile)
+                        pendingCameraFile = null
+                        pendingImageUri = null
+                        removeCustomImage = true
+                    }
+                )
                 GymSlutTextField(
                     value = name,
                     onValueChange = { name = it },
@@ -820,7 +1083,9 @@ private fun ExerciseFormDialog(
                         secondary,
                         selectedEquipmentId,
                         notes,
-                        youtubeUrl.takeIf { it.isNotBlank() }
+                        youtubeUrl.takeIf { it.isNotBlank() },
+                        pendingImageUri,
+                        removeCustomImage
                     )
                 }
             ) {
@@ -828,7 +1093,12 @@ private fun ExerciseFormDialog(
             }
         },
         dismissButton = {
-            GymSlutTextButton(onClick = onDismiss) {
+            GymSlutTextButton(
+                onClick = {
+                    onDeleteTempCaptureFile(pendingCameraFile)
+                    onDismiss()
+                }
+            ) {
                 Text("Cancelar", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }

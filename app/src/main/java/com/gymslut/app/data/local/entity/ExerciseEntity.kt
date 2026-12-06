@@ -29,5 +29,7 @@ data class ExerciseEntity(
     val equipmentId: Long,
     val notes: String = "",
     val isCustom: Boolean = false,
-    val youtubeUrl: String? = null
+    val youtubeUrl: String? = null,
+    val defaultImageKey: String? = null,
+    val customImagePath: String? = null
 )

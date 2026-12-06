@@ -19,7 +19,8 @@ object CatalogSeedData {
         val name: String,
         val category: EquipmentCategory,
         val notes: String = "",
-        val introducedInVersion: Int = 1
+        val introducedInVersion: Int = 1,
+        val defaultImageKey: String? = null
     )
 
     data class SeedExercise(
@@ -29,7 +30,8 @@ object CatalogSeedData {
         val equipmentName: String,
         val notes: String = "",
         val introducedInVersion: Int = 1,
-        val youtubeUrl: String? = null
+        val youtubeUrl: String? = null,
+        val defaultImageKey: String? = null
     )
 
     val defaultEquipment: List<SeedEquipment> = listOf(
@@ -257,7 +259,8 @@ object CatalogSeedData {
                             name = item.name,
                             category = item.category,
                             notes = item.notes,
-                            isCustom = false
+                            isCustom = false,
+                            defaultImageKey = item.defaultImageKey
                         )
                     )
                 } catch (_: SQLiteConstraintException) {
@@ -284,7 +287,8 @@ object CatalogSeedData {
                         equipmentId = equipmentId,
                         notes = exercise.notes,
                         isCustom = false,
-                        youtubeUrl = exercise.youtubeUrl
+                        youtubeUrl = exercise.youtubeUrl,
+                        defaultImageKey = exercise.defaultImageKey
                     )
                 )
             }

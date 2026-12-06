@@ -1,0 +1,501 @@
+package com.gymslut.app.feature.catalog
+
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.util.LruCache
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.DirectionsRun
+import androidx.compose.material.icons.outlined.AccessibilityNew
+import androidx.compose.material.icons.outlined.Bolt
+import androidx.compose.material.icons.outlined.Cable
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.FitnessCenter
+import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.material.icons.outlined.PhotoLibrary
+import androidx.compose.material.icons.outlined.PrecisionManufacturing
+import androidx.compose.material.icons.outlined.SportsGymnastics
+import androidx.compose.material.icons.outlined.Weekend
+import androidx.compose.material.icons.outlined.ZoomIn
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.gymslut.app.core.designsystem.GymSlutTheme
+import com.gymslut.app.core.designsystem.components.GymSlutStatusBadge
+import com.gymslut.app.core.media.AndroidCatalogMediaStorage
+import com.gymslut.app.core.media.ResolvedCatalogImage
+import com.gymslut.app.data.local.entity.EquipmentCategory
+import com.gymslut.app.data.local.entity.MuscleGroup
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
+
+private object CatalogBitmapMemoryCache {
+    private val cache = object : LruCache<String, ImageBitmap>(32) {}
+
+    fun get(key: String): ImageBitmap? = cache.get(key)
+    fun put(key: String, bitmap: ImageBitmap) {
+        cache.put(key, bitmap)
+    }
+}
+
+@Composable
+internal fun rememberLocalFileBitmap(file: File, targetMaxPx: Int): ImageBitmap? {
+    val cacheKey = "${file.absolutePath}:${file.lastModified()}:$targetMaxPx"
+    val cached = CatalogBitmapMemoryCache.get(cacheKey)
+    val state by produceState<ImageBitmap?>(initialValue = cached, key1 = cacheKey) {
+        if (cached != null) {
+            value = cached
+            return@produceState
+        }
+        value = withContext(Dispatchers.IO) {
+            decodeSampledBitmap(file, targetMaxPx)?.also { decoded ->
+                CatalogBitmapMemoryCache.put(cacheKey, decoded)
+            }
+        }
+    }
+    return state
+}
+
+@Composable
+internal fun rememberPreviewUriBitmap(uri: Uri?, targetMaxPx: Int = 512): ImageBitmap? {
+    val context = LocalContext.current
+    val state by produceState<ImageBitmap?>(initialValue = null, key1 = uri, key2 = targetMaxPx) {
+        if (uri == null) {
+            value = null
+            return@produceState
+        }
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                context.contentResolver.openInputStream(uri)?.use { stream ->
+                    BitmapFactory.decodeStream(stream, null, bounds)
+                }
+                if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@runCatching null
+                val sampleSize = AndroidCatalogMediaStorage.calculateInSampleSize(
+                    bounds.outWidth,
+                    bounds.outHeight,
+                    targetMaxPx
+                )
+                val opts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+                context.contentResolver.openInputStream(uri)?.use { stream ->
+                    BitmapFactory.decodeStream(stream, null, opts)?.asImageBitmap()
+                }
+            }.getOrNull()
+        }
+    }
+    return state
+}
+
+private fun decodeSampledBitmap(file: File, targetMaxPx: Int): ImageBitmap? {
+    return runCatching {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.absolutePath, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@runCatching null
+        val sampleSize = AndroidCatalogMediaStorage.calculateInSampleSize(
+            bounds.outWidth,
+            bounds.outHeight,
+            targetMaxPx
+        )
+        val opts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+        BitmapFactory.decodeFile(file.absolutePath, opts)?.asImageBitmap()
+    }.getOrNull()
+}
+
+internal fun placeholderIconForEquipment(category: EquipmentCategory): ImageVector = when (category) {
+    EquipmentCategory.MACHINE -> Icons.Outlined.PrecisionManufacturing
+    EquipmentCategory.FREE_WEIGHT -> Icons.Outlined.FitnessCenter
+    EquipmentCategory.CABLE -> Icons.Outlined.Cable
+    EquipmentCategory.BODYWEIGHT -> Icons.Outlined.SportsGymnastics
+    EquipmentCategory.BENCH_RACK -> Icons.Outlined.Weekend
+    EquipmentCategory.OTHER -> Icons.Outlined.FitnessCenter
+}
+
+internal fun placeholderIconForMuscle(muscle: MuscleGroup): ImageVector = when (muscle) {
+    MuscleGroup.CORE -> Icons.Outlined.Bolt
+    MuscleGroup.FULL_BODY -> Icons.Outlined.AccessibilityNew
+    MuscleGroup.QUADS, MuscleGroup.HAMSTRINGS, MuscleGroup.GLUTES, MuscleGroup.CALVES ->
+        Icons.AutoMirrored.Outlined.DirectionsRun
+    else -> Icons.Outlined.FitnessCenter
+}
+
+@Composable
+internal fun CatalogMediaThumbnail(
+    resolvedImage: ResolvedCatalogImage,
+    contentDescription: String?,
+    modifier: Modifier = Modifier
+) {
+    val spacing = GymSlutTheme.spacing
+    Surface(
+        modifier = modifier.size(56.dp),
+        shape = MaterialTheme.shapes.small,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(spacing.hairline, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        when (resolvedImage) {
+            is ResolvedCatalogImage.LocalFile -> {
+                val bitmap = rememberLocalFileBitmap(resolvedImage.file, targetMaxPx = 256)
+                if (bitmap != null) {
+                    Image(
+                        bitmap = bitmap,
+                        contentDescription = contentDescription,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    PlaceholderIconBox(icon = Icons.Outlined.FitnessCenter)
+                }
+            }
+            is ResolvedCatalogImage.EmbeddedDrawable -> {
+                Image(
+                    painter = painterResource(id = resolvedImage.resId),
+                    contentDescription = contentDescription,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+            is ResolvedCatalogImage.EquipmentPlaceholder -> {
+                PlaceholderIconBox(icon = placeholderIconForEquipment(resolvedImage.category))
+            }
+            is ResolvedCatalogImage.MusclePlaceholder -> {
+                PlaceholderIconBox(icon = placeholderIconForMuscle(resolvedImage.muscle))
+            }
+        }
+    }
+}
+
+@Composable
+internal fun CatalogMediaHero(
+    resolvedImage: ResolvedCatalogImage,
+    contentDescription: String?,
+    subtitle: String? = null,
+    badgeText: String? = null,
+    onClickExpand: (() -> Unit)? = null,
+    modifier: Modifier = Modifier
+) {
+    val spacing = GymSlutTheme.spacing
+    val canExpand = resolvedImage.isRealOrEmbedded && onClickExpand != null
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .aspectRatio(16f / 9f)
+            .clip(MaterialTheme.shapes.medium),
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(spacing.hairline, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(if (canExpand) Modifier.clickable { onClickExpand?.invoke() } else Modifier)
+            ) {
+                when (resolvedImage) {
+                    is ResolvedCatalogImage.LocalFile -> {
+                        val bitmap = rememberLocalFileBitmap(resolvedImage.file, targetMaxPx = 1080)
+                        if (bitmap != null) {
+                            Image(
+                                bitmap = bitmap,
+                                contentDescription = contentDescription,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        } else {
+                            HeroPlaceholder(
+                                icon = Icons.Outlined.FitnessCenter,
+                                subtitle = subtitle
+                            )
+                        }
+                    }
+                    is ResolvedCatalogImage.EmbeddedDrawable -> {
+                        Image(
+                            painter = painterResource(id = resolvedImage.resId),
+                            contentDescription = contentDescription,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                    is ResolvedCatalogImage.EquipmentPlaceholder -> {
+                        HeroPlaceholder(
+                            icon = placeholderIconForEquipment(resolvedImage.category),
+                            subtitle = subtitle ?: resolvedImage.category.labelPtBr
+                        )
+                    }
+                    is ResolvedCatalogImage.MusclePlaceholder -> {
+                        HeroPlaceholder(
+                            icon = placeholderIconForMuscle(resolvedImage.muscle),
+                            subtitle = subtitle ?: resolvedImage.muscle.labelPtBr
+                        )
+                    }
+                }
+            }
+
+            if (!badgeText.isNullOrBlank()) {
+                GymSlutStatusBadge(
+                    text = badgeText,
+                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    borderColor = MaterialTheme.colorScheme.outlineVariant,
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(spacing.sm)
+                )
+            }
+
+            if (canExpand) {
+                Surface(
+                    shape = MaterialTheme.shapes.small,
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
+                    border = BorderStroke(spacing.hairline, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(spacing.sm)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.ZoomIn,
+                        contentDescription = "Ampliar imagem",
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier
+                            .padding(spacing.xs)
+                            .size(20.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun FullScreenMediaDialog(
+    resolvedImage: ResolvedCatalogImage,
+    title: String,
+    onDismiss: () -> Unit
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background
+        ) {
+            Box(modifier = Modifier.fillMaxSize()) {
+                when (resolvedImage) {
+                    is ResolvedCatalogImage.LocalFile -> {
+                        val bitmap = rememberLocalFileBitmap(resolvedImage.file, targetMaxPx = 1080)
+                        if (bitmap != null) {
+                            Image(
+                                bitmap = bitmap,
+                                contentDescription = title,
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+                    }
+                    is ResolvedCatalogImage.EmbeddedDrawable -> {
+                        Image(
+                            painter = painterResource(id = resolvedImage.resId),
+                            contentDescription = title,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                    else -> Unit
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .align(Alignment.TopCenter)
+                        .padding(16.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.weight(1f)
+                    )
+                    IconButton(onClick = onDismiss) {
+                        Icon(
+                            imageVector = Icons.Outlined.Close,
+                            contentDescription = "Fechar visualização",
+                            tint = MaterialTheme.colorScheme.onBackground
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun MediaFormPickerSection(
+    previewResolved: ResolvedCatalogImage,
+    pendingUri: Uri?,
+    hasCustomPhoto: Boolean,
+    onPickGallery: () -> Unit,
+    onTakeCamera: () -> Unit,
+    onRemovePhoto: () -> Unit
+) {
+    val spacing = GymSlutTheme.spacing
+    val pendingBitmap = rememberPreviewUriBitmap(pendingUri, targetMaxPx = 256)
+
+    Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+        Text(
+            text = "Foto (opcional)",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(spacing.sm)
+        ) {
+            if (pendingBitmap != null) {
+                Surface(
+                    modifier = Modifier.size(56.dp),
+                    shape = MaterialTheme.shapes.small,
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = BorderStroke(spacing.hairline, MaterialTheme.colorScheme.outlineVariant)
+                ) {
+                    Image(
+                        bitmap = pendingBitmap,
+                        contentDescription = "Prévia da foto selecionada",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+            } else {
+                CatalogMediaThumbnail(
+                    resolvedImage = previewResolved,
+                    contentDescription = "Prévia da foto atual"
+                )
+            }
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(spacing.xs)
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                    OutlinedButton(
+                        onClick = onPickGallery,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.PhotoLibrary,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = onTakeCamera,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.PhotoCamera,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = onRemovePhoto,
+                        enabled = hasCustomPhoto,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.DeleteOutline,
+                            contentDescription = "Remover foto",
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+                Text(
+                    text = "Galeria • Câmera • Remover",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlaceholderIconBox(icon: ImageVector) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.surfaceContainerLow),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(24.dp)
+        )
+    }
+}
+
+@Composable
+private fun HeroPlaceholder(
+    icon: ImageVector,
+    subtitle: String?
+) {
+    val spacing = GymSlutTheme.spacing
+    Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(spacing.xs)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(40.dp)
+            )
+            if (!subtitle.isNullOrBlank()) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}

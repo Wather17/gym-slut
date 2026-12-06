@@ -239,13 +239,14 @@ class CatalogViewModelTest {
         override suspend fun createEquipment(
             name: String,
             category: EquipmentCategory,
-            notes: String
+            notes: String,
+            customImagePath: String?
         ): Long {
             if (equipmentFlow.value.any { it.name.equals(name.trim(), ignoreCase = true) }) {
                 throw DuplicateResourceException("Já existe um aparelho com o nome \"$name\".")
             }
             val id = nextId++
-            equipmentFlow.value = equipmentFlow.value + EquipmentEntity(id, name.trim(), category, notes, true)
+            equipmentFlow.value = equipmentFlow.value + EquipmentEntity(id, name.trim(), category, notes, true, customImagePath = customImagePath)
             return id
         }
 
@@ -253,10 +254,11 @@ class CatalogViewModelTest {
             id: Long,
             name: String,
             category: EquipmentCategory,
-            notes: String
+            notes: String,
+            customImagePath: String?
         ) {
             equipmentFlow.value = equipmentFlow.value.map {
-                if (it.id == id) it.copy(name = name.trim(), category = category, notes = notes) else it
+                if (it.id == id) it.copy(name = name.trim(), category = category, notes = notes, customImagePath = customImagePath) else it
             }
         }
 
@@ -273,7 +275,8 @@ class CatalogViewModelTest {
             secondaryMuscle: MuscleGroup?,
             equipmentId: Long,
             notes: String,
-            youtubeUrl: String?
+            youtubeUrl: String?,
+            customImagePath: String?
         ): Long {
             val clean = name.trim()
             if (exercisesFlow.value.any { it.equipmentId == equipmentId && it.name.equals(clean, ignoreCase = true) }) {
@@ -288,7 +291,8 @@ class CatalogViewModelTest {
                 equipmentId = equipmentId,
                 notes = notes,
                 isCustom = true,
-                youtubeUrl = youtubeUrl
+                youtubeUrl = youtubeUrl,
+                customImagePath = customImagePath
             )
             return id
         }
@@ -300,7 +304,8 @@ class CatalogViewModelTest {
             secondaryMuscle: MuscleGroup?,
             equipmentId: Long,
             notes: String,
-            youtubeUrl: String?
+            youtubeUrl: String?,
+            customImagePath: String?
         ) {
             exercisesFlow.value = exercisesFlow.value.map {
                 if (it.id == id) {
@@ -310,7 +315,8 @@ class CatalogViewModelTest {
                         secondaryMuscle = secondaryMuscle,
                         equipmentId = equipmentId,
                         notes = notes,
-                        youtubeUrl = youtubeUrl
+                        youtubeUrl = youtubeUrl,
+                        customImagePath = customImagePath
                     )
                 } else {
                     it

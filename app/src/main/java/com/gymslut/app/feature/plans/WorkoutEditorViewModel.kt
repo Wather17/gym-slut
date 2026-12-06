@@ -3,6 +3,8 @@ package com.gymslut.app.feature.plans
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gymslut.app.core.media.CatalogMediaStorage
+import com.gymslut.app.core.media.NoOpCatalogMediaStorage
 import com.gymslut.app.data.local.entity.MuscleGroup
 import com.gymslut.app.data.local.entity.WorkoutTemplateEntity
 import com.gymslut.app.data.model.ExerciseWithEquipment
@@ -17,6 +19,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.io.File
 import javax.inject.Inject
 
 data class WorkoutEditorUiState(
@@ -34,8 +37,11 @@ data class WorkoutEditorUiState(
 class WorkoutEditorViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val planRepository: PlanRepository,
-    catalogRepository: CatalogRepository
+    catalogRepository: CatalogRepository,
+    private val mediaStorage: CatalogMediaStorage = NoOpCatalogMediaStorage
 ) : ViewModel() {
+
+    fun resolveMediaFile(relativePath: String?): File? = mediaStorage.resolveFile(relativePath)
 
     private val workoutTemplateId: Long = checkNotNull(savedStateHandle["workoutTemplateId"])
     private val templateFlow = MutableStateFlow<WorkoutTemplateEntity?>(null)

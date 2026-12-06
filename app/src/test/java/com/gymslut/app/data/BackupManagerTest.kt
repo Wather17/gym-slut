@@ -226,6 +226,8 @@ class BackupManagerTest {
             """{"schemaVersion":4,"exportedAtEpochMs":1,"waistMeasurements":[{"id":1,"circumferenceCm":-90.0,"measuredAtEpochMs":100}]}""",
             """{"schemaVersion":4,"exportedAtEpochMs":1,"waistMeasurements":[{"id":1,"circumferenceCm":90.0,"measuredAtEpochMs":-1}]}""",
             """{"schemaVersion":4,"exportedAtEpochMs":1,"equipment":[{"id":1,"name":"Barra","category":"FREE_WEIGHT"}],"exercises":[{"id":1,"name":"Supino","primaryMuscle":"CHEST","equipmentId":1,"youtubeUrl":"https://evil.com/video"}]}""",
+            """{"schemaVersion":4,"exportedAtEpochMs":1,"equipment":[{"id":1,"name":"Barra","category":"FREE_WEIGHT","customImagePath":"../secret.jpg"}]}""",
+            """{"schemaVersion":4,"exportedAtEpochMs":1,"equipment":[{"id":1,"name":"Barra","category":"FREE_WEIGHT"}],"exercises":[{"id":1,"name":"Supino","primaryMuscle":"CHEST","equipmentId":1,"customImagePath":"/etc/passwd"}]}""",
             """{"schemaVersion":4,"exportedAtEpochMs":1,"unknownField":true}"""
         )
 
