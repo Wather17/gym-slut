@@ -193,7 +193,9 @@ interface PlanDao {
                         orderIndex = exIdx,
                         targetSets = ex.targetSets,
                         targetReps = ex.targetReps,
-                        restSeconds = ex.restSeconds
+                        restSeconds = ex.restSeconds,
+                        targetDurationSeconds = ex.targetDurationSeconds,
+                        targetDistanceKm = ex.targetDistanceKm
                     )
                 )
             }
@@ -221,5 +223,7 @@ data class ImportExerciseDraft(
     val exerciseId: Long,
     val targetSets: Int,
     val targetReps: Int,
-    val restSeconds: Int
+    val restSeconds: Int,
+    val targetDurationSeconds: Int? = null,
+    val targetDistanceKm: Double? = null
 )

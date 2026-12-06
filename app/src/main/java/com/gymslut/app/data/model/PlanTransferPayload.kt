@@ -10,7 +10,8 @@ data class PlanTransferPayload(
     val weeklySchedule: Map<String, String?> = emptyMap()
 ) {
     companion object {
-        const val CURRENT_SCHEMA_VERSION = 1
+        const val MIN_SUPPORTED_SCHEMA_VERSION = 1
+        const val CURRENT_SCHEMA_VERSION = 2
     }
 }
 
@@ -24,9 +25,12 @@ data class PlanTransferWorkoutDto(
 data class PlanTransferExerciseDto(
     val name: String,
     val equipmentName: String? = null,
-    val sets: Int,
-    val reps: Int,
-    val restSeconds: Int = 60
+    val sets: Int = 1,
+    val reps: Int? = null,
+    val durationSeconds: Int? = null,
+    val durationMinutes: Int? = null,
+    val distanceKm: Double? = null,
+    val restSeconds: Int? = null
 )
 
 class PlanTransferValidationException(message: String) : IllegalArgumentException(message)
