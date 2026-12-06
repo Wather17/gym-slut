@@ -72,4 +72,33 @@ class AwsSigV4SignerTest {
 
         assertEquals(signer.sha256Hex(content), signer.sha256Hex(file))
     }
+
+    @Test
+    fun `sign does not double-encode percent-encoded path and normalizes host to lowercase`() {
+        val now = Instant.parse("2026-12-06T12:00:00Z")
+        val encodedPath = AwsSigV4Signer.encodePathSegments("/my-bucket/meus treinos/série/backup 2026.zip")
+        assertEquals("/my-bucket/meus%20treinos/s%C3%A9rie/backup%202026.zip", encodedPath)
+
+        val url = URL("https://ACC123.R2.CLOUDFLARESTORAGE.COM$encodedPath")
+        val headersFromUrl = signer.sign(
+            method = "PUT",
+            url = url,
+            payloadSha256Hex = AwsSigV4Signer.EMPTY_SHA256,
+            accessKeyId = "TESTACCESSKEY",
+            secretAccessKey = "TESTSECRETKEY",
+            nowUtc = now
+        )
+        val headersExplicit = signer.sign(
+            method = "PUT",
+            url = url,
+            payloadSha256Hex = AwsSigV4Signer.EMPTY_SHA256,
+            accessKeyId = "TESTACCESSKEY",
+            secretAccessKey = "TESTSECRETKEY",
+            nowUtc = now,
+            canonicalUri = encodedPath
+        )
+
+        assertEquals("acc123.r2.cloudflarestorage.com", headersFromUrl["Host"])
+        assertEquals(headersExplicit["Authorization"], headersFromUrl["Authorization"])
+    }
 }

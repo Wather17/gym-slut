@@ -172,7 +172,8 @@ class R2S3Client @Inject constructor(
             queryParams = queryParams,
             payloadSha256Hex = payloadSha256Hex,
             accessKeyId = config.accessKeyId,
-            secretAccessKey = config.secretAccessKey
+            secretAccessKey = config.secretAccessKey,
+            canonicalUri = encodedPath
         )
 
         var conn: HttpURLConnection? = null
