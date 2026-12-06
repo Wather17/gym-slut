@@ -15,7 +15,9 @@ import com.gymslut.app.data.local.entity.MuscleGroup
 import com.gymslut.app.data.model.DuplicateResourceException
 import com.gymslut.app.data.model.ExerciseWithEquipment
 import com.gymslut.app.data.model.ResourceInUseException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -129,7 +131,7 @@ class RoomCatalogRepository @Inject constructor(
             )
         )
         if (current.customImagePath != null && current.customImagePath != validatedImagePath) {
-            mediaStorage.deleteImage(current.customImagePath)
+            withContext(Dispatchers.IO) { mediaStorage.deleteImage(current.customImagePath) }
         }
     }
 
@@ -142,7 +144,7 @@ class RoomCatalogRepository @Inject constructor(
         }
         try {
             equipmentDao.delete(current)
-            mediaStorage.deleteImage(current.customImagePath)
+            withContext(Dispatchers.IO) { mediaStorage.deleteImage(current.customImagePath) }
         } catch (e: SQLiteConstraintException) {
             throw ResourceInUseException(
                 "Não é possível excluir \"${current.name}\" porque ele está em uso."
@@ -218,7 +220,7 @@ class RoomCatalogRepository @Inject constructor(
             )
         )
         if (current.customImagePath != null && current.customImagePath != validatedImagePath) {
-            mediaStorage.deleteImage(current.customImagePath)
+            withContext(Dispatchers.IO) { mediaStorage.deleteImage(current.customImagePath) }
         }
     }
 
@@ -231,7 +233,7 @@ class RoomCatalogRepository @Inject constructor(
         }
         try {
             exerciseDao.delete(current)
-            mediaStorage.deleteImage(current.customImagePath)
+            withContext(Dispatchers.IO) { mediaStorage.deleteImage(current.customImagePath) }
         } catch (e: SQLiteConstraintException) {
             throw ResourceInUseException(
                 "Não é possível excluir \"${current.name}\" porque ele está em uso."

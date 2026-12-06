@@ -73,6 +73,10 @@ class CatalogMediaStorageTest {
         val savedFile = storage.resolveFile(relPath)
         assertNotNull(savedFile)
         assertTrue(savedFile!!.length() > 0L)
+        val decodedBounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        android.graphics.BitmapFactory.decodeFile(savedFile.absolutePath, decodedBounds)
+        assertTrue(decodedBounds.outWidth <= AndroidCatalogMediaStorage.MAX_IMAGE_DIMENSION_PX)
+        assertTrue(decodedBounds.outHeight <= AndroidCatalogMediaStorage.MAX_IMAGE_DIMENSION_PX)
 
         val stats = storage.inspectStats()
         assertEquals(1, stats.fileCount)
