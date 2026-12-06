@@ -22,7 +22,7 @@ class BodyWeightFormattersTest {
         assertTrue(dot is BodyWeightInputResult.Valid)
         assertEquals(99.4, (dot as BodyWeightInputResult.Valid).valueKg, 0.0001)
 
-        listOf("", "   ", "abc", "78,5.2", "0", "0,0", "-5", "NaN", "Infinity").forEach { invalid ->
+        listOf("", "   ", "abc", "78,5.2", "0", "0,0", "-5", "NaN", "Infinity", "0,004", "0,9", "500,1", "1e308", "1E2").forEach { invalid ->
             val result = BodyWeightFormatters.parseWeightKgInput(invalid)
             assertTrue("Deveria rejeitar '$invalid'", result is BodyWeightInputResult.Invalid)
             assertTrue((result as BodyWeightInputResult.Invalid).errorMessage.isNotBlank())
@@ -74,9 +74,16 @@ class BodyWeightFormattersTest {
         val waistComma = BodyWeightFormatters.parseWaistCmInput(" 93,5 ")
         assertTrue(waistComma is BodyWeightInputResult.Valid)
         assertEquals(93.5, (waistComma as BodyWeightInputResult.Valid).valueKg, 0.0001)
-        listOf("", "  ", "abc", "93,5.1", "0", "-1").forEach { bad ->
+        listOf("", "  ", "abc", "93,5.1", "0", "-1", "9,9", "300,1", "1e308").forEach { bad ->
             assertTrue(BodyWeightFormatters.parseWaistCmInput(bad) is BodyWeightInputResult.Invalid)
         }
+
+        // Eixo Y com variações pequenas não gera rótulos duplicados
+        val smallSpanLabels = listOf(80.04, 80.0, 79.96).map {
+            BodyWeightFormatters.formatAxisValue(it, span = 0.08)
+        }
+        assertEquals(3, smallSpanLabels.distinct().size)
+        assertEquals(listOf("80,04", "80", "79,96"), smallSpanLabels)
 
         val w1 = WaistMeasurementEntity(1L, 94.0, BodyWeightFormatters.combineDateAndTime(date.minusDays(1), time, ZoneOffset.UTC))
         val w2 = WaistMeasurementEntity(2L, 93.6, BodyWeightFormatters.combineDateAndTime(date, time, ZoneOffset.UTC))
