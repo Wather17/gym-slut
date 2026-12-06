@@ -3,6 +3,7 @@ package com.gymslut.app.data.repository
 import com.gymslut.app.data.local.DatabaseTransactionRunner
 import com.gymslut.app.data.local.dao.PlanDao
 import com.gymslut.app.data.local.dao.SessionDao
+import com.gymslut.app.data.local.entity.ExerciseTrackingType
 import com.gymslut.app.data.local.entity.SessionSetEntity
 import com.gymslut.app.data.local.entity.WorkoutExerciseEntity
 import com.gymslut.app.data.local.entity.WorkoutSessionEntity
@@ -31,6 +32,8 @@ interface SessionRepository {
     suspend fun updateSet(set: SessionSetEntity)
     suspend fun updateSetWeight(setId: Long, weightKg: Double)
     suspend fun updateSetReps(setId: Long, reps: Int)
+    suspend fun updateSetDurationSeconds(setId: Long, durationSeconds: Int?)
+    suspend fun updateSetDistanceKm(setId: Long, distanceKm: Double?)
     suspend fun updateSetCompleted(setId: Long, completed: Boolean, completedAtEpochMs: Long?)
     suspend fun addExtraSet(sessionId: Long, exerciseOrderIndex: Int): Long
     suspend fun removeSet(setId: Long)
@@ -100,21 +103,23 @@ class RoomSessionRepository @Inject constructor(
         val setsToInsert = mutableListOf<SessionSetEntity>()
         exercises.forEachIndexed { orderIndex, detail ->
             val previousSets = sessionDao.getLatestCompletedSetsForExercise(detail.exerciseId)
+                .filter { it.trackingTypeSnapshot == detail.trackingType }
             val fallbackLastSet = previousSets.lastOrNull()
 
             for (setNumber in 1..detail.targetSets) {
                 val suggested = previousSets.firstOrNull { it.setNumber == setNumber } ?: fallbackLastSet
-                setsToInsert += SessionSetEntity(
+                setsToInsert += buildSuggestedSet(
                     sessionId = 0L,
                     exerciseId = detail.exerciseId,
-                    exerciseNameSnapshot = detail.exerciseName,
-                    equipmentNameSnapshot = detail.equipmentName,
+                    exerciseName = detail.exerciseName,
+                    equipmentName = detail.equipmentName,
                     exerciseOrderIndex = orderIndex,
                     setNumber = setNumber,
-                    weightKg = suggested?.weightKg ?: 0.0,
-                    reps = suggested?.reps ?: detail.targetReps,
-                    completed = false,
-                    completedAtEpochMs = null,
+                    trackingType = detail.trackingType,
+                    suggested = suggested,
+                    fallbackReps = detail.targetReps,
+                    fallbackDurationSeconds = detail.targetDurationSeconds,
+                    fallbackDistanceKm = detail.targetDistanceKm,
                     restSeconds = detail.restSeconds
                 )
             }
@@ -144,6 +149,14 @@ class RoomSessionRepository @Inject constructor(
         sessionDao.updateSetReps(setId, reps)
     }
 
+    override suspend fun updateSetDurationSeconds(setId: Long, durationSeconds: Int?) {
+        sessionDao.updateSetDurationSeconds(setId, durationSeconds)
+    }
+
+    override suspend fun updateSetDistanceKm(setId: Long, distanceKm: Double?) {
+        sessionDao.updateSetDistanceKm(setId, distanceKm)
+    }
+
     override suspend fun updateSetCompleted(
         setId: Long,
         completed: Boolean,
@@ -170,7 +183,10 @@ class RoomSessionRepository @Inject constructor(
                 reps = templateSet.reps,
                 completed = false,
                 completedAtEpochMs = null,
-                restSeconds = templateSet.restSeconds
+                restSeconds = templateSet.restSeconds,
+                trackingTypeSnapshot = templateSet.trackingTypeSnapshot,
+                durationSeconds = templateSet.durationSeconds,
+                distanceKm = templateSet.distanceKm
             )
         )
     }
@@ -202,22 +218,24 @@ class RoomSessionRepository @Inject constructor(
             val setCount = targetSets.size.coerceAtLeast(1)
 
             val previousSets = sessionDao.getLatestCompletedSetsForExercise(newExerciseId)
+                .filter { it.trackingTypeSnapshot == newExerciseInfo.trackingType }
             val fallbackLastSet = previousSets.lastOrNull()
 
             val replacementSets = (1..setCount).map { setNumber ->
                 val suggested = previousSets.firstOrNull { it.setNumber == setNumber } ?: fallbackLastSet
                 val oldReps = targetSets.getOrNull(setNumber - 1)?.reps ?: targetSets.first().reps
-                SessionSetEntity(
+                buildSuggestedSet(
                     sessionId = sessionId,
                     exerciseId = newExerciseInfo.exerciseId,
-                    exerciseNameSnapshot = newExerciseInfo.exerciseName,
-                    equipmentNameSnapshot = newExerciseInfo.equipmentName,
+                    exerciseName = newExerciseInfo.exerciseName,
+                    equipmentName = newExerciseInfo.equipmentName,
                     exerciseOrderIndex = exerciseOrderIndex,
                     setNumber = setNumber,
-                    weightKg = suggested?.weightKg ?: 0.0,
-                    reps = suggested?.reps ?: oldReps,
-                    completed = false,
-                    completedAtEpochMs = null,
+                    trackingType = newExerciseInfo.trackingType,
+                    suggested = suggested,
+                    fallbackReps = oldReps,
+                    fallbackDurationSeconds = null,
+                    fallbackDistanceKm = null,
                     restSeconds = preservedRestSeconds
                 )
             }
@@ -305,5 +323,59 @@ class RoomSessionRepository @Inject constructor(
 
     override suspend fun discardSession(sessionId: Long) {
         sessionDao.deleteSessionById(sessionId)
+    }
+
+    private fun buildSuggestedSet(
+        sessionId: Long,
+        exerciseId: Long,
+        exerciseName: String,
+        equipmentName: String,
+        exerciseOrderIndex: Int,
+        setNumber: Int,
+        trackingType: ExerciseTrackingType,
+        suggested: SessionSetEntity?,
+        fallbackReps: Int,
+        fallbackDurationSeconds: Int?,
+        fallbackDistanceKm: Double?,
+        restSeconds: Int
+    ): SessionSetEntity {
+        val weightKg = if (trackingType == ExerciseTrackingType.WEIGHT_REPS) {
+            suggested?.weightKg ?: 0.0
+        } else {
+            0.0
+        }
+        val reps = when (trackingType) {
+            ExerciseTrackingType.WEIGHT_REPS,
+            ExerciseTrackingType.BODYWEIGHT_REPS -> suggested?.reps ?: fallbackReps
+            ExerciseTrackingType.DURATION,
+            ExerciseTrackingType.CARDIO_TIME_DISTANCE -> 1
+        }
+        val durationSeconds = when (trackingType) {
+            ExerciseTrackingType.DURATION -> suggested?.durationSeconds ?: (fallbackDurationSeconds ?: 45)
+            ExerciseTrackingType.CARDIO_TIME_DISTANCE ->
+                suggested?.durationSeconds ?: (fallbackDurationSeconds ?: 1200)
+            else -> null
+        }
+        val distanceKm = if (trackingType == ExerciseTrackingType.CARDIO_TIME_DISTANCE) {
+            suggested?.distanceKm ?: fallbackDistanceKm
+        } else {
+            null
+        }
+        return SessionSetEntity(
+            sessionId = sessionId,
+            exerciseId = exerciseId,
+            exerciseNameSnapshot = exerciseName,
+            equipmentNameSnapshot = equipmentName,
+            exerciseOrderIndex = exerciseOrderIndex,
+            setNumber = setNumber,
+            weightKg = weightKg,
+            reps = reps,
+            completed = false,
+            completedAtEpochMs = null,
+            restSeconds = restSeconds,
+            trackingTypeSnapshot = trackingType,
+            durationSeconds = durationSeconds,
+            distanceKm = distanceKm
+        )
     }
 }

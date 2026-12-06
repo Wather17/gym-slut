@@ -25,7 +25,10 @@ data class SessionExerciseGroup(
 data class SessionDetailUiState(
     val session: WorkoutSessionEntity? = null,
     val groups: List<SessionExerciseGroup> = emptyList(),
-    val totalVolumeKg: Double = 0.0
+    val totalVolumeKg: Double = 0.0,
+    val hasWeightedVolume: Boolean = true,
+    val cardioSummary: String? = null,
+    val completedSetsCount: Int = 0
 )
 
 @HiltViewModel
@@ -56,7 +59,10 @@ class SessionDetailViewModel @Inject constructor(
         SessionDetailUiState(
             session = session,
             groups = groups,
-            totalVolumeKg = HistoryFormatters.calculateTotalVolumeKg(sets)
+            totalVolumeKg = HistoryFormatters.calculateTotalVolumeKg(sets),
+            hasWeightedVolume = HistoryFormatters.hasWeightedSets(sets) || sets.isEmpty(),
+            cardioSummary = HistoryFormatters.formatCardioSessionSummary(sets),
+            completedSetsCount = sets.count { it.completed }
         )
     }.stateIn(
         scope = viewModelScope,

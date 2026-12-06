@@ -136,6 +136,49 @@ class HistoryViewModelTest {
         job3.cancel()
     }
 
+    @Test
+    fun historyFormatters_onlyCountWeightedSetsInVolumeAndFormatAllTrackingTypes() {
+        val sets = listOf(
+            SessionSetEntity(
+                id = 1L, sessionId = 1L, exerciseId = 1L,
+                exerciseNameSnapshot = "Supino", equipmentNameSnapshot = "Barra",
+                exerciseOrderIndex = 0, setNumber = 1, weightKg = 60.0, reps = 10,
+                completed = true,
+                trackingTypeSnapshot = com.gymslut.app.data.local.entity.ExerciseTrackingType.WEIGHT_REPS
+            ),
+            SessionSetEntity(
+                id = 2L, sessionId = 1L, exerciseId = 2L,
+                exerciseNameSnapshot = "Flexão", equipmentNameSnapshot = "Peso Corporal",
+                exerciseOrderIndex = 1, setNumber = 1, weightKg = 100.0, reps = 15,
+                completed = true,
+                trackingTypeSnapshot = com.gymslut.app.data.local.entity.ExerciseTrackingType.BODYWEIGHT_REPS
+            ),
+            SessionSetEntity(
+                id = 3L, sessionId = 1L, exerciseId = 3L,
+                exerciseNameSnapshot = "Prancha", equipmentNameSnapshot = "Peso Corporal",
+                exerciseOrderIndex = 2, setNumber = 1, weightKg = 0.0, reps = 1,
+                completed = true,
+                trackingTypeSnapshot = com.gymslut.app.data.local.entity.ExerciseTrackingType.DURATION,
+                durationSeconds = 45
+            ),
+            SessionSetEntity(
+                id = 4L, sessionId = 1L, exerciseId = 4L,
+                exerciseNameSnapshot = "Esteira", equipmentNameSnapshot = "Esteira",
+                exerciseOrderIndex = 3, setNumber = 1, weightKg = 0.0, reps = 1,
+                completed = true,
+                trackingTypeSnapshot = com.gymslut.app.data.local.entity.ExerciseTrackingType.CARDIO_TIME_DISTANCE,
+                durationSeconds = 1200, distanceKm = 2.5
+            )
+        )
+
+        assertEquals(600.0, HistoryFormatters.calculateTotalVolumeKg(sets), 0.001)
+        assertEquals("20 min • 2,5 km", HistoryFormatters.formatCardioSessionSummary(sets))
+        assertEquals("60 kg × 10", HistoryFormatters.formatSetSummary(sets[0]))
+        assertEquals("15 reps (Peso Corporal)", HistoryFormatters.formatSetSummary(sets[1]))
+        assertEquals("45s", HistoryFormatters.formatSetSummary(sets[2]))
+        assertEquals("20 min • 2,5 km", HistoryFormatters.formatSetSummary(sets[3]))
+    }
+
     private class FakeHistorySessionRepository : SessionRepository {
         private val sessionsFlow = MutableStateFlow(
             listOf(
@@ -190,6 +233,8 @@ class HistoryViewModelTest {
         override suspend fun updateSet(set: SessionSetEntity) = Unit
         override suspend fun updateSetWeight(setId: Long, weightKg: Double) = Unit
         override suspend fun updateSetReps(setId: Long, reps: Int) = Unit
+        override suspend fun updateSetDurationSeconds(setId: Long, durationSeconds: Int?) = Unit
+        override suspend fun updateSetDistanceKm(setId: Long, distanceKm: Double?) = Unit
         override suspend fun updateSetCompleted(setId: Long, completed: Boolean, completedAtEpochMs: Long?) = Unit
         override suspend fun addExtraSet(sessionId: Long, exerciseOrderIndex: Int) = 0L
         override suspend fun removeSet(setId: Long) = Unit

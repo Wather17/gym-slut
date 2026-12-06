@@ -27,5 +27,10 @@ enum class DebugMockPreset(
         title = "Sessão Aberta + Edge Cases",
         subtitle = "Histórico recente + treino em andamento parcialmente concluído com cargas decimais (122.5 kg) e 5 séries.",
         badge = "Em andamento"
+    ),
+    MIXED_TRACKING_MODES(
+        title = "Treino Misto (4 Modos)",
+        subtitle = "Plano ativo combinando Carga × Reps, Peso Corporal, Tempo (Prancha) e Cardio (Esteira), com histórico e sessão aberta.",
+        badge = "4 modos"
     )
 }

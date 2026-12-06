@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import com.gymslut.app.data.local.entity.EquipmentCategory
 import com.gymslut.app.data.local.entity.EquipmentEntity
 import com.gymslut.app.data.local.entity.ExerciseEntity
+import com.gymslut.app.data.local.entity.ExerciseTrackingType
 import com.gymslut.app.data.local.entity.MuscleGroup
 import com.gymslut.app.data.local.entity.TrainingPlanEntity
 import com.gymslut.app.data.local.entity.WeeklyScheduleEntity
@@ -227,6 +228,68 @@ class PlansAndWorkoutEditorViewModelTest {
         job.cancel()
     }
 
+    @Test
+    fun workoutEditorViewModel_validatesAndPersistsDurationAndCardioPrescriptions() = runTest(testDispatcher) {
+        val planRepo = FakePlanRepository()
+        val catalogRepo = FakeCatalogRepoForPlans()
+        val vm = WorkoutEditorViewModel(
+            savedStateHandle = SavedStateHandle(mapOf("workoutTemplateId" to 10L)),
+            planRepository = planRepo,
+            catalogRepository = catalogRepo
+        )
+        val job = launch { vm.uiState.collect() }
+        advanceUntilIdle()
+
+        // Duração inválida -> erro
+        var added = false
+        vm.addExercise(
+            exerciseId = 1L,
+            targetSetsRaw = "3",
+            targetRepsRaw = "1",
+            restSecondsRaw = "45",
+            trackingType = ExerciseTrackingType.DURATION,
+            targetDurationRaw = "0"
+        ) { added = true }
+        advanceUntilIdle()
+        assertFalse(added)
+        assertTrue(vm.uiState.value.formError!!.contains("tempo alvo"))
+
+        // Duração válida -> persiste targetDurationSeconds
+        vm.addExercise(
+            exerciseId = 1L,
+            targetSetsRaw = "3",
+            targetRepsRaw = "1",
+            restSecondsRaw = "45",
+            trackingType = ExerciseTrackingType.DURATION,
+            targetDurationRaw = "45"
+        ) { added = true }
+        advanceUntilIdle()
+        assertTrue(added)
+        val durationEx = vm.uiState.value.workoutExercises.first()
+        assertEquals(45, durationEx.targetDurationSeconds)
+        assertEquals(1, durationEx.targetReps)
+
+        // Cardio válido com vírgula -> persiste segundos e km
+        var cardioAdded = false
+        vm.addExercise(
+            exerciseId = 2L,
+            targetSetsRaw = "1",
+            targetRepsRaw = "1",
+            restSecondsRaw = "0",
+            trackingType = ExerciseTrackingType.CARDIO_TIME_DISTANCE,
+            targetDurationRaw = "20",
+            targetDistanceKmRaw = "2,5"
+        ) { cardioAdded = true }
+        advanceUntilIdle()
+        assertTrue(cardioAdded)
+        val cardioEx = vm.uiState.value.workoutExercises.last()
+        assertEquals(1200, cardioEx.targetDurationSeconds)
+        assertEquals(2.5, cardioEx.targetDistanceKm!!, 0.001)
+        assertEquals(0, cardioEx.restSeconds)
+
+        job.cancel()
+    }
+
     private class FakePlanRepository : PlanRepository {
         private val plansFlow = MutableStateFlow<List<TrainingPlanEntity>>(emptyList())
         private val templatesFlow = MutableStateFlow<List<WorkoutTemplateEntity>>(emptyList())
@@ -303,7 +366,9 @@ class PlansAndWorkoutEditorViewModelTest {
             exerciseId: Long,
             targetSets: Int,
             targetReps: Int,
-            restSeconds: Int
+            restSeconds: Int,
+            targetDurationSeconds: Int?,
+            targetDistanceKm: Double?
         ): Long {
             val id = nextId++
             val order = workoutExercisesFlow.value.count { it.workoutTemplateId == workoutTemplateId }
@@ -316,14 +381,33 @@ class PlansAndWorkoutEditorViewModelTest {
                 targetReps = targetReps,
                 restSeconds = restSeconds,
                 exerciseName = "Exercício $exerciseId",
-                equipmentName = "Aparelho"
+                equipmentName = "Aparelho",
+                targetDurationSeconds = targetDurationSeconds,
+                targetDistanceKm = targetDistanceKm
             )
             return id
         }
 
-        override suspend fun updateWorkoutExercise(id: Long, targetSets: Int, targetReps: Int, restSeconds: Int) {
+        override suspend fun updateWorkoutExercise(
+            id: Long,
+            targetSets: Int,
+            targetReps: Int,
+            restSeconds: Int,
+            targetDurationSeconds: Int?,
+            targetDistanceKm: Double?
+        ) {
             workoutExercisesFlow.value = workoutExercisesFlow.value.map {
-                if (it.id == id) it.copy(targetSets = targetSets, targetReps = targetReps, restSeconds = restSeconds) else it
+                if (it.id == id) {
+                    it.copy(
+                        targetSets = targetSets,
+                        targetReps = targetReps,
+                        restSeconds = restSeconds,
+                        targetDurationSeconds = targetDurationSeconds,
+                        targetDistanceKm = targetDistanceKm
+                    )
+                } else {
+                    it
+                }
             }
         }
 

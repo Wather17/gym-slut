@@ -124,6 +124,12 @@ interface SessionDao {
     @Query("UPDATE session_sets SET reps = :reps WHERE id = :setId")
     suspend fun updateSetReps(setId: Long, reps: Int)
 
+    @Query("UPDATE session_sets SET durationSeconds = :durationSeconds WHERE id = :setId")
+    suspend fun updateSetDurationSeconds(setId: Long, durationSeconds: Int?)
+
+    @Query("UPDATE session_sets SET distanceKm = :distanceKm WHERE id = :setId")
+    suspend fun updateSetDistanceKm(setId: Long, distanceKm: Double?)
+
     @Query("UPDATE session_sets SET completed = :completed, completedAtEpochMs = :completedAtEpochMs WHERE id = :setId")
     suspend fun updateSetCompleted(setId: Long, completed: Boolean, completedAtEpochMs: Long?)
 
@@ -143,7 +149,8 @@ interface SessionDao {
         """
         SELECT e.id AS exerciseId,
                e.name AS exerciseName,
-               eq.name AS equipmentName
+               eq.name AS equipmentName,
+               e.trackingType AS trackingType
         FROM exercises e
         INNER JOIN equipment eq ON e.equipmentId = eq.id
         WHERE e.id = :exerciseId

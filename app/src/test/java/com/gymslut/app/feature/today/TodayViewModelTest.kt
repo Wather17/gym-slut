@@ -191,16 +191,20 @@ class TodayViewModelTest {
             exerciseId: Long,
             targetSets: Int,
             targetReps: Int,
-            restSeconds: Int
+            restSeconds: Int,
+            targetDurationSeconds: Int?,
+            targetDistanceKm: Double?
         ): Long {
             val id = nextId++
             exercises.value = exercises.value + WorkoutExerciseDetail(
-                id, workoutTemplateId, exerciseId, 0, targetSets, targetReps, restSeconds, "Supino", "Barra"
+                id, workoutTemplateId, exerciseId, 0, targetSets, targetReps, restSeconds, "Supino", "Barra",
+                targetDurationSeconds = targetDurationSeconds,
+                targetDistanceKm = targetDistanceKm
             )
             return id
         }
 
-        override suspend fun updateWorkoutExercise(id: Long, targetSets: Int, targetReps: Int, restSeconds: Int) = Unit
+        override suspend fun updateWorkoutExercise(id: Long, targetSets: Int, targetReps: Int, restSeconds: Int, targetDurationSeconds: Int?, targetDistanceKm: Double?) = Unit
         override suspend fun removeWorkoutExercise(id: Long) = Unit
         override suspend fun moveWorkoutExercise(workoutTemplateId: Long, workoutExerciseId: Long, moveUp: Boolean) = Unit
 
@@ -232,6 +236,8 @@ class TodayViewModelTest {
         override suspend fun updateSet(set: SessionSetEntity) = Unit
         override suspend fun updateSetWeight(setId: Long, weightKg: Double) = Unit
         override suspend fun updateSetReps(setId: Long, reps: Int) = Unit
+        override suspend fun updateSetDurationSeconds(setId: Long, durationSeconds: Int?) = Unit
+        override suspend fun updateSetDistanceKm(setId: Long, distanceKm: Double?) = Unit
         override suspend fun updateSetCompleted(setId: Long, completed: Boolean, completedAtEpochMs: Long?) = Unit
         override suspend fun addExtraSet(sessionId: Long, exerciseOrderIndex: Int) = 0L
         override suspend fun removeSet(setId: Long) = Unit

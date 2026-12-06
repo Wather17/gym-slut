@@ -1,6 +1,7 @@
 package com.gymslut.app.feature.workout
 
 import com.gymslut.app.core.preferences.WorkoutPreferences
+import com.gymslut.app.data.local.entity.ExerciseTrackingType
 import com.gymslut.app.data.local.entity.MuscleGroup
 import com.gymslut.app.data.local.entity.SessionSetEntity
 import com.gymslut.app.data.local.entity.WorkoutSessionEntity
@@ -14,6 +15,7 @@ data class ActiveExerciseGroup(
     val exerciseName: String,
     val equipmentName: String,
     val restSeconds: Int,
+    val trackingType: ExerciseTrackingType = ExerciseTrackingType.WEIGHT_REPS,
     val existsInTemplate: Boolean = false,
     val sets: List<SessionSetEntity>,
     val referenceData: ExerciseReferenceUiData = snapshotReferenceUiData(exerciseName, equipmentName)

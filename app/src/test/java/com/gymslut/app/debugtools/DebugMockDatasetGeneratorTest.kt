@@ -124,4 +124,19 @@ class DebugMockDatasetGeneratorTest {
         assertTrue(database.backupDao().getAllSessionSets().isEmpty())
         assertEquals(3, database.backupDao().getAllPlans().size)
     }
+
+    @Test
+    fun mixedTrackingModesPreset_containsAllFourTrackingTypesAndOpenSession() {
+        val snapshot = generator.generate(DebugMockPreset.MIXED_TRACKING_MODES, refDate)
+        assertEquals(1, snapshot.plans.size)
+        assertTrue(snapshot.plans.first().isActive)
+        assertEquals(5, snapshot.workoutExercises.size)
+        assertEquals(3, snapshot.sessions.size)
+        assertEquals(1, snapshot.sessions.count { it.finishedAtEpochMs == null })
+
+        val types = snapshot.sessionSets.map { it.trackingTypeSnapshot }.toSet()
+        assertEquals(com.gymslut.app.data.local.entity.ExerciseTrackingType.entries.toSet(), types)
+        assertTrue(snapshot.sessionSets.any { it.durationSeconds == 45 })
+        assertTrue(snapshot.sessionSets.any { it.durationSeconds == 1200 && it.distanceKm == 2.5 })
+    }
 }

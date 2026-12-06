@@ -84,6 +84,8 @@ import com.gymslut.app.core.designsystem.components.GymSlutDialog
 import com.gymslut.app.core.designsystem.components.GymSlutPrimaryButton
 import com.gymslut.app.core.designsystem.components.GymSlutTextButton
 import com.gymslut.app.core.media.YouTubeLinkHelper
+import com.gymslut.app.core.workout.ExerciseMetricsFormatter
+import com.gymslut.app.data.local.entity.ExerciseTrackingType
 import com.gymslut.app.data.local.entity.MuscleGroup
 import com.gymslut.app.data.local.entity.SessionSetEntity
 import com.gymslut.app.data.model.ExerciseWithEquipment
@@ -145,6 +147,9 @@ fun ActiveWorkoutScreen(
         timerState = timerState,
         onWeightChange = viewModel::updateSetWeight,
         onRepsChange = viewModel::updateSetReps,
+        onDurationSecondsChange = viewModel::updateSetDurationSeconds,
+        onCardioMinutesChange = viewModel::updateSetCardioMinutes,
+        onDistanceKmChange = viewModel::updateSetDistanceKm,
         onToggleCompleted = { set, restSeconds ->
             if (!set.completed && state.workoutPreferences.hapticFeedbackEnabled) {
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -188,6 +193,9 @@ internal fun ActiveWorkoutScreenContent(
     timerState: RestTimerState,
     onWeightChange: (SessionSetEntity, String) -> Unit,
     onRepsChange: (SessionSetEntity, String) -> Unit,
+    onDurationSecondsChange: (SessionSetEntity, String) -> Unit = { _, _ -> },
+    onCardioMinutesChange: (SessionSetEntity, String) -> Unit = { _, _ -> },
+    onDistanceKmChange: (SessionSetEntity, String) -> Unit = { _, _ -> },
     onToggleCompleted: (SessionSetEntity, Int) -> Unit,
     onAddExtraSet: (Int) -> Unit,
     onRemoveSet: (Long) -> Unit,
@@ -302,6 +310,9 @@ internal fun ActiveWorkoutScreenContent(
                     canDeleteExercise = state.canDeleteExercise,
                     onWeightChange = onWeightChange,
                     onRepsChange = onRepsChange,
+                    onDurationSecondsChange = onDurationSecondsChange,
+                    onCardioMinutesChange = onCardioMinutesChange,
+                    onDistanceKmChange = onDistanceKmChange,
                     onToggleCompleted = { set -> onToggleCompleted(set, group.restSeconds) },
                     onAddExtraSet = { onAddExtraSet(group.exerciseOrderIndex) },
                     onRemoveSet = onRemoveSet,
@@ -514,6 +525,9 @@ private fun ActiveExerciseCard(
     canDeleteExercise: Boolean,
     onWeightChange: (SessionSetEntity, String) -> Unit,
     onRepsChange: (SessionSetEntity, String) -> Unit,
+    onDurationSecondsChange: (SessionSetEntity, String) -> Unit,
+    onCardioMinutesChange: (SessionSetEntity, String) -> Unit,
+    onDistanceKmChange: (SessionSetEntity, String) -> Unit,
     onToggleCompleted: (SessionSetEntity) -> Unit,
     onAddExtraSet: () -> Unit,
     onRemoveSet: (Long) -> Unit,
@@ -641,22 +655,67 @@ private fun ActiveExerciseCard(
                     textAlign = TextAlign.Center,
                     maxLines = 1
                 )
-                Text(
-                    text = "KG",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1.3f),
-                    textAlign = TextAlign.Center,
-                    maxLines = 1
-                )
-                Text(
-                    text = "REPS",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(0.85f),
-                    textAlign = TextAlign.Center,
-                    maxLines = 1
-                )
+                when (group.trackingType) {
+                    ExerciseTrackingType.WEIGHT_REPS -> {
+                        Text(
+                            text = "KG",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1.3f),
+                            textAlign = TextAlign.Center,
+                            maxLines = 1
+                        )
+                        Text(
+                            text = "REPS",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(0.85f),
+                            textAlign = TextAlign.Center,
+                            maxLines = 1
+                        )
+                    }
+
+                    ExerciseTrackingType.BODYWEIGHT_REPS -> {
+                        Text(
+                            text = "REPS",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
+                            textAlign = TextAlign.Center,
+                            maxLines = 1
+                        )
+                    }
+
+                    ExerciseTrackingType.DURATION -> {
+                        Text(
+                            text = "TEMPO (s)",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
+                            textAlign = TextAlign.Center,
+                            maxLines = 1
+                        )
+                    }
+
+                    ExerciseTrackingType.CARDIO_TIME_DISTANCE -> {
+                        Text(
+                            text = "MIN",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
+                            textAlign = TextAlign.Center,
+                            maxLines = 1
+                        )
+                        Text(
+                            text = "KM",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
+                            textAlign = TextAlign.Center,
+                            maxLines = 1
+                        )
+                    }
+                }
                 Text(
                     text = "OK",
                     style = MaterialTheme.typography.labelSmall,
@@ -674,9 +733,13 @@ private fun ActiveExerciseCard(
                 key(set.id) {
                     ActiveSetRow(
                         set = set,
+                        trackingType = group.trackingType,
                         canRemove = canRemove,
                         onWeightChange = { onWeightChange(set, it) },
                         onRepsChange = { onRepsChange(set, it) },
+                        onDurationSecondsChange = { onDurationSecondsChange(set, it) },
+                        onCardioMinutesChange = { onCardioMinutesChange(set, it) },
+                        onDistanceKmChange = { onDistanceKmChange(set, it) },
                         onToggleCompleted = { onToggleCompleted(set) },
                         onRemove = { onRemoveSet(set.id) }
                     )
@@ -698,9 +761,13 @@ private fun ActiveExerciseCard(
 @Composable
 private fun ActiveSetRow(
     set: SessionSetEntity,
+    trackingType: ExerciseTrackingType,
     canRemove: Boolean,
     onWeightChange: (String) -> Unit,
     onRepsChange: (String) -> Unit,
+    onDurationSecondsChange: (String) -> Unit,
+    onCardioMinutesChange: (String) -> Unit,
+    onDistanceKmChange: (String) -> Unit,
     onToggleCompleted: () -> Unit,
     onRemove: () -> Unit
 ) {
@@ -708,6 +775,15 @@ private fun ActiveSetRow(
     val numeric = GymSlutTheme.numericTypography
     var weightText by remember(set.id) { mutableStateOf(formatWeightInput(set.weightKg)) }
     var repsText by remember(set.id) { mutableStateOf(set.reps.toString()) }
+    var durationSecondsText by remember(set.id) {
+        mutableStateOf((set.durationSeconds ?: 45).toString())
+    }
+    var cardioMinutesText by remember(set.id) {
+        mutableStateOf(ExerciseMetricsFormatter.secondsToMinutesInput(set.durationSeconds ?: 1200))
+    }
+    var distanceKmText by remember(set.id) {
+        mutableStateOf(ExerciseMetricsFormatter.distanceToInput(set.distanceKm))
+    }
 
     val rowBackground = if (set.completed) {
         MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
@@ -736,29 +812,87 @@ private fun ActiveSetRow(
             maxLines = 1
         )
 
-        CompactNumericInput(
-            value = weightText,
-            onValueChange = { value ->
-                weightText = value
-                onWeightChange(value)
-            },
-            placeholder = "0",
-            contentDescriptionText = "Carga em kg da série ${set.setNumber}",
-            keyboardType = KeyboardType.Decimal,
-            modifier = Modifier.weight(1.3f)
-        )
+        when (trackingType) {
+            ExerciseTrackingType.WEIGHT_REPS -> {
+                CompactNumericInput(
+                    value = weightText,
+                    onValueChange = { value ->
+                        weightText = value
+                        onWeightChange(value)
+                    },
+                    placeholder = "0",
+                    contentDescriptionText = "Carga em kg da série ${set.setNumber}",
+                    keyboardType = KeyboardType.Decimal,
+                    modifier = Modifier.weight(1.3f)
+                )
 
-        CompactNumericInput(
-            value = repsText,
-            onValueChange = { value ->
-                repsText = value
-                onRepsChange(value)
-            },
-            placeholder = "0",
-            contentDescriptionText = "Repetições da série ${set.setNumber}",
-            keyboardType = KeyboardType.Number,
-            modifier = Modifier.weight(0.85f)
-        )
+                CompactNumericInput(
+                    value = repsText,
+                    onValueChange = { value ->
+                        repsText = value
+                        onRepsChange(value)
+                    },
+                    placeholder = "0",
+                    contentDescriptionText = "Repetições da série ${set.setNumber}",
+                    keyboardType = KeyboardType.Number,
+                    modifier = Modifier.weight(0.85f)
+                )
+            }
+
+            ExerciseTrackingType.BODYWEIGHT_REPS -> {
+                CompactNumericInput(
+                    value = repsText,
+                    onValueChange = { value ->
+                        repsText = value
+                        onRepsChange(value)
+                    },
+                    placeholder = "0",
+                    contentDescriptionText = "Repetições da série ${set.setNumber}",
+                    keyboardType = KeyboardType.Number,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            ExerciseTrackingType.DURATION -> {
+                CompactNumericInput(
+                    value = durationSecondsText,
+                    onValueChange = { value ->
+                        durationSecondsText = value
+                        onDurationSecondsChange(value)
+                    },
+                    placeholder = "45",
+                    contentDescriptionText = "Tempo em segundos da série ${set.setNumber}",
+                    keyboardType = KeyboardType.Number,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            ExerciseTrackingType.CARDIO_TIME_DISTANCE -> {
+                CompactNumericInput(
+                    value = cardioMinutesText,
+                    onValueChange = { value ->
+                        cardioMinutesText = value
+                        onCardioMinutesChange(value)
+                    },
+                    placeholder = "20",
+                    contentDescriptionText = "Minutos da série ${set.setNumber}",
+                    keyboardType = KeyboardType.Decimal,
+                    modifier = Modifier.weight(1f)
+                )
+
+                CompactNumericInput(
+                    value = distanceKmText,
+                    onValueChange = { value ->
+                        distanceKmText = value
+                        onDistanceKmChange(value)
+                    },
+                    placeholder = "—",
+                    contentDescriptionText = "Distância em km da série ${set.setNumber}",
+                    keyboardType = KeyboardType.Decimal,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
 
         Box(
             modifier = Modifier.width(48.dp),

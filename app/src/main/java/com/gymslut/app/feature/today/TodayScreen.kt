@@ -30,6 +30,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gymslut.app.core.designsystem.GymSlutTheme
+import com.gymslut.app.core.workout.ExerciseMetricsFormatter
 import com.gymslut.app.core.designsystem.components.GymSlutAccentCard
 import com.gymslut.app.core.designsystem.components.GymSlutCard
 import com.gymslut.app.core.designsystem.components.GymSlutConfirmDialog
@@ -298,7 +299,7 @@ internal fun TodayScreenContent(
                                             .padding(end = spacing.sm)
                                     )
                                     Text(
-                                        text = "${ex.targetSets}×${ex.targetReps}",
+                                        text = ExerciseMetricsFormatter.formatPrescription(ex, includeRest = false),
                                         style = numeric.metricSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )

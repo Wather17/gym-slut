@@ -542,6 +542,69 @@ class ActiveWorkoutViewModelTest {
         job.cancel()
     }
 
+    @Test
+    fun adaptiveTrackingSets_updateDurationCardioMinutesAndDistance_andZeroRestDoesNotStartTimer() = runTest(testDispatcher) {
+        val durationSet = SessionSetEntity(
+            id = 10L, sessionId = 1L, exerciseId = 5L,
+            exerciseNameSnapshot = "Prancha", equipmentNameSnapshot = "Peso Corporal",
+            exerciseOrderIndex = 0, setNumber = 1, weightKg = 0.0, reps = 1,
+            restSeconds = 45,
+            trackingTypeSnapshot = com.gymslut.app.data.local.entity.ExerciseTrackingType.DURATION,
+            durationSeconds = 45
+        )
+        val cardioSet = SessionSetEntity(
+            id = 11L, sessionId = 1L, exerciseId = 6L,
+            exerciseNameSnapshot = "Esteira", equipmentNameSnapshot = "Esteira",
+            exerciseOrderIndex = 1, setNumber = 1, weightKg = 0.0, reps = 1,
+            restSeconds = 0,
+            trackingTypeSnapshot = com.gymslut.app.data.local.entity.ExerciseTrackingType.CARDIO_TIME_DISTANCE,
+            durationSeconds = 1200, distanceKm = 2.5
+        )
+        sessionRepo.setsFlow.value = listOf(durationSet, cardioSet)
+
+        val timerManager = RestTimerSessionManager(
+            ElapsedTimeProvider { nowMs },
+            prefsRepo,
+            notifier,
+            serviceController,
+            backgroundScope
+        )
+        val vm = ActiveWorkoutViewModel(
+            SavedStateHandle(mapOf("sessionId" to 1L)),
+            sessionRepo,
+            planRepo,
+            catalogRepo,
+            prefsRepo,
+            timerManager
+        )
+        val job = launch { vm.uiState.collect() }
+        advanceUntilIdle()
+
+        assertEquals(com.gymslut.app.data.local.entity.ExerciseTrackingType.DURATION, vm.uiState.value.exerciseGroups[0].trackingType)
+        assertEquals(com.gymslut.app.data.local.entity.ExerciseTrackingType.CARDIO_TIME_DISTANCE, vm.uiState.value.exerciseGroups[1].trackingType)
+
+        vm.updateSetDurationSeconds(durationSet, "60")
+        vm.updateSetCardioMinutes(cardioSet, "25,5")
+        vm.updateSetDistanceKm(cardioSet, "3,2")
+        runCurrent()
+
+        assertEquals(60, sessionRepo.setsFlow.value.first { it.id == 10L }.durationSeconds)
+        assertEquals(1530, sessionRepo.setsFlow.value.first { it.id == 11L }.durationSeconds)
+        assertEquals(3.2, sessionRepo.setsFlow.value.first { it.id == 11L }.distanceKm!!, 0.001)
+
+        // Limpar distância grava null
+        vm.updateSetDistanceKm(cardioSet, "   ")
+        runCurrent()
+        assertEquals(null, sessionRepo.setsFlow.value.first { it.id == 11L }.distanceKm)
+
+        // Cardio com restSeconds = 0 não inicia timer ao marcar OK
+        vm.toggleSetCompleted(cardioSet, restSeconds = 0)
+        runCurrent()
+        assertFalse(vm.timerState.value.isActive)
+
+        job.cancel()
+    }
+
     private class FakeRestServiceController : RestTimerServiceController {
         var starts = 0
         var stops = 0
@@ -620,6 +683,14 @@ class ActiveWorkoutViewModelTest {
 
         override suspend fun updateSetReps(setId: Long, reps: Int) {
             setsFlow.value = setsFlow.value.map { if (it.id == setId) it.copy(reps = reps) else it }
+        }
+
+        override suspend fun updateSetDurationSeconds(setId: Long, durationSeconds: Int?) {
+            setsFlow.value = setsFlow.value.map { if (it.id == setId) it.copy(durationSeconds = durationSeconds) else it }
+        }
+
+        override suspend fun updateSetDistanceKm(setId: Long, distanceKm: Double?) {
+            setsFlow.value = setsFlow.value.map { if (it.id == setId) it.copy(distanceKm = distanceKm) else it }
         }
 
         override suspend fun updateSetCompleted(
@@ -734,8 +805,8 @@ class ActiveWorkoutViewModelTest {
         override suspend fun renameWorkoutTemplate(templateId: Long, newName: String) = Unit
         override suspend fun deleteWorkoutTemplate(templateId: Long) = Unit
         override suspend fun moveWorkoutTemplate(planId: Long, templateId: Long, moveUp: Boolean) = Unit
-        override suspend fun addExerciseToWorkout(workoutTemplateId: Long, exerciseId: Long, targetSets: Int, targetReps: Int, restSeconds: Int) = 0L
-        override suspend fun updateWorkoutExercise(id: Long, targetSets: Int, targetReps: Int, restSeconds: Int) = Unit
+        override suspend fun addExerciseToWorkout(workoutTemplateId: Long, exerciseId: Long, targetSets: Int, targetReps: Int, restSeconds: Int, targetDurationSeconds: Int?, targetDistanceKm: Double?) = 0L
+        override suspend fun updateWorkoutExercise(id: Long, targetSets: Int, targetReps: Int, restSeconds: Int, targetDurationSeconds: Int?, targetDistanceKm: Double?) = Unit
         override suspend fun removeWorkoutExercise(id: Long) = Unit
         override suspend fun moveWorkoutExercise(workoutTemplateId: Long, workoutExerciseId: Long, moveUp: Boolean) = Unit
         override suspend fun setScheduleDay(planId: Long, dayOfWeek: Int, workoutTemplateId: Long?) = Unit
