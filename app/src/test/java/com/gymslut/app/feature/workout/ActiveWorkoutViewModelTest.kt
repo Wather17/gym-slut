@@ -749,8 +749,8 @@ class ActiveWorkoutViewModelTest {
         override suspend fun createEquipment(name: String, category: EquipmentCategory, notes: String) = 0L
         override suspend fun updateEquipment(id: Long, name: String, category: EquipmentCategory, notes: String) = Unit
         override suspend fun deleteEquipment(id: Long) = Unit
-        override suspend fun createExercise(name: String, primaryMuscle: MuscleGroup, secondaryMuscle: MuscleGroup?, equipmentId: Long, notes: String) = 0L
-        override suspend fun updateExercise(id: Long, name: String, primaryMuscle: MuscleGroup, secondaryMuscle: MuscleGroup?, equipmentId: Long, notes: String) = Unit
+        override suspend fun createExercise(name: String, primaryMuscle: MuscleGroup, secondaryMuscle: MuscleGroup?, equipmentId: Long, notes: String, youtubeUrl: String?) = 0L
+        override suspend fun updateExercise(id: Long, name: String, primaryMuscle: MuscleGroup, secondaryMuscle: MuscleGroup?, equipmentId: Long, notes: String, youtubeUrl: String?) = Unit
         override suspend fun deleteExercise(id: Long) = Unit
     }
 

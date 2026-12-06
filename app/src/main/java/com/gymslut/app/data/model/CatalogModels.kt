@@ -11,7 +11,8 @@ import com.gymslut.app.data.local.entity.MuscleGroup
 data class ExerciseWithEquipment(
     @Embedded val exercise: ExerciseEntity,
     val equipmentName: String,
-    val equipmentCategory: EquipmentCategory
+    val equipmentCategory: EquipmentCategory,
+    val equipmentNotes: String = ""
 )
 
 /**

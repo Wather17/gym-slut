@@ -40,7 +40,7 @@ import com.gymslut.app.data.local.entity.WorkoutTemplateEntity
         BodyWeightEntity::class,
         WaistMeasurementEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -92,6 +92,12 @@ abstract class GymSlutDatabase : RoomDatabase() {
                 db.execSQL(
                     "CREATE INDEX IF NOT EXISTS `index_waist_measurements_measuredAtEpochMs` ON `waist_measurements` (`measuredAtEpochMs`)"
                 )
+            }
+        }
+
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `exercises` ADD COLUMN `youtubeUrl` TEXT DEFAULT NULL")
             }
         }
     }

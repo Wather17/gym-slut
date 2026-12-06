@@ -28,5 +28,6 @@ data class ExerciseEntity(
     val secondaryMuscle: MuscleGroup? = null,
     val equipmentId: Long,
     val notes: String = "",
-    val isCustom: Boolean = false
+    val isCustom: Boolean = false,
+    val youtubeUrl: String? = null
 )

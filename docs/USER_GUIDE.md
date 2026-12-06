@@ -17,7 +17,8 @@ Guia rápido para instalar, configurar seus treinos e acompanhar suas cargas no 
 Na aba **Catálogo**, o app já vem pronto com **33 aparelhos** e **65 exercícios** em PT-BR (incluindo máquinas guiadas, polias, halteres, barras e peso corporal).
 
 - Use a barra de busca e os filtros por **grupo muscular** ou **aparelho** para encontrar exercícios rapidamente.
-- Precisa de uma máquina específica da sua academia? Cadastre aparelhos e exercícios customizados direto pela aba **Catálogo** (com campo de observações para anotar regulagem do banco ou dicas de postura).
+- Precisa de uma máquina específica da sua academia? Cadastre aparelhos e exercícios customizados direto pela aba **Catálogo** (com campo de observações para anotar regulagem do banco ou dicas de postura e campo opcional de **Link do YouTube** para o vídeo de execução).
+- **Guia de execução rápida:** toque em qualquer exercício no **Catálogo**, ou no ícone de guia (`▶`) no **Treino Ativo** e no **Editor/Seletor de Ficha**, para abrir o painel com músculos trabalhados, aparelho, observações técnicas e atalho para assistir (ou buscar automaticamente) a execução correta no YouTube.
 
 ---
 

@@ -272,7 +272,8 @@ class CatalogViewModelTest {
             primaryMuscle: MuscleGroup,
             secondaryMuscle: MuscleGroup?,
             equipmentId: Long,
-            notes: String
+            notes: String,
+            youtubeUrl: String?
         ): Long {
             val clean = name.trim()
             if (exercisesFlow.value.any { it.equipmentId == equipmentId && it.name.equals(clean, ignoreCase = true) }) {
@@ -286,7 +287,8 @@ class CatalogViewModelTest {
                 secondaryMuscle = secondaryMuscle,
                 equipmentId = equipmentId,
                 notes = notes,
-                isCustom = true
+                isCustom = true,
+                youtubeUrl = youtubeUrl
             )
             return id
         }
@@ -297,7 +299,8 @@ class CatalogViewModelTest {
             primaryMuscle: MuscleGroup,
             secondaryMuscle: MuscleGroup?,
             equipmentId: Long,
-            notes: String
+            notes: String,
+            youtubeUrl: String?
         ) {
             exercisesFlow.value = exercisesFlow.value.map {
                 if (it.id == id) {
@@ -306,7 +309,8 @@ class CatalogViewModelTest {
                         primaryMuscle = primaryMuscle,
                         secondaryMuscle = secondaryMuscle,
                         equipmentId = equipmentId,
-                        notes = notes
+                        notes = notes,
+                        youtubeUrl = youtubeUrl
                     )
                 } else {
                     it

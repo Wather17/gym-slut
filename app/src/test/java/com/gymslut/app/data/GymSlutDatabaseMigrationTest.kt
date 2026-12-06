@@ -148,17 +148,20 @@ class GymSlutDatabaseMigrationTest {
             .addMigrations(
                 GymSlutDatabase.MIGRATION_1_2,
                 GymSlutDatabase.MIGRATION_2_3,
-                GymSlutDatabase.MIGRATION_3_4
+                GymSlutDatabase.MIGRATION_3_4,
+                GymSlutDatabase.MIGRATION_4_5
             )
             .allowMainThreadQueries()
             .build()
         try {
-            // Força abertura + execução de MIGRATION_1_2 -> 2_3 -> 3_4 + validação de schema v4 do Room
+            // Força abertura + execução de MIGRATION_1_2 -> 2_3 -> 3_4 -> 4_5 + validação de schema v5 do Room
             val sqliteDb = migratedDb.openHelper.writableDatabase
-            assertEquals(4, sqliteDb.version)
+            assertEquals(5, sqliteDb.version)
 
             assertEquals("Barra Olímpica", migratedDb.equipmentDao().getById(1L)?.name)
-            assertEquals("Supino Reto", migratedDb.exerciseDao().getById(1L)?.name)
+            val migratedExercise = migratedDb.exerciseDao().getById(1L)
+            assertEquals("Supino Reto", migratedExercise?.name)
+            assertNull(migratedExercise?.youtubeUrl)
             assertEquals("ABC", migratedDb.backupDao().getAllPlans().first().name)
             assertEquals("Treino A", migratedDb.sessionDao().getSessionById(1L)?.workoutNameSnapshot)
             val migratedSet = migratedDb.sessionDao().getSetsForSession(1L).first()
@@ -212,16 +215,79 @@ class GymSlutDatabaseMigrationTest {
         helper.close()
 
         val migratedDb = Room.databaseBuilder(context, GymSlutDatabase::class.java, dbName)
-            .addMigrations(GymSlutDatabase.MIGRATION_3_4)
+            .addMigrations(
+                GymSlutDatabase.MIGRATION_3_4,
+                GymSlutDatabase.MIGRATION_4_5
+            )
             .allowMainThreadQueries()
             .build()
         try {
-            assertEquals(4, migratedDb.openHelper.writableDatabase.version)
+            assertEquals(5, migratedDb.openHelper.writableDatabase.version)
             assertEquals(82.4, migratedDb.bodyWeightDao().getById(1L)!!.weightKg, 0.001)
 
             val waistRepo = RoomWaistMeasurementRepository(migratedDb.waistMeasurementDao())
             val inserted = waistRepo.addMeasurement(92.8, 2_500L)
             assertEquals(92.8, waistRepo.observeMeasurements().first().first { it.id == inserted }.circumferenceCm, 0.001)
+        } finally {
+            migratedDb.close()
+            context.deleteDatabase(dbName)
+        }
+    }
+
+    @Test
+    fun migrate4To5_preservesExercisesAndAddsYoutubeUrlColumn() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val dbName = "migration-4-to-5-test.db"
+        context.deleteDatabase(dbName)
+
+        val v4Schema = loadSchema(4)
+        val helper = FrameworkSQLiteOpenHelperFactory().create(
+            SupportSQLiteOpenHelper.Configuration.builder(context)
+                .name(dbName)
+                .callback(
+                    object : SupportSQLiteOpenHelper.Callback(4) {
+                        override fun onCreate(db: SupportSQLiteDatabase) {
+                            v4Schema.database.entities.forEach { entity ->
+                                db.execSQL(entity.createSql.replace("\${TABLE_NAME}", entity.tableName))
+                                entity.indices.forEach { index ->
+                                    db.execSQL(index.createSql.replace("\${TABLE_NAME}", entity.tableName))
+                                }
+                            }
+                            v4Schema.database.setupQueries.forEach { db.execSQL(it) }
+                        }
+
+                        override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+                    }
+                )
+                .build()
+        )
+        helper.writableDatabase.use { v4Db ->
+            v4Db.execSQL("INSERT INTO equipment (id, name, category, notes, isCustom) VALUES (1, 'Banco', 'BENCH_RACK', 'Estável', 0)")
+            v4Db.execSQL("INSERT INTO exercises (id, name, primaryMuscle, secondaryMuscle, equipmentId, notes, isCustom) VALUES (1, 'Supino', 'CHEST', 'TRICEPS', 1, 'Controle', 0)")
+        }
+        helper.close()
+
+        val migratedDb = Room.databaseBuilder(context, GymSlutDatabase::class.java, dbName)
+            .addMigrations(GymSlutDatabase.MIGRATION_4_5)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            assertEquals(5, migratedDb.openHelper.writableDatabase.version)
+            val ex = migratedDb.exerciseDao().getById(1L)!!
+            assertEquals("Supino", ex.name)
+            assertNull(ex.youtubeUrl)
+
+            val catalogRepo = RoomCatalogRepository(migratedDb.equipmentDao(), migratedDb.exerciseDao())
+            catalogRepo.updateExercise(
+                id = 1L,
+                name = "Supino",
+                primaryMuscle = MuscleGroup.CHEST,
+                secondaryMuscle = MuscleGroup.TRICEPS,
+                equipmentId = 1L,
+                notes = "Controle",
+                youtubeUrl = "http://youtu.be/abc123"
+            )
+            assertEquals("https://youtu.be/abc123", migratedDb.exerciseDao().getById(1L)?.youtubeUrl)
         } finally {
             migratedDb.close()
             context.deleteDatabase(dbName)

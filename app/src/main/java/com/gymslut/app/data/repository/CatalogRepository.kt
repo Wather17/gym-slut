@@ -1,6 +1,7 @@
 package com.gymslut.app.data.repository
 
 import android.database.sqlite.SQLiteConstraintException
+import com.gymslut.app.core.media.YouTubeLinkHelper
 import com.gymslut.app.data.local.dao.EquipmentDao
 import com.gymslut.app.data.local.dao.ExerciseDao
 import com.gymslut.app.data.local.entity.EquipmentCategory
@@ -41,7 +42,8 @@ interface CatalogRepository {
         primaryMuscle: MuscleGroup,
         secondaryMuscle: MuscleGroup?,
         equipmentId: Long,
-        notes: String = ""
+        notes: String = "",
+        youtubeUrl: String? = null
     ): Long
 
     suspend fun updateExercise(
@@ -50,7 +52,8 @@ interface CatalogRepository {
         primaryMuscle: MuscleGroup,
         secondaryMuscle: MuscleGroup?,
         equipmentId: Long,
-        notes: String = ""
+        notes: String = "",
+        youtubeUrl: String? = null
     )
 
     suspend fun deleteExercise(id: Long)
@@ -131,11 +134,13 @@ class RoomCatalogRepository @Inject constructor(
         primaryMuscle: MuscleGroup,
         secondaryMuscle: MuscleGroup?,
         equipmentId: Long,
-        notes: String
+        notes: String,
+        youtubeUrl: String?
     ): Long {
         val cleanName = name.trim()
         require(cleanName.isNotEmpty()) { "Informe o nome do exercício." }
         require(equipmentDao.getById(equipmentId) != null) { "Selecione um aparelho válido." }
+        val normalizedYoutubeUrl = YouTubeLinkHelper.normalizeAndValidateUrl(youtubeUrl).getOrThrow()
         if (exerciseDao.getByNameAndEquipment(cleanName, equipmentId) != null) {
             throw DuplicateResourceException("Já existe o exercício \"$cleanName\" neste aparelho.")
         }
@@ -146,7 +151,8 @@ class RoomCatalogRepository @Inject constructor(
                 secondaryMuscle = secondaryMuscle?.takeIf { it != primaryMuscle },
                 equipmentId = equipmentId,
                 notes = notes.trim(),
-                isCustom = true
+                isCustom = true,
+                youtubeUrl = normalizedYoutubeUrl
             )
         )
     }
@@ -157,13 +163,15 @@ class RoomCatalogRepository @Inject constructor(
         primaryMuscle: MuscleGroup,
         secondaryMuscle: MuscleGroup?,
         equipmentId: Long,
-        notes: String
+        notes: String,
+        youtubeUrl: String?
     ) {
         val current = exerciseDao.getById(id)
             ?: throw IllegalArgumentException("Exercício não encontrado.")
         val cleanName = name.trim()
         require(cleanName.isNotEmpty()) { "Informe o nome do exercício." }
         require(equipmentDao.getById(equipmentId) != null) { "Selecione um aparelho válido." }
+        val normalizedYoutubeUrl = YouTubeLinkHelper.normalizeAndValidateUrl(youtubeUrl).getOrThrow()
         val existing = exerciseDao.getByNameAndEquipment(cleanName, equipmentId)
         if (existing != null && existing.id != id) {
             throw DuplicateResourceException("Já existe o exercício \"$cleanName\" neste aparelho.")
@@ -174,7 +182,8 @@ class RoomCatalogRepository @Inject constructor(
                 primaryMuscle = primaryMuscle,
                 secondaryMuscle = secondaryMuscle?.takeIf { it != primaryMuscle },
                 equipmentId = equipmentId,
-                notes = notes.trim()
+                notes = notes.trim(),
+                youtubeUrl = normalizedYoutubeUrl
             )
         )
     }

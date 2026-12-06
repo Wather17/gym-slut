@@ -15,7 +15,7 @@ interface ExerciseDao {
 
     @Query(
         """
-        SELECT e.*, eq.name AS equipmentName, eq.category AS equipmentCategory
+        SELECT e.*, eq.name AS equipmentName, eq.category AS equipmentCategory, eq.notes AS equipmentNotes
         FROM exercises e
         INNER JOIN equipment eq ON e.equipmentId = eq.id
         ORDER BY e.name COLLATE NOCASE ASC

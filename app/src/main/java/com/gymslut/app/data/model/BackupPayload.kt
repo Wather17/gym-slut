@@ -51,7 +51,8 @@ data class ExerciseBackupDto(
     val secondaryMuscle: MuscleGroup? = null,
     val equipmentId: Long,
     val notes: String = "",
-    val isCustom: Boolean = false
+    val isCustom: Boolean = false,
+    val youtubeUrl: String? = null
 )
 
 @Serializable
@@ -132,10 +133,10 @@ fun EquipmentEntity.toBackupDto() = EquipmentBackupDto(id, name, category, notes
 fun EquipmentBackupDto.toEntity() = EquipmentEntity(id, name, category, notes, isCustom)
 
 fun ExerciseEntity.toBackupDto() =
-    ExerciseBackupDto(id, name, primaryMuscle, secondaryMuscle, equipmentId, notes, isCustom)
+    ExerciseBackupDto(id, name, primaryMuscle, secondaryMuscle, equipmentId, notes, isCustom, youtubeUrl)
 
 fun ExerciseBackupDto.toEntity() =
-    ExerciseEntity(id, name, primaryMuscle, secondaryMuscle, equipmentId, notes, isCustom)
+    ExerciseEntity(id, name, primaryMuscle, secondaryMuscle, equipmentId, notes, isCustom, youtubeUrl)
 
 fun TrainingPlanEntity.toBackupDto() = TrainingPlanBackupDto(id, name, isActive, createdAtEpochMs)
 fun TrainingPlanBackupDto.toEntity() = TrainingPlanEntity(id, name, isActive, createdAtEpochMs)

@@ -8,11 +8,14 @@ import com.gymslut.app.core.workout.DefaultRestTimerDurationResolver
 import com.gymslut.app.core.workout.RestTimerDurationResolver
 import com.gymslut.app.data.local.entity.MuscleGroup
 import com.gymslut.app.data.local.entity.SessionSetEntity
+import com.gymslut.app.data.model.ExerciseWithEquipment
 import com.gymslut.app.data.model.WorkoutExerciseDetail
 import com.gymslut.app.data.model.filterCatalog
 import com.gymslut.app.data.repository.CatalogRepository
 import com.gymslut.app.data.repository.PlanRepository
 import com.gymslut.app.data.repository.SessionRepository
+import com.gymslut.app.feature.catalog.snapshotReferenceUiData
+import com.gymslut.app.feature.catalog.toReferenceUiData
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -59,12 +62,24 @@ class ActiveWorkoutViewModel @Inject constructor(
             }
         }
 
+    private data class CatalogBundle(
+        val filtered: List<ExerciseWithEquipment>,
+        val byId: Map<Long, ExerciseWithEquipment>,
+        val query: String,
+        val muscle: MuscleGroup?
+    )
+
     private val filteredCatalogFlow = combine(
         catalogRepository.observeExercisesWithEquipment(),
         pickerSearchQuery,
         pickerMuscleFilter
     ) { catalog, query, muscle ->
-        Triple(catalog.filterCatalog(query, muscle), query, muscle)
+        CatalogBundle(
+            filtered = catalog.filterCatalog(query, muscle),
+            byId = catalog.associateBy { it.exercise.id },
+            query = query,
+            muscle = muscle
+        )
     }
 
     val uiState: StateFlow<ActiveWorkoutUiState> = combine(
@@ -91,6 +106,12 @@ class ActiveWorkoutViewModel @Inject constructor(
                 val existsInTemplate = session?.workoutTemplateId != null &&
                     first.exerciseId != null &&
                     first.exerciseId in templateExerciseIds
+                val referenceData = first.exerciseId
+                    ?.let { catalogBundle.byId[it]?.toReferenceUiData() }
+                    ?: snapshotReferenceUiData(
+                        exerciseName = first.exerciseNameSnapshot,
+                        equipmentName = first.equipmentNameSnapshot
+                    )
                 ActiveExerciseGroup(
                     exerciseOrderIndex = orderIndex,
                     exerciseId = first.exerciseId,
@@ -98,16 +119,17 @@ class ActiveWorkoutViewModel @Inject constructor(
                     equipmentName = first.equipmentNameSnapshot,
                     restSeconds = restSeconds,
                     existsInTemplate = existsInTemplate,
-                    sets = exerciseSets.sortedBy { it.setNumber }
+                    sets = exerciseSets.sortedBy { it.setNumber },
+                    referenceData = referenceData
                 )
             }
 
         ActiveWorkoutUiState(
             session = session,
             exerciseGroups = groups,
-            catalogExercises = catalogBundle.first,
-            pickerSearchQuery = catalogBundle.second,
-            pickerMuscleFilter = catalogBundle.third,
+            catalogExercises = catalogBundle.filtered,
+            pickerSearchQuery = catalogBundle.query,
+            pickerMuscleFilter = catalogBundle.muscle,
             workoutPreferences = workoutPrefs
         )
     }.stateIn(
