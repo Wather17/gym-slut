@@ -21,6 +21,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -127,6 +129,13 @@ internal fun MeasurementTrendChart(
                 }
             }
 
+            val latestTrend = points.lastOrNull()?.movingAverage?.let {
+                ", tendência atual ${BodyWeightFormatters.formatAxisValue(it)} $unitSuffix"
+            }.orEmpty()
+            val chartDescription = "Gráfico de $title com ${points.size} dias registrados, " +
+                "entre ${BodyWeightFormatters.formatAxisValue(rawMin)} e " +
+                "${BodyWeightFormatters.formatAxisValue(rawMax)} $unitSuffix$latestTrend"
+
             Column(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(spacing.xs)
@@ -135,6 +144,7 @@ internal fun MeasurementTrendChart(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(chartHeight)
+                        .semantics { contentDescription = chartDescription }
                 ) {
                 val verticalPad = 8.dp.toPx()
                 val horizontalPad = 8.dp.toPx()

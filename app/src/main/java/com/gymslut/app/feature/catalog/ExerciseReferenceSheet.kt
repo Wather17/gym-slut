@@ -96,6 +96,7 @@ private enum class ReferenceMediaTarget(val label: String) {
 internal fun ExerciseReferenceSheet(
     data: ExerciseReferenceUiData,
     fileResolver: (String?) -> File? = { null },
+    externalErrorMessage: String? = null,
     onDismiss: () -> Unit,
     onOpenYouTubeUrl: (String) -> Unit,
     onEditExercise: (() -> Unit)? = null
@@ -111,6 +112,7 @@ internal fun ExerciseReferenceSheet(
         ExerciseReferenceSheetContent(
             data = data,
             fileResolver = fileResolver,
+            externalErrorMessage = externalErrorMessage,
             onOpenYouTubeUrl = onOpenYouTubeUrl,
             onEditExercise = onEditExercise
         )
@@ -122,6 +124,7 @@ internal fun ExerciseReferenceSheet(
 internal fun ExerciseReferenceSheetContent(
     data: ExerciseReferenceUiData,
     fileResolver: (String?) -> File? = { null },
+    externalErrorMessage: String? = null,
     onOpenYouTubeUrl: (String) -> Unit,
     onEditExercise: (() -> Unit)? = null
 ) {
@@ -294,6 +297,13 @@ internal fun ExerciseReferenceSheetContent(
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+            if (!externalErrorMessage.isNullOrBlank()) {
+                Text(
+                    text = externalErrorMessage,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
             if (hasSavedVideo) {
                 Text(
                     text = "Vídeo salvo",

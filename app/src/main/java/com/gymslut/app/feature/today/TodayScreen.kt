@@ -23,6 +23,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -152,8 +154,26 @@ internal fun TodayScreenContent(
                     } else {
                         MaterialTheme.colorScheme.outlineVariant
                     }
+                    val fullDayName = when (day.dayOfWeek) {
+                        1 -> "Segunda-feira"
+                        2 -> "Terça-feira"
+                        3 -> "Quarta-feira"
+                        4 -> "Quinta-feira"
+                        5 -> "Sexta-feira"
+                        6 -> "Sábado"
+                        7 -> "Domingo"
+                        else -> day.shortLabel
+                    }
+                    val dayDescription = buildString {
+                        append(fullDayName)
+                        if (day.isToday) append(", hoje")
+                        append(", ")
+                        append(day.workoutName ?: "Descanso")
+                    }
                     Surface(
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier
+                            .weight(1f)
+                            .clearAndSetSemantics { contentDescription = dayDescription },
                         shape = MaterialTheme.shapes.small,
                         color = containerColor,
                         border = BorderStroke(spacing.hairline, borderColor)
