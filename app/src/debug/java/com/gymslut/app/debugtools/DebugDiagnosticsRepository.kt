@@ -1,6 +1,8 @@
 package com.gymslut.app.debugtools
 
 import com.gymslut.app.BuildConfig
+import com.gymslut.app.core.media.CatalogMediaStorage
+import com.gymslut.app.core.media.NoOpCatalogMediaStorage
 import com.gymslut.app.core.preferences.PreferencesRepository
 import com.gymslut.app.core.preferences.ThemeMode
 import com.gymslut.app.core.preferences.WorkoutPreferences
@@ -25,6 +27,22 @@ data class DebugTableCounts(
     val waistMeasurements: Int = 0
 )
 
+data class DebugMediaDiagnostics(
+    val equipmentWithCustomPhoto: Int = 0,
+    val exercisesWithCustomPhoto: Int = 0,
+    val exercisesWithYouTubeUrl: Int = 0,
+    val diskFileCount: Int = 0,
+    val orphanFileCount: Int = 0,
+    val totalDiskBytes: Long = 0L
+) {
+    val formattedDiskSize: String
+        get() = when {
+            totalDiskBytes < 1024L -> "${totalDiskBytes} B"
+            totalDiskBytes < 1024L * 1024L -> "${totalDiskBytes / 1024L} KB"
+            else -> String.format(java.util.Locale.US, "%.2f MB", totalDiskBytes / (1024.0 * 1024.0))
+        }
+}
+
 data class DebugDiagnosticsSnapshot(
     val applicationId: String = BuildConfig.APPLICATION_ID,
     val versionName: String = BuildConfig.VERSION_NAME,
@@ -34,7 +52,8 @@ data class DebugDiagnosticsSnapshot(
     val themeMode: ThemeMode = ThemeMode.DEFAULT,
     val workoutPreferences: WorkoutPreferences = WorkoutPreferences(),
     val timerState: RestTimerState = RestTimerState(),
-    val tableCounts: DebugTableCounts = DebugTableCounts()
+    val tableCounts: DebugTableCounts = DebugTableCounts(),
+    val media: DebugMediaDiagnostics = DebugMediaDiagnostics()
 ) {
     fun formatAsClipboardReport(): String = buildString {
         appendLine("Gym Slut — Diagnóstico Debug")
@@ -62,6 +81,11 @@ data class DebugDiagnosticsSnapshot(
         appendLine("  session_sets=${tableCounts.sessionSets}")
         appendLine("  body_weights=${tableCounts.bodyWeights}")
         appendLine("  waist_measurements=${tableCounts.waistMeasurements}")
+        appendLine("Mídia & Guia:")
+        appendLine("  equipment_photos=${media.equipmentWithCustomPhoto}")
+        appendLine("  exercise_photos=${media.exercisesWithCustomPhoto}")
+        appendLine("  youtube_urls=${media.exercisesWithYouTubeUrl}")
+        appendLine("  disk_files=${media.diskFileCount}, orphans=${media.orphanFileCount}, size=${media.formattedDiskSize}")
     }.trimEnd()
 }
 
@@ -73,7 +97,8 @@ interface DebugDiagnosticsProvider {
 class DebugDiagnosticsRepository @Inject constructor(
     private val backupDao: BackupDao,
     private val preferencesRepository: PreferencesRepository,
-    private val restTimerSessionManager: RestTimerSessionManager
+    private val restTimerSessionManager: RestTimerSessionManager,
+    private val mediaStorage: CatalogMediaStorage = NoOpCatalogMediaStorage
 ) : DebugDiagnosticsProvider {
 
     override suspend fun loadSnapshot(): DebugDiagnosticsSnapshot {
@@ -81,6 +106,13 @@ class DebugDiagnosticsRepository @Inject constructor(
         val theme = preferencesRepository.themeMode.first()
         val prefs = preferencesRepository.workoutPreferences.first()
         val timer = restTimerSessionManager.state.value
+        val diskPaths = mediaStorage.listRelativePaths()
+        val stats = mediaStorage.inspectStats()
+        val referencedPaths = (
+            db.equipment.mapNotNull { it.customImagePath } +
+                db.exercises.mapNotNull { it.customImagePath }
+            ).toSet()
+        val orphanCount = diskPaths.count { it !in referencedPaths }
 
         return DebugDiagnosticsSnapshot(
             themeMode = theme,
@@ -97,6 +129,14 @@ class DebugDiagnosticsRepository @Inject constructor(
                 sessionSets = db.sessionSets.size,
                 bodyWeights = db.bodyWeights.size,
                 waistMeasurements = db.waistMeasurements.size
+            ),
+            media = DebugMediaDiagnostics(
+                equipmentWithCustomPhoto = db.equipment.count { !it.customImagePath.isNullOrBlank() },
+                exercisesWithCustomPhoto = db.exercises.count { !it.customImagePath.isNullOrBlank() },
+                exercisesWithYouTubeUrl = db.exercises.count { !it.youtubeUrl.isNullOrBlank() },
+                diskFileCount = stats.fileCount,
+                orphanFileCount = orphanCount,
+                totalDiskBytes = stats.totalBytes
             )
         )
     }

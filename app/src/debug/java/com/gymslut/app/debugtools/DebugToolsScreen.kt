@@ -47,6 +47,7 @@ private sealed interface PendingDestructiveAction {
     data class ApplyPreset(val preset: DebugMockPreset) : PendingDestructiveAction
     data object ClearHistory : PendingDestructiveAction
     data object ResetPreferences : PendingDestructiveAction
+    data object ClearLocalMedia : PendingDestructiveAction
     data object FactoryReset : PendingDestructiveAction
 }
 
@@ -82,6 +83,9 @@ fun DebugToolsScreen(
         onClearHistoryOnly = viewModel::clearHistoryOnly,
         onResetPreferences = viewModel::resetPreferences,
         onFactoryReset = viewModel::factoryReset,
+        onGenerateMockCatalogPhotos = viewModel::generateMockCatalogPhotos,
+        onApplyTestYouTubeLinks = viewModel::applyTestYouTubeLinks,
+        onClearLocalMediaOnly = viewModel::clearLocalMediaOnly,
         onOpenUiShowcase = onOpenUiShowcase,
         onClearFeedback = viewModel::clearFeedback
     )
@@ -110,6 +114,9 @@ internal fun DebugToolsScreenContent(
     onClearHistoryOnly: () -> Unit,
     onResetPreferences: () -> Unit,
     onFactoryReset: () -> Unit,
+    onGenerateMockCatalogPhotos: () -> Unit = {},
+    onApplyTestYouTubeLinks: () -> Unit = {},
+    onClearLocalMediaOnly: () -> Unit = {},
     onOpenUiShowcase: () -> Unit,
     onClearFeedback: () -> Unit
 ) {
@@ -472,6 +479,47 @@ internal fun DebugToolsScreenContent(
                         .padding(spacing.lg),
                     verticalArrangement = Arrangement.spacedBy(spacing.sm)
                 ) {
+                    Text(
+                        text = "Mídia & Guia de Execução (Debug)",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "Gere fotos sintéticas offline (própria, herança, alternância e caminho quebrado) e links do YouTube para validar o catálogo.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    GymSlutPrimaryButton(
+                        onClick = onGenerateMockCatalogPhotos,
+                        enabled = !state.isBusy,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Gerar fotos mockadas no catálogo")
+                    }
+                    GymSlutSecondaryButton(
+                        onClick = onApplyTestYouTubeLinks,
+                        enabled = !state.isBusy,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Aplicar links YouTube de teste")
+                    }
+                    GymSlutDestructiveButton(
+                        onClick = { pendingAction = PendingDestructiveAction.ClearLocalMedia },
+                        enabled = !state.isBusy,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Limpar apenas fotos locais")
+                    }
+                }
+            }
+
+            GymSlutCard(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(spacing.lg),
+                    verticalArrangement = Arrangement.spacedBy(spacing.sm)
+                ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
@@ -520,6 +568,9 @@ internal fun DebugToolsScreenContent(
                     TableCountPairRow("Sessões", counts.workoutSessions, "Séries", counts.sessionSets)
                     TableCountPairRow("Pesagens", counts.bodyWeights, "Simuladas", state.simulatedWeightState.trackedIds.size)
                     TableCountPairRow("Cintura", counts.waistMeasurements, "Simul. cintura", state.simulatedWaistState.trackedIds.size)
+                    TableCountPairRow("Fotos aparelhos", diag.media.equipmentWithCustomPhoto, "Fotos exercícios", diag.media.exercisesWithCustomPhoto)
+                    TableCountPairRow("Links YouTube", diag.media.exercisesWithYouTubeUrl, "Órfãos disco", diag.media.orphanFileCount)
+                    KeyValueMonoRow("Disco mídia (${diag.media.diskFileCount} arq.)", diag.media.formattedDiskSize)
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -587,6 +638,11 @@ internal fun DebugToolsScreenContent(
                 "Tema (Dark AMOLED) e opções de treino/descanso voltarão aos valores padrão de instalação limpa.",
                 "Resetar"
             )
+            PendingDestructiveAction.ClearLocalMedia -> Triple(
+                "Limpar apenas fotos locais?",
+                "Todas as imagens em catalog_media/ serão apagadas e customImagePath será zerado. Planos e histórico serão mantidos.",
+                "Limpar fotos"
+            )
             PendingDestructiveAction.FactoryReset -> Triple(
                 "Reset completo de fábrica?",
                 "Todos os planos, sessões e preferências desta versão Debug serão apagados, mantendo apenas o catálogo inicial.",
@@ -605,6 +661,7 @@ internal fun DebugToolsScreenContent(
                     is PendingDestructiveAction.ApplyPreset -> onApplyPreset(action.preset)
                     PendingDestructiveAction.ClearHistory -> onClearHistoryOnly()
                     PendingDestructiveAction.ResetPreferences -> onResetPreferences()
+                    PendingDestructiveAction.ClearLocalMedia -> onClearLocalMediaOnly()
                     PendingDestructiveAction.FactoryReset -> onFactoryReset()
                 }
             }

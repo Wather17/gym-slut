@@ -33,6 +33,10 @@ import com.gymslut.app.core.designsystem.components.GymSlutCard
 import com.gymslut.app.core.designsystem.components.GymSlutComponentShowcase
 import com.gymslut.app.core.designsystem.components.GymSlutSectionHeader
 import com.gymslut.app.core.designsystem.components.GymSlutWordmark
+import com.gymslut.app.core.media.ResolvedCatalogImage
+import com.gymslut.app.data.local.entity.EquipmentCategory
+import com.gymslut.app.data.local.entity.MuscleGroup
+import com.gymslut.app.feature.catalog.CatalogMediaThumbnail
 
 @Composable
 fun DebugUiShowcaseScreen() {
@@ -75,6 +79,41 @@ fun DebugUiShowcaseScreen() {
                     MaterialTheme.colorScheme.secondaryContainer,
                     R.drawable.ic_launcher_monochrome,
                     ColorFilter.tint(MaterialTheme.colorScheme.onSecondaryContainer)
+                )
+            }
+        }
+
+        Column(
+            modifier = Modifier.padding(horizontal = spacing.lg),
+            verticalArrangement = Arrangement.spacedBy(spacing.md)
+        ) {
+            GymSlutSectionHeader(
+                title = "Mídia do Catálogo",
+                subtitle = "Placeholders vetoriais Industrial Neon (aparelhos e músculos)."
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                CatalogMediaThumbnail(
+                    resolvedImage = ResolvedCatalogImage.EquipmentPlaceholder(EquipmentCategory.MACHINE),
+                    contentDescription = "Máquina"
+                )
+                CatalogMediaThumbnail(
+                    resolvedImage = ResolvedCatalogImage.EquipmentPlaceholder(EquipmentCategory.CABLE),
+                    contentDescription = "Polia"
+                )
+                CatalogMediaThumbnail(
+                    resolvedImage = ResolvedCatalogImage.EquipmentPlaceholder(EquipmentCategory.FREE_WEIGHT),
+                    contentDescription = "Peso livre"
+                )
+                CatalogMediaThumbnail(
+                    resolvedImage = ResolvedCatalogImage.MusclePlaceholder(MuscleGroup.CHEST),
+                    contentDescription = "Peito"
+                )
+                CatalogMediaThumbnail(
+                    resolvedImage = ResolvedCatalogImage.MusclePlaceholder(MuscleGroup.CORE),
+                    contentDescription = "Core"
                 )
             }
         }

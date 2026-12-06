@@ -89,7 +89,7 @@ com.gymslut.app
 | `debug` | `com.gymslut.app.debug` | `Gym Slut (Debug)` | Desativado |
 | `release` | `com.gymslut.app` | `Gym Slut` | Ativado (`isMinifyEnabled = true`, `isShrinkResources = true`) |
 
-O `namespace` permanece `com.gymslut.app` em ambos os builds, permitindo coexistência de `debug` e `release` no mesmo dispositivo sem alterar pacotes Kotlin ou regras de ProGuard.
+O `namespace` permanece `com.gymslut.app` em ambos os builds, permitindo coexistência de `debug` e `release` no mesmo dispositivo sem alterar pacotes Kotlin ou regras de ProGuard. Os utilitários de simulação e diagnóstico de mídia (`DebugMediaSimulator`, métricas de mídia em `DebugDiagnosticsRepository` e vitrine em `DebugUiShowcaseScreen`) ficam isolados em `app/src/debug/`.
 
 ---
 
