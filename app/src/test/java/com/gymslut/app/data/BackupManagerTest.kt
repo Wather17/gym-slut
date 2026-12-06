@@ -1,8 +1,12 @@
 package com.gymslut.app.data
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Color
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.gymslut.app.core.media.AndroidCatalogMediaStorage
+import com.gymslut.app.core.media.MediaKind
 import com.gymslut.app.data.local.GymSlutDatabase
 import com.gymslut.app.data.local.entity.EquipmentCategory
 import com.gymslut.app.data.local.entity.MuscleGroup
@@ -16,6 +20,9 @@ import com.gymslut.app.data.repository.RoomWaistMeasurementRepository
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Before
@@ -23,12 +30,18 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class BackupManagerTest {
 
+    private lateinit var context: Context
     private lateinit var db: GymSlutDatabase
+    private lateinit var mediaStorage: AndroidCatalogMediaStorage
     private lateinit var catalogRepo: RoomCatalogRepository
     private lateinit var planRepo: RoomPlanRepository
     private lateinit var sessionRepo: RoomSessionRepository
@@ -38,20 +51,23 @@ class BackupManagerTest {
 
     @Before
     fun setup() {
-        val context = ApplicationProvider.getApplicationContext<Context>()
+        context = ApplicationProvider.getApplicationContext()
         db = Room.inMemoryDatabaseBuilder(context, GymSlutDatabase::class.java)
             .allowMainThreadQueries()
             .build()
-        catalogRepo = RoomCatalogRepository(db.equipmentDao(), db.exerciseDao())
+        mediaStorage = AndroidCatalogMediaStorage(context)
+        mediaStorage.clearAllCustomMedia()
+        catalogRepo = RoomCatalogRepository(db.equipmentDao(), db.exerciseDao(), mediaStorage)
         planRepo = RoomPlanRepository(db.planDao(), db.scheduleDao())
         sessionRepo = RoomSessionRepository(db.sessionDao(), db.planDao())
         bodyWeightRepo = RoomBodyWeightRepository(db.bodyWeightDao())
         waistRepo = RoomWaistMeasurementRepository(db.waistMeasurementDao())
-        backupRepo = RoomBackupRepository(db.backupDao())
+        backupRepo = RoomBackupRepository(db.backupDao(), mediaStorage, context)
     }
 
     @After
     fun teardown() {
+        mediaStorage.clearAllCustomMedia()
         db.close()
     }
 
@@ -73,7 +89,7 @@ class BackupManagerTest {
         waistRepo.addMeasurement(circumferenceCm = 93.2, measuredAtEpochMs = 4_000L)
 
         val exportedJson = backupRepo.exportToJson(exportedAtEpochMs = 5_000L)
-        assertTrue(exportedJson.contains("\"schemaVersion\": 4"))
+        assertTrue(exportedJson.contains("\"schemaVersion\": 5"))
         assertTrue(exportedJson.contains("\"bodyWeights\""))
         assertTrue(exportedJson.contains("\"waistMeasurements\""))
         assertTrue(exportedJson.contains("\"restSeconds\": 90"))
@@ -270,5 +286,115 @@ class BackupManagerTest {
         val restored = db.exerciseDao().getById(20L)!!
         assertEquals("Rosca Direta", restored.name)
         assertEquals(null, restored.youtubeUrl)
+    }
+
+    @Test
+    fun exportAndRestoreZip_roundTripPreservesMediaAndCleansStaging() = runTest {
+        val eqBitmap = Bitmap.createBitmap(32, 32, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.MAGENTA) }
+        val eqPath = mediaStorage.saveBitmap(MediaKind.EQUIPMENT, eqBitmap)
+        eqBitmap.recycle()
+
+        val exBitmap = Bitmap.createBitmap(32, 32, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.CYAN) }
+        val exPath = mediaStorage.saveBitmap(MediaKind.EXERCISES, exBitmap)
+        exBitmap.recycle()
+
+        val eqId = catalogRepo.createEquipment("Leg Press", EquipmentCategory.MACHINE, customImagePath = eqPath)
+        val exId = catalogRepo.createExercise(
+            name = "Leg Press 45",
+            primaryMuscle = MuscleGroup.QUADS,
+            secondaryMuscle = MuscleGroup.GLUTES,
+            equipmentId = eqId,
+            youtubeUrl = "https://youtu.be/leg123",
+            customImagePath = exPath
+        )
+
+        // Registro com foto apagada no disco deve ser sanitizado para null no exportToZip
+        val missingExId = catalogRepo.createExercise(
+            name = "Extensora",
+            primaryMuscle = MuscleGroup.QUADS,
+            secondaryMuscle = null,
+            equipmentId = eqId,
+            customImagePath = "exercises/deleted_on_disk.jpg"
+        )
+
+        val zipBytes = ByteArrayOutputStream()
+        backupRepo.exportToZip(zipBytes, exportedAtEpochMs = 20_000L)
+
+        // Limpa banco e mídia local
+        mediaStorage.clearAllCustomMedia()
+        db.backupDao().replaceAllData(
+            emptyList(), emptyList(), emptyList(), emptyList(),
+            emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList()
+        )
+        assertEquals(0, mediaStorage.inspectStats().fileCount)
+
+        val prepared = backupRepo.prepareRestore(ByteArrayInputStream(zipBytes.toByteArray()))
+        assertFalse(prepared.summary.isLegacyJson)
+        assertEquals(2, prepared.summary.customPhotoCount)
+        assertNotNull(prepared.stagingDir)
+        assertTrue(prepared.stagingDir!!.exists())
+
+        backupRepo.confirmRestore(prepared)
+
+        assertFalse(prepared.stagingDir!!.exists())
+        assertEquals(2, mediaStorage.inspectStats().fileCount)
+        assertNotNull(mediaStorage.resolveFile(eqPath))
+        assertNotNull(mediaStorage.resolveFile(exPath))
+        assertEquals(eqPath, db.equipmentDao().getById(eqId)?.customImagePath)
+        assertEquals(exPath, db.exerciseDao().getById(exId)?.customImagePath)
+        assertNull(db.exerciseDao().getById(missingExId)?.customImagePath)
+    }
+
+    @Test
+    fun prepareRestore_rejectsZipSlipAndMissingBackupJson_andLegacyJsonClearsOldPhotos() = runTest {
+        val eqBitmap = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888)
+        val existingPath = mediaStorage.saveBitmap(MediaKind.EQUIPMENT, eqBitmap)
+        eqBitmap.recycle()
+        catalogRepo.createEquipment("Banco", EquipmentCategory.BENCH_RACK, customImagePath = existingPath)
+
+        // 1. Zip Slip deve ser rejeitado
+        val zipSlipOut = ByteArrayOutputStream()
+        ZipOutputStream(zipSlipOut).use { zos ->
+            zos.putNextEntry(ZipEntry("../evil.txt"))
+            zos.write("hack".toByteArray())
+            zos.closeEntry()
+        }
+        try {
+            backupRepo.prepareRestore(ByteArrayInputStream(zipSlipOut.toByteArray()))
+            fail("Deveria rejeitar Zip Slip")
+        } catch (_: BackupValidationException) {
+        }
+
+        // 2. ZIP sem backup.json deve ser rejeitado
+        val noJsonOut = ByteArrayOutputStream()
+        ZipOutputStream(noJsonOut).use { zos ->
+            zos.putNextEntry(ZipEntry("media/equipment/a.jpg"))
+            zos.write(byteArrayOf(1, 2, 3))
+            zos.closeEntry()
+        }
+        try {
+            backupRepo.prepareRestore(ByteArrayInputStream(noJsonOut.toByteArray()))
+            fail("Deveria rejeitar ZIP sem backup.json")
+        } catch (_: BackupValidationException) {
+        }
+
+        // 3. Cancelamento limpa staging e preserva fotos atuais
+        val validZip = ByteArrayOutputStream()
+        backupRepo.exportToZip(validZip)
+        val preparedToCancel = backupRepo.prepareRestore(ByteArrayInputStream(validZip.toByteArray()))
+        val stagingDir = preparedToCancel.stagingDir!!
+        assertTrue(stagingDir.exists())
+        backupRepo.discardPreparedRestore(preparedToCancel)
+        assertFalse(stagingDir.exists())
+        assertNotNull(mediaStorage.resolveFile(existingPath))
+
+        // 4. JSON legado v1 limpa fotos antigas ao confirmar
+        val legacyV1 = """{"schemaVersion":1,"exportedAtEpochMs":1,"equipment":[{"id":1,"name":"Barra","category":"FREE_WEIGHT"}]}"""
+        val preparedLegacy = backupRepo.prepareRestore(ByteArrayInputStream(legacyV1.toByteArray()))
+        assertTrue(preparedLegacy.summary.isLegacyJson)
+        assertEquals(0, preparedLegacy.summary.customPhotoCount)
+        backupRepo.confirmRestore(preparedLegacy)
+        assertEquals(0, mediaStorage.inspectStats().fileCount)
+        assertNull(mediaStorage.resolveFile(existingPath))
     }
 }

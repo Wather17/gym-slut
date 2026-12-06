@@ -61,24 +61,22 @@ fun SettingsScreen(
     val coroutineScope = rememberCoroutineScope()
 
     val createDocumentLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("application/json")
+        contract = ActivityResultContracts.CreateDocument("application/zip")
     ) { uri: Uri? ->
         if (uri == null) return@rememberLauncherForActivityResult
-        viewModel.exportBackup { jsonContent ->
-            coroutineScope.launch {
-                try {
-                    withContext(Dispatchers.IO) {
-                        context.contentResolver.openOutputStream(uri)?.use { out ->
-                            out.write(jsonContent.toByteArray(Charsets.UTF_8))
-                        } ?: throw IllegalStateException("Fluxo de saída indisponível.")
-                    }
-                    viewModel.reportExportCompleted(success = true)
-                } catch (e: Exception) {
-                    viewModel.reportExportCompleted(
-                        success = false,
-                        errorMessage = "Erro ao gravar arquivo: ${e.message ?: "erro"}"
-                    )
+        coroutineScope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    context.contentResolver.openOutputStream(uri)?.use { out ->
+                        viewModel.exportBackupToZip(out)
+                    } ?: throw IllegalStateException("Fluxo de saída indisponível.")
                 }
+                viewModel.reportExportCompleted(success = true)
+            } catch (e: Exception) {
+                viewModel.reportExportCompleted(
+                    success = false,
+                    errorMessage = "Erro ao gravar arquivo: ${e.message ?: "erro"}"
+                )
             }
         }
     }
@@ -89,12 +87,10 @@ fun SettingsScreen(
         if (uri == null) return@rememberLauncherForActivityResult
         coroutineScope.launch {
             try {
-                val jsonContent = withContext(Dispatchers.IO) {
-                    context.contentResolver.openInputStream(uri)?.use { input ->
-                        input.bufferedReader(Charsets.UTF_8).readText()
-                    } ?: ""
-                }
-                viewModel.prepareRestore(jsonContent)
+                val inputStream = withContext(Dispatchers.IO) {
+                    context.contentResolver.openInputStream(uri)
+                } ?: throw IllegalStateException("Fluxo de entrada indisponível.")
+                viewModel.prepareRestore(inputStream)
             } catch (e: Exception) {
                 viewModel.reportExportCompleted(
                     success = false,
@@ -112,11 +108,13 @@ fun SettingsScreen(
         onSetAutoStartRestTimer = viewModel::setAutoStartRestTimer,
         onSetRestTimerVibrationEnabled = viewModel::setRestTimerVibrationEnabled,
         onExportBackupClick = {
-            val fileName = "gym-slut-backup-${LocalDate.now()}.json"
+            val fileName = "gym-slut-backup-${LocalDate.now()}.zip"
             createDocumentLauncher.launch(fileName)
         },
         onRestoreBackupClick = {
-            openDocumentLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+            openDocumentLauncher.launch(
+                arrayOf("application/zip", "application/json", "application/octet-stream", "*/*")
+            )
         },
         onConfirmRestore = viewModel::confirmRestore,
         onCancelRestore = viewModel::cancelRestore,
@@ -261,12 +259,12 @@ internal fun SettingsScreenContent(
                     verticalArrangement = Arrangement.spacedBy(spacing.sm)
                 ) {
                     Text(
-                        text = "Backup de dados (JSON)",
+                        text = "Backup de dados",
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "Exporte ou restaure seus aparelhos, exercícios, planos, cronograma e histórico localmente em formato JSON.",
+                        text = "Exporte um pacote .zip com seus aparelhos, exercícios, planos, histórico e fotos customizadas, ou restaure backups .zip e .json antigos.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -275,13 +273,13 @@ internal fun SettingsScreenContent(
                         onClick = onExportBackupClick,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("Exportar backup (JSON)")
+                        Text("Exportar backup (.zip)")
                     }
                     GymSlutSecondaryButton(
                         onClick = onRestoreBackupClick,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("Restaurar backup (JSON)")
+                        Text("Restaurar backup (.zip ou .json)")
                     }
                 }
             }
@@ -350,11 +348,20 @@ internal fun SettingsScreenContent(
         }
     }
 
-    if (state.pendingRestoreJson != null) {
+    state.pendingRestore?.let { summary ->
+        val legacyNote = if (summary.isLegacyJson) {
+            "\n\nFormato JSON legado (sem fotos locais)."
+        } else {
+            ""
+        }
         GymSlutConfirmDialog(
             onDismissRequest = onCancelRestore,
             title = "Restaurar backup",
-            message = "Esta ação substituirá todos os planos, catálogo e histórico atuais pelos dados do arquivo selecionado. Deseja continuar?",
+            message = "Esta ação substituirá todos os dados atuais por:\n" +
+                "• ${summary.planCount} plano(s) e ${summary.sessionCount} sessão(ões)\n" +
+                "• ${summary.equipmentCount} aparelho(s) e ${summary.exerciseCount} exercício(s)\n" +
+                "• ${summary.customPhotoCount} foto(s) customizada(s)$legacyNote\n\n" +
+                "Deseja continuar?",
             confirmLabel = "Restaurar",
             isDestructive = true,
             onConfirm = onConfirmRestore

@@ -506,7 +506,7 @@ class ScreensScreenshotTest {
                 )
             }
         }
-        composeRule.onNodeWithText("Exportar backup (JSON)").assertIsDisplayed()
+        composeRule.onNodeWithText("Exportar backup (.zip)").assertIsDisplayed()
         composeRule.onRoot().captureRoboImage()
     }
 

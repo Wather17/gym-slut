@@ -75,10 +75,10 @@ com.gymslut.app
 - `CatalogSeedData.seedIfNeeded(..., fromVersion)` é **incremental e idempotente**: em upgrades, insere apenas itens com `introducedInVersion > effectiveFromVersion` (detectando bancos v1 pré-existentes sem preferência gravada), evitando ressuscitar itens padrão apagados ou duplicar itens renomeados pelo usuário.
 - Em `DatabaseModule`, o callback `RoomDatabase.Callback.onOpen` serializa o seed via `Mutex` e só atualiza `catalog_seed_version` em `SharedPreferences` quando a rotina conclui com sucesso.
 
-### Backup e Restauração JSON (`schemaVersion = 4`)
+### Backup e Restauração Portátil (`.zip` `schemaVersion = 5` e `.json` legado)
 - Serializado com `kotlinx.serialization` (`BackupPayload`).
-- Exporta todas as 10 tabelas em `schemaVersion = 4` (incluindo `bodyWeights`, `waistMeasurements` e `sessionSets.restSeconds`) e mantém retrocompatibilidade integral para validar e restaurar backups legados `schemaVersion = 1`, `2` e `3`.
-- A restauração valida `schemaVersion in 1..4`, integridade referencial de chaves estrangeiras e valores válidos (rejeitando `restSeconds` preenchido em schema `< 3`, negativo, ou `waistMeasurements` em schema `< 4`), substituindo os dados em uma **transação atômica** no Room (`BackupDao`) para evitar estado parcial em caso de arquivo corrompido ou incompatível.
+- Exporta pacote `.zip` padrão (`java.util.zip`) contendo `backup.json` (`schemaVersion = 5`) e `media/{equipment|exercises}/...` com as fotos locais referenciadas (sanitizando referências ausentes no disco).
+- A restauração detecta automaticamente `.zip` vs `.json` legado (`schemaVersion in 1..5`), extrai em diretório `staging` com proteção contra **Zip Slip** e **Zip Bomb** (limites de entradas e tamanho), valida integridade referencial e realiza swap reversível da pasta de mídia junto da transação atômica no Room (`BackupDao`).
 
 ---
 
