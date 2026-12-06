@@ -1,6 +1,8 @@
 package com.gymslut.app.debugtools
 
 import com.gymslut.app.BuildConfig
+import com.gymslut.app.core.cloud.CloudBackupPreferencesStore
+import com.gymslut.app.core.cloud.R2CredentialsStore
 import com.gymslut.app.core.media.CatalogMediaStorage
 import com.gymslut.app.core.media.NoOpCatalogMediaStorage
 import com.gymslut.app.core.preferences.PreferencesRepository
@@ -8,6 +10,7 @@ import com.gymslut.app.core.preferences.ThemeMode
 import com.gymslut.app.core.preferences.WorkoutPreferences
 import com.gymslut.app.data.local.dao.BackupDao
 import com.gymslut.app.data.model.BackupPayload
+import com.gymslut.app.feature.settings.formatEpochTimestamp
 import com.gymslut.app.feature.workout.RestTimerSessionManager
 import com.gymslut.app.feature.workout.RestTimerState
 import kotlinx.coroutines.flow.first
@@ -43,6 +46,18 @@ data class DebugMediaDiagnostics(
         }
 }
 
+data class DebugCloudDiagnostics(
+    val configured: Boolean = false,
+    val bucketAndPrefix: String = "-",
+    val modeLabel: String = DebugCloudBackupMode.REAL.name,
+    val autoBackupEnabled: Boolean = true,
+    val wifiOnly: Boolean = true,
+    val retentionCount: Int = 5,
+    val lastStatus: String = "IDLE",
+    val lastSuccessFormatted: String = "-",
+    val fakeSnapshotCount: Int? = null
+)
+
 data class DebugDiagnosticsSnapshot(
     val applicationId: String = BuildConfig.APPLICATION_ID,
     val versionName: String = BuildConfig.VERSION_NAME,
@@ -53,7 +68,8 @@ data class DebugDiagnosticsSnapshot(
     val workoutPreferences: WorkoutPreferences = WorkoutPreferences(),
     val timerState: RestTimerState = RestTimerState(),
     val tableCounts: DebugTableCounts = DebugTableCounts(),
-    val media: DebugMediaDiagnostics = DebugMediaDiagnostics()
+    val media: DebugMediaDiagnostics = DebugMediaDiagnostics(),
+    val cloud: DebugCloudDiagnostics = DebugCloudDiagnostics()
 ) {
     fun formatAsClipboardReport(): String = buildString {
         appendLine("Gym Slut — Diagnóstico Debug")
@@ -86,6 +102,15 @@ data class DebugDiagnosticsSnapshot(
         appendLine("  exercise_photos=${media.exercisesWithCustomPhoto}")
         appendLine("  youtube_urls=${media.exercisesWithYouTubeUrl}")
         appendLine("  disk_files=${media.diskFileCount}, orphans=${media.orphanFileCount}, size=${media.formattedDiskSize}")
+        appendLine("Nuvem (R2):")
+        appendLine("  configured=${if (cloud.configured) "Sim" else "Não"}")
+        appendLine("  bucket_prefix=${cloud.bucketAndPrefix}")
+        appendLine("  debug_mode=${cloud.modeLabel}")
+        appendLine("  auto_backup=${cloud.autoBackupEnabled}, wifi_only=${cloud.wifiOnly}, retention=${cloud.retentionCount}")
+        appendLine("  last_status=${cloud.lastStatus}, last_success=${cloud.lastSuccessFormatted}")
+        cloud.fakeSnapshotCount?.let { count ->
+            appendLine("  fake_bucket_snapshots=$count")
+        }
     }.trimEnd()
 }
 
@@ -98,7 +123,11 @@ class DebugDiagnosticsRepository @Inject constructor(
     private val backupDao: BackupDao,
     private val preferencesRepository: PreferencesRepository,
     private val restTimerSessionManager: RestTimerSessionManager,
-    private val mediaStorage: CatalogMediaStorage = NoOpCatalogMediaStorage
+    private val mediaStorage: CatalogMediaStorage = NoOpCatalogMediaStorage,
+    private val r2CredentialsStore: R2CredentialsStore? = null,
+    private val cloudPreferencesStore: CloudBackupPreferencesStore? = null,
+    private val cloudOverrideStore: DebugCloudBackupOverrideStore? = null,
+    private val debugCloudClient: DebugCloudBackupClient? = null
 ) : DebugDiagnosticsProvider {
 
     override suspend fun loadSnapshot(): DebugDiagnosticsSnapshot {
@@ -113,6 +142,15 @@ class DebugDiagnosticsRepository @Inject constructor(
                 db.exercises.mapNotNull { it.customImagePath }
             ).toSet()
         val orphanCount = diskPaths.count { it !in referencedPaths }
+        val r2Config = r2CredentialsStore?.getConfig()
+        val cloudSettings = cloudPreferencesStore?.settings?.first()
+        val cloudStatus = cloudPreferencesStore?.status?.first()
+        val cloudMode = cloudOverrideStore?.mode?.value ?: DebugCloudBackupMode.REAL
+        val fakeCount = if (cloudMode != DebugCloudBackupMode.REAL) {
+            debugCloudClient?.countFakeSnapshots()
+        } else {
+            null
+        }
 
         return DebugDiagnosticsSnapshot(
             themeMode = theme,
@@ -137,6 +175,19 @@ class DebugDiagnosticsRepository @Inject constructor(
                 diskFileCount = stats.fileCount,
                 orphanFileCount = orphanCount,
                 totalDiskBytes = stats.totalBytes
+            ),
+            cloud = DebugCloudDiagnostics(
+                configured = r2Config != null,
+                bucketAndPrefix = r2Config?.let {
+                    "${it.bucketName} • ${it.keyPrefix.ifEmpty { "/" }}"
+                } ?: "-",
+                modeLabel = cloudMode.name,
+                autoBackupEnabled = cloudSettings?.autoBackupEnabled ?: true,
+                wifiOnly = cloudSettings?.wifiOnly ?: true,
+                retentionCount = cloudSettings?.retentionCount ?: 5,
+                lastStatus = cloudStatus?.lastStatus?.name ?: "IDLE",
+                lastSuccessFormatted = cloudStatus?.lastSuccessEpochMs?.let(::formatEpochTimestamp) ?: "-",
+                fakeSnapshotCount = fakeCount
             )
         )
     }

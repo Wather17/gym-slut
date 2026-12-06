@@ -21,7 +21,8 @@ class DebugDataManager @Inject constructor(
     private val datasetGenerator: DebugMockDatasetGenerator,
     private val simulatedWeightStore: DebugSimulatedWeightStore,
     private val simulatedWaistStore: DebugSimulatedWaistStore,
-    private val mediaStorage: CatalogMediaStorage = NoOpCatalogMediaStorage
+    private val mediaStorage: CatalogMediaStorage = NoOpCatalogMediaStorage,
+    private val debugCloudBackupClient: DebugCloudBackupClient? = null
 ) {
 
     suspend fun applyPreset(preset: DebugMockPreset) {
@@ -59,5 +60,6 @@ class DebugDataManager @Inject constructor(
     suspend fun factoryReset() {
         applyPreset(DebugMockPreset.EMPTY_FRESH)
         preferencesRepository.resetToDefaults()
+        debugCloudBackupClient?.clearFakeBucket()
     }
 }

@@ -45,6 +45,7 @@ import com.gymslut.app.core.designsystem.components.GymSlutFilterChip
 import com.gymslut.app.core.designsystem.components.GymSlutPrimaryButton
 import com.gymslut.app.core.designsystem.components.GymSlutSecondaryButton
 import com.gymslut.app.core.designsystem.components.GymSlutStatusBadge
+import com.gymslut.app.core.designsystem.components.GymSlutTextButton
 import com.gymslut.app.core.designsystem.components.GymSlutTextField
 import com.gymslut.app.core.time.WeekdayLabels
 import com.gymslut.app.feature.bodyweight.BodyWeightFormatters
@@ -92,6 +93,11 @@ fun DebugToolsScreen(
         onGenerateMockCatalogPhotos = viewModel::generateMockCatalogPhotos,
         onApplyTestYouTubeLinks = viewModel::applyTestYouTubeLinks,
         onClearLocalMediaOnly = viewModel::clearLocalMediaOnly,
+        onSetCloudBackupMode = viewModel::setCloudBackupMode,
+        onApplyMockCloudCredentials = viewModel::applyMockCloudCredentials,
+        onRunCloudBackupDirect = viewModel::runCloudBackupDirect,
+        onEnqueueCloudBackupWorker = viewModel::enqueueCloudBackupWorker,
+        onClearFakeCloudBucket = viewModel::clearFakeCloudBucket,
         onOpenUiShowcase = onOpenUiShowcase,
         onClearFeedback = viewModel::clearFeedback
     )
@@ -123,6 +129,11 @@ internal fun DebugToolsScreenContent(
     onGenerateMockCatalogPhotos: () -> Unit = {},
     onApplyTestYouTubeLinks: () -> Unit = {},
     onClearLocalMediaOnly: () -> Unit = {},
+    onSetCloudBackupMode: (DebugCloudBackupMode) -> Unit = {},
+    onApplyMockCloudCredentials: () -> Unit = {},
+    onRunCloudBackupDirect: () -> Unit = {},
+    onEnqueueCloudBackupWorker: () -> Unit = {},
+    onClearFakeCloudBucket: () -> Unit = {},
     onOpenUiShowcase: () -> Unit,
     onClearFeedback: () -> Unit
 ) {
@@ -580,6 +591,75 @@ internal fun DebugToolsScreenContent(
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Backup na Nuvem — R2 (Debug)",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f)
+                        )
+                        GymSlutStatusBadge(text = state.cloudBackupMode.badgeLabel)
+                    }
+                    Text(
+                        text = "Simule o bucket Cloudflare R2 100% offline (sucesso, erro de rede e erro 403) e dispare sync manual ou via WorkManager.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                        verticalArrangement = Arrangement.spacedBy(spacing.xs)
+                    ) {
+                        DebugCloudBackupMode.entries.forEach { mode ->
+                            GymSlutFilterChip(
+                                selected = state.cloudBackupMode == mode,
+                                onClick = { onSetCloudBackupMode(mode) },
+                                label = mode.chipLabel
+                            )
+                        }
+                    }
+                    GymSlutPrimaryButton(
+                        onClick = onApplyMockCloudCredentials,
+                        enabled = !state.isBusy,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Aplicar credenciais mock")
+                    }
+                    GymSlutSecondaryButton(
+                        onClick = onRunCloudBackupDirect,
+                        enabled = !state.isBusy,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Executar backup agora (direto)")
+                    }
+                    GymSlutSecondaryButton(
+                        onClick = onEnqueueCloudBackupWorker,
+                        enabled = !state.isBusy,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Enfileirar Worker agora (WorkManager)")
+                    }
+                    GymSlutTextButton(
+                        onClick = onClearFakeCloudBucket,
+                        enabled = !state.isBusy,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Limpar bucket simulado")
+                    }
+                }
+            }
+
+            GymSlutCard(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(spacing.lg),
+                    verticalArrangement = Arrangement.spacedBy(spacing.sm)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
@@ -600,6 +680,13 @@ internal fun DebugToolsScreenContent(
                         "Inativo"
                     }
                     KeyValueMonoRow("Timer descanso", timerSummary)
+                    KeyValueMonoRow("R2 configurado", if (diag.cloud.configured) "Sim" else "Não")
+                    KeyValueMonoRow("Bucket R2", diag.cloud.bucketAndPrefix)
+                    KeyValueMonoRow("Modo R2 Debug", diag.cloud.modeLabel)
+                    KeyValueMonoRow("Último sync R2", "${diag.cloud.lastStatus} (${diag.cloud.lastSuccessFormatted})")
+                    diag.cloud.fakeSnapshotCount?.let { count ->
+                        KeyValueMonoRow("Snapshots simulados", count.toString())
+                    }
                 }
             }
 
