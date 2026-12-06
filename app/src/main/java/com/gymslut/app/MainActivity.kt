@@ -14,7 +14,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gymslut.app.core.debug.DebugToolsEntry
 import com.gymslut.app.core.designsystem.GymSlutTheme
 import com.gymslut.app.core.navigation.GymSlutAppShell
-import com.gymslut.app.core.preferences.DataStorePreferencesRepository
+import com.gymslut.app.core.preferences.PreferencesRepository
 import com.gymslut.app.core.preferences.ThemeMode
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -26,7 +26,7 @@ import javax.inject.Inject
 class MainActivity : ComponentActivity() {
 
     @Inject
-    lateinit var preferencesRepository: DataStorePreferencesRepository
+    lateinit var preferencesRepository: PreferencesRepository
 
     @Inject
     lateinit var debugToolsEntry: DebugToolsEntry

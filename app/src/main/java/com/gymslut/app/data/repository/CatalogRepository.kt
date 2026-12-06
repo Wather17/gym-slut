@@ -5,8 +5,10 @@ import com.gymslut.app.core.media.CatalogMediaPaths
 import com.gymslut.app.core.media.CatalogMediaStorage
 import com.gymslut.app.core.media.NoOpCatalogMediaStorage
 import com.gymslut.app.core.media.YouTubeLinkHelper
+import com.gymslut.app.data.local.DatabaseTransactionRunner
 import com.gymslut.app.data.local.dao.EquipmentDao
 import com.gymslut.app.data.local.dao.ExerciseDao
+import com.gymslut.app.data.local.dao.PlanDao
 import com.gymslut.app.data.local.entity.EquipmentCategory
 import com.gymslut.app.data.local.entity.EquipmentEntity
 import com.gymslut.app.data.local.entity.ExerciseEntity
@@ -75,7 +77,11 @@ interface CatalogRepository {
 class RoomCatalogRepository @Inject constructor(
     private val equipmentDao: EquipmentDao,
     private val exerciseDao: ExerciseDao,
-    private val mediaStorage: CatalogMediaStorage = NoOpCatalogMediaStorage
+    private val mediaStorage: CatalogMediaStorage = NoOpCatalogMediaStorage,
+    private val planDao: PlanDao? = null,
+    private val transactionRunner: DatabaseTransactionRunner = object : DatabaseTransactionRunner {
+        override suspend fun <T> runInTransaction(block: suspend () -> T): T = block()
+    }
 ) : CatalogRepository {
 
     override fun observeEquipment(): Flow<List<EquipmentEntity>> = equipmentDao.observeAll()
@@ -207,18 +213,36 @@ class RoomCatalogRepository @Inject constructor(
         if (existing != null && existing.id != id) {
             throw DuplicateResourceException("Já existe o exercício \"$cleanName\" neste aparelho.")
         }
-        exerciseDao.update(
-            current.copy(
-                name = cleanName,
-                primaryMuscle = primaryMuscle,
-                secondaryMuscle = secondaryMuscle?.takeIf { it != primaryMuscle },
-                equipmentId = equipmentId,
-                notes = notes.trim(),
-                youtubeUrl = normalizedYoutubeUrl,
-                customImagePath = validatedImagePath,
-                trackingType = trackingType
+        val editedSeededMetadata = !current.isCustom &&
+            (trackingType != current.trackingType || normalizedYoutubeUrl != current.youtubeUrl)
+        transactionRunner.runInTransaction {
+            exerciseDao.update(
+                current.copy(
+                    name = cleanName,
+                    primaryMuscle = primaryMuscle,
+                    secondaryMuscle = secondaryMuscle?.takeIf { it != primaryMuscle },
+                    equipmentId = equipmentId,
+                    notes = notes.trim(),
+                    isCustom = current.isCustom || editedSeededMetadata,
+                    youtubeUrl = normalizedYoutubeUrl,
+                    customImagePath = validatedImagePath,
+                    trackingType = trackingType
+                )
             )
-        )
+            if (current.trackingType != trackingType && planDao != null) {
+                val linkedPrescriptions = planDao.getWorkoutExercisesForExercise(id)
+                if (linkedPrescriptions.isNotEmpty()) {
+                    val sanitized = linkedPrescriptions.map { existing ->
+                        WorkoutPrescriptionSanitizer.sanitizeForTrackingType(
+                            existing = existing,
+                            newTrackingType = trackingType,
+                            previousTrackingType = current.trackingType
+                        )
+                    }
+                    planDao.updateWorkoutExercises(sanitized)
+                }
+            }
+        }
         if (current.customImagePath != null && current.customImagePath != validatedImagePath) {
             withContext(Dispatchers.IO) { mediaStorage.deleteImage(current.customImagePath) }
         }

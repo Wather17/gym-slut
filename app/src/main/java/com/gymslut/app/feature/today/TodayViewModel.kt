@@ -13,6 +13,7 @@ import com.gymslut.app.data.repository.PlanRepository
 import com.gymslut.app.data.repository.SessionRepository
 import com.gymslut.app.data.repository.WaistMeasurementRepository
 import com.gymslut.app.feature.bodyweight.BodyWeightFormatters
+import com.gymslut.app.feature.workout.RestTimerSessionManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -33,7 +34,8 @@ class TodayViewModel @Inject constructor(
     private val sessionRepository: SessionRepository,
     private val bodyWeightRepository: BodyWeightRepository,
     private val waistMeasurementRepository: WaistMeasurementRepository,
-    private val currentDateProvider: CurrentDateProvider
+    private val currentDateProvider: CurrentDateProvider,
+    private val restTimerSessionManager: RestTimerSessionManager? = null
 ) : ViewModel() {
 
     private data class TodayCoreSnapshot(
@@ -164,6 +166,7 @@ class TodayViewModel @Inject constructor(
         isStartingSession = true
         viewModelScope.launch {
             try {
+                restTimerSessionManager?.onSessionClosed(existingSessionId)
                 sessionRepository.discardSession(existingSessionId)
                 val sessionId = sessionRepository.startWorkoutSession(newWorkoutTemplateId)
                 onSessionStarted(sessionId)
@@ -177,6 +180,7 @@ class TodayViewModel @Inject constructor(
 
     fun discardInProgressSession(sessionId: Long) {
         viewModelScope.launch {
+            restTimerSessionManager?.onSessionClosed(sessionId)
             sessionRepository.discardSession(sessionId)
         }
     }
