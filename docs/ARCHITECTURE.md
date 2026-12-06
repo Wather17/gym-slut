@@ -29,11 +29,14 @@ Jetpack Compose Screens (UI)
 com.gymslut.app
 ├── core
 │   ├── cloud          # Cliente Cloudflare R2 leve (AwsSigV4Signer, R2S3Client, R2Config, SecretCipher, R2CredentialsStore)
+│   ├── debug          # Contratos e entry points de ferramentas Debug/no-op Release
 │   ├── designsystem   # Tema Material 3 (escuro padrão, claro, tipografia e cores)
+│   ├── media          # CatalogMediaStorage, CatalogImageResolver, CatalogBitmapMemoryCache e YouTubeLinkHelper
 │   ├── navigation     # Rotas e NavHost da navegação principal e fluxos secundários
-│   ├── notification   # Notificação e vibração do timer de descanso
+│   ├── notification   # Notificação, vibração e ForegroundService do timer de descanso
 │   ├── preferences    # ThemeMode e DataStorePreferencesRepository
-│   └── time           # CurrentDateProvider e rótulos de dias da semana (Seg–Dom)
+│   ├── time           # CurrentDateProvider e rótulos de dias da semana (Seg–Dom)
+│   └── workout        # ExerciseMetricsFormatter e helpers de execução
 ├── data
 │   ├── local
 │   │   ├── dao        # EquipmentDao, ExerciseDao, PlanDao, ScheduleDao, SessionDao, BodyWeightDao, WaistMeasurementDao, BackupDao
@@ -43,7 +46,7 @@ com.gymslut.app
 │   │   └── GymSlutDatabase.kt   # @Database(version = 7, exportSchema = true) + MIGRATION_1_2..6_7
 │   ├── model          # DTOs de leitura, exceções de domínio e BackupPayload (JSON)
 │   └── repository     # Implementações Room*Repository e BackupManager
-├── di                 # DatabaseModule, RepositoryModule, AppModule (Hilt)
+├── di                 # DatabaseModule, RepositoryModule, CloudBackupModule e BuildVariantModule (debug/release)
 └── feature
     ├── today          # Tela Hoje (treino agendado do dia + acesso rápido a outros treinos e medidas corporais)
     ├── plans          # Planos, fichas de treino, editor de ficha e cronograma semanal
@@ -58,7 +61,7 @@ com.gymslut.app
 
 ## 3. Persistência e Integridade de Dados
 
-### Banco Room (`gym_slut.db`, `version = 4`)
+### Banco Room (`gym_slut.db`, `version = 7`)
 - **Entidades:** `EquipmentEntity`, `ExerciseEntity`, `TrainingPlanEntity`, `WorkoutTemplateEntity`, `WorkoutExerciseEntity`, `WeeklyScheduleEntity`, `WorkoutSessionEntity`, `SessionSetEntity`, `BodyWeightEntity` e `WaistMeasurementEntity`.
 - **Migração `1 -> 2` (`GymSlutDatabase.MIGRATION_1_2`):** cria a tabela `body_weights` com índice em `measuredAtEpochMs`, preservando integralmente todos os dados de treino, planos e catálogo pré-existentes.
 - **Migração `2 -> 3` (`GymSlutDatabase.MIGRATION_2_3`):** adiciona a coluna `restSeconds INTEGER` (anulável) em `session_sets` para preservar o tempo de descanso por exercício na sessão mesmo quando um exercício é substituído no treino ativo.
@@ -73,7 +76,7 @@ com.gymslut.app
 - **Schemas exportados:** KSP exporta os JSONs de schema em `app/schemas/` para rastreamento seguro de migrações e validação local com base nos schemas exportados.
 
 ### Seed Versionado em Upgrades
-- Cada item de `CatalogSeedData.defaultEquipment` e `defaultExercises` declara `introducedInVersion` (`1` para o catálogo original; `2` para os aparelhos guiados).
+- Cada item de `CatalogSeedData.defaultEquipment` e `defaultExercises` declara `introducedInVersion` (`1`..`5`, com `SEED_VERSION = 5`).
 - `CatalogSeedData.seedIfNeeded(..., fromVersion)` é **incremental e idempotente**: em upgrades, insere apenas itens com `introducedInVersion > effectiveFromVersion` (detectando bancos v1 pré-existentes sem preferência gravada), evitando ressuscitar itens padrão apagados ou duplicar itens renomeados pelo usuário.
 - Em `DatabaseModule`, o callback `RoomDatabase.Callback.onOpen` serializa o seed via `Mutex` e só atualiza `catalog_seed_version` em `SharedPreferences` quando a rotina conclui com sucesso.
 
@@ -84,8 +87,8 @@ com.gymslut.app
 - **Cliente Cloudflare R2 (`core/cloud`):** implementação leve em Kotlin puro de assinatura S3 SigV4 (`AwsSigV4Signer`, `region = "auto"`, `service = "s3"`) e streaming HTTP (`R2S3Client`), sem AWS SDK. Credenciais são criptografadas com `AndroidKeyStore` (`AES/GCM/NoPadding` em `AndroidKeyStoreCipher`) no arquivo `gym_slut_r2_credentials.xml`, explicitamente excluído (junto de `catalog_media/`) do Android Auto Backup via `data_extraction_rules.xml` e `backup_rules.xml`. O uso de rede (`INTERNET`, `ACCESS_NETWORK_STATE`) é estritamente opcional e só ocorre quando configurado pelo usuário.
 - **Orquestração e Agendamento em Nuvem (`core/cloud`):** `CloudBackupManager` serializa uploads via `Mutex`, exporta `.zip` temporário em `cacheDir/cloud_backup/`, envia para `<prefix>gym-slut-backup-<timestamp>.zip`, executa rotação dos excedentes acima de `retentionCount` **somente após upload bem-sucedido** e delega restauração ao `BackupRepository.prepareRestore`. `CloudBackupWorker` (`@HiltWorker`, com `WorkManagerInitializer` desabilitado no manifest e `Configuration.Provider` em `GymSlutApplication`) retenta falhas transitórias (`NETWORK`/`SERVER`) e falha em erros de configuração/autenticação (`AUTH`/`INVALID_CONFIG`/`NOT_FOUND`). `CloudBackupScheduler` agenda disparo pós-treino (`ActiveWorkoutViewModel.finishWorkout`) e rede de segurança periódica de 24h respeitando `wifiOnly`.
 
-### Importação e Exportação Aditiva de Planos (`PlanTransferPayload`, `schemaVersion = 1`)
-- `PlanTransferManager` extrai blocos JSON (incluindo ` ```json ``` `), valida estrutura/cronograma (`MON..SUN`, `SEG..DOM`, `1..7`), faz matching tolerante no catálogo (`ExerciseCatalogMatcher`) e persiste via `PlanDao.importPlanTransactional` sem afetar planos existentes ou histórico; `PlanAiPromptBuilder` gera prompt com o catálogo atual do usuário.
+### Importação e Exportação Aditiva de Planos (`PlanTransferPayload`, `schemaVersion = 2`)
+- `PlanTransferManager` extrai blocos JSON (incluindo ` ```json ``` `), valida estrutura/cronograma (`MON..SUN`, `SEG..DOM`, `1..7`), faz matching tolerante no catálogo (`ExerciseCatalogMatcher`), suporta `schemaVersion` `1..2` (incluindo `durationSeconds` / `durationMinutes` / `distanceKm`) e persiste via `PlanDao.importPlanTransactional` sem afetar planos existentes ou histórico; `PlanAiPromptBuilder` gera prompt com o catálogo atual do usuário.
 
 ---
 
@@ -103,5 +106,5 @@ O `namespace` permanece `com.gymslut.app` em ambos os builds, permitindo coexist
 ## 5. Estratégia de Testes e Qualidade
 
 - **Testes unitários e de integração local:** JUnit 4, `kotlinx-coroutines-test` e **Robolectric** (`@Config(sdk = [35])`) testando DAOs/Room em memória, repositórios, ViewModels, `BackupManager`, `RestTimerController`, notificações e DataStore.
-- **Cobertura de código (Kover):** plugin JetBrains Kover configurado em `app/build.gradle.kts` com gate obrigatório `minBound(90)` para cobertura de linhas (excluindo classes geradas pelo Android/Hilt/Room/Compose), validado automaticamente no CI (`koverVerifyDebug`).
+- **Cobertura de código (Kover):** plugin JetBrains Kover configurado em `app/build.gradle.kts` com gate obrigatório `minBound(90)` para cobertura de linhas (excluindo classes geradas pelo Android/Hilt/Room/Compose e bindings Android específicos como `MainActivity`, `GymSlutApplication`, `RestTimerForegroundService` e `AndroidKeyStoreCipher`), validado automaticamente no CI (`koverVerifyDebug`).
 - **Lint e R8:** `lintDebug` e `assembleRelease` (com R8) rodam em todo PR para detectar regressões de recursos, regras de ProGuard e compatibilidade.

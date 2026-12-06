@@ -14,7 +14,7 @@ Guia rápido para instalar, configurar seus treinos e acompanhar suas cargas no 
 
 ## 2. Catálogo de Aparelhos e Exercícios
 
-Na aba **Catálogo**, o app já vem pronto com **33 aparelhos** e **65 exercícios** em PT-BR (incluindo máquinas guiadas, polias, halteres, barras e peso corporal).
+Na aba **Catálogo**, o app já vem pronto com **55 aparelhos** e **118 exercícios** em PT-BR (incluindo máquinas guiadas, polias, halteres, barras, peso corporal e cardio).
 
 - Use a barra de busca e os filtros por **grupo muscular** ou **aparelho** para encontrar exercícios rapidamente.
 - Precisa de uma máquina específica da sua academia? Cadastre aparelhos e exercícios customizados direto pela aba **Catálogo** (com campo de observações para anotar regulagem do banco ou dicas de postura, foto via **Galeria** ou **Câmera** salva 100% offline e campo opcional de **Link do YouTube** para o vídeo de execução).
@@ -79,7 +79,7 @@ Na aba **Configurações**:
 
 - **Tema:** escolha entre **Escuro** (padrão), **Claro** ou **Seguir o sistema**.
 - **Exportar backup (.zip):** gera um pacote `.zip` completo com catálogo, planos, cronograma, histórico, pesagens, medidas de cintura e fotos customizadas — ideal antes de trocar de celular.
-- **Restaurar backup (.zip ou .json):** importa um arquivo `.zip` ou `.json` legado (`v1`..`v4`) exportado anteriormente, exibindo um resumo antes de aplicar a restauração de forma atômica.
+- **Restaurar backup (.zip ou .json):** importa um arquivo `.zip` ou `.json` legado (`v1`..`v6`) exportado anteriormente, exibindo um resumo antes de aplicar a restauração de forma atômica.
 
 ---
 
