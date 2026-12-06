@@ -130,4 +130,31 @@ class PlanTransferManagerTest {
         assertTrue(prompt.contains("\"schemaVersion\": 1"))
         assertNotNull(PlanTransferManager.suggestExportFileName("ABC Iniciante — Hipertrofia"))
     }
+
+    @Test
+    fun workoutPlanBuilderSkill_jsonExampleValidatesAndResolves100PercentAgainstDefaultCatalog() {
+        val skillFile = listOf(
+            java.io.File(".agents/skills/workout-plan-builder/SKILL.md"),
+            java.io.File("../.agents/skills/workout-plan-builder/SKILL.md")
+        ).first { it.exists() }
+        val markdown = skillFile.readText()
+        val parsed = PlanTransferManager.parseAndValidate(markdown)
+
+        val defaultCatalog = com.gymslut.app.data.local.CatalogSeedData.defaultExercises.mapIndexed { idx, seed ->
+            ExerciseWithEquipment(
+                exercise = ExerciseEntity(
+                    id = (idx + 1).toLong(),
+                    name = seed.name,
+                    primaryMuscle = seed.primaryMuscle,
+                    secondaryMuscle = seed.secondaryMuscle,
+                    equipmentId = 1L
+                ),
+                equipmentName = seed.equipmentName,
+                equipmentCategory = EquipmentCategory.MACHINE
+            )
+        }
+        val preview = PlanTransferManager.buildPreview(parsed, defaultCatalog)
+        assertEquals(0, preview.unresolvedCount)
+        assertTrue(preview.canConfirm)
+    }
 }
