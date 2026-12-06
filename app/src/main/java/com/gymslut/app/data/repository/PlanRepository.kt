@@ -234,7 +234,7 @@ class RoomPlanRepository @Inject constructor(
     }
 
     override suspend fun removeWorkoutExercise(id: Long) {
-        planDao.deleteWorkoutExerciseById(id)
+        planDao.deleteWorkoutExerciseAndReindex(id)
     }
 
     override suspend fun moveWorkoutExercise(
