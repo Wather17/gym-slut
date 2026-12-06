@@ -2,6 +2,10 @@ package com.gymslut.app.debugtools
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gymslut.app.core.cloud.CloudBackupManager
+import com.gymslut.app.core.cloud.CloudBackupScheduler
+import com.gymslut.app.core.cloud.R2Config
+import com.gymslut.app.core.cloud.R2CredentialsStore
 import com.gymslut.app.core.notification.RestAlertNotifier
 import com.gymslut.app.core.preferences.PreferencesRepository
 import com.gymslut.app.feature.bodyweight.BodyWeightFormatters
@@ -26,6 +30,7 @@ data class DebugToolsUiState(
     val activeTimerState: RestTimerState = RestTimerState(),
     val simulatedWeightState: DebugSimulatedWeightState = DebugSimulatedWeightState(),
     val simulatedWaistState: DebugSimulatedSeriesState = DebugSimulatedSeriesState(),
+    val cloudBackupMode: DebugCloudBackupMode = DebugCloudBackupMode.REAL,
     val isLoading: Boolean = false,
     val isBusy: Boolean = false,
     val feedbackMessage: String? = null
@@ -42,7 +47,12 @@ class DebugToolsViewModel @Inject constructor(
     private val restTimerSessionManager: RestTimerSessionManager,
     private val restAlertNotifier: RestAlertNotifier,
     private val preferencesRepository: PreferencesRepository,
-    private val mediaSimulator: DebugMediaSimulator? = null
+    private val mediaSimulator: DebugMediaSimulator? = null,
+    private val cloudOverrideStore: DebugCloudBackupOverrideStore? = null,
+    private val debugCloudClient: DebugCloudBackupClient? = null,
+    private val r2CredentialsStore: R2CredentialsStore? = null,
+    private val cloudBackupManager: CloudBackupManager? = null,
+    private val cloudBackupScheduler: CloudBackupScheduler? = null
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
@@ -53,6 +63,7 @@ class DebugToolsViewModel @Inject constructor(
             activeTimerState = restTimerSessionManager.state.value,
             simulatedWeightState = weightSimulator.state.value,
             simulatedWaistState = waistSimulator.state.value,
+            cloudBackupMode = cloudOverrideStore?.mode?.value ?: DebugCloudBackupMode.REAL,
             isLoading = true
         )
     )
@@ -91,6 +102,13 @@ class DebugToolsViewModel @Inject constructor(
                         activeTimerState = timerState,
                         diagnostics = it.diagnostics.copy(timerState = timerState)
                     )
+                }
+            }
+        }
+        cloudOverrideStore?.let { store ->
+            viewModelScope.launch {
+                store.mode.collect { mode ->
+                    _uiState.update { it.copy(cloudBackupMode = mode) }
                 }
             }
         }
@@ -284,6 +302,52 @@ class DebugToolsViewModel @Inject constructor(
         }
     }
 
+    fun setCloudBackupMode(mode: DebugCloudBackupMode) {
+        cloudOverrideStore?.setMode(mode)
+        refreshDiagnostics()
+        _uiState.update { it.copy(feedbackMessage = "Modo R2 Debug: ${mode.badgeLabel}.") }
+    }
+
+    fun applyMockCloudCredentials() {
+        val store = r2CredentialsStore ?: return
+        runDataAction(successMessage = "Credenciais mock R2 aplicadas (${MOCK_BUCKET_NAME}).") {
+            store.saveConfig(
+                R2Config(
+                    accountId = MOCK_ACCOUNT_ID,
+                    bucketName = MOCK_BUCKET_NAME,
+                    accessKeyId = MOCK_ACCESS_KEY,
+                    secretAccessKey = MOCK_SECRET_KEY,
+                    keyPrefix = "gymslut-debug/"
+                )
+            )
+            if (cloudOverrideStore?.mode?.value == DebugCloudBackupMode.REAL) {
+                cloudOverrideStore.setMode(DebugCloudBackupMode.MOCK_SUCCESS)
+            }
+        }
+    }
+
+    fun runCloudBackupDirect() {
+        val manager = cloudBackupManager ?: return
+        runDataActionWithDynamicMessage {
+            val uploaded = manager.uploadBackupNow()
+            "Backup R2 concluído: ${uploaded.key.substringAfterLast('/')}."
+        }
+    }
+
+    fun enqueueCloudBackupWorker() {
+        val scheduler = cloudBackupScheduler ?: return
+        runDataAction(successMessage = "Worker de backup na nuvem enfileirado (WorkManager).") {
+            scheduler.schedulePostWorkoutBackup()
+        }
+    }
+
+    fun clearFakeCloudBucket() {
+        val client = debugCloudClient ?: return
+        runDataAction(successMessage = "Bucket simulado R2 limpo.") {
+            client.clearFakeBucket()
+        }
+    }
+
     fun buildClipboardReport(): String = _uiState.value.diagnostics.formatAsClipboardReport()
 
     fun reportCopiedToClipboard() {
@@ -329,5 +393,9 @@ class DebugToolsViewModel @Inject constructor(
     companion object {
         internal const val TEST_EXERCISE_NAME = "Teste Debug"
         internal const val TEST_TIMER_SECONDS = 5
+        internal const val MOCK_ACCOUNT_ID = "debugmockaccount"
+        internal const val MOCK_BUCKET_NAME = "gymslut-debug-mock"
+        internal const val MOCK_ACCESS_KEY = "DEBUG_MOCK_ACCESS_KEY"
+        internal const val MOCK_SECRET_KEY = "DEBUG_MOCK_SECRET_KEY"
     }
 }
