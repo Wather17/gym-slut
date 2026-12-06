@@ -28,6 +28,7 @@ Jetpack Compose Screens (UI)
 ```text
 com.gymslut.app
 ├── core
+│   ├── cloud          # Cliente Cloudflare R2 leve (AwsSigV4Signer, R2S3Client, R2Config, SecretCipher, R2CredentialsStore)
 │   ├── designsystem   # Tema Material 3 (escuro padrão, claro, tipografia e cores)
 │   ├── navigation     # Rotas e NavHost da navegação principal e fluxos secundários
 │   ├── notification   # Notificação e vibração do timer de descanso
@@ -80,6 +81,7 @@ com.gymslut.app
 - Serializado com `kotlinx.serialization` (`BackupPayload`).
 - Exporta pacote `.zip` padrão (`java.util.zip`) contendo `backup.json` (`schemaVersion = 6`, incluindo `trackingType`, `trackingTypeSnapshot`, `targetDurationSeconds`, `targetDistanceKm`, `durationSeconds` e `distanceKm`) e `media/{equipment|exercises}/...` com as fotos locais referenciadas (sanitizando referências ausentes no disco).
 - A restauração detecta automaticamente `.zip` vs `.json` legado (`schemaVersion in 1..6`), extrai em diretório `staging` com proteção contra **Zip Slip** e **Zip Bomb** (limites de entradas e tamanho), valida integridade referencial e realiza swap reversível da pasta de mídia junto da transação atômica no Room (`BackupDao`).
+- **Cliente Cloudflare R2 (`core/cloud`):** implementação leve em Kotlin puro de assinatura S3 SigV4 (`AwsSigV4Signer`, `region = "auto"`, `service = "s3"`) e streaming HTTP (`R2S3Client`), sem AWS SDK. Credenciais são criptografadas com `AndroidKeyStore` (`AES/GCM/NoPadding` em `AndroidKeyStoreCipher`) no arquivo `gym_slut_r2_credentials.xml`, explicitamente excluído (junto de `catalog_media/`) do Android Auto Backup via `data_extraction_rules.xml` e `backup_rules.xml`. O uso de rede (`INTERNET`, `ACCESS_NETWORK_STATE`) é estritamente opcional e só ocorre quando configurado pelo usuário.
 
 ### Importação e Exportação Aditiva de Planos (`PlanTransferPayload`, `schemaVersion = 1`)
 - `PlanTransferManager` extrai blocos JSON (incluindo ` ```json ``` `), valida estrutura/cronograma (`MON..SUN`, `SEG..DOM`, `1..7`), faz matching tolerante no catálogo (`ExerciseCatalogMatcher`) e persiste via `PlanDao.importPlanTransactional` sem afetar planos existentes ou histórico; `PlanAiPromptBuilder` gera prompt com o catálogo atual do usuário.
