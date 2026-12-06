@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.io.File
@@ -59,7 +60,20 @@ class ActiveWorkoutViewModel @Inject constructor(
     private val pickerSearchQuery = MutableStateFlow("")
     private val pickerMuscleFilter = MutableStateFlow<MuscleGroup?>(null)
 
+    private fun filterTimerState(state: RestTimerState): RestTimerState =
+        if (state.ownerSessionId != null && state.ownerSessionId != sessionId) {
+            RestTimerState()
+        } else {
+            state
+        }
+
     val timerState: StateFlow<RestTimerState> = restTimerSessionManager.state
+        .map(::filterTimerState)
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.Eagerly,
+            initialValue = filterTimerState(restTimerSessionManager.state.value)
+        )
 
     private val sessionFlow = sessionRepository.observeSession(sessionId)
 
