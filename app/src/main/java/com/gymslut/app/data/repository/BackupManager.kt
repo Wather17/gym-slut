@@ -1,5 +1,6 @@
 package com.gymslut.app.data.repository
 
+import com.gymslut.app.core.media.CatalogMediaPaths
 import com.gymslut.app.core.media.YouTubeLinkHelper
 import com.gymslut.app.data.local.dao.BackupDao
 import com.gymslut.app.data.model.BackupPayload
@@ -97,6 +98,11 @@ class RoomBackupRepository @Inject constructor(
         if (equipmentNames.size != payload.equipment.size) {
             throw BackupValidationException("Backup inválido: nomes de aparelhos duplicados.")
         }
+        payload.equipment.forEach { eq ->
+            if (eq.customImagePath != null && !CatalogMediaPaths.isValidRelativePath(eq.customImagePath)) {
+                throw BackupValidationException("Backup inválido: caminho de imagem inválido no aparelho \"${eq.name}\".")
+            }
+        }
 
         val exerciseIds = payload.exercises.map { it.id }.toSet()
         if (exerciseIds.size != payload.exercises.size) {
@@ -109,6 +115,11 @@ class RoomBackupRepository @Inject constructor(
             YouTubeLinkHelper.normalizeAndValidateUrl(exercise.youtubeUrl).onFailure {
                 throw BackupValidationException(
                     "Backup inválido: link do YouTube inválido no exercício \"${exercise.name}\"."
+                )
+            }
+            if (exercise.customImagePath != null && !CatalogMediaPaths.isValidRelativePath(exercise.customImagePath)) {
+                throw BackupValidationException(
+                    "Backup inválido: caminho de imagem inválido no exercício \"${exercise.name}\"."
                 )
             }
         }

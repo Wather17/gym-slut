@@ -92,6 +92,7 @@ import com.gymslut.app.feature.catalog.ExerciseReferenceSheet
 import com.gymslut.app.feature.catalog.ExerciseReferenceUiData
 import com.gymslut.app.feature.catalog.toReferenceUiData
 import kotlinx.coroutines.launch
+import java.io.File
 import java.util.Locale
 
 @Composable
@@ -162,7 +163,8 @@ fun ActiveWorkoutScreen(
         onToggleTimerPause = viewModel::toggleTimerPause,
         onSkipTimer = viewModel::skipTimer,
         onConfirmFinish = { viewModel.finishWorkout(onFinished) },
-        onConfirmDiscard = { viewModel.discardWorkout(onDiscarded) }
+        onConfirmDiscard = { viewModel.discardWorkout(onDiscarded) },
+        onResolveMediaFile = viewModel::resolveMediaFile
     )
 
     if (showLeaveDialog) {
@@ -200,7 +202,8 @@ internal fun ActiveWorkoutScreenContent(
     onSkipTimer: () -> Unit,
     onConfirmFinish: () -> Unit,
     onConfirmDiscard: () -> Unit,
-    onOpenYouTubeUrl: ((String) -> Boolean)? = null
+    onOpenYouTubeUrl: ((String) -> Boolean)? = null,
+    onResolveMediaFile: (String?) -> File? = { null }
 ) {
     val spacing = GymSlutTheme.spacing
     val numeric = GymSlutTheme.numericTypography
@@ -388,6 +391,7 @@ internal fun ActiveWorkoutScreenContent(
     inspectingReference?.let { reference ->
         ExerciseReferenceSheet(
             data = reference,
+            fileResolver = onResolveMediaFile,
             onDismiss = { inspectingReference = null },
             onOpenYouTubeUrl = { url ->
                 val opened = onOpenYouTubeUrl?.invoke(url)

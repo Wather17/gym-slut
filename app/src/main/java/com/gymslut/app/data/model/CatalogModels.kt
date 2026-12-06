@@ -12,7 +12,9 @@ data class ExerciseWithEquipment(
     @Embedded val exercise: ExerciseEntity,
     val equipmentName: String,
     val equipmentCategory: EquipmentCategory,
-    val equipmentNotes: String = ""
+    val equipmentNotes: String = "",
+    val equipmentDefaultImageKey: String? = null,
+    val equipmentCustomImagePath: String? = null
 )
 
 /**

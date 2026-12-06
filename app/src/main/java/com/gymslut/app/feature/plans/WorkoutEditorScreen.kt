@@ -59,6 +59,7 @@ import com.gymslut.app.feature.catalog.ExerciseReferenceUiData
 import com.gymslut.app.feature.catalog.snapshotReferenceUiData
 import com.gymslut.app.feature.catalog.toReferenceUiData
 import kotlinx.coroutines.launch
+import java.io.File
 
 @Composable
 fun WorkoutEditorScreen(
@@ -75,7 +76,8 @@ fun WorkoutEditorScreen(
         onAddExercise = viewModel::addExercise,
         onUpdatePrescription = viewModel::updatePrescription,
         onClearFormError = viewModel::clearFormError,
-        onClearFeedbackMessage = viewModel::clearFeedbackMessage
+        onClearFeedbackMessage = viewModel::clearFeedbackMessage,
+        onResolveMediaFile = viewModel::resolveMediaFile
     )
 }
 
@@ -90,7 +92,8 @@ internal fun WorkoutEditorScreenContent(
     onUpdatePrescription: (workoutExerciseId: Long, sets: String, reps: String, restSeconds: String, onSuccess: () -> Unit) -> Unit,
     onClearFormError: () -> Unit,
     onClearFeedbackMessage: () -> Unit,
-    onOpenYouTubeUrl: ((String) -> Boolean)? = null
+    onOpenYouTubeUrl: ((String) -> Boolean)? = null,
+    onResolveMediaFile: (String?) -> File? = { null }
 ) {
     val spacing = GymSlutTheme.spacing
     val numeric = GymSlutTheme.numericTypography
@@ -267,6 +270,7 @@ internal fun WorkoutEditorScreenContent(
     inspectingReference?.let { reference ->
         ExerciseReferenceSheet(
             data = reference,
+            fileResolver = onResolveMediaFile,
             onDismiss = { inspectingReference = null },
             onOpenYouTubeUrl = { url ->
                 val opened = onOpenYouTubeUrl?.invoke(url)

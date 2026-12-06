@@ -1,5 +1,7 @@
 package com.gymslut.app.di
 
+import com.gymslut.app.core.media.AndroidCatalogMediaStorage
+import com.gymslut.app.core.media.CatalogMediaStorage
 import com.gymslut.app.core.notification.AndroidRestTimerNotifier
 import com.gymslut.app.core.notification.AndroidRestTimerServiceController
 import com.gymslut.app.core.notification.RestAlertNotifier
@@ -89,4 +91,10 @@ abstract class RepositoryModule {
     abstract fun bindBackupRepository(
         impl: RoomBackupRepository
     ): BackupRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindCatalogMediaStorage(
+        impl: AndroidCatalogMediaStorage
+    ): CatalogMediaStorage
 }

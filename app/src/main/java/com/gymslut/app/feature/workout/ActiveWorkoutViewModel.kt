@@ -3,6 +3,8 @@ package com.gymslut.app.feature.workout
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gymslut.app.core.media.CatalogMediaStorage
+import com.gymslut.app.core.media.NoOpCatalogMediaStorage
 import com.gymslut.app.core.preferences.PreferencesRepository
 import com.gymslut.app.core.workout.DefaultRestTimerDurationResolver
 import com.gymslut.app.core.workout.RestTimerDurationResolver
@@ -28,6 +30,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.io.File
 import javax.inject.Inject
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -39,8 +42,11 @@ class ActiveWorkoutViewModel @Inject constructor(
     catalogRepository: CatalogRepository,
     private val preferencesRepository: PreferencesRepository,
     private val restTimerSessionManager: RestTimerSessionManager,
-    private val restTimerDurationResolver: RestTimerDurationResolver = DefaultRestTimerDurationResolver()
+    private val restTimerDurationResolver: RestTimerDurationResolver = DefaultRestTimerDurationResolver(),
+    private val mediaStorage: CatalogMediaStorage = NoOpCatalogMediaStorage
 ) : ViewModel() {
+
+    fun resolveMediaFile(relativePath: String?): File? = mediaStorage.resolveFile(relativePath)
 
     private val sessionId: Long = checkNotNull(savedStateHandle["sessionId"])
     private var isClosingSession = false

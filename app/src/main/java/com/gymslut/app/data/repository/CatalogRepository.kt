@@ -1,6 +1,9 @@
 package com.gymslut.app.data.repository
 
 import android.database.sqlite.SQLiteConstraintException
+import com.gymslut.app.core.media.CatalogMediaPaths
+import com.gymslut.app.core.media.CatalogMediaStorage
+import com.gymslut.app.core.media.NoOpCatalogMediaStorage
 import com.gymslut.app.core.media.YouTubeLinkHelper
 import com.gymslut.app.data.local.dao.EquipmentDao
 import com.gymslut.app.data.local.dao.ExerciseDao
@@ -25,14 +28,16 @@ interface CatalogRepository {
     suspend fun createEquipment(
         name: String,
         category: EquipmentCategory,
-        notes: String = ""
+        notes: String = "",
+        customImagePath: String? = null
     ): Long
 
     suspend fun updateEquipment(
         id: Long,
         name: String,
         category: EquipmentCategory,
-        notes: String = ""
+        notes: String = "",
+        customImagePath: String? = null
     )
 
     suspend fun deleteEquipment(id: Long)
@@ -43,7 +48,8 @@ interface CatalogRepository {
         secondaryMuscle: MuscleGroup?,
         equipmentId: Long,
         notes: String = "",
-        youtubeUrl: String? = null
+        youtubeUrl: String? = null,
+        customImagePath: String? = null
     ): Long
 
     suspend fun updateExercise(
@@ -53,7 +59,8 @@ interface CatalogRepository {
         secondaryMuscle: MuscleGroup?,
         equipmentId: Long,
         notes: String = "",
-        youtubeUrl: String? = null
+        youtubeUrl: String? = null,
+        customImagePath: String? = null
     )
 
     suspend fun deleteExercise(id: Long)
@@ -62,7 +69,8 @@ interface CatalogRepository {
 @Singleton
 class RoomCatalogRepository @Inject constructor(
     private val equipmentDao: EquipmentDao,
-    private val exerciseDao: ExerciseDao
+    private val exerciseDao: ExerciseDao,
+    private val mediaStorage: CatalogMediaStorage = NoOpCatalogMediaStorage
 ) : CatalogRepository {
 
     override fun observeEquipment(): Flow<List<EquipmentEntity>> = equipmentDao.observeAll()
@@ -73,10 +81,12 @@ class RoomCatalogRepository @Inject constructor(
     override suspend fun createEquipment(
         name: String,
         category: EquipmentCategory,
-        notes: String
+        notes: String,
+        customImagePath: String?
     ): Long {
         val cleanName = name.trim()
         require(cleanName.isNotEmpty()) { "Informe o nome do aparelho." }
+        val validatedImagePath = validateOptionalImagePath(customImagePath)
         if (equipmentDao.getByNameIgnoreCase(cleanName) != null) {
             throw DuplicateResourceException("Já existe um aparelho com o nome \"$cleanName\".")
         }
@@ -85,7 +95,8 @@ class RoomCatalogRepository @Inject constructor(
                 name = cleanName,
                 category = category,
                 notes = notes.trim(),
-                isCustom = true
+                isCustom = true,
+                customImagePath = validatedImagePath
             )
         )
     }
@@ -94,12 +105,14 @@ class RoomCatalogRepository @Inject constructor(
         id: Long,
         name: String,
         category: EquipmentCategory,
-        notes: String
+        notes: String,
+        customImagePath: String?
     ) {
         val current = equipmentDao.getById(id)
             ?: throw IllegalArgumentException("Aparelho não encontrado.")
         val cleanName = name.trim()
         require(cleanName.isNotEmpty()) { "Informe o nome do aparelho." }
+        val validatedImagePath = validateOptionalImagePath(customImagePath)
         val existingWithName = equipmentDao.getByNameIgnoreCase(cleanName)
         if (existingWithName != null && existingWithName.id != id) {
             throw DuplicateResourceException("Já existe um aparelho com o nome \"$cleanName\".")
@@ -108,9 +121,13 @@ class RoomCatalogRepository @Inject constructor(
             current.copy(
                 name = cleanName,
                 category = category,
-                notes = notes.trim()
+                notes = notes.trim(),
+                customImagePath = validatedImagePath
             )
         )
+        if (current.customImagePath != null && current.customImagePath != validatedImagePath) {
+            mediaStorage.deleteImage(current.customImagePath)
+        }
     }
 
     override suspend fun deleteEquipment(id: Long) {
@@ -122,6 +139,7 @@ class RoomCatalogRepository @Inject constructor(
         }
         try {
             equipmentDao.delete(current)
+            mediaStorage.deleteImage(current.customImagePath)
         } catch (e: SQLiteConstraintException) {
             throw ResourceInUseException(
                 "Não é possível excluir \"${current.name}\" porque ele está em uso."
@@ -135,12 +153,14 @@ class RoomCatalogRepository @Inject constructor(
         secondaryMuscle: MuscleGroup?,
         equipmentId: Long,
         notes: String,
-        youtubeUrl: String?
+        youtubeUrl: String?,
+        customImagePath: String?
     ): Long {
         val cleanName = name.trim()
         require(cleanName.isNotEmpty()) { "Informe o nome do exercício." }
         require(equipmentDao.getById(equipmentId) != null) { "Selecione um aparelho válido." }
         val normalizedYoutubeUrl = YouTubeLinkHelper.normalizeAndValidateUrl(youtubeUrl).getOrThrow()
+        val validatedImagePath = validateOptionalImagePath(customImagePath)
         if (exerciseDao.getByNameAndEquipment(cleanName, equipmentId) != null) {
             throw DuplicateResourceException("Já existe o exercício \"$cleanName\" neste aparelho.")
         }
@@ -152,7 +172,8 @@ class RoomCatalogRepository @Inject constructor(
                 equipmentId = equipmentId,
                 notes = notes.trim(),
                 isCustom = true,
-                youtubeUrl = normalizedYoutubeUrl
+                youtubeUrl = normalizedYoutubeUrl,
+                customImagePath = validatedImagePath
             )
         )
     }
@@ -164,7 +185,8 @@ class RoomCatalogRepository @Inject constructor(
         secondaryMuscle: MuscleGroup?,
         equipmentId: Long,
         notes: String,
-        youtubeUrl: String?
+        youtubeUrl: String?,
+        customImagePath: String?
     ) {
         val current = exerciseDao.getById(id)
             ?: throw IllegalArgumentException("Exercício não encontrado.")
@@ -172,6 +194,7 @@ class RoomCatalogRepository @Inject constructor(
         require(cleanName.isNotEmpty()) { "Informe o nome do exercício." }
         require(equipmentDao.getById(equipmentId) != null) { "Selecione um aparelho válido." }
         val normalizedYoutubeUrl = YouTubeLinkHelper.normalizeAndValidateUrl(youtubeUrl).getOrThrow()
+        val validatedImagePath = validateOptionalImagePath(customImagePath)
         val existing = exerciseDao.getByNameAndEquipment(cleanName, equipmentId)
         if (existing != null && existing.id != id) {
             throw DuplicateResourceException("Já existe o exercício \"$cleanName\" neste aparelho.")
@@ -183,9 +206,13 @@ class RoomCatalogRepository @Inject constructor(
                 secondaryMuscle = secondaryMuscle?.takeIf { it != primaryMuscle },
                 equipmentId = equipmentId,
                 notes = notes.trim(),
-                youtubeUrl = normalizedYoutubeUrl
+                youtubeUrl = normalizedYoutubeUrl,
+                customImagePath = validatedImagePath
             )
         )
+        if (current.customImagePath != null && current.customImagePath != validatedImagePath) {
+            mediaStorage.deleteImage(current.customImagePath)
+        }
     }
 
     override suspend fun deleteExercise(id: Long) {
@@ -197,10 +224,19 @@ class RoomCatalogRepository @Inject constructor(
         }
         try {
             exerciseDao.delete(current)
+            mediaStorage.deleteImage(current.customImagePath)
         } catch (e: SQLiteConstraintException) {
             throw ResourceInUseException(
                 "Não é possível excluir \"${current.name}\" porque ele está em uso."
             )
         }
+    }
+
+    private fun validateOptionalImagePath(path: String?): String? {
+        if (path == null) return null
+        require(CatalogMediaPaths.isValidRelativePath(path)) {
+            "Caminho de imagem inválido."
+        }
+        return path
     }
 }

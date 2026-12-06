@@ -1,7 +1,11 @@
 package com.gymslut.app.feature.catalog
 
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gymslut.app.core.media.CatalogMediaStorage
+import com.gymslut.app.core.media.MediaKind
+import com.gymslut.app.core.media.NoOpCatalogMediaStorage
 import com.gymslut.app.data.local.entity.EquipmentCategory
 import com.gymslut.app.data.local.entity.EquipmentEntity
 import com.gymslut.app.data.local.entity.MuscleGroup
@@ -16,11 +20,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.io.File
 import javax.inject.Inject
 
 @HiltViewModel
 class CatalogViewModel @Inject constructor(
-    private val catalogRepository: CatalogRepository
+    private val catalogRepository: CatalogRepository,
+    private val mediaStorage: CatalogMediaStorage = NoOpCatalogMediaStorage
 ) : ViewModel() {
 
     private data class FilterState(
@@ -100,11 +106,20 @@ class CatalogViewModel @Inject constructor(
         feedbackMessage.value = null
     }
 
+    fun resolveMediaFile(relativePath: String?): File? = mediaStorage.resolveFile(relativePath)
+
+    fun createTempCameraCapture(): Pair<Uri, File>? = mediaStorage.createTempCameraCapture()
+
+    fun deleteTempCaptureFile(file: File?) = mediaStorage.deleteTempFile(file)
+
     fun saveEquipment(
         editingId: Long?,
         name: String,
         category: EquipmentCategory,
         notes: String,
+        existingCustomImagePath: String? = null,
+        pendingImageUri: Uri? = null,
+        removeCustomImage: Boolean = false,
         onSuccess: () -> Unit
     ) {
         val cleanName = name.trim()
@@ -113,19 +128,33 @@ class CatalogViewModel @Inject constructor(
             return
         }
         viewModelScope.launch {
+            var newlySavedPath: String? = null
             try {
+                val targetImagePath = when {
+                    pendingImageUri != null -> {
+                        mediaStorage.saveFromUri(MediaKind.EQUIPMENT, pendingImageUri).getOrElse { err ->
+                            formError.value = err.message ?: "Não foi possível salvar a foto."
+                            return@launch
+                        }.also { newlySavedPath = it }
+                    }
+                    removeCustomImage -> null
+                    else -> existingCustomImagePath
+                }
+
                 if (editingId == null) {
-                    catalogRepository.createEquipment(cleanName, category, notes)
+                    catalogRepository.createEquipment(cleanName, category, notes, targetImagePath)
                     feedbackMessage.value = "Aparelho \"$cleanName\" adicionado."
                 } else {
-                    catalogRepository.updateEquipment(editingId, cleanName, category, notes)
+                    catalogRepository.updateEquipment(editingId, cleanName, category, notes, targetImagePath)
                     feedbackMessage.value = "Aparelho \"$cleanName\" atualizado."
                 }
                 formError.value = null
                 onSuccess()
             } catch (e: DuplicateResourceException) {
+                if (newlySavedPath != null) mediaStorage.deleteImage(newlySavedPath)
                 formError.value = e.message
             } catch (e: IllegalArgumentException) {
+                if (newlySavedPath != null) mediaStorage.deleteImage(newlySavedPath)
                 formError.value = e.message ?: "Dados inválidos."
             }
         }
@@ -150,6 +179,9 @@ class CatalogViewModel @Inject constructor(
         equipmentId: Long?,
         notes: String,
         youtubeUrl: String? = null,
+        existingCustomImagePath: String? = null,
+        pendingImageUri: Uri? = null,
+        removeCustomImage: Boolean = false,
         onSuccess: () -> Unit
     ) {
         val cleanName = name.trim()
@@ -162,7 +194,19 @@ class CatalogViewModel @Inject constructor(
             return
         }
         viewModelScope.launch {
+            var newlySavedPath: String? = null
             try {
+                val targetImagePath = when {
+                    pendingImageUri != null -> {
+                        mediaStorage.saveFromUri(MediaKind.EXERCISES, pendingImageUri).getOrElse { err ->
+                            formError.value = err.message ?: "Não foi possível salvar a foto."
+                            return@launch
+                        }.also { newlySavedPath = it }
+                    }
+                    removeCustomImage -> null
+                    else -> existingCustomImagePath
+                }
+
                 if (editingId == null) {
                     catalogRepository.createExercise(
                         name = cleanName,
@@ -170,7 +214,8 @@ class CatalogViewModel @Inject constructor(
                         secondaryMuscle = secondaryMuscle,
                         equipmentId = equipmentId,
                         notes = notes,
-                        youtubeUrl = youtubeUrl
+                        youtubeUrl = youtubeUrl,
+                        customImagePath = targetImagePath
                     )
                     feedbackMessage.value = "Exercício \"$cleanName\" adicionado."
                 } else {
@@ -181,15 +226,18 @@ class CatalogViewModel @Inject constructor(
                         secondaryMuscle = secondaryMuscle,
                         equipmentId = equipmentId,
                         notes = notes,
-                        youtubeUrl = youtubeUrl
+                        youtubeUrl = youtubeUrl,
+                        customImagePath = targetImagePath
                     )
                     feedbackMessage.value = "Exercício \"$cleanName\" atualizado."
                 }
                 formError.value = null
                 onSuccess()
             } catch (e: DuplicateResourceException) {
+                if (newlySavedPath != null) mediaStorage.deleteImage(newlySavedPath)
                 formError.value = e.message
             } catch (e: IllegalArgumentException) {
+                if (newlySavedPath != null) mediaStorage.deleteImage(newlySavedPath)
                 formError.value = e.message ?: "Dados inválidos."
             }
         }
