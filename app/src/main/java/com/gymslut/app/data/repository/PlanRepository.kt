@@ -208,15 +208,27 @@ class RoomPlanRepository @Inject constructor(
         targetDurationSeconds: Int?,
         targetDistanceKm: Double?
     ) {
-        require(targetSets >= 1) { "Número de séries deve ser maior que zero." }
-        require(targetReps >= 1) { "Número de repetições deve ser maior que zero." }
-        require(restSeconds >= 0) { "Descanso não pode ser negativo." }
+        require(targetSets in 1..PlanTransferManager.MAX_SETS) {
+            "Número de séries deve estar entre 1 e ${PlanTransferManager.MAX_SETS}."
+        }
+        require(targetReps in 1..PlanTransferManager.MAX_REPS) {
+            "Número de repetições deve estar entre 1 e ${PlanTransferManager.MAX_REPS}."
+        }
+        require(restSeconds in 0..PlanTransferManager.MAX_REST_SECONDS) {
+            "Descanso deve estar entre 0 e ${PlanTransferManager.MAX_REST_SECONDS} segundos."
+        }
         if (targetDurationSeconds != null) {
-            require(targetDurationSeconds >= 1) { "Tempo alvo deve ser maior que zero." }
+            require(targetDurationSeconds in 1..PlanTransferManager.MAX_DURATION_SECONDS) {
+                "Tempo alvo deve estar entre 1 e ${PlanTransferManager.MAX_DURATION_SECONDS} segundos."
+            }
         }
         if (targetDistanceKm != null) {
-            require(targetDistanceKm.isFinite() && targetDistanceKm >= 0.0) {
-                "Distância alvo não pode ser negativa."
+            require(
+                targetDistanceKm.isFinite() &&
+                    targetDistanceKm >= 0.0 &&
+                    targetDistanceKm <= PlanTransferManager.MAX_DISTANCE_KM
+            ) {
+                "Distância alvo deve estar entre 0 e ${PlanTransferManager.MAX_DISTANCE_KM} km."
             }
         }
     }
@@ -275,13 +287,34 @@ class RoomPlanRepository @Inject constructor(
             val activeExercises = workout.exercises
                 .filter { !it.ignored && it.resolvedExercise != null }
                 .map { item ->
+                    val type = item.effectiveTrackingType
+                    val sanitizedSets = if (type == com.gymslut.app.data.local.entity.ExerciseTrackingType.CARDIO_TIME_DISTANCE) {
+                        1
+                    } else {
+                        item.sets
+                    }
+                    val sanitizedReps = when (type) {
+                        com.gymslut.app.data.local.entity.ExerciseTrackingType.WEIGHT_REPS,
+                        com.gymslut.app.data.local.entity.ExerciseTrackingType.BODYWEIGHT_REPS -> item.reps ?: 10
+                        else -> 1
+                    }
+                    val sanitizedDuration = when (type) {
+                        com.gymslut.app.data.local.entity.ExerciseTrackingType.DURATION,
+                        com.gymslut.app.data.local.entity.ExerciseTrackingType.CARDIO_TIME_DISTANCE -> item.durationSeconds
+                        else -> null
+                    }
+                    val sanitizedDistance = if (type == com.gymslut.app.data.local.entity.ExerciseTrackingType.CARDIO_TIME_DISTANCE) {
+                        item.distanceKm
+                    } else {
+                        null
+                    }
                     ImportExerciseDraft(
                         exerciseId = item.resolvedExercise!!.exercise.id,
-                        targetSets = item.sets,
-                        targetReps = item.reps ?: 1,
+                        targetSets = sanitizedSets,
+                        targetReps = sanitizedReps,
                         restSeconds = item.effectiveRestSeconds,
-                        targetDurationSeconds = item.durationSeconds,
-                        targetDistanceKm = item.distanceKm
+                        targetDurationSeconds = sanitizedDuration,
+                        targetDistanceKm = sanitizedDistance
                     )
                 }
             ImportWorkoutDraft(
