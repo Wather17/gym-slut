@@ -102,8 +102,10 @@ class RoomSessionRepository @Inject constructor(
 
         val setsToInsert = mutableListOf<SessionSetEntity>()
         exercises.forEachIndexed { orderIndex, detail ->
-            val previousSets = sessionDao.getLatestCompletedSetsForExercise(detail.exerciseId)
-                .filter { it.trackingTypeSnapshot == detail.trackingType }
+            val previousSets = sessionDao.getLatestCompletedSetsForExercise(
+                detail.exerciseId,
+                detail.trackingType
+            )
             val fallbackLastSet = previousSets.lastOrNull()
 
             for (setNumber in 1..detail.targetSets) {
@@ -214,16 +216,29 @@ class RoomSessionRepository @Inject constructor(
                 ?: throw IllegalArgumentException("Exercício substituto não encontrado no catálogo.")
 
             val oldExerciseId = targetSets.first().exerciseId
+            val oldTrackingType = targetSets.first().trackingTypeSnapshot
             val preservedRestSeconds = targetSets.first().restSeconds ?: fallbackRestSeconds
             val setCount = targetSets.size.coerceAtLeast(1)
 
-            val previousSets = sessionDao.getLatestCompletedSetsForExercise(newExerciseId)
-                .filter { it.trackingTypeSnapshot == newExerciseInfo.trackingType }
+            val previousSets = sessionDao.getLatestCompletedSetsForExercise(
+                newExerciseId,
+                newExerciseInfo.trackingType
+            )
             val fallbackLastSet = previousSets.lastOrNull()
 
             val replacementSets = (1..setCount).map { setNumber ->
                 val suggested = previousSets.firstOrNull { it.setNumber == setNumber } ?: fallbackLastSet
-                val oldReps = targetSets.getOrNull(setNumber - 1)?.reps ?: targetSets.first().reps
+                val oldSet = targetSets.getOrNull(setNumber - 1) ?: targetSets.first()
+                val oldReps = if (
+                    oldTrackingType == ExerciseTrackingType.DURATION ||
+                    oldTrackingType == ExerciseTrackingType.CARDIO_TIME_DISTANCE ||
+                    oldSet.reps <= 1
+                ) {
+                    WorkoutPrescriptionSanitizer.DEFAULT_REPS
+                } else {
+                    oldSet.reps
+                }
+                val sameMode = newExerciseInfo.trackingType == oldTrackingType
                 buildSuggestedSet(
                     sessionId = sessionId,
                     exerciseId = newExerciseInfo.exerciseId,
@@ -234,8 +249,8 @@ class RoomSessionRepository @Inject constructor(
                     trackingType = newExerciseInfo.trackingType,
                     suggested = suggested,
                     fallbackReps = oldReps,
-                    fallbackDurationSeconds = null,
-                    fallbackDistanceKm = null,
+                    fallbackDurationSeconds = if (sameMode) oldSet.durationSeconds else null,
+                    fallbackDistanceKm = if (sameMode) oldSet.distanceKm else null,
                     restSeconds = preservedRestSeconds
                 )
             }
@@ -244,9 +259,14 @@ class RoomSessionRepository @Inject constructor(
             sessionDao.insertSets(replacementSets)
 
             if (alsoUpdateTemplate) {
-                val match = findMatchingTemplateExercise(sessionId, exerciseOrderIndex, oldExerciseId)
+                val match = findMatchingTemplateExercise(allSets, sessionId, exerciseOrderIndex, oldExerciseId)
                 if (match != null) {
-                    planDao.updateWorkoutExercise(match.copy(exerciseId = newExerciseId))
+                    val sanitized = WorkoutPrescriptionSanitizer.sanitizeForTrackingType(
+                        existing = match.copy(exerciseId = newExerciseId),
+                        newTrackingType = newExerciseInfo.trackingType,
+                        previousTrackingType = oldTrackingType
+                    )
+                    planDao.updateWorkoutExercise(sanitized)
                 }
             }
         }
@@ -288,7 +308,7 @@ class RoomSessionRepository @Inject constructor(
             }
 
             if (alsoUpdateTemplate) {
-                val match = findMatchingTemplateExercise(sessionId, exerciseOrderIndex, oldExerciseId)
+                val match = findMatchingTemplateExercise(allSets, sessionId, exerciseOrderIndex, oldExerciseId)
                 if (match != null) {
                     planDao.deleteWorkoutExerciseById(match.id)
                     val remainingTemplateItems = planDao.getWorkoutExercises(match.workoutTemplateId)
@@ -304,6 +324,7 @@ class RoomSessionRepository @Inject constructor(
     }
 
     private suspend fun findMatchingTemplateExercise(
+        allSessionSets: List<SessionSetEntity>,
         sessionId: Long,
         exerciseOrderIndex: Int,
         oldExerciseId: Long?
@@ -311,9 +332,22 @@ class RoomSessionRepository @Inject constructor(
         if (oldExerciseId == null) return null
         val templateId = sessionDao.getSessionById(sessionId)?.workoutTemplateId ?: return null
         val templateExercises = planDao.getWorkoutExercises(templateId)
-        return templateExercises.firstOrNull {
+        templateExercises.firstOrNull {
             it.orderIndex == exerciseOrderIndex && it.exerciseId == oldExerciseId
-        } ?: templateExercises.firstOrNull { it.exerciseId == oldExerciseId }
+        }?.let { return it }
+
+        val occurrenceIndex = allSessionSets
+            .groupBy { it.exerciseOrderIndex }
+            .entries
+            .sortedBy { it.key }
+            .filter { it.value.firstOrNull()?.exerciseId == oldExerciseId }
+            .indexOfFirst { it.key == exerciseOrderIndex }
+        val matchingInTemplate = templateExercises.filter { it.exerciseId == oldExerciseId }
+        return if (occurrenceIndex >= 0) {
+            matchingInTemplate.getOrNull(occurrenceIndex) ?: matchingInTemplate.firstOrNull()
+        } else {
+            matchingInTemplate.firstOrNull()
+        }
     }
 
     override suspend fun finishSession(sessionId: Long, finishedAtEpochMs: Long) {
