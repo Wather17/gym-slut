@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -50,6 +51,7 @@ class TodayViewModel @Inject constructor(
     )
 
     private val currentDate = MutableStateFlow(currentDateProvider.today())
+    private val errorMessage = MutableStateFlow<String?>(null)
 
     private val activePlanBundle: Flow<PlanBundle> =
         planRepository.observeActivePlan().flatMapLatest { activePlan ->
@@ -77,6 +79,20 @@ class TodayViewModel @Inject constructor(
             }
         }
 
+    private val templateExerciseCountsFlow: Flow<Map<Long, Int>> =
+        activePlanBundle.flatMapLatest { bundle ->
+            if (bundle.templates.isEmpty()) {
+                flowOf(emptyMap())
+            } else {
+                combine(
+                    bundle.templates.map { template ->
+                        planRepository.observeWorkoutExercises(template.id)
+                            .map { template.id to it.size }
+                    }
+                ) { pairs -> pairs.toMap() }
+            }
+        }
+
     private val coreSnapshotFlow: Flow<TodayCoreSnapshot> = combine(
         activePlanBundle,
         scheduledExercisesFlow,
@@ -88,9 +104,11 @@ class TodayViewModel @Inject constructor(
 
     val uiState: StateFlow<TodayUiState> = combine(
         coreSnapshotFlow,
+        templateExerciseCountsFlow,
         bodyWeightRepository.observeWeights(),
-        waistMeasurementRepository.observeMeasurements()
-    ) { core, weights, waists ->
+        waistMeasurementRepository.observeMeasurements(),
+        errorMessage
+    ) { core, exerciseCounts, weights, waists, error ->
         val bundle = core.bundle
         val exercises = core.exercises
         val inProgress = core.inProgress
@@ -121,14 +139,17 @@ class TodayViewModel @Inject constructor(
             scheduledTemplate = scheduledTemplate,
             scheduledExercises = exercises,
             allTemplates = bundle.templates,
+            templateExerciseCounts = exerciseCounts,
             inProgressSession = inProgress,
             bodyWeightSummary = weightSummary,
-            waistSummary = waistSummary
+            waistSummary = waistSummary,
+            isLoading = false,
+            errorMessage = error
         )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = TodayUiState()
+        initialValue = TodayUiState(isLoading = true)
     )
 
     fun refreshDate() {
@@ -136,6 +157,10 @@ class TodayViewModel @Inject constructor(
         if (currentDate.value != latest) {
             currentDate.value = latest
         }
+    }
+
+    fun clearError() {
+        errorMessage.value = null
     }
 
     private var isStartingSession = false
@@ -146,9 +171,10 @@ class TodayViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 val sessionId = sessionRepository.startWorkoutSession(workoutTemplateId)
+                errorMessage.value = null
                 onSessionStarted(sessionId)
-            } catch (_: IllegalArgumentException) {
-                // Template pode ter sido removido antes do clique
+            } catch (e: IllegalArgumentException) {
+                errorMessage.value = e.message ?: "Não foi possível iniciar o treino."
             } finally {
                 isStartingSession = false
             }
@@ -164,11 +190,14 @@ class TodayViewModel @Inject constructor(
         isStartingSession = true
         viewModelScope.launch {
             try {
-                sessionRepository.discardSession(existingSessionId)
-                val sessionId = sessionRepository.startWorkoutSession(newWorkoutTemplateId)
+                val sessionId = sessionRepository.replaceInProgressSessionWithNewWorkout(
+                    existingSessionId = existingSessionId,
+                    newWorkoutTemplateId = newWorkoutTemplateId
+                )
+                errorMessage.value = null
                 onSessionStarted(sessionId)
-            } catch (_: IllegalArgumentException) {
-                // Template pode ter sido removido antes do clique
+            } catch (e: IllegalArgumentException) {
+                errorMessage.value = e.message ?: "Não foi possível iniciar o treino."
             } finally {
                 isStartingSession = false
             }

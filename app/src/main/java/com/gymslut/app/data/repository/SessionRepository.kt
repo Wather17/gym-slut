@@ -54,6 +54,15 @@ interface SessionRepository {
 
     suspend fun finishSession(sessionId: Long, finishedAtEpochMs: Long = System.currentTimeMillis())
     suspend fun discardSession(sessionId: Long)
+
+    suspend fun replaceInProgressSessionWithNewWorkout(
+        existingSessionId: Long,
+        newWorkoutTemplateId: Long,
+        startedAtEpochMs: Long = System.currentTimeMillis()
+    ): Long {
+        discardSession(existingSessionId)
+        return startWorkoutSession(newWorkoutTemplateId, startedAtEpochMs)
+    }
 }
 
 @Singleton
@@ -95,11 +104,39 @@ class RoomSessionRepository @Inject constructor(
     override suspend fun startWorkoutSession(
         workoutTemplateId: Long,
         startedAtEpochMs: Long
+    ): Long = transactionRunner.runInTransaction {
+        startWorkoutSessionInternal(workoutTemplateId, startedAtEpochMs)
+    }
+
+    override suspend fun replaceInProgressSessionWithNewWorkout(
+        existingSessionId: Long,
+        newWorkoutTemplateId: Long,
+        startedAtEpochMs: Long
+    ): Long = transactionRunner.runInTransaction {
+        val template = planDao.getTemplateById(newWorkoutTemplateId)
+            ?: throw IllegalArgumentException("Treino não encontrado.")
+        val exercises = planDao.getWorkoutExercisesWithDetails(newWorkoutTemplateId)
+        require(exercises.isNotEmpty()) { "A ficha selecionada não possui exercícios." }
+        sessionDao.deleteSessionById(existingSessionId)
+        createSessionForTemplate(template, exercises, startedAtEpochMs)
+    }
+
+    private suspend fun startWorkoutSessionInternal(
+        workoutTemplateId: Long,
+        startedAtEpochMs: Long
     ): Long {
         val template = planDao.getTemplateById(workoutTemplateId)
             ?: throw IllegalArgumentException("Treino não encontrado.")
         val exercises = planDao.getWorkoutExercisesWithDetails(workoutTemplateId)
+        require(exercises.isNotEmpty()) { "A ficha selecionada não possui exercícios." }
+        return createSessionForTemplate(template, exercises, startedAtEpochMs)
+    }
 
+    private suspend fun createSessionForTemplate(
+        template: com.gymslut.app.data.local.entity.WorkoutTemplateEntity,
+        exercises: List<com.gymslut.app.data.model.WorkoutExerciseDetail>,
+        startedAtEpochMs: Long
+    ): Long {
         val setsToInsert = mutableListOf<SessionSetEntity>()
         exercises.forEachIndexed { orderIndex, detail ->
             val previousSets = sessionDao.getLatestCompletedSetsForExercise(detail.exerciseId)
