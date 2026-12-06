@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Visibility
@@ -33,6 +34,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
@@ -66,10 +68,10 @@ internal fun CloudBackupConfigDialog(
     val spacing = GymSlutTheme.spacing
     var accountId by rememberSaveable { mutableStateOf(state.accountId) }
     var bucketName by rememberSaveable { mutableStateOf(state.bucketName.orEmpty()) }
-    var accessKeyId by rememberSaveable { mutableStateOf(state.accessKeyId) }
-    var secretAccessKey by rememberSaveable { mutableStateOf(state.secretAccessKey) }
+    var accessKeyId by remember { mutableStateOf(state.accessKeyId) }
+    var secretAccessKey by remember { mutableStateOf("") }
     var keyPrefix by rememberSaveable { mutableStateOf(state.keyPrefix) }
-    var showSecret by rememberSaveable { mutableStateOf(false) }
+    var showSecret by remember { mutableStateOf(false) }
     var showDisconnectConfirm by remember { mutableStateOf(false) }
 
     GymSlutDialog(
@@ -112,14 +114,27 @@ internal fun CloudBackupConfigDialog(
                     label = { Text("Access Key ID") },
                     singleLine = true,
                     enabled = !state.isTestingConnection,
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Ascii,
+                        autoCorrectEnabled = false
+                    ),
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
                     value = secretAccessKey,
                     onValueChange = { secretAccessKey = it },
                     label = { Text("Secret Access Key") },
+                    placeholder = if (state.hasSavedSecretKey) {
+                        { Text("Manter chave atual (deixe em branco)") }
+                    } else {
+                        null
+                    },
                     singleLine = true,
                     enabled = !state.isTestingConnection,
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Password,
+                        autoCorrectEnabled = false
+                    ),
                     modifier = Modifier.fillMaxWidth(),
                     shape = MaterialTheme.shapes.extraSmall,
                     colors = OutlinedTextFieldDefaults.colors(

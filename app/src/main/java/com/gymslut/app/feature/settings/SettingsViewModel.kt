@@ -40,7 +40,7 @@ data class CloudBackupUiState(
     val bucketName: String? = null,
     val keyPrefix: String = R2Config.defaultKeyPrefix(),
     val accessKeyId: String = "",
-    val secretAccessKey: String = "",
+    val hasSavedSecretKey: Boolean = false,
     val settings: CloudBackupSettings = CloudBackupSettings(),
     val status: CloudBackupStatus = CloudBackupStatus(),
     val showConfigDialog: Boolean = false,
@@ -51,7 +51,17 @@ data class CloudBackupUiState(
     val remoteBackupsError: String? = null,
     val remoteBackups: List<RemoteBackupObject> = emptyList(),
     val isDownloadingRestore: Boolean = false
-)
+) {
+    override fun toString(): String {
+        return "CloudBackupUiState(isConfigured=$isConfigured, accountId=$accountId, " +
+            "bucketName=$bucketName, keyPrefix=$keyPrefix, accessKeyId=***, " +
+            "hasSavedSecretKey=$hasSavedSecretKey, settings=$settings, status=$status, " +
+            "showConfigDialog=$showConfigDialog, isTestingConnection=$isTestingConnection, " +
+            "configDialogError=$configDialogError, showRestoreListDialog=$showRestoreListDialog, " +
+            "isLoadingRemoteBackups=$isLoadingRemoteBackups, remoteBackupsError=$remoteBackupsError, " +
+            "remoteBackupsCount=${remoteBackups.size}, isDownloadingRestore=$isDownloadingRestore)"
+    }
+}
 
 data class SettingsUiState(
     val themeMode: ThemeMode = ThemeMode.DEFAULT,
@@ -108,7 +118,7 @@ class SettingsViewModel @Inject constructor(
             bucketName = config?.bucketName,
             keyPrefix = config?.keyPrefix ?: R2Config.defaultKeyPrefix(),
             accessKeyId = config?.accessKeyId.orEmpty(),
-            secretAccessKey = config?.secretAccessKey.orEmpty(),
+            hasSavedSecretKey = config?.secretAccessKey?.isNotBlank() == true,
             settings = settings,
             status = status,
             showConfigDialog = transient.showConfigDialog,
@@ -207,11 +217,16 @@ class SettingsViewModel @Inject constructor(
                 it.copy(isTestingConnection = true, configDialogError = null)
             }
             try {
+                val resolvedSecretKey = if (secretAccessKey.isBlank()) {
+                    store.getConfig()?.secretAccessKey.orEmpty()
+                } else {
+                    secretAccessKey
+                }
                 val config = R2Config(
                     accountId = accountId,
                     bucketName = bucketName,
                     accessKeyId = accessKeyId,
-                    secretAccessKey = secretAccessKey,
+                    secretAccessKey = resolvedSecretKey,
                     keyPrefix = keyPrefix
                 ).validated()
 
