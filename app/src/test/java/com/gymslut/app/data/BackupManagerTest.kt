@@ -479,4 +479,111 @@ class BackupManagerTest {
         backupRepo.restoreFromJson(legacyV5Json)
         assertEquals(ExerciseTrackingType.WEIGHT_REPS, db.exerciseDao().getAll().first().trackingType)
     }
+
+    @Test
+    fun validateJson_rejectsZeroIds() {
+        val zeroEqJson = """{"schemaVersion":6,"exportedAtEpochMs":1,"equipment":[{"id":0,"name":"Barra","category":"FREE_WEIGHT"}]}"""
+        try {
+            backupRepo.validateJson(zeroEqJson)
+            fail("Deveria rejeitar id <= 0")
+        } catch (_: BackupValidationException) {
+        }
+    }
+
+    @Test
+    fun prepareRestore_closesStreamAndDetectsFragmentedZipMagicAndRejectsExcessEntries() = runTest {
+        val validZip = ByteArrayOutputStream()
+        backupRepo.exportToZip(validZip)
+        val zipBytes = validZip.toByteArray()
+
+        var zipClosed = false
+        val oneByteZipStream = object : java.io.FilterInputStream(ByteArrayInputStream(zipBytes)) {
+            override fun read(b: ByteArray, off: Int, len: Int): Int {
+                val single = super.read()
+                if (single == -1) return -1
+                b[off] = single.toByte()
+                return 1
+            }
+
+            override fun close() {
+                zipClosed = true
+                super.close()
+            }
+        }
+        val preparedZip = backupRepo.prepareRestore(oneByteZipStream)
+        assertTrue(zipClosed)
+        assertFalse(preparedZip.summary.isLegacyJson)
+        backupRepo.discardPreparedRestore(preparedZip)
+
+        var jsonClosed = false
+        val jsonBytes = """{"schemaVersion":1,"exportedAtEpochMs":1,"equipment":[{"id":1,"name":"Barra","category":"FREE_WEIGHT"}]}""".toByteArray()
+        val jsonStream = object : java.io.FilterInputStream(ByteArrayInputStream(jsonBytes)) {
+            override fun close() {
+                jsonClosed = true
+                super.close()
+            }
+        }
+        val preparedJson = backupRepo.prepareRestore(jsonStream)
+        assertTrue(jsonClosed)
+        assertTrue(preparedJson.summary.isLegacyJson)
+
+        val tooManyZip = ByteArrayOutputStream()
+        ZipOutputStream(tooManyZip).use { zos ->
+            repeat(RoomBackupRepository.MAX_ZIP_ENTRIES + 1) { idx ->
+                zos.putNextEntry(ZipEntry("media/equipment/file_$idx.jpg"))
+                zos.write(byteArrayOf(1))
+                zos.closeEntry()
+            }
+        }
+        try {
+            backupRepo.prepareRestore(ByteArrayInputStream(tooManyZip.toByteArray()))
+            fail("Deveria rejeitar excesso de entradas no ZIP")
+        } catch (_: BackupValidationException) {
+        }
+    }
+
+    @Test
+    fun confirmRestore_rollsBackMediaOnDatabaseFailureAndCleansStaging() = runTest {
+        val bmp = Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.RED) }
+        val existingPath = mediaStorage.saveBitmap(MediaKind.EQUIPMENT, bmp)
+        bmp.recycle()
+        catalogRepo.createEquipment("Polia", EquipmentCategory.CABLE, customImagePath = existingPath)
+
+        val validZip = ByteArrayOutputStream()
+        backupRepo.exportToZip(validZip)
+
+        val failingDao = object : com.gymslut.app.data.local.dao.BackupDao by db.backupDao() {
+            override suspend fun replaceAllData(
+                equipment: List<com.gymslut.app.data.local.entity.EquipmentEntity>,
+                exercises: List<com.gymslut.app.data.local.entity.ExerciseEntity>,
+                plans: List<com.gymslut.app.data.local.entity.TrainingPlanEntity>,
+                templates: List<com.gymslut.app.data.local.entity.WorkoutTemplateEntity>,
+                workoutExercises: List<com.gymslut.app.data.local.entity.WorkoutExerciseEntity>,
+                weeklySchedule: List<com.gymslut.app.data.local.entity.WeeklyScheduleEntity>,
+                sessions: List<com.gymslut.app.data.local.entity.WorkoutSessionEntity>,
+                sessionSets: List<com.gymslut.app.data.local.entity.SessionSetEntity>,
+                bodyWeights: List<com.gymslut.app.data.local.entity.BodyWeightEntity>,
+                waistMeasurements: List<com.gymslut.app.data.local.entity.WaistMeasurementEntity>
+            ) {
+                throw IllegalStateException("Simulated DB failure")
+            }
+        }
+        val failingRepo = RoomBackupRepository(
+            backupDao = failingDao,
+            mediaStorage = mediaStorage,
+            context = ApplicationProvider.getApplicationContext()
+        )
+        val prepared = failingRepo.prepareRestore(ByteArrayInputStream(validZip.toByteArray()))
+        val stagingDir = prepared.stagingDir!!
+
+        try {
+            failingRepo.confirmRestore(prepared)
+            fail("Deveria propagar falha do banco")
+        } catch (_: IllegalStateException) {
+        }
+
+        assertFalse(stagingDir.exists())
+        assertNotNull(mediaStorage.resolveFile(existingPath))
+        assertEquals(1, mediaStorage.inspectStats().fileCount)
+    }
 }

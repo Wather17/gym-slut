@@ -77,27 +77,72 @@ class R2S3Client @Inject constructor(
     override suspend fun listObjects(
         config: R2Config,
         prefix: String
+    ): List<RemoteBackupObject> = listObjects(config, prefix, MAX_LIST_PAGES)
+
+    internal suspend fun listObjects(
+        config: R2Config,
+        prefix: String,
+        maxPages: Int
     ): List<RemoteBackupObject> = withContext(Dispatchers.IO) {
         val valid = config.validated()
-        val query = linkedMapOf(
-            "list-type" to "2",
-            "prefix" to prefix
-        )
-        executeSignedRequest(
-            config = valid,
-            method = "GET",
-            objectKey = null,
-            queryParams = query
-        ) { conn ->
-            ensureSuccess(conn, closeInputStream = false)
-            conn.inputStream.use { xmlParser.parse(it) }
+        val allItems = mutableListOf<RemoteBackupObject>()
+        var continuationToken: String? = null
+        var pageCount = 0
+
+        while (true) {
+            pageCount++
+            if (pageCount > maxPages) {
+                throw CloudBackupException(
+                    category = CloudBackupErrorCategory.SERVER,
+                    message = "Listagem de backups excedeu o limite máximo de $maxPages páginas."
+                )
+            }
+            val query = linkedMapOf(
+                "list-type" to "2",
+                "prefix" to prefix
+            )
+            if (!continuationToken.isNullOrBlank()) {
+                query["continuation-token"] = continuationToken
+            }
+            val page = executeSignedRequest(
+                config = valid,
+                method = "GET",
+                objectKey = null,
+                queryParams = query
+            ) { conn ->
+                ensureSuccess(conn, closeInputStream = false)
+                conn.inputStream.use { xmlParser.parsePage(it) }
+            }
+            allItems.addAll(page.items)
+            if (!page.isTruncated || page.nextContinuationToken.isNullOrBlank()) {
+                break
+            }
+            if (page.nextContinuationToken == continuationToken) {
+                throw CloudBackupException(
+                    category = CloudBackupErrorCategory.SERVER,
+                    message = "Paginação S3 retornou token repetido."
+                )
+            }
+            continuationToken = page.nextContinuationToken
         }
+
+        allItems.sortedWith(
+            compareByDescending<RemoteBackupObject> { it.lastModifiedEpochMs }
+                .thenByDescending { it.key }
+        )
     }
 
     override suspend fun downloadObject(
         config: R2Config,
         key: String,
         destinationFile: File
+    ) = downloadObject(config, key, destinationFile, MAX_DOWNLOAD_BYTES)
+
+    internal suspend fun downloadObject(
+        config: R2Config,
+        key: String,
+        destinationFile: File,
+        maxBytes: Long
     ) = withContext(Dispatchers.IO) {
         val valid = config.validated()
         requireObjectKey(key)
@@ -109,12 +154,27 @@ class R2S3Client @Inject constructor(
                 objectKey = key
             ) { conn ->
                 ensureSuccess(conn, closeInputStream = false)
+                val declaredLength = conn.contentLengthLong
+                if (declaredLength > maxBytes) {
+                    throw CloudBackupException(
+                        category = CloudBackupErrorCategory.SERVER,
+                        message = "Arquivo de backup excede o limite máximo de $maxBytes bytes."
+                    )
+                }
                 conn.inputStream.use { input ->
                     FileOutputStream(destinationFile).use { output ->
                         val buffer = ByteArray(STREAM_BUFFER_SIZE)
+                        var totalRead = 0L
                         while (true) {
                             val read = input.read(buffer)
                             if (read <= 0) break
+                            totalRead += read
+                            if (totalRead > maxBytes) {
+                                throw CloudBackupException(
+                                    category = CloudBackupErrorCategory.SERVER,
+                                    message = "Arquivo de backup excede o limite máximo de $maxBytes bytes."
+                                )
+                            }
                             output.write(buffer, 0, read)
                         }
                         output.flush()
@@ -172,7 +232,8 @@ class R2S3Client @Inject constructor(
             queryParams = queryParams,
             payloadSha256Hex = payloadSha256Hex,
             accessKeyId = config.accessKeyId,
-            secretAccessKey = config.secretAccessKey
+            secretAccessKey = config.secretAccessKey,
+            canonicalUri = encodedPath
         )
 
         var conn: HttpURLConnection? = null
@@ -270,5 +331,7 @@ class R2S3Client @Inject constructor(
         private const val CONNECT_TIMEOUT_MS = 15_000
         private const val READ_TIMEOUT_MS = 60_000
         private const val STREAM_BUFFER_SIZE = 8192
+        const val MAX_LIST_PAGES = 50
+        const val MAX_DOWNLOAD_BYTES = 110L * 1024 * 1024
     }
 }

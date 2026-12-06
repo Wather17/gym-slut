@@ -15,6 +15,10 @@ import java.io.InputStream
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
+import java.net.URL
+import java.time.Instant
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 
@@ -40,6 +44,18 @@ class R2S3ClientTest {
 
     @Volatile
     private var lastAuthHeader: String? = null
+
+    @Volatile
+    private var customListResponseProvider: ((String) -> ByteArray)? = null
+
+    @Volatile
+    private var lastPath: String? = null
+
+    @Volatile
+    private var lastAmzDate: String? = null
+
+    @Volatile
+    private var lastContentSha256: String? = null
 
     @Before
     fun setup() {
@@ -104,6 +120,9 @@ class R2S3ClientTest {
 
             lastMethod = method
             lastAuthHeader = headers["authorization"]
+            lastPath = path
+            lastAmzDate = headers["x-amz-date"]
+            lastContentSha256 = headers["x-amz-content-sha256"]
 
             val out = s.getOutputStream()
             val forced = forcedStatusCode
@@ -123,23 +142,28 @@ class R2S3ClientTest {
 
                 "GET" -> {
                     if (objectKey.isEmpty()) {
-                        val itemsXml = storedObjects.entries.joinToString("\n") { (k, v) ->
+                        val customProvider = customListResponseProvider
+                        val xml = if (customProvider != null) {
+                            customProvider(rawTarget)
+                        } else {
+                            val itemsXml = storedObjects.entries.joinToString("\n") { (k, v) ->
+                                """
+                                <Contents>
+                                    <Key>$k</Key>
+                                    <LastModified>2026-12-06T12:00:00Z</LastModified>
+                                    <Size>${v.size}</Size>
+                                    <ETag>"etag-${v.size}"</ETag>
+                                </Contents>
+                                """.trimIndent()
+                            }
                             """
-                            <Contents>
-                                <Key>$k</Key>
-                                <LastModified>2026-12-06T12:00:00Z</LastModified>
-                                <Size>${v.size}</Size>
-                                <ETag>"etag-${v.size}"</ETag>
-                            </Contents>
-                            """.trimIndent()
+                                <?xml version="1.0" encoding="UTF-8"?>
+                                <ListBucketResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/">
+                                    <Name>test-bucket</Name>
+                                    $itemsXml
+                                </ListBucketResult>
+                            """.trimIndent().trimStart().toByteArray(Charsets.UTF_8)
                         }
-                        val xml = """
-                            <?xml version="1.0" encoding="UTF-8"?>
-                            <ListBucketResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/">
-                                <Name>test-bucket</Name>
-                                $itemsXml
-                            </ListBucketResult>
-                        """.trimIndent().trimStart().toByteArray(Charsets.UTF_8)
                         writeResponse(out, 200, xml, "application/xml")
                     } else {
                         val bytes = storedObjects[objectKey]
@@ -279,5 +303,100 @@ class R2S3ClientTest {
         val deadConfig = config.copy(customEndpointUrl = "http://127.0.0.1:$deadPort")
         val error = runCatching { client.testConnection(deadConfig) }.exceptionOrNull() as CloudBackupException
         assertEquals(CloudBackupErrorCategory.NETWORK, error.category)
+    }
+
+    @Test
+    fun `listObjects paginates across multiple pages and enforces maxPages`() = runTest {
+        customListResponseProvider = { rawTarget ->
+            if (!rawTarget.contains("continuation-token=")) {
+                """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <ListBucketResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/">
+                    <IsTruncated>true</IsTruncated>
+                    <NextContinuationToken>page2</NextContinuationToken>
+                    <Contents>
+                        <Key>gymslut-debug/a.zip</Key>
+                        <LastModified>2026-12-01T10:00:00Z</LastModified>
+                        <Size>100</Size>
+                    </Contents>
+                </ListBucketResult>
+                """.trimIndent().toByteArray(Charsets.UTF_8)
+            } else {
+                """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <ListBucketResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/">
+                    <IsTruncated>false</IsTruncated>
+                    <Contents>
+                        <Key>gymslut-debug/b.zip</Key>
+                        <LastModified>2026-12-02T10:00:00Z</LastModified>
+                        <Size>200</Size>
+                    </Contents>
+                </ListBucketResult>
+                """.trimIndent().toByteArray(Charsets.UTF_8)
+            }
+        }
+
+        val items = client.listObjects(config, "gymslut-debug/")
+        assertEquals(2, items.size)
+        assertEquals("gymslut-debug/b.zip", items[0].key)
+        assertEquals("gymslut-debug/a.zip", items[1].key)
+
+        val maxPagesError = runCatching {
+            client.listObjects(config, "gymslut-debug/", maxPages = 1)
+        }.exceptionOrNull() as CloudBackupException
+        assertEquals(CloudBackupErrorCategory.SERVER, maxPagesError.category)
+    }
+
+    @Test
+    fun `downloadObject aborts and deletes partial file when exceeding maxBytes`() = runTest {
+        val key = "gymslut-debug/oversized.zip"
+        storedObjects[key] = ByteArray(1024) { 1 }
+        val dest = tempFolder.newFile("oversized.zip")
+
+        val error = runCatching {
+            client.downloadObject(config, key, dest, maxBytes = 256L)
+        }.exceptionOrNull() as CloudBackupException
+
+        assertEquals(CloudBackupErrorCategory.SERVER, error.category)
+        assertFalse(dest.exists())
+    }
+
+    @Test
+    fun `PUT, GET and DELETE with spaces and accents match single-encoded SigV4 signature on wire`() = runTest {
+        val uploadFile = tempFolder.newFile("accent.zip")
+        val payload = "ACCENT-PAYLOAD-123".toByteArray()
+        uploadFile.writeBytes(payload)
+
+        val key = "meus treinos/série/backup 2026.zip"
+        val expectedPath = "/test-bucket/meus%20treinos/s%C3%A9rie/backup%202026.zip"
+        val signer = AwsSigV4Signer()
+        val amzDateFormatter = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'").withZone(ZoneOffset.UTC)
+
+        fun assertWireSignatureMatches(method: String) {
+            assertEquals(expectedPath, lastPath)
+            val instant = Instant.from(amzDateFormatter.parse(lastAmzDate!!))
+            val expectedHeaders = signer.sign(
+                method = method,
+                url = URL("${config.resolveBaseUrl()}$expectedPath"),
+                payloadSha256Hex = lastContentSha256!!,
+                accessKeyId = config.accessKeyId,
+                secretAccessKey = config.secretAccessKey,
+                nowUtc = instant,
+                canonicalUri = expectedPath
+            )
+            assertEquals(expectedHeaders["Authorization"], lastAuthHeader)
+        }
+
+        client.uploadObject(config, key, uploadFile)
+        assertWireSignatureMatches("PUT")
+
+        val downloaded = tempFolder.newFile("accent-out.zip")
+        downloaded.delete()
+        client.downloadObject(config, key, downloaded)
+        assertWireSignatureMatches("GET")
+        assertEquals(payload.toList(), downloaded.readBytes().toList())
+
+        client.deleteObject(config, key)
+        assertWireSignatureMatches("DELETE")
     }
 }
