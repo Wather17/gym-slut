@@ -33,6 +33,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.PlayCircleOutline
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
@@ -44,6 +45,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -53,6 +56,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -79,10 +83,15 @@ import com.gymslut.app.core.designsystem.components.GymSlutDestructiveButton
 import com.gymslut.app.core.designsystem.components.GymSlutDialog
 import com.gymslut.app.core.designsystem.components.GymSlutPrimaryButton
 import com.gymslut.app.core.designsystem.components.GymSlutTextButton
+import com.gymslut.app.core.media.YouTubeLinkHelper
 import com.gymslut.app.data.local.entity.MuscleGroup
 import com.gymslut.app.data.local.entity.SessionSetEntity
 import com.gymslut.app.data.model.ExerciseWithEquipment
 import com.gymslut.app.feature.catalog.ExerciseCatalogPickerDialog
+import com.gymslut.app.feature.catalog.ExerciseReferenceSheet
+import com.gymslut.app.feature.catalog.ExerciseReferenceUiData
+import com.gymslut.app.feature.catalog.toReferenceUiData
+import kotlinx.coroutines.launch
 import java.util.Locale
 
 @Composable
@@ -190,15 +199,20 @@ internal fun ActiveWorkoutScreenContent(
     onToggleTimerPause: () -> Unit,
     onSkipTimer: () -> Unit,
     onConfirmFinish: () -> Unit,
-    onConfirmDiscard: () -> Unit
+    onConfirmDiscard: () -> Unit,
+    onOpenYouTubeUrl: ((String) -> Boolean)? = null
 ) {
     val spacing = GymSlutTheme.spacing
     val numeric = GymSlutTheme.numericTypography
+    val snackbarHostState = remember { SnackbarHostState() }
+    val coroutineScope = rememberCoroutineScope()
+    val context = LocalContext.current
     var showFinishDialog by remember { mutableStateOf(false) }
     var showDiscardDialog by remember { mutableStateOf(false) }
     var replacingGroup by remember { mutableStateOf<ActiveExerciseGroup?>(null) }
     var pendingReplace by remember { mutableStateOf<Pair<ActiveExerciseGroup, ExerciseWithEquipment>?>(null) }
     var pendingDeleteGroup by remember { mutableStateOf<ActiveExerciseGroup?>(null) }
+    var inspectingReference by remember { mutableStateOf<ExerciseReferenceUiData?>(null) }
 
     val session = state.session
     if (session == null) {
@@ -227,6 +241,7 @@ internal fun ActiveWorkoutScreenContent(
         modifier = Modifier.imePadding(),
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0),
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         bottomBar = {
             RestTimerBar(
                 state = timerState,
@@ -291,7 +306,8 @@ internal fun ActiveWorkoutScreenContent(
                         onResetPickerFilters()
                         replacingGroup = group
                     },
-                    onRequestDelete = { pendingDeleteGroup = group }
+                    onRequestDelete = { pendingDeleteGroup = group },
+                    onInspectReference = { inspectingReference = group.referenceData }
                 )
             }
 
@@ -364,7 +380,24 @@ internal fun ActiveWorkoutScreenContent(
                 replacingGroup = null
                 pendingReplace = group to chosen
             },
-            onDismiss = { replacingGroup = null }
+            onDismiss = { replacingGroup = null },
+            onInspectExercise = { chosen -> inspectingReference = chosen.toReferenceUiData() }
+        )
+    }
+
+    inspectingReference?.let { reference ->
+        ExerciseReferenceSheet(
+            data = reference,
+            onDismiss = { inspectingReference = null },
+            onOpenYouTubeUrl = { url ->
+                val opened = onOpenYouTubeUrl?.invoke(url)
+                    ?: YouTubeLinkHelper.openExternalUrl(context, url)
+                if (!opened) {
+                    coroutineScope.launch {
+                        snackbarHostState.showSnackbar("Nenhum aplicativo encontrado para abrir o vídeo.")
+                    }
+                }
+            }
         )
     }
 
@@ -481,7 +514,8 @@ private fun ActiveExerciseCard(
     onAddExtraSet: () -> Unit,
     onRemoveSet: (Long) -> Unit,
     onOpenReplacePicker: () -> Unit,
-    onRequestDelete: () -> Unit
+    onRequestDelete: () -> Unit,
+    onInspectReference: () -> Unit
 ) {
     val spacing = GymSlutTheme.spacing
     val numeric = GymSlutTheme.numericTypography
@@ -527,15 +561,23 @@ private fun ActiveExerciseCard(
                     }
                 }
 
-                Box {
-                    IconButton(onClick = { menuExpanded = true }) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onInspectReference) {
                         Icon(
-                            imageVector = Icons.Outlined.MoreVert,
-                            contentDescription = "Ações de ${group.exerciseName}",
+                            imageVector = Icons.Outlined.PlayCircleOutline,
+                            contentDescription = "Ver guia de execução",
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    DropdownMenu(
+                    Box {
+                        IconButton(onClick = { menuExpanded = true }) {
+                            Icon(
+                                imageVector = Icons.Outlined.MoreVert,
+                                contentDescription = "Ações de ${group.exerciseName}",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        DropdownMenu(
                         expanded = menuExpanded,
                         onDismissRequest = { menuExpanded = false }
                     ) {
@@ -573,6 +615,7 @@ private fun ActiveExerciseCard(
                         )
                     }
                 }
+            }
             }
 
             HorizontalDivider(

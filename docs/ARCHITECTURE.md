@@ -39,14 +39,14 @@ com.gymslut.app
 │   │   ├── entity     # 10 entidades Room + Enums (EquipmentCategory, MuscleGroup)
 │   │   ├── CatalogSeedData.kt   # Seed idempotente versionado (SEED_VERSION = 3)
 │   │   ├── Converters.kt        # TypeConverters para enums
-│   │   └── GymSlutDatabase.kt   # @Database(version = 4, exportSchema = true) + MIGRATION_1_2..3_4
+│   │   └── GymSlutDatabase.kt   # @Database(version = 5, exportSchema = true) + MIGRATION_1_2..4_5
 │   ├── model          # DTOs de leitura, exceções de domínio e BackupPayload (JSON)
 │   └── repository     # Implementações Room*Repository e BackupManager
 ├── di                 # DatabaseModule, RepositoryModule, AppModule (Hilt)
 └── feature
     ├── today          # Tela Hoje (treino agendado do dia + acesso rápido a outros treinos e medidas corporais)
     ├── plans          # Planos, fichas de treino, editor de ficha e cronograma semanal
-    ├── catalog        # Catálogo de aparelhos/exercícios e picker compartilhado (`ExerciseCatalogPickerDialog`)
+    ├── catalog        # Catálogo de aparelhos/exercícios, guia rápido (`ExerciseReferenceSheet`) e picker compartilhado (`ExerciseCatalogPickerDialog`)
     ├── workout        # Execução de treino ativo (substituição/exclusão na sessão), sugestão de carga e RestTimerController
     ├── history        # Histórico de sessões concluídas, detalhes e evolução por exercício
     ├── bodyweight     # Hub Medidas Corporais (Peso e Cintura): série diária, MeasurementTrendCalculator e gráfico Canvas
@@ -62,6 +62,7 @@ com.gymslut.app
 - **Migração `1 -> 2` (`GymSlutDatabase.MIGRATION_1_2`):** cria a tabela `body_weights` com índice em `measuredAtEpochMs`, preservando integralmente todos os dados de treino, planos e catálogo pré-existentes.
 - **Migração `2 -> 3` (`GymSlutDatabase.MIGRATION_2_3`):** adiciona a coluna `restSeconds INTEGER` (anulável) em `session_sets` para preservar o tempo de descanso por exercício na sessão mesmo quando um exercício é substituído no treino ativo.
 - **Migração `3 -> 4` (`GymSlutDatabase.MIGRATION_3_4`):** cria a tabela `waist_measurements` com índice em `measuredAtEpochMs`, preservando todos os dados pré-existentes de treino, catálogo e pesagens.
+- **Migração `4 -> 5` (`GymSlutDatabase.MIGRATION_4_5`):** adiciona a coluna `youtubeUrl TEXT DEFAULT NULL` na tabela `exercises` para suporte a links de execução no YouTube, preservando todos os registros existentes.
 - **Mutações atômicas na sessão ativa:** `RoomSessionRepository.replaceSessionExercise` e `removeSessionExercise` executam em transação (`DatabaseTransactionRunner` / `withTransaction`), preservando `restSeconds` ao substituir com fallback do catálogo/última carga, reindexando `exerciseOrderIndex` de forma contígua ao excluir e propagando opcionalmente para a ficha original somente quando o usuário opta explicitamente. O `RestTimerSessionManager` mantém dono `(ownerSessionId, ownerExerciseOrderIndex)` para cancelar apenas o timer do card substituído/excluído e ajustar o índice quando um exercício anterior é removido.
 - **Snapshots históricos:** `WorkoutSessionEntity` e `SessionSetEntity` armazenam snapshots de nome do treino, exercício e aparelho no momento da execução, preservando o histórico mesmo se planos ou fichas forem renomeados ou removidos.
 - **Regras de integridade:** exclusão de aparelhos ou exercícios em uso lança `ResourceInUseException`; nomes duplicados (case-insensitive) lançam `DuplicateResourceException`.

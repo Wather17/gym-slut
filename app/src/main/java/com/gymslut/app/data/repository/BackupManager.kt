@@ -1,5 +1,6 @@
 package com.gymslut.app.data.repository
 
+import com.gymslut.app.core.media.YouTubeLinkHelper
 import com.gymslut.app.data.local.dao.BackupDao
 import com.gymslut.app.data.model.BackupPayload
 import com.gymslut.app.data.model.toBackupDto
@@ -103,6 +104,13 @@ class RoomBackupRepository @Inject constructor(
         }
         if (payload.exercises.any { it.equipmentId !in equipmentIds || it.name.isBlank() }) {
             throw BackupValidationException("Backup inválido: exercício com aparelho inexistente ou sem nome.")
+        }
+        payload.exercises.forEach { exercise ->
+            YouTubeLinkHelper.normalizeAndValidateUrl(exercise.youtubeUrl).onFailure {
+                throw BackupValidationException(
+                    "Backup inválido: link do YouTube inválido no exercício \"${exercise.name}\"."
+                )
+            }
         }
 
         val planIds = payload.trainingPlans.map { it.id }.toSet()

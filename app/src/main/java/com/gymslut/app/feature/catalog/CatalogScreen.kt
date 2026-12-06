@@ -41,12 +41,16 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gymslut.app.core.media.YouTubeLinkHelper
+import kotlinx.coroutines.launch
 import com.gymslut.app.core.designsystem.GymSlutTheme
 import com.gymslut.app.core.designsystem.components.GymSlutCard
 import com.gymslut.app.core.designsystem.components.GymSlutConfirmDialog
@@ -103,14 +107,18 @@ internal fun CatalogScreenContent(
         secondaryMuscle: MuscleGroup?,
         equipmentId: Long?,
         notes: String,
+        youtubeUrl: String?,
         onSuccess: () -> Unit
     ) -> Unit,
     onDeleteExercise: (ExerciseWithEquipment) -> Unit,
     onClearFormError: () -> Unit,
-    onClearFeedbackMessage: () -> Unit
+    onClearFeedbackMessage: () -> Unit,
+    onOpenYouTubeUrl: ((String) -> Boolean)? = null
 ) {
     val spacing = GymSlutTheme.spacing
     val snackbarHostState = remember { SnackbarHostState() }
+    val coroutineScope = rememberCoroutineScope()
+    val context = LocalContext.current
 
     var showEquipmentDialog by remember { mutableStateOf(false) }
     var editingEquipment by remember { mutableStateOf<EquipmentEntity?>(null) }
@@ -119,6 +127,7 @@ internal fun CatalogScreenContent(
     var showExerciseDialog by remember { mutableStateOf(false) }
     var editingExercise by remember { mutableStateOf<ExerciseWithEquipment?>(null) }
     var deletingExercise by remember { mutableStateOf<ExerciseWithEquipment?>(null) }
+    var inspectingExercise by remember { mutableStateOf<ExerciseWithEquipment?>(null) }
 
     LaunchedEffect(state.feedbackMessage) {
         val message = state.feedbackMessage
@@ -224,6 +233,7 @@ internal fun CatalogScreenContent(
                 Spacer(modifier = Modifier.height(spacing.sm))
                 ExerciseList(
                     items = state.exercises,
+                    onInspect = { item -> inspectingExercise = item },
                     onEdit = { item ->
                         onClearFormError()
                         editingExercise = item
@@ -275,17 +285,40 @@ internal fun CatalogScreenContent(
                 onClearFormError()
                 showExerciseDialog = false
             },
-            onConfirm = { name, primary, secondary, equipmentId, notes ->
+            onConfirm = { name, primary, secondary, equipmentId, notes, youtubeUrl ->
                 onSaveExercise(
                     editingExercise?.exercise?.id,
                     name,
                     primary,
                     secondary,
                     equipmentId,
-                    notes
+                    notes,
+                    youtubeUrl
                 ) {
                     showExerciseDialog = false
                 }
+            }
+        )
+    }
+
+    inspectingExercise?.let { target ->
+        ExerciseReferenceSheet(
+            data = target.toReferenceUiData(),
+            onDismiss = { inspectingExercise = null },
+            onOpenYouTubeUrl = { url ->
+                val opened = onOpenYouTubeUrl?.invoke(url)
+                    ?: YouTubeLinkHelper.openExternalUrl(context, url)
+                if (!opened) {
+                    coroutineScope.launch {
+                        snackbarHostState.showSnackbar("Nenhum aplicativo encontrado para abrir o vídeo.")
+                    }
+                }
+            },
+            onEditExercise = {
+                inspectingExercise = null
+                onClearFormError()
+                editingExercise = target
+                showExerciseDialog = true
             }
         )
     }
@@ -394,6 +427,7 @@ private fun EquipmentFilterRow(
 @Composable
 private fun ExerciseList(
     items: List<ExerciseWithEquipment>,
+    onInspect: (ExerciseWithEquipment) -> Unit,
     onEdit: (ExerciseWithEquipment) -> Unit,
     onDelete: (ExerciseWithEquipment) -> Unit
 ) {
@@ -407,7 +441,10 @@ private fun ExerciseList(
         verticalArrangement = Arrangement.spacedBy(spacing.sm)
     ) {
         items(items, key = { it.exercise.id }) { item ->
-            GymSlutCard(modifier = Modifier.fillMaxWidth()) {
+            GymSlutCard(
+                onClick = { onInspect(item) },
+                modifier = Modifier.fillMaxWidth()
+            ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -619,7 +656,8 @@ private fun ExerciseFormDialog(
         primary: MuscleGroup,
         secondary: MuscleGroup?,
         equipmentId: Long?,
-        notes: String
+        notes: String,
+        youtubeUrl: String?
     ) -> Unit
 ) {
     val spacing = GymSlutTheme.spacing
@@ -634,6 +672,7 @@ private fun ExerciseFormDialog(
         mutableStateOf(initial?.exercise?.equipmentId ?: equipmentList.firstOrNull()?.id)
     }
     var notes by remember(initial) { mutableStateOf(initial?.exercise?.notes ?: "") }
+    var youtubeUrl by remember(initial) { mutableStateOf(initial?.exercise?.youtubeUrl ?: "") }
 
     var primaryExpanded by remember { mutableStateOf(false) }
     var secondaryExpanded by remember { mutableStateOf(false) }
@@ -757,15 +796,34 @@ private fun ExerciseFormDialog(
                     value = notes,
                     onValueChange = { notes = it },
                     label = { Text("Observações (opcional)") },
-                    errorText = errorText,
                     singleLine = false,
                     maxLines = 3,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                GymSlutTextField(
+                    value = youtubeUrl,
+                    onValueChange = { youtubeUrl = it },
+                    label = { Text("Link do YouTube (opcional)") },
+                    placeholder = { Text("https://youtu.be/...") },
+                    errorText = errorText,
+                    singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
             }
         },
         confirmButton = {
-            GymSlutTextButton(onClick = { onConfirm(name, primary, secondary, selectedEquipmentId, notes) }) {
+            GymSlutTextButton(
+                onClick = {
+                    onConfirm(
+                        name,
+                        primary,
+                        secondary,
+                        selectedEquipmentId,
+                        notes,
+                        youtubeUrl.takeIf { it.isNotBlank() }
+                    )
+                }
+            ) {
                 Text("Salvar")
             }
         },

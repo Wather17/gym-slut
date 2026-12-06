@@ -53,7 +53,8 @@ object DatabaseModule {
             .addMigrations(
                 GymSlutDatabase.MIGRATION_1_2,
                 GymSlutDatabase.MIGRATION_2_3,
-                GymSlutDatabase.MIGRATION_3_4
+                GymSlutDatabase.MIGRATION_3_4,
+                GymSlutDatabase.MIGRATION_4_5
             )
             .addCallback(
                 object : RoomDatabase.Callback() {

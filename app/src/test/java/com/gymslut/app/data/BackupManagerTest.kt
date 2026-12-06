@@ -225,6 +225,7 @@ class BackupManagerTest {
             """{"schemaVersion":4,"exportedAtEpochMs":1,"waistMeasurements":[{"id":1,"circumferenceCm":0.0,"measuredAtEpochMs":100}]}""",
             """{"schemaVersion":4,"exportedAtEpochMs":1,"waistMeasurements":[{"id":1,"circumferenceCm":-90.0,"measuredAtEpochMs":100}]}""",
             """{"schemaVersion":4,"exportedAtEpochMs":1,"waistMeasurements":[{"id":1,"circumferenceCm":90.0,"measuredAtEpochMs":-1}]}""",
+            """{"schemaVersion":4,"exportedAtEpochMs":1,"equipment":[{"id":1,"name":"Barra","category":"FREE_WEIGHT"}],"exercises":[{"id":1,"name":"Supino","primaryMuscle":"CHEST","equipmentId":1,"youtubeUrl":"https://evil.com/video"}]}""",
             """{"schemaVersion":4,"exportedAtEpochMs":1,"unknownField":true}"""
         )
 
@@ -239,5 +240,33 @@ class BackupManagerTest {
 
         assertEquals(1, db.equipmentDao().getAll().size)
         assertEquals(1, db.exerciseDao().getAll().size)
+    }
+
+    @Test
+    fun exportAndRestore_preservesYoutubeUrlAndAcceptsLegacyV1WithoutYoutubeUrl() = runTest {
+        val eqId = catalogRepo.createEquipment("Polia Alta", EquipmentCategory.CABLE)
+        val exId = catalogRepo.createExercise(
+            name = "Puxada Frontal",
+            primaryMuscle = MuscleGroup.BACK,
+            secondaryMuscle = MuscleGroup.BICEPS,
+            equipmentId = eqId,
+            youtubeUrl = "http://youtu.be/test123"
+        )
+
+        val exportedJson = backupRepo.exportToJson(exportedAtEpochMs = 10_000L)
+        assertTrue(exportedJson.contains("https://youtu.be/test123"))
+
+        db.backupDao().replaceAllData(
+            emptyList(), emptyList(), emptyList(), emptyList(),
+            emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList()
+        )
+        backupRepo.restoreFromJson(exportedJson)
+        assertEquals("https://youtu.be/test123", db.exerciseDao().getById(exId)?.youtubeUrl)
+
+        val legacyV1Json = """{"schemaVersion":1,"exportedAtEpochMs":500,"equipment":[{"id":10,"name":"Barra Reta","category":"FREE_WEIGHT"}],"exercises":[{"id":20,"name":"Rosca Direta","primaryMuscle":"BICEPS","equipmentId":10}]}"""
+        backupRepo.restoreFromJson(legacyV1Json)
+        val restored = db.exerciseDao().getById(20L)!!
+        assertEquals("Rosca Direta", restored.name)
+        assertEquals(null, restored.youtubeUrl)
     }
 }

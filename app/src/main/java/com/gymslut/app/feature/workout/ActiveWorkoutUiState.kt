@@ -5,6 +5,8 @@ import com.gymslut.app.data.local.entity.MuscleGroup
 import com.gymslut.app.data.local.entity.SessionSetEntity
 import com.gymslut.app.data.local.entity.WorkoutSessionEntity
 import com.gymslut.app.data.model.ExerciseWithEquipment
+import com.gymslut.app.feature.catalog.ExerciseReferenceUiData
+import com.gymslut.app.feature.catalog.snapshotReferenceUiData
 
 data class ActiveExerciseGroup(
     val exerciseOrderIndex: Int,
@@ -13,7 +15,8 @@ data class ActiveExerciseGroup(
     val equipmentName: String,
     val restSeconds: Int,
     val existsInTemplate: Boolean = false,
-    val sets: List<SessionSetEntity>
+    val sets: List<SessionSetEntity>,
+    val referenceData: ExerciseReferenceUiData = snapshotReferenceUiData(exerciseName, equipmentName)
 ) {
     val hasCompletedSets: Boolean get() = sets.any { it.completed }
     val completedSetsCount: Int get() = sets.count { it.completed }

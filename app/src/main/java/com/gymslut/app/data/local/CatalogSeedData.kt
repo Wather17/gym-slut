@@ -28,7 +28,8 @@ object CatalogSeedData {
         val secondaryMuscle: MuscleGroup? = null,
         val equipmentName: String,
         val notes: String = "",
-        val introducedInVersion: Int = 1
+        val introducedInVersion: Int = 1,
+        val youtubeUrl: String? = null
     )
 
     val defaultEquipment: List<SeedEquipment> = listOf(
@@ -282,7 +283,8 @@ object CatalogSeedData {
                         secondaryMuscle = exercise.secondaryMuscle,
                         equipmentId = equipmentId,
                         notes = exercise.notes,
-                        isCustom = false
+                        isCustom = false,
+                        youtubeUrl = exercise.youtubeUrl
                     )
                 )
             }

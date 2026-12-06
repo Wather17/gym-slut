@@ -149,6 +149,7 @@ class CatalogViewModel @Inject constructor(
         secondaryMuscle: MuscleGroup?,
         equipmentId: Long?,
         notes: String,
+        youtubeUrl: String? = null,
         onSuccess: () -> Unit
     ) {
         val cleanName = name.trim()
@@ -168,7 +169,8 @@ class CatalogViewModel @Inject constructor(
                         primaryMuscle = primaryMuscle,
                         secondaryMuscle = secondaryMuscle,
                         equipmentId = equipmentId,
-                        notes = notes
+                        notes = notes,
+                        youtubeUrl = youtubeUrl
                     )
                     feedbackMessage.value = "Exercício \"$cleanName\" adicionado."
                 } else {
@@ -178,7 +180,8 @@ class CatalogViewModel @Inject constructor(
                         primaryMuscle = primaryMuscle,
                         secondaryMuscle = secondaryMuscle,
                         equipmentId = equipmentId,
-                        notes = notes
+                        notes = notes,
+                        youtubeUrl = youtubeUrl
                     )
                     feedbackMessage.value = "Exercício \"$cleanName\" atualizado."
                 }

@@ -19,6 +19,7 @@ import androidx.compose.material.icons.outlined.ArrowDownward
 import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.PlayCircleOutline
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -32,9 +33,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -46,10 +49,16 @@ import com.gymslut.app.core.designsystem.components.GymSlutEmptyState
 import com.gymslut.app.core.designsystem.components.GymSlutFab
 import com.gymslut.app.core.designsystem.components.GymSlutTextButton
 import com.gymslut.app.core.designsystem.components.GymSlutTextField
+import com.gymslut.app.core.media.YouTubeLinkHelper
 import com.gymslut.app.data.local.entity.MuscleGroup
 import com.gymslut.app.data.model.ExerciseWithEquipment
 import com.gymslut.app.data.model.WorkoutExerciseDetail
 import com.gymslut.app.feature.catalog.ExerciseCatalogPickerDialog
+import com.gymslut.app.feature.catalog.ExerciseReferenceSheet
+import com.gymslut.app.feature.catalog.ExerciseReferenceUiData
+import com.gymslut.app.feature.catalog.snapshotReferenceUiData
+import com.gymslut.app.feature.catalog.toReferenceUiData
+import kotlinx.coroutines.launch
 
 @Composable
 fun WorkoutEditorScreen(
@@ -80,15 +89,19 @@ internal fun WorkoutEditorScreenContent(
     onAddExercise: (exerciseId: Long, sets: String, reps: String, restSeconds: String, onSuccess: () -> Unit) -> Unit,
     onUpdatePrescription: (workoutExerciseId: Long, sets: String, reps: String, restSeconds: String, onSuccess: () -> Unit) -> Unit,
     onClearFormError: () -> Unit,
-    onClearFeedbackMessage: () -> Unit
+    onClearFeedbackMessage: () -> Unit,
+    onOpenYouTubeUrl: ((String) -> Boolean)? = null
 ) {
     val spacing = GymSlutTheme.spacing
     val numeric = GymSlutTheme.numericTypography
     val snackbarHostState = remember { SnackbarHostState() }
+    val coroutineScope = rememberCoroutineScope()
+    val context = LocalContext.current
 
     var showPickerDialog by remember { mutableStateOf(false) }
     var selectedCatalogExercise by remember { mutableStateOf<ExerciseWithEquipment?>(null) }
     var editingWorkoutExercise by remember { mutableStateOf<WorkoutExerciseDetail?>(null) }
+    var inspectingReference by remember { mutableStateOf<ExerciseReferenceUiData?>(null) }
 
     LaunchedEffect(state.feedbackMessage) {
         val msg = state.feedbackMessage
@@ -188,6 +201,21 @@ internal fun WorkoutEditorScreenContent(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     IconButton(
+                                        onClick = {
+                                            inspectingReference = state.catalogById[item.exerciseId]
+                                                ?.toReferenceUiData()
+                                                ?: snapshotReferenceUiData(
+                                                    exerciseName = item.exerciseName,
+                                                    equipmentName = item.equipmentName
+                                                )
+                                        }
+                                    ) {
+                                        Icon(
+                                            Icons.Outlined.PlayCircleOutline,
+                                            contentDescription = "Ver guia de execução"
+                                        )
+                                    }
+                                    IconButton(
                                         enabled = index > 0,
                                         onClick = { onMoveExercise(item.id, true) }
                                     ) {
@@ -231,7 +259,24 @@ internal fun WorkoutEditorScreenContent(
                 selectedCatalogExercise = chosen
                 showPickerDialog = false
             },
-            onDismiss = { showPickerDialog = false }
+            onDismiss = { showPickerDialog = false },
+            onInspectExercise = { chosen -> inspectingReference = chosen.toReferenceUiData() }
+        )
+    }
+
+    inspectingReference?.let { reference ->
+        ExerciseReferenceSheet(
+            data = reference,
+            onDismiss = { inspectingReference = null },
+            onOpenYouTubeUrl = { url ->
+                val opened = onOpenYouTubeUrl?.invoke(url)
+                    ?: YouTubeLinkHelper.openExternalUrl(context, url)
+                if (!opened) {
+                    coroutineScope.launch {
+                        snackbarHostState.showSnackbar("Nenhum aplicativo encontrado para abrir o vídeo.")
+                    }
+                }
+            }
         )
     }
 
