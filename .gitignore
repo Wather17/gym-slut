@@ -27,3 +27,5 @@ captures/
 *.keystore
 keystore.properties
 AGENTS.md
+/.agent-init-backups/
+/.agents/skills/project-docs/SKILL.md
