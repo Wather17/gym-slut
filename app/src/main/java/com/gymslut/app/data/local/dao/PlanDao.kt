@@ -83,6 +83,7 @@ interface PlanDao {
 
     @Transaction
     suspend fun setActivePlan(planId: Long) {
+        if (getById(planId) == null) return
         clearActivePlans()
         markPlanActive(planId)
     }
@@ -107,6 +108,20 @@ interface PlanDao {
 
     @Query("DELETE FROM workout_templates WHERE id = :templateId")
     suspend fun deleteTemplateById(templateId: Long)
+
+    @Transaction
+    suspend fun moveWorkoutTemplate(planId: Long, templateId: Long, moveUp: Boolean) {
+        val items = getTemplatesForPlan(planId).toMutableList()
+        val index = items.indexOfFirst { it.id == templateId }
+        if (index == -1) return
+        val targetIndex = if (moveUp) index - 1 else index + 1
+        if (targetIndex !in items.indices) return
+        val swapped = items[index]
+        items[index] = items[targetIndex]
+        items[targetIndex] = swapped
+        val reindexed = items.mapIndexed { idx, item -> item.copy(orderIndex = idx) }
+        updateTemplates(reindexed)
+    }
 
     @Query(
         """
@@ -155,6 +170,20 @@ interface PlanDao {
 
     @Query("DELETE FROM workout_exercises WHERE id = :id")
     suspend fun deleteWorkoutExerciseById(id: Long)
+
+    @Transaction
+    suspend fun moveWorkoutExercise(workoutTemplateId: Long, workoutExerciseId: Long, moveUp: Boolean) {
+        val items = getWorkoutExercises(workoutTemplateId).toMutableList()
+        val index = items.indexOfFirst { it.id == workoutExerciseId }
+        if (index == -1) return
+        val targetIndex = if (moveUp) index - 1 else index + 1
+        if (targetIndex !in items.indices) return
+        val swapped = items[index]
+        items[index] = items[targetIndex]
+        items[targetIndex] = swapped
+        val reindexed = items.mapIndexed { idx, item -> item.copy(orderIndex = idx) }
+        updateWorkoutExercises(reindexed)
+    }
 
     @Transaction
     suspend fun importPlanTransactional(

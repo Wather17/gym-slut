@@ -8,6 +8,7 @@ import com.gymslut.app.data.local.entity.TrainingPlanEntity
 import com.gymslut.app.data.local.entity.WeeklyScheduleEntity
 import com.gymslut.app.data.local.entity.WorkoutExerciseEntity
 import com.gymslut.app.data.local.entity.WorkoutTemplateEntity
+import com.gymslut.app.data.model.DuplicateResourceException
 import com.gymslut.app.data.model.PlanTransferValidationException
 import com.gymslut.app.data.model.WorkoutExerciseDetail
 import kotlinx.coroutines.flow.Flow
@@ -113,13 +114,16 @@ class RoomPlanRepository @Inject constructor(
     }
 
     override suspend fun setActivePlan(planId: Long) {
-        if (planDao.getById(planId) == null) return
         planDao.setActivePlan(planId)
     }
 
     override suspend fun createWorkoutTemplate(planId: Long, name: String): Long {
         val cleanName = name.trim()
         require(cleanName.isNotEmpty()) { "Informe o nome do treino." }
+        val normalizedKey = cleanName.lowercase(java.util.Locale.ROOT)
+        if (planDao.getTemplatesForPlan(planId).any { it.name.trim().lowercase(java.util.Locale.ROOT) == normalizedKey }) {
+            throw DuplicateResourceException("Já existe uma ficha com o nome \"$cleanName\" neste plano.")
+        }
         val nextOrder = (planDao.getTemplatesForPlan(planId).maxOfOrNull { it.orderIndex } ?: -1) + 1
         return planDao.insertTemplate(
             WorkoutTemplateEntity(
@@ -134,6 +138,13 @@ class RoomPlanRepository @Inject constructor(
         val cleanName = newName.trim()
         require(cleanName.isNotEmpty()) { "Informe o nome do treino." }
         val current = planDao.getTemplateById(templateId) ?: return
+        val normalizedKey = cleanName.lowercase(java.util.Locale.ROOT)
+        if (planDao.getTemplatesForPlan(current.planId).any {
+                it.id != templateId && it.name.trim().lowercase(java.util.Locale.ROOT) == normalizedKey
+            }
+        ) {
+            throw DuplicateResourceException("Já existe uma ficha com o nome \"$cleanName\" neste plano.")
+        }
         planDao.updateTemplate(current.copy(name = cleanName))
     }
 
@@ -142,16 +153,7 @@ class RoomPlanRepository @Inject constructor(
     }
 
     override suspend fun moveWorkoutTemplate(planId: Long, templateId: Long, moveUp: Boolean) {
-        val items = planDao.getTemplatesForPlan(planId).toMutableList()
-        val index = items.indexOfFirst { it.id == templateId }
-        if (index == -1) return
-        val targetIndex = if (moveUp) index - 1 else index + 1
-        if (targetIndex !in items.indices) return
-        val swapped = items[index]
-        items[index] = items[targetIndex]
-        items[targetIndex] = swapped
-        val reindexed = items.mapIndexed { idx, item -> item.copy(orderIndex = idx) }
-        planDao.updateTemplates(reindexed)
+        planDao.moveWorkoutTemplate(planId, templateId, moveUp)
     }
 
     override suspend fun addExerciseToWorkout(
@@ -230,16 +232,7 @@ class RoomPlanRepository @Inject constructor(
         workoutExerciseId: Long,
         moveUp: Boolean
     ) {
-        val items = planDao.getWorkoutExercises(workoutTemplateId).toMutableList()
-        val index = items.indexOfFirst { it.id == workoutExerciseId }
-        if (index == -1) return
-        val targetIndex = if (moveUp) index - 1 else index + 1
-        if (targetIndex !in items.indices) return
-        val swapped = items[index]
-        items[index] = items[targetIndex]
-        items[targetIndex] = swapped
-        val reindexed = items.mapIndexed { idx, item -> item.copy(orderIndex = idx) }
-        planDao.updateWorkoutExercises(reindexed)
+        planDao.moveWorkoutExercise(workoutTemplateId, workoutExerciseId, moveUp)
     }
 
     override suspend fun setScheduleDay(planId: Long, dayOfWeek: Int, workoutTemplateId: Long?) {
@@ -302,8 +295,12 @@ class RoomPlanRepository @Inject constructor(
         val plan = planDao.getById(planId)
             ?: throw IllegalArgumentException("Plano não encontrado.")
         val templates = planDao.getTemplatesForPlan(planId)
+        require(templates.isNotEmpty()) { "Adicione ao menos uma ficha antes de exportar o plano." }
         val detailsByTemplate = templates.associate { tpl ->
             tpl.id to planDao.getWorkoutExercisesWithDetails(tpl.id)
+        }
+        require(detailsByTemplate.values.none { it.isEmpty() }) {
+            "Todas as fichas do plano precisam ter ao menos um exercício para exportar."
         }
         val schedule = scheduleDao.observeScheduleForPlan(planId).first()
         return PlanTransferManager.exportToJson(
