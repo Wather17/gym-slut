@@ -41,7 +41,8 @@ class DebugToolsViewModel @Inject constructor(
     private val waistSimulator: DebugWaistSimulator,
     private val restTimerSessionManager: RestTimerSessionManager,
     private val restAlertNotifier: RestAlertNotifier,
-    private val preferencesRepository: PreferencesRepository
+    private val preferencesRepository: PreferencesRepository,
+    private val mediaSimulator: DebugMediaSimulator? = null
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
@@ -182,6 +183,31 @@ class DebugToolsViewModel @Inject constructor(
         }
     }
 
+    fun generateMockCatalogPhotos() {
+        val simulator = mediaSimulator ?: return
+        runDataActionWithDynamicMessage {
+            val result = simulator.generateMockCatalogPhotos()
+            "Fotos geradas: ${result.equipmentPhotosGenerated} aparelhos, " +
+                "${result.exercisePhotosGenerated} exercícios (${result.brokenPathExercises} caminho quebrado)."
+        }
+    }
+
+    fun applyTestYouTubeLinks() {
+        val simulator = mediaSimulator ?: return
+        runDataActionWithDynamicMessage {
+            val count = simulator.applyTestYouTubeLinks()
+            "Links YouTube de teste aplicados em $count exercício(s)."
+        }
+    }
+
+    fun clearLocalMediaOnly() {
+        val simulator = mediaSimulator ?: return
+        runDataActionWithDynamicMessage {
+            val cleared = simulator.clearLocalMediaOnly()
+            "Fotos locais removidas ($cleared registro(s) limpo(s))."
+        }
+    }
+
     fun resetPreferences() {
         runDataAction(successMessage = "Preferências restauradas para o padrão.") {
             debugDataManager.resetPreferences()
@@ -269,17 +295,24 @@ class DebugToolsViewModel @Inject constructor(
     }
 
     private fun runDataAction(successMessage: String, block: suspend () -> Unit) {
+        runDataActionWithDynamicMessage {
+            block()
+            successMessage
+        }
+    }
+
+    private fun runDataActionWithDynamicMessage(block: suspend () -> String) {
         if (_uiState.value.isBusy) return
         viewModelScope.launch {
             _uiState.update { it.copy(isBusy = true) }
             try {
-                block()
+                val message = block()
                 val snapshot = diagnosticsRepository.loadSnapshot()
                 _uiState.update {
                     it.copy(
                         diagnostics = snapshot,
                         isBusy = false,
-                        feedbackMessage = successMessage
+                        feedbackMessage = message
                     )
                 }
             } catch (e: Exception) {

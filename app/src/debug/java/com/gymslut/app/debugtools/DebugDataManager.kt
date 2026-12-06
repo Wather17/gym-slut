@@ -1,5 +1,7 @@
 package com.gymslut.app.debugtools
 
+import com.gymslut.app.core.media.CatalogMediaStorage
+import com.gymslut.app.core.media.NoOpCatalogMediaStorage
 import com.gymslut.app.core.preferences.PreferencesRepository
 import com.gymslut.app.core.time.CurrentDateProvider
 import com.gymslut.app.data.local.dao.BackupDao
@@ -18,13 +20,15 @@ class DebugDataManager @Inject constructor(
     private val restTimerSessionManager: RestTimerSessionManager,
     private val datasetGenerator: DebugMockDatasetGenerator,
     private val simulatedWeightStore: DebugSimulatedWeightStore,
-    private val simulatedWaistStore: DebugSimulatedWaistStore
+    private val simulatedWaistStore: DebugSimulatedWaistStore,
+    private val mediaStorage: CatalogMediaStorage = NoOpCatalogMediaStorage
 ) {
 
     suspend fun applyPreset(preset: DebugMockPreset) {
         restTimerSessionManager.cancel()
         simulatedWeightStore.clear()
         simulatedWaistStore.clear()
+        mediaStorage.clearAllCustomMedia()
         val snapshot = datasetGenerator.generate(
             preset = preset,
             referenceDate = currentDateProvider.today()
