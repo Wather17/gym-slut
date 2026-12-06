@@ -475,8 +475,8 @@ class RoomBackupRepository @Inject constructor(
         if (payload.exercises.any { it.equipmentId !in equipmentIds || it.name.isBlank() }) {
             throw BackupValidationException("Backup inválido: exercício com aparelho inexistente ou sem nome.")
         }
-        payload.exercises.forEach { exercise ->
-            YouTubeLinkHelper.normalizeAndValidateUrl(exercise.youtubeUrl).onFailure {
+        val normalizedExercises = payload.exercises.map { exercise ->
+            val normalizedUrl = YouTubeLinkHelper.normalizeAndValidateUrl(exercise.youtubeUrl).getOrElse {
                 throw BackupValidationException(
                     "Backup inválido: link do YouTube inválido no exercício \"${exercise.name}\"."
                 )
@@ -486,6 +486,7 @@ class RoomBackupRepository @Inject constructor(
                     "Backup inválido: caminho de imagem inválido no exercício \"${exercise.name}\"."
                 )
             }
+            exercise.copy(youtubeUrl = normalizedUrl)
         }
 
         val planIds = payload.trainingPlans.map { it.id }.toSet()
@@ -622,7 +623,7 @@ class RoomBackupRepository @Inject constructor(
             throw BackupValidationException("Backup inválido: registro de medida de cintura inválido.")
         }
 
-        return payload
+        return payload.copy(exercises = normalizedExercises)
     }
 
     override suspend fun restoreFromJson(jsonString: String) {
