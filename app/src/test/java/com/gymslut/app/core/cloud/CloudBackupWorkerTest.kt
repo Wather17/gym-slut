@@ -6,6 +6,7 @@ import androidx.work.ListenableWorker
 import androidx.work.WorkerFactory
 import androidx.work.WorkerParameters
 import androidx.work.testing.TestListenableWorkerBuilder
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -86,5 +87,11 @@ class CloudBackupWorkerTest {
 
         credentialsStore.clearConfig()
         assertEquals(ListenableWorker.Result.failure(), buildWorker().doWork())
+    }
+
+    @Test(expected = CancellationException::class)
+    fun `doWork rethrows CancellationException`() = runTest {
+        fakeClient.uploadException = CancellationException("cancelled")
+        buildWorker().doWork()
     }
 }

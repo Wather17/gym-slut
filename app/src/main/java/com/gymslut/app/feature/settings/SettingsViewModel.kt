@@ -21,8 +21,10 @@ import com.gymslut.app.data.repository.BackupValidationException
 import com.gymslut.app.data.repository.PreparedBackup
 import com.gymslut.app.data.repository.PreparedBackupSummary
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -46,6 +48,7 @@ data class CloudBackupUiState(
     val hasSavedSecretKey: Boolean = false,
     val settings: CloudBackupSettings = CloudBackupSettings(),
     val status: CloudBackupStatus = CloudBackupStatus(),
+    val isSyncing: Boolean = false,
     val showConfigDialog: Boolean = false,
     val isTestingConnection: Boolean = false,
     val configDialogError: String? = null,
@@ -59,7 +62,7 @@ data class CloudBackupUiState(
         return "CloudBackupUiState(isConfigured=$isConfigured, accountId=$accountId, " +
             "bucketName=$bucketName, keyPrefix=$keyPrefix, accessKeyId=***, " +
             "hasSavedSecretKey=$hasSavedSecretKey, settings=$settings, status=$status, " +
-            "showConfigDialog=$showConfigDialog, isTestingConnection=$isTestingConnection, " +
+            "isSyncing=$isSyncing, showConfigDialog=$showConfigDialog, isTestingConnection=$isTestingConnection, " +
             "configDialogError=$configDialogError, showRestoreListDialog=$showRestoreListDialog, " +
             "isLoadingRemoteBackups=$isLoadingRemoteBackups, remoteBackupsError=$remoteBackupsError, " +
             "remoteBackupsCount=${remoteBackups.size}, isDownloadingRestore=$isDownloadingRestore)"
@@ -101,6 +104,10 @@ class SettingsViewModel @Inject constructor(
     private val feedbackState = MutableStateFlow<Pair<String?, Boolean>>(null to false)
     private val cloudTransientState = MutableStateFlow(CloudDialogTransientState())
     private var activePreparedBackup: PreparedBackup? = null
+    private var cloudConfigJob: Job? = null
+    private var manualBackupJob: Job? = null
+    private var cloudRestoreListJob: Job? = null
+    private var cloudRestoreDownloadJob: Job? = null
 
     private val cloudConfigFlow: Flow<R2Config?> =
         r2CredentialsStore?.observeConfig() ?: flowOf(null)
@@ -108,13 +115,16 @@ class SettingsViewModel @Inject constructor(
         cloudBackupPreferencesStore?.settings ?: flowOf(CloudBackupSettings())
     private val cloudStatusFlow: Flow<CloudBackupStatus> =
         cloudBackupPreferencesStore?.status ?: flowOf(CloudBackupStatus())
+    private val cloudIsSyncingFlow: Flow<Boolean> =
+        cloudBackupManager?.isSyncing ?: flowOf(false)
 
     private val cloudUiStateFlow: Flow<CloudBackupUiState> = combine(
         cloudConfigFlow,
         cloudSettingsFlow,
         cloudStatusFlow,
+        cloudIsSyncingFlow,
         cloudTransientState
-    ) { config, settings, status, transient ->
+    ) { config, settings, status, isSyncing, transient ->
         CloudBackupUiState(
             isConfigured = config != null,
             accountId = config?.accountId.orEmpty(),
@@ -124,6 +134,7 @@ class SettingsViewModel @Inject constructor(
             hasSavedSecretKey = config?.secretAccessKey?.isNotBlank() == true,
             settings = settings,
             status = status,
+            isSyncing = isSyncing,
             showConfigDialog = transient.showConfigDialog,
             isTestingConnection = transient.isTestingConnection,
             configDialogError = transient.configDialogError,
@@ -197,6 +208,8 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun dismissCloudConfigDialog() {
+        cloudConfigJob?.cancel()
+        cloudConfigJob = null
         cloudTransientState.update {
             it.copy(
                 showConfigDialog = false,
@@ -215,7 +228,8 @@ class SettingsViewModel @Inject constructor(
     ) {
         val store = r2CredentialsStore ?: return
         val client = cloudBackupClient ?: return
-        viewModelScope.launch {
+        cloudConfigJob?.cancel()
+        cloudConfigJob = viewModelScope.launch {
             cloudTransientState.update {
                 it.copy(isTestingConnection = true, configDialogError = null)
             }
@@ -245,6 +259,8 @@ class SettingsViewModel @Inject constructor(
                     )
                 }
                 feedbackState.value = "Cloudflare R2 conectado com sucesso." to false
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: CloudBackupException) {
                 cloudTransientState.update {
                     it.copy(
@@ -265,6 +281,14 @@ class SettingsViewModel @Inject constructor(
 
     fun disconnectCloudBackup() {
         val store = r2CredentialsStore ?: return
+        cloudConfigJob?.cancel()
+        cloudConfigJob = null
+        manualBackupJob?.cancel()
+        manualBackupJob = null
+        cloudRestoreListJob?.cancel()
+        cloudRestoreListJob = null
+        cloudRestoreDownloadJob?.cancel()
+        cloudRestoreDownloadJob = null
         viewModelScope.launch {
             store.clearConfig()
             cloudBackupPreferencesStore?.clearStatus()
@@ -305,10 +329,13 @@ class SettingsViewModel @Inject constructor(
 
     fun triggerManualCloudBackup() {
         val manager = cloudBackupManager ?: return
-        viewModelScope.launch {
+        if (manualBackupJob?.isActive == true || manager.isSyncing.value) return
+        manualBackupJob = viewModelScope.launch {
             try {
                 manager.uploadBackupNow()
                 feedbackState.value = "Backup enviado para o Cloudflare R2." to false
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: CloudBackupException) {
                 feedbackState.value = e.message to true
             } catch (e: Exception) {
@@ -319,7 +346,8 @@ class SettingsViewModel @Inject constructor(
 
     fun openCloudRestoreDialog() {
         val manager = cloudBackupManager ?: return
-        viewModelScope.launch {
+        cloudRestoreListJob?.cancel()
+        cloudRestoreListJob = viewModelScope.launch {
             cloudTransientState.update {
                 it.copy(
                     showRestoreListDialog = true,
@@ -337,6 +365,8 @@ class SettingsViewModel @Inject constructor(
                         remoteBackups = items
                     )
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: CloudBackupException) {
                 cloudTransientState.update {
                     it.copy(
@@ -356,6 +386,10 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun dismissCloudRestoreDialog() {
+        cloudRestoreListJob?.cancel()
+        cloudRestoreListJob = null
+        cloudRestoreDownloadJob?.cancel()
+        cloudRestoreDownloadJob = null
         cloudTransientState.update {
             it.copy(
                 showRestoreListDialog = false,
@@ -368,7 +402,8 @@ class SettingsViewModel @Inject constructor(
 
     fun selectRemoteBackupForRestore(remoteKey: String) {
         val manager = cloudBackupManager ?: return
-        viewModelScope.launch {
+        if (cloudRestoreDownloadJob?.isActive == true) return
+        cloudRestoreDownloadJob = viewModelScope.launch {
             backupRepository.discardPreparedRestore(activePreparedBackup)
             activePreparedBackup = null
             pendingRestoreSummary.value = null
@@ -385,6 +420,8 @@ class SettingsViewModel @Inject constructor(
                         isDownloadingRestore = false
                     )
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: BackupValidationException) {
                 cloudTransientState.update {
                     it.copy(

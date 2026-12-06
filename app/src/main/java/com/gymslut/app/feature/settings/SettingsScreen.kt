@@ -447,7 +447,7 @@ private fun CloudBackupSectionCard(
             MaterialTheme.colorScheme.onSurfaceVariant,
             MaterialTheme.colorScheme.outlineVariant
         )
-        cloudState.status.lastStatus == CloudSyncStatus.RUNNING -> Tuple4(
+        cloudState.isSyncing -> Tuple4(
             "SINCRONIZANDO",
             MaterialTheme.colorScheme.secondaryContainer,
             MaterialTheme.colorScheme.onSecondaryContainer,
@@ -569,7 +569,7 @@ private fun CloudBackupSectionCard(
                 }
 
                 Spacer(modifier = Modifier.height(spacing.xs))
-                val isSyncing = cloudState.status.lastStatus == CloudSyncStatus.RUNNING
+                val isSyncing = cloudState.isSyncing
                 GymSlutPrimaryButton(
                     onClick = onTriggerManualCloudBackup,
                     enabled = !isSyncing,
