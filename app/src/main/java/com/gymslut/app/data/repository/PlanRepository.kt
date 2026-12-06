@@ -278,8 +278,10 @@ class RoomPlanRepository @Inject constructor(
                     ImportExerciseDraft(
                         exerciseId = item.resolvedExercise!!.exercise.id,
                         targetSets = item.sets,
-                        targetReps = item.reps,
-                        restSeconds = item.restSeconds
+                        targetReps = item.reps ?: 1,
+                        restSeconds = item.effectiveRestSeconds,
+                        targetDurationSeconds = item.durationSeconds,
+                        targetDistanceKm = item.distanceKm
                     )
                 }
             ImportWorkoutDraft(

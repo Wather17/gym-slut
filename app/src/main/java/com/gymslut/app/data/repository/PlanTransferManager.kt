@@ -1,5 +1,6 @@
 package com.gymslut.app.data.repository
 
+import com.gymslut.app.data.local.entity.ExerciseTrackingType
 import com.gymslut.app.data.local.entity.MuscleGroup
 import com.gymslut.app.data.local.entity.WeeklyScheduleEntity
 import com.gymslut.app.data.local.entity.WorkoutTemplateEntity
@@ -9,6 +10,7 @@ import com.gymslut.app.data.model.PlanTransferPayload
 import com.gymslut.app.data.model.PlanTransferValidationException
 import com.gymslut.app.data.model.PlanTransferWorkoutDto
 import com.gymslut.app.data.model.WorkoutExerciseDetail
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import java.text.Normalizer
@@ -19,11 +21,43 @@ data class PlanImportExerciseItem(
     val sourceName: String,
     val sourceEquipmentName: String?,
     val sets: Int,
-    val reps: Int,
-    val restSeconds: Int,
+    val reps: Int?,
+    val durationSeconds: Int?,
+    val distanceKm: Double?,
+    val restSeconds: Int?,
     val resolvedExercise: ExerciseWithEquipment?,
     val ignored: Boolean = false
-)
+) {
+    val effectiveTrackingType: ExerciseTrackingType
+        get() = resolvedExercise?.exercise?.trackingType ?: ExerciseTrackingType.WEIGHT_REPS
+
+    val effectiveRestSeconds: Int
+        get() = restSeconds ?: if (effectiveTrackingType == ExerciseTrackingType.CARDIO_TIME_DISTANCE) 0 else 60
+
+    val validationError: String?
+        get() {
+            if (ignored || resolvedExercise == null) return null
+            return when (effectiveTrackingType) {
+                ExerciseTrackingType.WEIGHT_REPS,
+                ExerciseTrackingType.BODYWEIGHT_REPS ->
+                    if ((reps ?: 0) < 1) "Informe repetições (>= 1) para ${resolvedExercise.exercise.name}." else null
+
+                ExerciseTrackingType.DURATION ->
+                    if ((durationSeconds ?: 0) < 1) {
+                        "Informe durationSeconds (>= 1) para ${resolvedExercise.exercise.name}."
+                    } else {
+                        null
+                    }
+
+                ExerciseTrackingType.CARDIO_TIME_DISTANCE ->
+                    if ((durationSeconds ?: 0) < 1) {
+                        "Informe durationMinutes ou durationSeconds (>= 1) para ${resolvedExercise.exercise.name}."
+                    } else {
+                        null
+                    }
+            }
+        }
+}
 
 data class PlanImportWorkoutPreview(
     val name: String,
@@ -38,6 +72,16 @@ data class PlanImportPreview(
     val unresolvedCount: Int
         get() = workouts.sumOf { w -> w.exercises.count { !it.ignored && it.resolvedExercise == null } }
 
+    val typeErrorCount: Int
+        get() = workouts.sumOf { w -> w.exercises.count { !it.ignored && it.validationError != null } }
+
+    val firstTypeError: String?
+        get() = workouts.asSequence()
+            .flatMap { it.exercises.asSequence() }
+            .filter { !it.ignored }
+            .mapNotNull { it.validationError }
+            .firstOrNull()
+
     val hasEmptyWorkout: Boolean
         get() = workouts.any { w -> w.exercises.none { !it.ignored && it.resolvedExercise != null } }
 
@@ -45,6 +89,7 @@ data class PlanImportPreview(
         get() = planName.trim().isNotEmpty() &&
             workouts.isNotEmpty() &&
             unresolvedCount == 0 &&
+            typeErrorCount == 0 &&
             !hasEmptyWorkout
 }
 
@@ -83,9 +128,11 @@ object PlanTransferManager {
         isLenient = false
     }
 
+    @OptIn(ExperimentalSerializationApi::class)
     private val exportJson = Json {
         prettyPrint = true
         encodeDefaults = true
+        explicitNulls = false
     }
 
     private val fencedBlockRegex = Regex("```(?:json)?\\s*([\\s\\S]*?)```", RegexOption.IGNORE_CASE)
@@ -145,9 +192,9 @@ object PlanTransferManager {
             throw PlanTransferValidationException("JSON de plano inválido: ${e.message ?: "formato inválido"}")
         }
 
-        if (payload.schemaVersion != PlanTransferPayload.CURRENT_SCHEMA_VERSION) {
+        if (payload.schemaVersion !in PlanTransferPayload.MIN_SUPPORTED_SCHEMA_VERSION..PlanTransferPayload.CURRENT_SCHEMA_VERSION) {
             throw PlanTransferValidationException(
-                "Versão de schema não suportada: ${payload.schemaVersion}. Esperado: ${PlanTransferPayload.CURRENT_SCHEMA_VERSION}."
+                "Versão de schema não suportada: ${payload.schemaVersion}. Suportadas: 1..${PlanTransferPayload.CURRENT_SCHEMA_VERSION}."
             )
         }
 
@@ -182,11 +229,30 @@ object PlanTransferManager {
                 if (ex.sets < 1) {
                     throw PlanTransferValidationException("Séries inválidas em \"$cleanExName\" (mínimo 1).")
                 }
-                if (ex.reps < 1) {
+                if (ex.reps != null && ex.reps < 1) {
                     throw PlanTransferValidationException("Repetições inválidas em \"$cleanExName\" (mínimo 1).")
                 }
-                if (ex.restSeconds < 0) {
+                if (ex.durationSeconds != null && ex.durationSeconds < 1) {
+                    throw PlanTransferValidationException("Duração em segundos inválida em \"$cleanExName\" (mínimo 1).")
+                }
+                if (ex.durationMinutes != null && ex.durationMinutes < 1) {
+                    throw PlanTransferValidationException("Duração em minutos inválida em \"$cleanExName\" (mínimo 1).")
+                }
+                if (ex.durationSeconds != null && ex.durationMinutes != null && ex.durationSeconds != ex.durationMinutes * 60) {
+                    throw PlanTransferValidationException(
+                        "\"$cleanExName\" possui durationSeconds (${ex.durationSeconds}) e durationMinutes (${ex.durationMinutes}) conflitantes."
+                    )
+                }
+                if (ex.distanceKm != null && (!ex.distanceKm.isFinite() || ex.distanceKm < 0.0)) {
+                    throw PlanTransferValidationException("Distância inválida em \"$cleanExName\" (>= 0).")
+                }
+                if (ex.restSeconds != null && ex.restSeconds < 0) {
                     throw PlanTransferValidationException("Descanso negativo não é permitido em \"$cleanExName\".")
+                }
+                if (ex.reps == null && ex.durationSeconds == null && ex.durationMinutes == null) {
+                    throw PlanTransferValidationException(
+                        "Informe reps, durationSeconds ou durationMinutes em \"$cleanExName\"."
+                    )
                 }
                 ex.copy(name = cleanExName, equipmentName = ex.equipmentName?.trim()?.takeIf { it.isNotEmpty() })
             }
@@ -228,12 +294,15 @@ object PlanTransferManager {
             PlanImportWorkoutPreview(
                 name = workout.name,
                 exercises = workout.exercises.mapIndexed { eIdx, ex ->
+                    val effectiveDuration = ex.durationSeconds ?: ex.durationMinutes?.let { it * 60 }
                     PlanImportExerciseItem(
                         key = "$wIdx-$eIdx",
                         sourceName = ex.name,
                         sourceEquipmentName = ex.equipmentName,
                         sets = ex.sets,
                         reps = ex.reps,
+                        durationSeconds = effectiveDuration,
+                        distanceKm = ex.distanceKm,
                         restSeconds = ex.restSeconds,
                         resolvedExercise = ExerciseCatalogMatcher.match(ex, catalog)
                     )
@@ -259,13 +328,38 @@ object PlanTransferManager {
             PlanTransferWorkoutDto(
                 name = tpl.name,
                 exercises = details.map { detail ->
-                    PlanTransferExerciseDto(
-                        name = detail.exerciseName,
-                        equipmentName = detail.equipmentName,
-                        sets = detail.targetSets,
-                        reps = detail.targetReps,
-                        restSeconds = detail.restSeconds
-                    )
+                    when (detail.trackingType) {
+                        ExerciseTrackingType.WEIGHT_REPS,
+                        ExerciseTrackingType.BODYWEIGHT_REPS -> PlanTransferExerciseDto(
+                            name = detail.exerciseName,
+                            equipmentName = detail.equipmentName,
+                            sets = detail.targetSets,
+                            reps = detail.targetReps,
+                            restSeconds = detail.restSeconds
+                        )
+
+                        ExerciseTrackingType.DURATION -> PlanTransferExerciseDto(
+                            name = detail.exerciseName,
+                            equipmentName = detail.equipmentName,
+                            sets = detail.targetSets,
+                            durationSeconds = detail.targetDurationSeconds ?: 45,
+                            restSeconds = detail.restSeconds
+                        )
+
+                        ExerciseTrackingType.CARDIO_TIME_DISTANCE -> {
+                            val secs = detail.targetDurationSeconds ?: 1200
+                            val useMinutes = secs % 60 == 0
+                            PlanTransferExerciseDto(
+                                name = detail.exerciseName,
+                                equipmentName = detail.equipmentName,
+                                sets = detail.targetSets,
+                                durationSeconds = if (useMinutes) null else secs,
+                                durationMinutes = if (useMinutes) secs / 60 else null,
+                                distanceKm = detail.targetDistanceKm,
+                                restSeconds = detail.restSeconds
+                            )
+                        }
+                    }
                 }
             )
         }
@@ -305,27 +399,31 @@ object PlanAiPromptBuilder {
     fun buildPrompt(catalog: List<ExerciseWithEquipment>): String {
         val grouped = catalog.groupBy { it.exercise.primaryMuscle }
         return buildString {
-            appendLine("Você é um treinador especialista em musculação. Monte um plano de treino completo para o aplicativo Gym Slut.")
+            appendLine("Você é um treinador especialista em musculação e condicionamento. Monte um plano de treino completo para o aplicativo Gym Slut.")
             appendLine()
             appendLine("REGRAS DO FORMATO DE RESPOSTA:")
-            appendLine("1. Responda com um bloco ```json ... ``` válido seguindo exatamente o schema v1 abaixo.")
+            appendLine("1. Responda com um bloco ```json ... ``` válido seguindo exatamente o schema v2 abaixo.")
             appendLine("2. Use APENAS nomes de exercícios e aparelhos da lista do meu catálogo abaixo (para o app vincular automaticamente).")
-            appendLine("3. Em weeklySchedule, use as chaves MON, TUE, WED, THU, FRI, SAT, SUN (omita ou use null para dias de descanso).")
+            appendLine("3. Respeite o tipo de cada exercício: exercícios padrão e [peso corporal] usam `sets` e `reps`; exercícios [tempo] usam `sets` e `durationSeconds`; exercícios [cardio] usam `durationMinutes` (ou `durationSeconds`), `distanceKm` opcional e `restSeconds: 0`.")
+            appendLine("4. Em weeklySchedule, use as chaves MON, TUE, WED, THU, FRI, SAT, SUN (omita ou use null para dias de descanso).")
             appendLine()
-            appendLine("SCHEMA JSON v1 (EXEMPLO MÍNIMO):")
+            appendLine("SCHEMA JSON v2 (EXEMPLO MISTO):")
             appendLine("```json")
             appendLine("""{""")
-            appendLine("""  "schemaVersion": 1,""")
-            appendLine("""  "planName": "ABC Iniciante — Hipertrofia",""")
+            appendLine("""  "schemaVersion": 2,""")
+            appendLine("""  "planName": "Treino Misto — Musculação, Peso Corporal e Cardio",""")
             appendLine("""  "workouts": [""")
             appendLine("""    {""")
-            appendLine("""      "name": "Treino A — Peito e Tríceps",""")
+            appendLine("""      "name": "Treino A — Completo",""")
             appendLine("""      "exercises": [""")
-            appendLine("""        { "name": "Supino Máquina", "equipmentName": "Supino Máquina", "sets": 3, "reps": 12, "restSeconds": 60 }""")
+            appendLine("""        { "name": "Supino Máquina", "equipmentName": "Supino Máquina", "sets": 3, "reps": 10, "restSeconds": 60 },""")
+            appendLine("""        { "name": "Flexão de Braço", "equipmentName": "Peso Corporal", "sets": 3, "reps": 15, "restSeconds": 60 },""")
+            appendLine("""        { "name": "Prancha Isométrica", "equipmentName": "Peso Corporal", "sets": 3, "durationSeconds": 45, "restSeconds": 45 },""")
+            appendLine("""        { "name": "Caminhada / Trote na Esteira", "equipmentName": "Esteira", "sets": 1, "durationMinutes": 20, "distanceKm": 2.5, "restSeconds": 0 }""")
             appendLine("""      ]""")
             appendLine("""    }""")
             appendLine("""  ],""")
-            appendLine("""  "weeklySchedule": { "MON": "Treino A — Peito e Tríceps" }""")
+            appendLine("""  "weeklySchedule": { "MON": "Treino A — Completo" }""")
             appendLine("""}""")
             appendLine("```")
             appendLine()
@@ -338,7 +436,13 @@ object PlanAiPromptBuilder {
                     if (items.isNotEmpty()) {
                         appendLine("### ${muscle.labelPtBr}")
                         items.sortedBy { it.exercise.name }.forEach { item ->
-                            appendLine("- ${item.exercise.name} (${item.equipmentName})")
+                            val typeTag = when (item.exercise.trackingType) {
+                                ExerciseTrackingType.WEIGHT_REPS -> ""
+                                ExerciseTrackingType.BODYWEIGHT_REPS -> " [peso corporal]"
+                                ExerciseTrackingType.DURATION -> " [tempo: use durationSeconds]"
+                                ExerciseTrackingType.CARDIO_TIME_DISTANCE -> " [cardio: use durationMinutes e distanceKm opcional]"
+                            }
+                            appendLine("- ${item.exercise.name} (${item.equipmentName})$typeTag")
                         }
                     }
                 }

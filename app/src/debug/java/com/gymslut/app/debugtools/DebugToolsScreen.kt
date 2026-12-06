@@ -406,6 +406,16 @@ internal fun DebugToolsScreenContent(
                     ) {
                         Text("Copiar JSON c/ conflito + Markdown")
                     }
+                    GymSlutSecondaryButton(
+                        onClick = {
+                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            clipboard.setPrimaryClip(ClipData.newPlainText("Plano Misto v2 JSON", DEBUG_MIXED_V2_PLAN_JSON))
+                            coroutineScope.launch { snackbarHostState.showSnackbar("JSON misto v2 (4 modos) copiado.") }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Copiar JSON misto v2 (4 modos)")
+                    }
                 }
             }
 
@@ -944,3 +954,24 @@ private const val DEBUG_MARKDOWN_CONFLICT_PLAN_JSON = """Aqui está a sugestão 
 ```
 
 Bons treinos!"""
+
+private const val DEBUG_MIXED_V2_PLAN_JSON = """{
+  "schemaVersion": 2,
+  "planName": "Treino Misto v2 — 4 Modos",
+  "workouts": [
+    {
+      "name": "Treino Misto — Completo",
+      "exercises": [
+        { "name": "Supino Máquina", "equipmentName": "Supino Máquina", "sets": 3, "reps": 10, "restSeconds": 60 },
+        { "name": "Flexão de Braço", "equipmentName": "Peso Corporal", "sets": 3, "reps": 15, "restSeconds": 60 },
+        { "name": "Prancha Isométrica", "equipmentName": "Peso Corporal", "sets": 3, "durationSeconds": 45, "restSeconds": 45 },
+        { "name": "Caminhada / Trote na Esteira", "equipmentName": "Esteira", "sets": 1, "durationMinutes": 20, "distanceKm": 2.5, "restSeconds": 0 }
+      ]
+    }
+  ],
+  "weeklySchedule": {
+    "MON": "Treino Misto — Completo",
+    "WED": "Treino Misto — Completo",
+    "FRI": "Treino Misto — Completo"
+  }
+}"""

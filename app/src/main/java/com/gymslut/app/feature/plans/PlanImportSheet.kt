@@ -37,6 +37,7 @@ import com.gymslut.app.core.designsystem.components.GymSlutSecondaryButton
 import com.gymslut.app.core.designsystem.components.GymSlutStatusBadge
 import com.gymslut.app.core.designsystem.components.GymSlutTextButton
 import com.gymslut.app.core.designsystem.components.GymSlutTextField
+import com.gymslut.app.core.workout.ExerciseMetricsFormatter
 import com.gymslut.app.data.local.entity.MuscleGroup
 import com.gymslut.app.data.model.ExerciseWithEquipment
 import com.gymslut.app.data.model.filterCatalog
@@ -231,11 +232,27 @@ internal fun PlanImportDialog(
                                                 else -> MaterialTheme.colorScheme.onSurface
                                             }
                                         )
+                                        val summary = ExerciseMetricsFormatter.formatPrescription(
+                                            trackingType = item.effectiveTrackingType,
+                                            targetSets = item.sets,
+                                            targetReps = item.reps ?: 1,
+                                            restSeconds = item.effectiveRestSeconds,
+                                            targetDurationSeconds = item.durationSeconds,
+                                            targetDistanceKm = item.distanceKm,
+                                            includeRest = true
+                                        )
                                         Text(
-                                            text = "${item.sets}×${item.reps} • ${item.restSeconds}s",
+                                            text = summary,
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
+                                        item.validationError?.let { typeErr ->
+                                            Text(
+                                                text = typeErr,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.error
+                                            )
+                                        }
                                         if (!item.ignored && item.resolvedExercise == null) {
                                             Row(
                                                 horizontalArrangement = Arrangement.spacedBy(spacing.xs)

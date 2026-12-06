@@ -133,7 +133,26 @@ class PlansViewModel @Inject constructor(
                 w.copy(
                     exercises = w.exercises.map { ex ->
                         if (ex.key == itemKey) {
-                            ex.copy(resolvedExercise = replacement, ignored = false)
+                            val targetType = replacement.exercise.trackingType
+                            val adjustedReps = when (targetType) {
+                                com.gymslut.app.data.local.entity.ExerciseTrackingType.WEIGHT_REPS,
+                                com.gymslut.app.data.local.entity.ExerciseTrackingType.BODYWEIGHT_REPS ->
+                                    ex.reps ?: 12
+                                else -> 1
+                            }
+                            val adjustedDuration = when (targetType) {
+                                com.gymslut.app.data.local.entity.ExerciseTrackingType.DURATION ->
+                                    ex.durationSeconds ?: 45
+                                com.gymslut.app.data.local.entity.ExerciseTrackingType.CARDIO_TIME_DISTANCE ->
+                                    ex.durationSeconds ?: 1200
+                                else -> null
+                            }
+                            ex.copy(
+                                resolvedExercise = replacement,
+                                ignored = false,
+                                reps = adjustedReps,
+                                durationSeconds = adjustedDuration
+                            )
                         } else {
                             ex
                         }
@@ -168,7 +187,7 @@ class PlansViewModel @Inject constructor(
     fun confirmImport(onSuccess: () -> Unit) {
         val preview = importPreview.value ?: return
         if (!preview.canConfirm) {
-            importError.value = if (preview.hasEmptyWorkout) {
+            importError.value = preview.firstTypeError ?: if (preview.hasEmptyWorkout) {
                 "Todo treino precisa manter ao menos 1 exercício ativo."
             } else {
                 "Resolva os exercícios não encontrados antes de importar."

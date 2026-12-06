@@ -602,4 +602,45 @@ class GymSlutDatabaseTest {
         assertEquals("Upper", reparsed.normalizedSchedule[1])
         assertEquals("Upper", reparsed.normalizedSchedule[4])
     }
+
+    @Test
+    fun planRepository_importAndExportRoundTripPreservesDurationAndDistanceV2() = runTest {
+        val bwEq = catalogRepo.createEquipment("Peso Corporal", EquipmentCategory.BODYWEIGHT)
+        val macEq = catalogRepo.createEquipment("Esteira", EquipmentCategory.MACHINE)
+        catalogRepo.createExercise("Prancha", MuscleGroup.CORE, null, bwEq, trackingType = com.gymslut.app.data.local.entity.ExerciseTrackingType.DURATION)
+        catalogRepo.createExercise("Esteira Corrida", MuscleGroup.FULL_BODY, null, macEq, trackingType = com.gymslut.app.data.local.entity.ExerciseTrackingType.CARDIO_TIME_DISTANCE)
+
+        val v2Json = """
+            {
+              "schemaVersion": 2,
+              "planName": "Misto V2",
+              "workouts": [
+                {
+                  "name": "Cardio e Core",
+                  "exercises": [
+                    { "name": "Prancha", "sets": 3, "durationSeconds": 45, "restSeconds": 45 },
+                    { "name": "Esteira Corrida", "sets": 1, "durationMinutes": 25, "distanceKm": 3.5, "restSeconds": 0 }
+                  ]
+                }
+              ],
+              "weeklySchedule": { "TUE": "Cardio e Core" }
+            }
+        """.trimIndent()
+
+        val catalog = catalogRepo.observeExercisesWithEquipment().first()
+        val preview = com.gymslut.app.data.repository.PlanTransferManager.buildPreview(
+            com.gymslut.app.data.repository.PlanTransferManager.parseAndValidate(v2Json),
+            catalog
+        )
+        val planId = planRepo.importPlan(preview, activateOnImport = true, createdAtEpochMs = 1_000L)
+        val exported = planRepo.exportPlanToJson(planId)
+        assertTrue(exported.contains("\"schemaVersion\": 2"))
+        assertTrue(exported.contains("\"durationSeconds\": 45"))
+        assertTrue(exported.contains("\"durationMinutes\": 25"))
+        assertTrue(exported.contains("\"distanceKm\": 3.5"))
+
+        val reparsed = com.gymslut.app.data.repository.PlanTransferManager.parseAndValidate(exported)
+        assertEquals(25 * 60, reparsed.payload.workouts.first().exercises[1].durationMinutes!! * 60)
+        assertEquals(3.5, reparsed.payload.workouts.first().exercises[1].distanceKm!!, 0.001)
+    }
 }

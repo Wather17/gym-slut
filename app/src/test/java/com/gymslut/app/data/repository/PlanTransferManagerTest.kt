@@ -2,6 +2,7 @@ package com.gymslut.app.data.repository
 
 import com.gymslut.app.data.local.entity.EquipmentCategory
 import com.gymslut.app.data.local.entity.ExerciseEntity
+import com.gymslut.app.data.local.entity.ExerciseTrackingType
 import com.gymslut.app.data.local.entity.MuscleGroup
 import com.gymslut.app.data.model.ExerciseWithEquipment
 import com.gymslut.app.data.model.PlanTransferExerciseDto
@@ -81,13 +82,16 @@ class PlanTransferManagerTest {
             "",
             "sem json aqui",
             "{ invalid }",
-            """{"schemaVersion":2,"planName":"A","workouts":[{"name":"T","exercises":[{"name":"X","sets":3,"reps":10}]}]}""",
+            """{"schemaVersion":3,"planName":"A","workouts":[{"name":"T","exercises":[{"name":"X","sets":3,"reps":10}]}]}""",
             """{"schemaVersion":1,"planName":"  ","workouts":[{"name":"T","exercises":[{"name":"X","sets":3,"reps":10}]}]}""",
             """{"schemaVersion":1,"planName":"A","workouts":[]}""",
             """{"schemaVersion":1,"planName":"A","workouts":[{"name":"T","exercises":[]},{"name":"T","exercises":[]}]}""",
             """{"schemaVersion":1,"planName":"A","workouts":[{"name":"T","exercises":[{"name":"X","sets":0,"reps":10}]}]}""",
             """{"schemaVersion":1,"planName":"A","workouts":[{"name":"T","exercises":[{"name":"X","sets":3,"reps":0}]}]}""",
             """{"schemaVersion":1,"planName":"A","workouts":[{"name":"T","exercises":[{"name":"X","sets":3,"reps":10,"restSeconds":-1}]}]}""",
+            """{"schemaVersion":2,"planName":"A","workouts":[{"name":"T","exercises":[{"name":"X","sets":1,"durationSeconds":45,"durationMinutes":2}]}]}""",
+            """{"schemaVersion":2,"planName":"A","workouts":[{"name":"T","exercises":[{"name":"X","sets":1,"durationMinutes":20,"distanceKm":-1.0}]}]}""",
+            """{"schemaVersion":2,"planName":"A","workouts":[{"name":"T","exercises":[{"name":"X","sets":1}]}]}""",
             """{"schemaVersion":1,"planName":"A","workouts":[{"name":"T","exercises":[{"name":"X","sets":3,"reps":10}]}],"weeklySchedule":{"XXX":"T"}}""",
             """{"schemaVersion":1,"planName":"A","workouts":[{"name":"T","exercises":[{"name":"X","sets":3,"reps":10}]}],"weeklySchedule":{"MON":"Inexistente"}}"""
         )
@@ -127,7 +131,7 @@ class PlanTransferManagerTest {
         val prompt = PlanAiPromptBuilder.buildPrompt(catalog)
         assertTrue(prompt.contains("Supino Reto com Barra (Barra Reta)"))
         assertTrue(prompt.contains("Elevação Lateral (Halteres)"))
-        assertTrue(prompt.contains("\"schemaVersion\": 1"))
+        assertTrue(prompt.contains("\"schemaVersion\": 2"))
         assertNotNull(PlanTransferManager.suggestExportFileName("ABC Iniciante — Hipertrofia"))
     }
 
@@ -147,7 +151,8 @@ class PlanTransferManagerTest {
                     name = seed.name,
                     primaryMuscle = seed.primaryMuscle,
                     secondaryMuscle = seed.secondaryMuscle,
-                    equipmentId = 1L
+                    equipmentId = 1L,
+                    trackingType = seed.trackingType
                 ),
                 equipmentName = seed.equipmentName,
                 equipmentCategory = EquipmentCategory.MACHINE
@@ -155,6 +160,78 @@ class PlanTransferManagerTest {
         }
         val preview = PlanTransferManager.buildPreview(parsed, defaultCatalog)
         assertEquals(0, preview.unresolvedCount)
+        assertEquals(0, preview.typeErrorCount)
         assertTrue(preview.canConfirm)
+    }
+
+    @Test
+    fun v2MixedModes_validatesByTrackingTypeAndPromptAnnotatesTypes() {
+        val mixedCatalog = catalog + listOf(
+            ExerciseWithEquipment(
+                ExerciseEntity(5L, "Prancha Isométrica", MuscleGroup.CORE, null, 4L, trackingType = ExerciseTrackingType.DURATION),
+                "Peso Corporal",
+                EquipmentCategory.BODYWEIGHT
+            ),
+            ExerciseWithEquipment(
+                ExerciseEntity(6L, "Esteira", MuscleGroup.FULL_BODY, null, 5L, trackingType = ExerciseTrackingType.CARDIO_TIME_DISTANCE),
+                "Esteira",
+                EquipmentCategory.MACHINE
+            ),
+            ExerciseWithEquipment(
+                ExerciseEntity(7L, "Flexão", MuscleGroup.CHEST, null, 4L, trackingType = ExerciseTrackingType.BODYWEIGHT_REPS),
+                "Peso Corporal",
+                EquipmentCategory.BODYWEIGHT
+            )
+        )
+
+        val prompt = PlanAiPromptBuilder.buildPrompt(mixedCatalog)
+        assertTrue(prompt.contains("[peso corporal]"))
+        assertTrue(prompt.contains("[tempo: use durationSeconds]"))
+        assertTrue(prompt.contains("[cardio: use durationMinutes e distanceKm opcional]"))
+        assertTrue(prompt.contains("\"schemaVersion\": 2"))
+
+        // Cardio sem duração (apenas reps) -> bloqueado no preview
+        val invalidCardio = """
+            {
+              "schemaVersion": 2,
+              "planName": "Cardio Inválido",
+              "workouts": [
+                {
+                  "name": "Treino",
+                  "exercises": [{ "name": "Esteira", "sets": 1, "reps": 10 }]
+                }
+              ]
+            }
+        """.trimIndent()
+        val invalidPreview = PlanTransferManager.buildPreview(PlanTransferManager.parseAndValidate(invalidCardio), mixedCatalog)
+        assertEquals(1, invalidPreview.typeErrorCount)
+        assertNotNull(invalidPreview.firstTypeError)
+
+        // Cardio válido com durationMinutes omitindo sets e restSeconds -> defaults 1 e 0
+        val validMixed = """
+            {
+              "schemaVersion": 2,
+              "planName": "Misto Válido",
+              "workouts": [
+                {
+                  "name": "Treino",
+                  "exercises": [
+                    { "name": "Prancha Isométrica", "sets": 3, "durationSeconds": 45 },
+                    { "name": "Esteira", "durationMinutes": 20, "distanceKm": 2.5 }
+                  ]
+                }
+              ]
+            }
+        """.trimIndent()
+        val validPreview = PlanTransferManager.buildPreview(PlanTransferManager.parseAndValidate(validMixed), mixedCatalog)
+        assertTrue(validPreview.canConfirm)
+        val prancha = validPreview.workouts.first().exercises[0]
+        assertEquals(45, prancha.durationSeconds)
+        assertEquals(60, prancha.effectiveRestSeconds)
+        val esteira = validPreview.workouts.first().exercises[1]
+        assertEquals(1, esteira.sets)
+        assertEquals(1200, esteira.durationSeconds)
+        assertEquals(2.5, esteira.distanceKm!!, 0.001)
+        assertEquals(0, esteira.effectiveRestSeconds)
     }
 }
