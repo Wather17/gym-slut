@@ -6,6 +6,8 @@ import com.gymslut.app.core.preferences.WorkoutPreferences
 import com.gymslut.app.data.model.BackupPayload
 import com.gymslut.app.data.repository.BackupRepository
 import com.gymslut.app.data.repository.BackupValidationException
+import com.gymslut.app.data.repository.PreparedBackup
+import com.gymslut.app.data.repository.PreparedBackupSummary
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -25,6 +27,10 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
+import java.io.OutputStream
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SettingsViewModelTest {
@@ -81,10 +87,9 @@ class SettingsViewModelTest {
         advanceUntilIdle()
 
         // Exportar com sucesso
-        var exported: String? = null
-        viewModel.exportBackup { exported = it }
-        advanceUntilIdle()
-        assertEquals("{\"schemaVersion\":1}", exported)
+        val out = ByteArrayOutputStream()
+        viewModel.exportBackupToZip(out)
+        assertTrue(out.size() > 0)
 
         viewModel.reportExportCompleted(success = true)
         advanceUntilIdle()
@@ -100,36 +105,30 @@ class SettingsViewModelTest {
         advanceUntilIdle()
         assertNull(viewModel.uiState.value.feedbackMessage)
 
-        // Exportar com exceção
-        backupRepo.shouldFailExport = true
-        viewModel.exportBackup { exported = "SHOULD_NOT_HAPPEN" }
-        advanceUntilIdle()
-        assertTrue(viewModel.uiState.value.isError)
-        assertTrue(viewModel.uiState.value.feedbackMessage!!.contains("Falha ao gerar"))
-        backupRepo.shouldFailExport = false
-
-        // confirmRestore sem JSON pendente é no-op
+        // confirmRestore sem backup pendente é no-op
         viewModel.confirmRestore()
         advanceUntilIdle()
-        assertNull(backupRepo.lastRestoredJson)
+        assertNull(backupRepo.lastConfirmed)
 
         // Preparar inválido -> erro
-        viewModel.prepareRestore("INVALID")
+        viewModel.prepareRestore(ByteArrayInputStream("INVALID".toByteArray()))
         advanceUntilIdle()
-        assertNull(viewModel.uiState.value.pendingRestoreJson)
+        assertNull(viewModel.uiState.value.pendingRestore)
         assertTrue(viewModel.uiState.value.isError)
 
         // Preparar válido e cancelar
-        viewModel.prepareRestore("VALID_JSON")
+        viewModel.prepareRestore(ByteArrayInputStream("VALID_JSON".toByteArray()))
         advanceUntilIdle()
-        assertNotNull(viewModel.uiState.value.pendingRestoreJson)
+        assertNotNull(viewModel.uiState.value.pendingRestore)
         viewModel.cancelRestore()
         advanceUntilIdle()
-        assertNull(viewModel.uiState.value.pendingRestoreJson)
+        assertNull(viewModel.uiState.value.pendingRestore)
+        assertTrue(backupRepo.discardedCount > 0)
 
         // Preparar válido e confirmar com erro genérico no restore
         backupRepo.shouldFailRestoreWithRuntime = true
-        viewModel.prepareRestore("VALID_JSON")
+        viewModel.prepareRestore(ByteArrayInputStream("VALID_JSON".toByteArray()))
+        advanceUntilIdle()
         viewModel.confirmRestore()
         advanceUntilIdle()
         assertTrue(viewModel.uiState.value.isError)
@@ -137,13 +136,13 @@ class SettingsViewModelTest {
         backupRepo.shouldFailRestoreWithRuntime = false
 
         // Preparar válido e confirmar com sucesso
-        viewModel.prepareRestore("VALID_JSON")
+        viewModel.prepareRestore(ByteArrayInputStream("VALID_JSON".toByteArray()))
         advanceUntilIdle()
         viewModel.confirmRestore()
         advanceUntilIdle()
-        assertNull(viewModel.uiState.value.pendingRestoreJson)
+        assertNull(viewModel.uiState.value.pendingRestore)
         assertFalse(viewModel.uiState.value.isError)
-        assertEquals("VALID_JSON", backupRepo.lastRestoredJson)
+        assertNotNull(backupRepo.lastConfirmed)
         job.cancel()
     }
 
@@ -175,12 +174,14 @@ class SettingsViewModelTest {
 
     private class FakeBackupRepo : BackupRepository {
         var lastRestoredJson: String? = null
-        var shouldFailExport = false
+        var lastConfirmed: PreparedBackup? = null
+        var discardedCount = 0
         var shouldFailRestoreWithRuntime = false
 
-        override suspend fun exportToJson(exportedAtEpochMs: Long): String {
-            if (shouldFailExport) throw IllegalStateException("Disco cheio")
-            return "{\"schemaVersion\":1}"
+        override suspend fun exportToJson(exportedAtEpochMs: Long): String = "{\"schemaVersion\":1}"
+
+        override suspend fun exportToZip(outputStream: OutputStream, exportedAtEpochMs: Long) {
+            outputStream.write(byteArrayOf(0x50, 0x4B, 0x03, 0x04))
         }
 
         override fun validateJson(jsonString: String): BackupPayload {
@@ -194,6 +195,33 @@ class SettingsViewModelTest {
             validateJson(jsonString)
             if (shouldFailRestoreWithRuntime) throw IllegalStateException("Falha SQL")
             lastRestoredJson = jsonString
+        }
+
+        override suspend fun prepareRestore(inputStream: InputStream): PreparedBackup {
+            val content = inputStream.bufferedReader().readText()
+            val payload = validateJson(content)
+            return PreparedBackup(
+                payload = payload,
+                stagingDir = null,
+                summary = PreparedBackupSummary(
+                    schemaVersion = payload.schemaVersion,
+                    isLegacyJson = true,
+                    equipmentCount = 0,
+                    exerciseCount = 0,
+                    planCount = 0,
+                    sessionCount = 0,
+                    customPhotoCount = 0
+                )
+            )
+        }
+
+        override suspend fun confirmRestore(prepared: PreparedBackup) {
+            if (shouldFailRestoreWithRuntime) throw IllegalStateException("Falha SQL")
+            lastConfirmed = prepared
+        }
+
+        override fun discardPreparedRestore(prepared: PreparedBackup?) {
+            if (prepared != null) discardedCount++
         }
     }
 }

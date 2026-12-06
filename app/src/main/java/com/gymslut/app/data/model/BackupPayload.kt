@@ -30,7 +30,7 @@ data class BackupPayload(
     val waistMeasurements: List<WaistMeasurementBackupDto> = emptyList()
 ) {
     companion object {
-        const val CURRENT_SCHEMA_VERSION = 4
+        const val CURRENT_SCHEMA_VERSION = 5
     }
 }
 

@@ -1,31 +1,77 @@
 package com.gymslut.app.data.repository
 
+import android.content.Context
 import com.gymslut.app.core.media.CatalogMediaPaths
+import com.gymslut.app.core.media.CatalogMediaStorage
+import com.gymslut.app.core.media.NoOpCatalogMediaStorage
 import com.gymslut.app.core.media.YouTubeLinkHelper
 import com.gymslut.app.data.local.dao.BackupDao
 import com.gymslut.app.data.model.BackupPayload
 import com.gymslut.app.data.model.toBackupDto
 import com.gymslut.app.data.model.toEntity
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import java.io.BufferedInputStream
+import java.io.BufferedOutputStream
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
+import java.io.InputStream
+import java.io.OutputStream
+import java.io.PushbackInputStream
+import java.util.UUID
+import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
 import javax.inject.Inject
 import javax.inject.Singleton
 
 class BackupValidationException(message: String, cause: Throwable? = null) :
     IllegalArgumentException(message, cause)
 
+data class PreparedBackupSummary(
+    val schemaVersion: Int,
+    val isLegacyJson: Boolean,
+    val equipmentCount: Int,
+    val exerciseCount: Int,
+    val planCount: Int,
+    val sessionCount: Int,
+    val customPhotoCount: Int
+)
+
+data class PreparedBackup(
+    val payload: BackupPayload,
+    val stagingDir: File?,
+    val summary: PreparedBackupSummary
+)
+
 /**
- * Contrato de exportação, validação e restauração atômica do banco em JSON.
+ * Contrato de exportação, validação e restauração atômica do banco (ZIP portátil e JSON legado).
  */
 interface BackupRepository {
     suspend fun exportToJson(exportedAtEpochMs: Long = System.currentTimeMillis()): String
     fun validateJson(jsonString: String): BackupPayload
     suspend fun restoreFromJson(jsonString: String)
+
+    suspend fun exportToZip(
+        outputStream: OutputStream,
+        exportedAtEpochMs: Long = System.currentTimeMillis()
+    )
+
+    suspend fun prepareRestore(inputStream: InputStream): PreparedBackup
+    suspend fun confirmRestore(prepared: PreparedBackup)
+    fun discardPreparedRestore(prepared: PreparedBackup?)
 }
 
 @Singleton
 class RoomBackupRepository @Inject constructor(
-    private val backupDao: BackupDao
+    private val backupDao: BackupDao,
+    private val mediaStorage: CatalogMediaStorage = NoOpCatalogMediaStorage,
+    @ApplicationContext private val context: Context? = null
 ) : BackupRepository {
 
     private val json = Json {
@@ -51,6 +97,269 @@ class RoomBackupRepository @Inject constructor(
             waistMeasurements = snapshot.waistMeasurements.map { it.toBackupDto() }
         )
         return json.encodeToString(BackupPayload.serializer(), payload)
+    }
+
+    override suspend fun exportToZip(outputStream: OutputStream, exportedAtEpochMs: Long) {
+        withContext(Dispatchers.IO) {
+            val snapshot = backupDao.readFullSnapshot()
+            val mediaFilesToPack = linkedMapOf<String, File>()
+
+            val equipmentDtos = snapshot.equipment.map { entity ->
+                val resolved = entity.customImagePath?.let { path ->
+                    mediaStorage.resolveFile(path)?.also { file ->
+                        mediaFilesToPack[path] = file
+                    }
+                }
+                entity.toBackupDto().copy(customImagePath = if (resolved != null) entity.customImagePath else null)
+            }
+
+            val exerciseDtos = snapshot.exercises.map { entity ->
+                val resolved = entity.customImagePath?.let { path ->
+                    mediaStorage.resolveFile(path)?.also { file ->
+                        mediaFilesToPack[path] = file
+                    }
+                }
+                entity.toBackupDto().copy(customImagePath = if (resolved != null) entity.customImagePath else null)
+            }
+
+            val payload = BackupPayload(
+                schemaVersion = BackupPayload.CURRENT_SCHEMA_VERSION,
+                exportedAtEpochMs = exportedAtEpochMs,
+                equipment = equipmentDtos,
+                exercises = exerciseDtos,
+                trainingPlans = snapshot.plans.map { it.toBackupDto() },
+                workoutTemplates = snapshot.templates.map { it.toBackupDto() },
+                workoutExercises = snapshot.workoutExercises.map { it.toBackupDto() },
+                weeklySchedule = snapshot.weeklySchedule.map { it.toBackupDto() },
+                workoutSessions = snapshot.sessions.map { it.toBackupDto() },
+                sessionSets = snapshot.sessionSets.map { it.toBackupDto() },
+                bodyWeights = snapshot.bodyWeights.map { it.toBackupDto() },
+                waistMeasurements = snapshot.waistMeasurements.map { it.toBackupDto() }
+            )
+            val jsonBytes = json.encodeToString(BackupPayload.serializer(), payload).toByteArray(Charsets.UTF_8)
+
+            ZipOutputStream(BufferedOutputStream(outputStream)).use { zipOut ->
+                zipOut.putNextEntry(ZipEntry(BACKUP_JSON_ENTRY))
+                zipOut.write(jsonBytes)
+                zipOut.closeEntry()
+
+                val buffer = ByteArray(IO_BUFFER_SIZE)
+                mediaFilesToPack.forEach { (relativePath, file) ->
+                    zipOut.putNextEntry(ZipEntry("$MEDIA_ENTRY_PREFIX$relativePath"))
+                    FileInputStream(file).use { input ->
+                        while (true) {
+                            val read = input.read(buffer)
+                            if (read <= 0) break
+                            zipOut.write(buffer, 0, read)
+                        }
+                    }
+                    zipOut.closeEntry()
+                }
+            }
+        }
+    }
+
+    override suspend fun prepareRestore(inputStream: InputStream): PreparedBackup {
+        return withContext(Dispatchers.IO) {
+            val pushback = PushbackInputStream(BufferedInputStream(inputStream), ZIP_MAGIC.size)
+            val header = ByteArray(ZIP_MAGIC.size)
+            val headerBytesRead = pushback.read(header)
+            if (headerBytesRead > 0) {
+                pushback.unread(header, 0, headerBytesRead)
+            }
+
+            val isZip = headerBytesRead == ZIP_MAGIC.size && header.contentEquals(ZIP_MAGIC)
+            if (!isZip) {
+                val jsonText = readStreamLimited(pushback, MAX_JSON_BYTES, "Arquivo JSON excede o limite de 10 MB.")
+                    .toString(Charsets.UTF_8)
+                val validated = validateJson(jsonText)
+                val sanitizedPayload = validated.copy(
+                    equipment = validated.equipment.map { it.copy(customImagePath = null) },
+                    exercises = validated.exercises.map { it.copy(customImagePath = null) }
+                )
+                return@withContext PreparedBackup(
+                    payload = sanitizedPayload,
+                    stagingDir = null,
+                    summary = PreparedBackupSummary(
+                        schemaVersion = sanitizedPayload.schemaVersion,
+                        isLegacyJson = true,
+                        equipmentCount = sanitizedPayload.equipment.size,
+                        exerciseCount = sanitizedPayload.exercises.size,
+                        planCount = sanitizedPayload.trainingPlans.size,
+                        sessionCount = sanitizedPayload.workoutSessions.size,
+                        customPhotoCount = 0
+                    )
+                )
+            }
+
+            val stagingDir = createStagingDir()
+            try {
+                var parsedPayload: BackupPayload? = null
+                var entryCount = 0
+                var totalUncompressedBytes = 0L
+
+                ZipInputStream(pushback).use { zipIn ->
+                    while (true) {
+                        val entry = zipIn.nextEntry ?: break
+                        entryCount++
+                        if (entryCount > MAX_ZIP_ENTRIES) {
+                            throw BackupValidationException("Arquivo ZIP inválido: excesso de entradas (máx. $MAX_ZIP_ENTRIES).")
+                        }
+
+                        val entryName = entry.name
+                        validateZipEntryName(entryName, entry.isDirectory)
+
+                        if (entry.isDirectory) {
+                            zipIn.closeEntry()
+                            continue
+                        }
+
+                        if (entryName == BACKUP_JSON_ENTRY) {
+                            val jsonBytes = readZipEntryLimited(
+                                zipIn = zipIn,
+                                maxEntryBytes = MAX_JSON_BYTES,
+                                currentTotalBytes = totalUncompressedBytes,
+                                maxTotalBytes = MAX_TOTAL_UNCOMPRESSED_BYTES,
+                                entryTooLargeMessage = "Arquivo backup.json dentro do ZIP excede 10 MB."
+                            )
+                            totalUncompressedBytes += jsonBytes.size
+                            parsedPayload = validateJson(jsonBytes.toString(Charsets.UTF_8))
+                        } else {
+                            val relativePath = entryName.removePrefix(MEDIA_ENTRY_PREFIX)
+                            if (!CatalogMediaPaths.isValidRelativePath(relativePath)) {
+                                throw BackupValidationException("Arquivo ZIP inválido: mídia fora do padrão permitido ($entryName).")
+                            }
+                            val outFile = File(stagingDir, relativePath)
+                            val stagingCanonical = stagingDir.canonicalPath
+                            val outCanonical = outFile.canonicalPath
+                            if (!outCanonical.startsWith("$stagingCanonical${File.separator}")) {
+                                throw BackupValidationException("Arquivo ZIP inválido: caminho de mídia não permitido ($entryName).")
+                            }
+                            outFile.parentFile?.mkdirs()
+                            val written = copyZipEntryToFileLimited(
+                                zipIn = zipIn,
+                                destFile = outFile,
+                                maxEntryBytes = MAX_IMAGE_BYTES,
+                                currentTotalBytes = totalUncompressedBytes,
+                                maxTotalBytes = MAX_TOTAL_UNCOMPRESSED_BYTES
+                            )
+                            totalUncompressedBytes += written
+                        }
+                        zipIn.closeEntry()
+                    }
+                }
+
+                val payload = parsedPayload
+                    ?: throw BackupValidationException("Arquivo ZIP inválido: backup.json não encontrado.")
+
+                val sanitizedEquipment = payload.equipment.map { eq ->
+                    val path = eq.customImagePath
+                    val exists = path != null && File(stagingDir, path).let { it.isFile && it.length() > 0L }
+                    eq.copy(customImagePath = if (exists) path else null)
+                }
+                val sanitizedExercises = payload.exercises.map { ex ->
+                    val path = ex.customImagePath
+                    val exists = path != null && File(stagingDir, path).let { it.isFile && it.length() > 0L }
+                    ex.copy(customImagePath = if (exists) path else null)
+                }
+
+                val finalPayload = payload.copy(
+                    equipment = sanitizedEquipment,
+                    exercises = sanitizedExercises
+                )
+                val photoCount = (
+                    sanitizedEquipment.mapNotNull { it.customImagePath } +
+                        sanitizedExercises.mapNotNull { it.customImagePath }
+                    ).toSet().size
+
+                PreparedBackup(
+                    payload = finalPayload,
+                    stagingDir = stagingDir,
+                    summary = PreparedBackupSummary(
+                        schemaVersion = finalPayload.schemaVersion,
+                        isLegacyJson = false,
+                        equipmentCount = finalPayload.equipment.size,
+                        exerciseCount = finalPayload.exercises.size,
+                        planCount = finalPayload.trainingPlans.size,
+                        sessionCount = finalPayload.workoutSessions.size,
+                        customPhotoCount = photoCount
+                    )
+                )
+            } catch (e: Exception) {
+                stagingDir.deleteRecursively()
+                if (e is BackupValidationException) throw e
+                throw BackupValidationException("Arquivo ZIP inválido ou corrompido.", e)
+            }
+        }
+    }
+
+    override suspend fun confirmRestore(prepared: PreparedBackup) {
+        withContext(Dispatchers.IO) {
+            val payload = prepared.payload
+            val mediaRoot = mediaStorage.mediaRootDir()
+            var backupOldMediaDir: File? = null
+
+            try {
+                if (mediaRoot != null) {
+                    if (mediaRoot.exists()) {
+                        val tempOld = File(mediaRoot.parentFile, "catalog_media_old_${UUID.randomUUID()}")
+                        if (!mediaRoot.renameTo(tempOld)) {
+                            mediaRoot.deleteRecursively()
+                        } else {
+                            backupOldMediaDir = tempOld
+                        }
+                    }
+
+                    val stagingDir = prepared.stagingDir
+                    if (stagingDir != null && stagingDir.exists()) {
+                        val referencedPaths = (
+                            payload.equipment.mapNotNull { it.customImagePath } +
+                                payload.exercises.mapNotNull { it.customImagePath }
+                            ).toSet()
+
+                        referencedPaths.forEach { relPath ->
+                            val src = File(stagingDir, relPath)
+                            if (src.isFile && src.length() > 0L) {
+                                val dst = File(mediaRoot, relPath)
+                                dst.parentFile?.mkdirs()
+                                src.copyTo(dst, overwrite = true)
+                            }
+                        }
+                    }
+                }
+
+                backupDao.replaceAllData(
+                    equipment = payload.equipment.map { it.toEntity() },
+                    exercises = payload.exercises.map { it.toEntity() },
+                    plans = payload.trainingPlans.map { it.toEntity() },
+                    templates = payload.workoutTemplates.map { it.toEntity() },
+                    workoutExercises = payload.workoutExercises.map { it.toEntity() },
+                    weeklySchedule = payload.weeklySchedule.map { it.toEntity() },
+                    sessions = payload.workoutSessions.map { it.toEntity() },
+                    sessionSets = payload.sessionSets.map { it.toEntity() },
+                    bodyWeights = payload.bodyWeights.map { it.toEntity() },
+                    waistMeasurements = payload.waistMeasurements.map { it.toEntity() }
+                )
+
+                backupOldMediaDir?.deleteRecursively()
+            } catch (e: Exception) {
+                if (mediaRoot != null && backupOldMediaDir != null && backupOldMediaDir.exists()) {
+                    mediaRoot.deleteRecursively()
+                    backupOldMediaDir.renameTo(mediaRoot)
+                }
+                throw e
+            } finally {
+                discardPreparedRestore(prepared)
+            }
+        }
+    }
+
+    override fun discardPreparedRestore(prepared: PreparedBackup?) {
+        prepared?.stagingDir?.let { dir ->
+            if (dir.exists()) {
+                dir.deleteRecursively()
+            }
+        }
     }
 
     override fun validateJson(jsonString: String): BackupPayload {
@@ -177,30 +486,31 @@ class RoomBackupRepository @Inject constructor(
         if (sessionIds.size != payload.workoutSessions.size) {
             throw BackupValidationException("Backup inválido: IDs de sessões duplicados.")
         }
-        if (payload.workoutSessions.any {
-                it.workoutNameSnapshot.isBlank() ||
-                    (it.finishedAtEpochMs != null && it.finishedAtEpochMs < it.startedAtEpochMs) ||
-                    (it.planId != null && it.planId !in planIds) ||
-                    (it.workoutTemplateId != null && it.workoutTemplateId !in templateIds) ||
-                    (it.planId != null && it.workoutTemplateId != null && templatePlanById[it.workoutTemplateId] != it.planId)
+        if (payload.workoutSessions.any { session ->
+                session.workoutNameSnapshot.isBlank() ||
+                    (session.finishedAtEpochMs != null && session.finishedAtEpochMs < session.startedAtEpochMs) ||
+                    (session.planId != null && session.planId !in planIds) ||
+                    (session.workoutTemplateId != null && session.workoutTemplateId !in templateIds) ||
+                    (session.planId != null && session.workoutTemplateId != null && templatePlanById[session.workoutTemplateId] != session.planId)
             }
         ) {
-            throw BackupValidationException("Backup inválido: sessão com referência ou dados inválidos.")
+            throw BackupValidationException("Backup inválido: sessão de treino inconsistente.")
         }
 
         val setIds = payload.sessionSets.map { it.id }.toSet()
         if (setIds.size != payload.sessionSets.size) {
             throw BackupValidationException("Backup inválido: IDs de séries duplicados.")
         }
-        if (payload.sessionSets.any {
-                it.sessionId !in sessionIds ||
-                    (it.exerciseId != null && it.exerciseId !in exerciseIds) ||
-                    it.exerciseNameSnapshot.isBlank() ||
-                    it.exerciseOrderIndex < 0 ||
-                    it.setNumber < 1 ||
-                    it.weightKg < 0.0 ||
-                    it.reps < 0 ||
-                    (it.restSeconds != null && it.restSeconds < 0)
+        if (payload.sessionSets.any { set ->
+                set.sessionId !in sessionIds ||
+                    (set.exerciseId != null && set.exerciseId !in exerciseIds) ||
+                    set.exerciseNameSnapshot.isBlank() ||
+                    set.equipmentNameSnapshot.isBlank() ||
+                    set.exerciseOrderIndex < 0 ||
+                    set.setNumber < 1 ||
+                    set.weightKg < 0.0 ||
+                    set.reps < 0 ||
+                    (set.restSeconds != null && set.restSeconds < 0)
             }
         ) {
             throw BackupValidationException("Backup inválido: série com referência ou valores inválidos.")
@@ -210,22 +520,26 @@ class RoomBackupRepository @Inject constructor(
         if (bodyWeightIds.size != payload.bodyWeights.size) {
             throw BackupValidationException("Backup inválido: IDs de pesagens duplicados.")
         }
-        if (payload.bodyWeights.any {
-                !it.weightKg.isFinite() || it.weightKg <= 0.0 || it.measuredAtEpochMs < 0L
+        if (payload.bodyWeights.any { entry ->
+                !entry.weightKg.isFinite() ||
+                    entry.weightKg <= 0.0 ||
+                    entry.measuredAtEpochMs < 0L
             }
         ) {
-            throw BackupValidationException("Backup inválido: pesagem com valores inválidos.")
+            throw BackupValidationException("Backup inválido: registro de peso corporal inválido.")
         }
 
         val waistIds = payload.waistMeasurements.map { it.id }.toSet()
         if (waistIds.size != payload.waistMeasurements.size) {
             throw BackupValidationException("Backup inválido: IDs de medidas de cintura duplicados.")
         }
-        if (payload.waistMeasurements.any {
-                !it.circumferenceCm.isFinite() || it.circumferenceCm <= 0.0 || it.measuredAtEpochMs < 0L
+        if (payload.waistMeasurements.any { entry ->
+                !entry.circumferenceCm.isFinite() ||
+                    entry.circumferenceCm <= 0.0 ||
+                    entry.measuredAtEpochMs < 0L
             }
         ) {
-            throw BackupValidationException("Backup inválido: medida de cintura com valores inválidos.")
+            throw BackupValidationException("Backup inválido: registro de medida de cintura inválido.")
         }
 
         return payload
@@ -233,6 +547,7 @@ class RoomBackupRepository @Inject constructor(
 
     override suspend fun restoreFromJson(jsonString: String) {
         val payload = validateJson(jsonString)
+        mediaStorage.clearAllCustomMedia()
         backupDao.replaceAllData(
             equipment = payload.equipment.map { it.toEntity() },
             exercises = payload.exercises.map { it.toEntity() },
@@ -245,5 +560,105 @@ class RoomBackupRepository @Inject constructor(
             bodyWeights = payload.bodyWeights.map { it.toEntity() },
             waistMeasurements = payload.waistMeasurements.map { it.toEntity() }
         )
+    }
+
+    private fun createStagingDir(): File {
+        val baseDir = context?.cacheDir ?: File(System.getProperty("java.io.tmpdir") ?: "/tmp")
+        return File(baseDir, "backup_staging/${UUID.randomUUID()}").apply { mkdirs() }
+    }
+
+    private fun validateZipEntryName(name: String, isDirectory: Boolean) {
+        if (name.isBlank() || name.startsWith("/") || name.contains("\\") || name.contains("..")) {
+            throw BackupValidationException("Arquivo ZIP inválido: caminho não permitido ($name).")
+        }
+        if (isDirectory) {
+            val allowedDir = name == "media/" || name == "media/equipment/" || name == "media/exercises/"
+            if (!allowedDir) {
+                throw BackupValidationException("Arquivo ZIP inválido: diretório não permitido ($name).")
+            }
+            return
+        }
+        if (name != BACKUP_JSON_ENTRY && !name.startsWith(MEDIA_ENTRY_PREFIX)) {
+            throw BackupValidationException("Arquivo ZIP inválido: entrada inesperada ($name).")
+        }
+    }
+
+    private fun readStreamLimited(input: InputStream, maxBytes: Long, errorMessage: String): ByteArray {
+        val out = ByteArrayOutputStream()
+        val buffer = ByteArray(IO_BUFFER_SIZE)
+        var total = 0L
+        while (true) {
+            val read = input.read(buffer)
+            if (read <= 0) break
+            total += read
+            if (total > maxBytes) {
+                throw BackupValidationException(errorMessage)
+            }
+            out.write(buffer, 0, read)
+        }
+        return out.toByteArray()
+    }
+
+    private fun readZipEntryLimited(
+        zipIn: ZipInputStream,
+        maxEntryBytes: Long,
+        currentTotalBytes: Long,
+        maxTotalBytes: Long,
+        entryTooLargeMessage: String
+    ): ByteArray {
+        val out = ByteArrayOutputStream()
+        val buffer = ByteArray(IO_BUFFER_SIZE)
+        var entryTotal = 0L
+        while (true) {
+            val read = zipIn.read(buffer)
+            if (read <= 0) break
+            entryTotal += read
+            if (entryTotal > maxEntryBytes) {
+                throw BackupValidationException(entryTooLargeMessage)
+            }
+            if (currentTotalBytes + entryTotal > maxTotalBytes) {
+                throw BackupValidationException("Arquivo ZIP inválido: tamanho total descompactado excede 100 MB.")
+            }
+            out.write(buffer, 0, read)
+        }
+        return out.toByteArray()
+    }
+
+    private fun copyZipEntryToFileLimited(
+        zipIn: ZipInputStream,
+        destFile: File,
+        maxEntryBytes: Long,
+        currentTotalBytes: Long,
+        maxTotalBytes: Long
+    ): Long {
+        val buffer = ByteArray(IO_BUFFER_SIZE)
+        var entryTotal = 0L
+        FileOutputStream(destFile).use { out ->
+            while (true) {
+                val read = zipIn.read(buffer)
+                if (read <= 0) break
+                entryTotal += read
+                if (entryTotal > maxEntryBytes) {
+                    throw BackupValidationException("Arquivo ZIP inválido: imagem excede o limite de 5 MB.")
+                }
+                if (currentTotalBytes + entryTotal > maxTotalBytes) {
+                    throw BackupValidationException("Arquivo ZIP inválido: tamanho total descompactado excede 100 MB.")
+                }
+                out.write(buffer, 0, read)
+            }
+        }
+        return entryTotal
+    }
+
+    companion object {
+        private const val BACKUP_JSON_ENTRY = "backup.json"
+        private const val MEDIA_ENTRY_PREFIX = "media/"
+        private const val IO_BUFFER_SIZE = 8192
+        private val ZIP_MAGIC = byteArrayOf(0x50, 0x4B, 0x03, 0x04)
+
+        const val MAX_ZIP_ENTRIES = 500
+        const val MAX_JSON_BYTES = 10L * 1024L * 1024L
+        const val MAX_IMAGE_BYTES = 5L * 1024L * 1024L
+        const val MAX_TOTAL_UNCOMPRESSED_BYTES = 100L * 1024L * 1024L
     }
 }

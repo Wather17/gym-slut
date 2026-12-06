@@ -68,10 +68,10 @@ Na aba **Histórico**:
 
 ---
 
-## 6. Tema e Backup em JSON
+## 6. Tema e Backup Portátil (.zip e .json)
 
 Na aba **Configurações**:
 
 - **Tema:** escolha entre **Escuro** (padrão), **Claro** ou **Seguir o sistema**.
-- **Exportar Backup (JSON):** gera um arquivo `.json` completo com todo o catálogo, planos, cronograma, histórico, pesagens e medidas de cintura — ideal antes de trocar de celular.
-- **Restaurar Backup (JSON):** importa um arquivo exportado anteriormente (compatível também com backups `v1`, `v2` e `v3` antigos), validando o formato antes de aplicar a restauração de forma atômica.
+- **Exportar backup (.zip):** gera um pacote `.zip` completo com catálogo, planos, cronograma, histórico, pesagens, medidas de cintura e fotos customizadas — ideal antes de trocar de celular.
+- **Restaurar backup (.zip ou .json):** importa um arquivo `.zip` ou `.json` legado (`v1`..`v4`) exportado anteriormente, exibindo um resumo antes de aplicar a restauração de forma atômica.
