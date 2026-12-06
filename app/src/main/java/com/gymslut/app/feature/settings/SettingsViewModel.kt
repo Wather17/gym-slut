@@ -22,7 +22,10 @@ import com.gymslut.app.data.repository.PreparedBackup
 import com.gymslut.app.data.repository.PreparedBackupSummary
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -490,9 +493,10 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun cancelRestore() {
-        backupRepository.discardPreparedRestore(activePreparedBackup)
+        val toDiscard = activePreparedBackup
         activePreparedBackup = null
         pendingRestoreSummary.value = null
+        backupRepository.discardPreparedRestore(toDiscard)
     }
 
     fun clearFeedback() {
@@ -501,7 +505,12 @@ class SettingsViewModel @Inject constructor(
 
     override fun onCleared() {
         super.onCleared()
-        backupRepository.discardPreparedRestore(activePreparedBackup)
+        val toDiscard = activePreparedBackup
         activePreparedBackup = null
+        if (toDiscard != null) {
+            CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+                backupRepository.discardPreparedRestore(toDiscard)
+            }
+        }
     }
 }

@@ -116,6 +116,7 @@ class RestTimerForegroundService : Service() {
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var observeJob: Job? = null
+    private var isInForeground = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -123,59 +124,92 @@ class RestTimerForegroundService : Service() {
         when (intent?.action) {
             RestTimerOngoingNotificationBuilder.ACTION_ADD_15S -> sessionManager.addSeconds(15)
             RestTimerOngoingNotificationBuilder.ACTION_SKIP -> {
+                val stateBeforeSkip = sessionManager.state.value
                 sessionManager.skip()
-                stopSelf()
+                if (!isInForeground) {
+                    enterForeground(stateBeforeSkip)
+                }
+                stopForegroundSafely()
                 return START_NOT_STICKY
             }
         }
 
         val currentState = sessionManager.state.value
         if (!currentState.isActive) {
+            if (!isInForeground) {
+                enterForeground(currentState)
+            }
+            stopForegroundSafely()
+            return START_NOT_STICKY
+        }
+
+        if (!enterForeground(currentState)) {
             stopSelf()
             return START_NOT_STICKY
         }
 
-        val notification = RestTimerOngoingNotificationBuilder.build(this, currentState)
-        val serviceType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
-        } else {
-            0
-        }
-        ServiceCompat.startForeground(
-            this,
-            RestTimerOngoingNotificationBuilder.ONGOING_NOTIFICATION_ID,
-            notification,
-            serviceType
-        )
-
         if (observeJob?.isActive != true) {
             observeJob = serviceScope.launch {
                 sessionManager.state.collect { state ->
-                        if (!state.isActive) {
-                            stopSelf()
-                        } else {
-                            val updated = RestTimerOngoingNotificationBuilder.build(
-                                this@RestTimerForegroundService,
-                                state
-                            )
-                            try {
-                                NotificationManagerCompat.from(this@RestTimerForegroundService)
-                                    .notify(
-                                        RestTimerOngoingNotificationBuilder.ONGOING_NOTIFICATION_ID,
-                                        updated
-                                    )
-                            } catch (_: SecurityException) {
-                                // Notificações podem estar negadas pelo usuário no Android 13+
-                            }
+                    if (!state.isActive) {
+                        stopForegroundSafely()
+                    } else {
+                        val updated = RestTimerOngoingNotificationBuilder.build(
+                            this@RestTimerForegroundService,
+                            state
+                        )
+                        try {
+                            NotificationManagerCompat.from(this@RestTimerForegroundService)
+                                .notify(
+                                    RestTimerOngoingNotificationBuilder.ONGOING_NOTIFICATION_ID,
+                                    updated
+                                )
+                        } catch (_: SecurityException) {
+                            // Notificações podem estar negadas pelo usuário no Android 13+
                         }
                     }
+                }
             }
         }
 
         return START_NOT_STICKY
     }
 
+    private fun enterForeground(state: RestTimerState): Boolean {
+        val notification = RestTimerOngoingNotificationBuilder.build(this, state)
+        val serviceType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+        } else {
+            0
+        }
+        return try {
+            ServiceCompat.startForeground(
+                this,
+                RestTimerOngoingNotificationBuilder.ONGOING_NOTIFICATION_ID,
+                notification,
+                serviceType
+            )
+            isInForeground = true
+            true
+        } catch (_: IllegalStateException) {
+            false
+        } catch (_: SecurityException) {
+            false
+        }
+    }
+
+    private fun stopForegroundSafely() {
+        if (isInForeground) {
+            runCatching {
+                ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+            }
+            isInForeground = false
+        }
+        stopSelf()
+    }
+
     override fun onDestroy() {
+        isInForeground = false
         observeJob?.cancel()
         serviceScope.cancel()
         super.onDestroy()

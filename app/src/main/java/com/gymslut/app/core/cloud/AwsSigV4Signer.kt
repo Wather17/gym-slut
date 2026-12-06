@@ -23,13 +23,14 @@ class AwsSigV4Signer @Inject constructor() {
         payloadSha256Hex: String = EMPTY_SHA256,
         accessKeyId: String,
         secretAccessKey: String,
-        nowUtc: Instant = Instant.now()
+        nowUtc: Instant = Instant.now(),
+        canonicalUri: String? = null
     ): Map<String, String> {
         val amzDate = AMZ_DATE_FORMATTER.format(nowUtc)
         val dateStamp = DATE_STAMP_FORMATTER.format(nowUtc)
         val hostHeader = resolveHostHeader(url)
 
-        val canonicalUri = encodePathSegments(url.path.ifEmpty { "/" })
+        val resolvedCanonicalUri = canonicalUri ?: url.path.ifEmpty { "/" }
         val canonicalQueryString = buildCanonicalQueryString(queryParams)
         val canonicalHeaders = buildString {
             append("host:").append(hostHeader).append('\n')
@@ -40,7 +41,7 @@ class AwsSigV4Signer @Inject constructor() {
 
         val canonicalRequest = buildString {
             append(method.uppercase(Locale.US)).append('\n')
-            append(canonicalUri).append('\n')
+            append(resolvedCanonicalUri).append('\n')
             append(canonicalQueryString).append('\n')
             append(canonicalHeaders).append('\n')
             append(signedHeaders).append('\n')
@@ -108,11 +109,12 @@ class AwsSigV4Signer @Inject constructor() {
     }
 
     private fun resolveHostHeader(url: URL): String {
+        val host = url.host.lowercase(Locale.US)
         val port = url.port
         return if (port != -1 && port != url.defaultPort) {
-            "${url.host}:$port"
+            "$host:$port"
         } else {
-            url.host
+            host
         }
     }
 
