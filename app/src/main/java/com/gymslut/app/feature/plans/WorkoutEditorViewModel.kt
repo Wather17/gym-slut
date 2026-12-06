@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gymslut.app.core.media.CatalogMediaStorage
 import com.gymslut.app.core.media.NoOpCatalogMediaStorage
+import com.gymslut.app.core.workout.ExerciseMetricsFormatter
+import com.gymslut.app.data.local.entity.ExerciseTrackingType
 import com.gymslut.app.data.local.entity.MuscleGroup
 import com.gymslut.app.data.local.entity.WorkoutTemplateEntity
 import com.gymslut.app.data.model.ExerciseWithEquipment
@@ -102,16 +104,28 @@ class WorkoutEditorViewModel @Inject constructor(
         targetSetsRaw: String,
         targetRepsRaw: String,
         restSecondsRaw: String,
+        trackingType: ExerciseTrackingType = ExerciseTrackingType.WEIGHT_REPS,
+        targetDurationRaw: String = "",
+        targetDistanceKmRaw: String = "",
         onSuccess: () -> Unit
     ) {
-        val validated = validatePrescription(targetSetsRaw, targetRepsRaw, restSecondsRaw) ?: return
+        val validated = validatePrescription(
+            trackingType = trackingType,
+            targetSetsRaw = targetSetsRaw,
+            targetRepsRaw = targetRepsRaw,
+            restSecondsRaw = restSecondsRaw,
+            targetDurationRaw = targetDurationRaw,
+            targetDistanceKmRaw = targetDistanceKmRaw
+        ) ?: return
         viewModelScope.launch {
             planRepository.addExerciseToWorkout(
                 workoutTemplateId = workoutTemplateId,
                 exerciseId = exerciseId,
                 targetSets = validated.sets,
                 targetReps = validated.reps,
-                restSeconds = validated.restSeconds
+                restSeconds = validated.restSeconds,
+                targetDurationSeconds = validated.targetDurationSeconds,
+                targetDistanceKm = validated.targetDistanceKm
             )
             formError.value = null
             feedbackMessage.value = "Exercício adicionado ao treino."
@@ -124,15 +138,27 @@ class WorkoutEditorViewModel @Inject constructor(
         targetSetsRaw: String,
         targetRepsRaw: String,
         restSecondsRaw: String,
+        trackingType: ExerciseTrackingType = ExerciseTrackingType.WEIGHT_REPS,
+        targetDurationRaw: String = "",
+        targetDistanceKmRaw: String = "",
         onSuccess: () -> Unit
     ) {
-        val validated = validatePrescription(targetSetsRaw, targetRepsRaw, restSecondsRaw) ?: return
+        val validated = validatePrescription(
+            trackingType = trackingType,
+            targetSetsRaw = targetSetsRaw,
+            targetRepsRaw = targetRepsRaw,
+            restSecondsRaw = restSecondsRaw,
+            targetDurationRaw = targetDurationRaw,
+            targetDistanceKmRaw = targetDistanceKmRaw
+        ) ?: return
         viewModelScope.launch {
             planRepository.updateWorkoutExercise(
                 id = workoutExerciseId,
                 targetSets = validated.sets,
                 targetReps = validated.reps,
-                restSeconds = validated.restSeconds
+                restSeconds = validated.restSeconds,
+                targetDurationSeconds = validated.targetDurationSeconds,
+                targetDistanceKm = validated.targetDistanceKm
             )
             formError.value = null
             feedbackMessage.value = "Prescrição atualizada."
@@ -154,18 +180,16 @@ class WorkoutEditorViewModel @Inject constructor(
     }
 
     private fun validatePrescription(
+        trackingType: ExerciseTrackingType,
         targetSetsRaw: String,
         targetRepsRaw: String,
-        restSecondsRaw: String
+        restSecondsRaw: String,
+        targetDurationRaw: String,
+        targetDistanceKmRaw: String
     ): PrescriptionValues? {
         val sets = targetSetsRaw.trim().toIntOrNull()
         if (sets == null || sets < 1) {
             formError.value = "Informe um número de séries válido (>= 1)."
-            return null
-        }
-        val reps = targetRepsRaw.trim().toIntOrNull()
-        if (reps == null || reps < 1) {
-            formError.value = "Informe um número de repetições válido (>= 1)."
             return null
         }
         val rest = restSecondsRaw.trim().toIntOrNull()
@@ -173,13 +197,64 @@ class WorkoutEditorViewModel @Inject constructor(
             formError.value = "Informe um descanso válido em segundos (>= 0)."
             return null
         }
-        return PrescriptionValues(sets, reps, rest)
+        return when (trackingType) {
+            ExerciseTrackingType.WEIGHT_REPS,
+            ExerciseTrackingType.BODYWEIGHT_REPS -> {
+                val reps = targetRepsRaw.trim().toIntOrNull()
+                if (reps == null || reps < 1) {
+                    formError.value = "Informe um número de repetições válido (>= 1)."
+                    return null
+                }
+                PrescriptionValues(sets = sets, reps = reps, restSeconds = rest)
+            }
+
+            ExerciseTrackingType.DURATION -> {
+                val durationSeconds = targetDurationRaw.trim().toIntOrNull()
+                if (durationSeconds == null || durationSeconds < 1) {
+                    formError.value = "Informe um tempo alvo válido em segundos (>= 1)."
+                    return null
+                }
+                PrescriptionValues(
+                    sets = sets,
+                    reps = 1,
+                    restSeconds = rest,
+                    targetDurationSeconds = durationSeconds
+                )
+            }
+
+            ExerciseTrackingType.CARDIO_TIME_DISTANCE -> {
+                val durationSeconds = ExerciseMetricsFormatter.parseMinutesToSeconds(targetDurationRaw)
+                if (durationSeconds == null || durationSeconds < 1) {
+                    formError.value = "Informe um tempo válido em minutos (>= 1)."
+                    return null
+                }
+                val distanceKm = if (targetDistanceKmRaw.isBlank()) {
+                    null
+                } else {
+                    val parsed = ExerciseMetricsFormatter.parseDecimalInput(targetDistanceKmRaw)
+                    if (parsed == null || parsed < 0.0) {
+                        formError.value = "Informe uma distância válida em km (>= 0)."
+                        return null
+                    }
+                    parsed
+                }
+                PrescriptionValues(
+                    sets = sets,
+                    reps = 1,
+                    restSeconds = rest,
+                    targetDurationSeconds = durationSeconds,
+                    targetDistanceKm = distanceKm
+                )
+            }
+        }
     }
 
     private data class PrescriptionValues(
         val sets: Int,
         val reps: Int,
-        val restSeconds: Int
+        val restSeconds: Int,
+        val targetDurationSeconds: Int? = null,
+        val targetDistanceKm: Double? = null
     )
 
     private data class FilterMeta(

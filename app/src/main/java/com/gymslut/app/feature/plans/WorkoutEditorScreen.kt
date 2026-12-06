@@ -43,6 +43,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gymslut.app.core.designsystem.GymSlutTheme
+import com.gymslut.app.core.workout.ExerciseMetricsFormatter
+import com.gymslut.app.data.local.entity.ExerciseTrackingType
 import com.gymslut.app.core.designsystem.components.GymSlutCard
 import com.gymslut.app.core.designsystem.components.GymSlutDialog
 import com.gymslut.app.core.designsystem.components.GymSlutEmptyState
@@ -88,8 +90,26 @@ internal fun WorkoutEditorScreenContent(
     onRemoveExercise: (Long) -> Unit,
     onUpdatePickerSearch: (String) -> Unit,
     onSelectPickerMuscle: (MuscleGroup?) -> Unit,
-    onAddExercise: (exerciseId: Long, sets: String, reps: String, restSeconds: String, onSuccess: () -> Unit) -> Unit,
-    onUpdatePrescription: (workoutExerciseId: Long, sets: String, reps: String, restSeconds: String, onSuccess: () -> Unit) -> Unit,
+    onAddExercise: (
+        exerciseId: Long,
+        sets: String,
+        reps: String,
+        restSeconds: String,
+        trackingType: ExerciseTrackingType,
+        targetDurationRaw: String,
+        targetDistanceKmRaw: String,
+        onSuccess: () -> Unit
+    ) -> Unit,
+    onUpdatePrescription: (
+        workoutExerciseId: Long,
+        sets: String,
+        reps: String,
+        restSeconds: String,
+        trackingType: ExerciseTrackingType,
+        targetDurationRaw: String,
+        targetDistanceKmRaw: String,
+        onSuccess: () -> Unit
+    ) -> Unit,
     onClearFormError: () -> Unit,
     onClearFeedbackMessage: () -> Unit,
     onOpenYouTubeUrl: ((String) -> Boolean)? = null,
@@ -186,7 +206,7 @@ internal fun WorkoutEditorScreenContent(
                                             modifier = Modifier.weight(1f)
                                         )
                                         Text(
-                                            text = "${item.targetSets}×${item.targetReps} • ${item.restSeconds}s",
+                                            text = ExerciseMetricsFormatter.formatPrescription(item, includeRest = true),
                                             style = numeric.metricSmall,
                                             color = MaterialTheme.colorScheme.primary
                                         )
@@ -285,18 +305,34 @@ internal fun WorkoutEditorScreenContent(
     }
 
     selectedCatalogExercise?.let { chosen ->
+        val mode = chosen.exercise.trackingType
+        val defaultSets = if (mode == ExerciseTrackingType.CARDIO_TIME_DISTANCE) "1" else "3"
+        val defaultReps = "10"
+        val defaultRest = when (mode) {
+            ExerciseTrackingType.DURATION -> "45"
+            ExerciseTrackingType.CARDIO_TIME_DISTANCE -> "0"
+            else -> "60"
+        }
+        val defaultDuration = when (mode) {
+            ExerciseTrackingType.DURATION -> "45"
+            ExerciseTrackingType.CARDIO_TIME_DISTANCE -> "20"
+            else -> ""
+        }
         PrescriptionDialog(
             title = chosen.exercise.name,
-            initialSets = "3",
-            initialReps = "10",
-            initialRest = "60",
+            trackingType = mode,
+            initialSets = defaultSets,
+            initialReps = defaultReps,
+            initialRest = defaultRest,
+            initialDuration = defaultDuration,
+            initialDistanceKm = "",
             errorText = state.formError,
             onDismiss = {
                 onClearFormError()
                 selectedCatalogExercise = null
             },
-            onConfirm = { sets, reps, rest ->
-                onAddExercise(chosen.exercise.id, sets, reps, rest) {
+            onConfirm = { sets, reps, rest, duration, distance ->
+                onAddExercise(chosen.exercise.id, sets, reps, rest, mode, duration, distance) {
                     selectedCatalogExercise = null
                 }
             }
@@ -304,18 +340,28 @@ internal fun WorkoutEditorScreenContent(
     }
 
     editingWorkoutExercise?.let { editing ->
+        val mode = editing.trackingType
+        val initialDuration = when (mode) {
+            ExerciseTrackingType.DURATION -> (editing.targetDurationSeconds ?: 45).toString()
+            ExerciseTrackingType.CARDIO_TIME_DISTANCE ->
+                ExerciseMetricsFormatter.secondsToMinutesInput(editing.targetDurationSeconds ?: 1200)
+            else -> ""
+        }
         PrescriptionDialog(
             title = editing.exerciseName,
+            trackingType = mode,
             initialSets = editing.targetSets.toString(),
             initialReps = editing.targetReps.toString(),
             initialRest = editing.restSeconds.toString(),
+            initialDuration = initialDuration,
+            initialDistanceKm = ExerciseMetricsFormatter.distanceToInput(editing.targetDistanceKm),
             errorText = state.formError,
             onDismiss = {
                 onClearFormError()
                 editingWorkoutExercise = null
             },
-            onConfirm = { sets, reps, rest ->
-                onUpdatePrescription(editing.id, sets, reps, rest) {
+            onConfirm = { sets, reps, rest, duration, distance ->
+                onUpdatePrescription(editing.id, sets, reps, rest, mode, duration, distance) {
                     editingWorkoutExercise = null
                 }
             }
@@ -326,18 +372,23 @@ internal fun WorkoutEditorScreenContent(
 @Composable
 private fun PrescriptionDialog(
     title: String,
+    trackingType: ExerciseTrackingType,
     initialSets: String,
     initialReps: String,
     initialRest: String,
+    initialDuration: String,
+    initialDistanceKm: String,
     errorText: String?,
     onDismiss: () -> Unit,
-    onConfirm: (sets: String, reps: String, restSeconds: String) -> Unit
+    onConfirm: (sets: String, reps: String, restSeconds: String, duration: String, distanceKm: String) -> Unit
 ) {
     val spacing = GymSlutTheme.spacing
     val numeric = GymSlutTheme.numericTypography
-    var sets by remember(initialSets) { mutableStateOf(initialSets) }
-    var reps by remember(initialReps) { mutableStateOf(initialReps) }
-    var rest by remember(initialRest) { mutableStateOf(initialRest) }
+    var sets by remember(initialSets, trackingType) { mutableStateOf(initialSets) }
+    var reps by remember(initialReps, trackingType) { mutableStateOf(initialReps) }
+    var rest by remember(initialRest, trackingType) { mutableStateOf(initialRest) }
+    var duration by remember(initialDuration, trackingType) { mutableStateOf(initialDuration) }
+    var distanceKm by remember(initialDistanceKm, trackingType) { mutableStateOf(initialDistanceKm) }
 
     GymSlutDialog(
         onDismissRequest = onDismiss,
@@ -347,21 +398,67 @@ private fun PrescriptionDialog(
                 GymSlutTextField(
                     value = sets,
                     onValueChange = { sets = it },
-                    label = { Text("Séries") },
+                    label = {
+                        Text(
+                            if (trackingType == ExerciseTrackingType.CARDIO_TIME_DISTANCE) {
+                                "Blocos / Séries"
+                            } else {
+                                "Séries"
+                            }
+                        )
+                    },
                     textStyle = numeric.metricMedium,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                GymSlutTextField(
-                    value = reps,
-                    onValueChange = { reps = it },
-                    label = { Text("Repetições") },
-                    textStyle = numeric.metricMedium,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                when (trackingType) {
+                    ExerciseTrackingType.WEIGHT_REPS,
+                    ExerciseTrackingType.BODYWEIGHT_REPS -> {
+                        GymSlutTextField(
+                            value = reps,
+                            onValueChange = { reps = it },
+                            label = { Text("Repetições") },
+                            textStyle = numeric.metricMedium,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+
+                    ExerciseTrackingType.DURATION -> {
+                        GymSlutTextField(
+                            value = duration,
+                            onValueChange = { duration = it },
+                            label = { Text("Tempo alvo (segundos)") },
+                            textStyle = numeric.metricMedium,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+
+                    ExerciseTrackingType.CARDIO_TIME_DISTANCE -> {
+                        GymSlutTextField(
+                            value = duration,
+                            onValueChange = { duration = it },
+                            label = { Text("Tempo (minutos)") },
+                            textStyle = numeric.metricMedium,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        GymSlutTextField(
+                            value = distanceKm,
+                            onValueChange = { distanceKm = it },
+                            label = { Text("Distância alvo (km, opcional)") },
+                            textStyle = numeric.metricMedium,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
                 GymSlutTextField(
                     value = rest,
                     onValueChange = { rest = it },
@@ -375,7 +472,7 @@ private fun PrescriptionDialog(
             }
         },
         confirmButton = {
-            GymSlutTextButton(onClick = { onConfirm(sets, reps, rest) }) {
+            GymSlutTextButton(onClick = { onConfirm(sets, reps, rest, duration, distanceKm) }) {
                 Text("Salvar")
             }
         },

@@ -39,14 +39,18 @@ interface PlanRepository {
         exerciseId: Long,
         targetSets: Int,
         targetReps: Int,
-        restSeconds: Int
+        restSeconds: Int,
+        targetDurationSeconds: Int? = null,
+        targetDistanceKm: Double? = null
     ): Long
 
     suspend fun updateWorkoutExercise(
         id: Long,
         targetSets: Int,
         targetReps: Int,
-        restSeconds: Int
+        restSeconds: Int,
+        targetDurationSeconds: Int? = null,
+        targetDistanceKm: Double? = null
     )
 
     suspend fun removeWorkoutExercise(id: Long)
@@ -143,11 +147,11 @@ class RoomPlanRepository @Inject constructor(
         exerciseId: Long,
         targetSets: Int,
         targetReps: Int,
-        restSeconds: Int
+        restSeconds: Int,
+        targetDurationSeconds: Int?,
+        targetDistanceKm: Double?
     ): Long {
-        require(targetSets >= 1) { "Número de séries deve ser maior que zero." }
-        require(targetReps >= 1) { "Número de repetições deve ser maior que zero." }
-        require(restSeconds >= 0) { "Descanso não pode ser negativo." }
+        validatePrescriptionMetrics(targetSets, targetReps, restSeconds, targetDurationSeconds, targetDistanceKm)
         val nextOrder =
             (planDao.getWorkoutExercises(workoutTemplateId).maxOfOrNull { it.orderIndex } ?: -1) + 1
         return planDao.insertWorkoutExercise(
@@ -157,7 +161,9 @@ class RoomPlanRepository @Inject constructor(
                 orderIndex = nextOrder,
                 targetSets = targetSets,
                 targetReps = targetReps,
-                restSeconds = restSeconds
+                restSeconds = restSeconds,
+                targetDurationSeconds = targetDurationSeconds,
+                targetDistanceKm = targetDistanceKm
             )
         )
     }
@@ -166,19 +172,41 @@ class RoomPlanRepository @Inject constructor(
         id: Long,
         targetSets: Int,
         targetReps: Int,
-        restSeconds: Int
+        restSeconds: Int,
+        targetDurationSeconds: Int?,
+        targetDistanceKm: Double?
     ) {
-        require(targetSets >= 1) { "Número de séries deve ser maior que zero." }
-        require(targetReps >= 1) { "Número de repetições deve ser maior que zero." }
-        require(restSeconds >= 0) { "Descanso não pode ser negativo." }
+        validatePrescriptionMetrics(targetSets, targetReps, restSeconds, targetDurationSeconds, targetDistanceKm)
         val current = planDao.getWorkoutExerciseById(id) ?: return
         planDao.updateWorkoutExercise(
             current.copy(
                 targetSets = targetSets,
                 targetReps = targetReps,
-                restSeconds = restSeconds
+                restSeconds = restSeconds,
+                targetDurationSeconds = targetDurationSeconds,
+                targetDistanceKm = targetDistanceKm
             )
         )
+    }
+
+    private fun validatePrescriptionMetrics(
+        targetSets: Int,
+        targetReps: Int,
+        restSeconds: Int,
+        targetDurationSeconds: Int?,
+        targetDistanceKm: Double?
+    ) {
+        require(targetSets >= 1) { "Número de séries deve ser maior que zero." }
+        require(targetReps >= 1) { "Número de repetições deve ser maior que zero." }
+        require(restSeconds >= 0) { "Descanso não pode ser negativo." }
+        if (targetDurationSeconds != null) {
+            require(targetDurationSeconds >= 1) { "Tempo alvo deve ser maior que zero." }
+        }
+        if (targetDistanceKm != null) {
+            require(targetDistanceKm.isFinite() && targetDistanceKm >= 0.0) {
+                "Distância alvo não pode ser negativa."
+            }
+        }
     }
 
     override suspend fun removeWorkoutExercise(id: Long) {

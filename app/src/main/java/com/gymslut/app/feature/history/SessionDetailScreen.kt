@@ -100,11 +100,26 @@ internal fun SessionDetailScreenContent(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         MetricCell(label = "DURAÇÃO", value = duration)
-                        MetricCell(
-                            label = "VOLUME TOTAL",
-                            value = HistoryFormatters.formatKg(state.totalVolumeKg),
-                            accent = true
-                        )
+                        if (state.hasWeightedVolume) {
+                            MetricCell(
+                                label = "VOLUME TOTAL",
+                                value = HistoryFormatters.formatKg(state.totalVolumeKg),
+                                accent = true
+                            )
+                        } else if (state.cardioSummary == null) {
+                            MetricCell(
+                                label = "SÉRIES",
+                                value = "${state.completedSetsCount}",
+                                accent = true
+                            )
+                        }
+                        state.cardioSummary?.let { cardio ->
+                            MetricCell(
+                                label = "CARDIO",
+                                value = cardio,
+                                accent = !state.hasWeightedVolume
+                            )
+                        }
                     }
                 }
             }
@@ -146,7 +161,7 @@ internal fun SessionDetailScreenContent(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Text(
-                                text = "${HistoryFormatters.formatKg(set.weightKg)} × ${set.reps}" +
+                                text = HistoryFormatters.formatSetSummary(set) +
                                     if (set.completed) "" else " (não concluída)",
                                 style = numeric.metricMedium,
                                 color = if (set.completed) {

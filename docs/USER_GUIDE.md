@@ -42,8 +42,12 @@ Na aba **Hoje**:
 
 Durante o **Treino Ativo**:
 
-1. **Sugestão de carga automática:** cada série já vem preenchida com a carga e repetições da última sessão concluída daquele exercício.
-2. **Registro rápido:** ajuste peso (`kg`) e repetições inline e marque a série como concluída.
+1. **Sugestão de carga e métricas automática:** cada série já vem preenchida com os valores da última sessão concluída daquele exercício (ou da prescrição da ficha).
+2. **Registro rápido adaptado ao exercício:**
+   - **Carga × Repetições:** peso (`kg`) e repetições (`REPS`).
+   - **Peso Corporal:** apenas repetições (`REPS`), mantendo o volume em `kg` do histórico limpo.
+   - **Tempo (Isometria):** tempo em segundos (`TEMPO (s)`).
+   - **Cardio (Tempo + km):** duração em minutos (`MIN`) e distância opcional (`KM`), sem disparar timer de descanso quando o descanso for `0s`.
 3. **Timer de descanso:** inicia automaticamente ao concluir uma série, com botões rápidos de `-15s`, `+15s`, **Pausar/Retomar** e **Pular**, além de vibração e notificação ao zerar.
 4. **Séries extras:** adicione ou remova séries sob demanda durante a execução.
 5. **Substituir ou excluir exercício na hora (aparelho ocupado):** toque no menu (`⋮`) do card do exercício para:

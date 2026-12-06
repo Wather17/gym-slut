@@ -492,4 +492,60 @@ class GymSlutDatabaseTest {
         assertEquals(3, exHistory.size)
         assertEquals("Supino Reto", exHistory.first().exerciseNameSnapshot)
     }
+
+    @Test
+    fun sessionRepository_mixedTrackingModesPrefillAndSetUpdates() = runTest {
+        val bwEq = catalogRepo.createEquipment("Peso Corporal", EquipmentCategory.BODYWEIGHT)
+        val bwEx = catalogRepo.createExercise(
+            "Flexão", MuscleGroup.CHEST, MuscleGroup.TRICEPS, bwEq,
+            trackingType = com.gymslut.app.data.local.entity.ExerciseTrackingType.BODYWEIGHT_REPS
+        )
+        val durEx = catalogRepo.createExercise(
+            "Prancha", MuscleGroup.CORE, null, bwEq,
+            trackingType = com.gymslut.app.data.local.entity.ExerciseTrackingType.DURATION
+        )
+        val cardioEx = catalogRepo.createExercise(
+            "Esteira", MuscleGroup.FULL_BODY, null, bwEq,
+            trackingType = com.gymslut.app.data.local.entity.ExerciseTrackingType.CARDIO_TIME_DISTANCE
+        )
+
+        val planId = planRepo.createPlan("Misto", createdAtEpochMs = 100L)
+        val tplId = planRepo.createWorkoutTemplate(planId, "Treino Misto")
+        planRepo.addExerciseToWorkout(tplId, bwEx, targetSets = 2, targetReps = 15, restSeconds = 60)
+        planRepo.addExerciseToWorkout(tplId, durEx, targetSets = 2, targetReps = 1, restSeconds = 45, targetDurationSeconds = 45)
+        planRepo.addExerciseToWorkout(tplId, cardioEx, targetSets = 1, targetReps = 1, restSeconds = 0, targetDurationSeconds = 1200, targetDistanceKm = 2.5)
+
+        val s1 = sessionRepo.startWorkoutSession(tplId, startedAtEpochMs = 1_000L)
+        val s1Sets = sessionRepo.observeSetsForSession(s1).first()
+        assertEquals(com.gymslut.app.data.local.entity.ExerciseTrackingType.BODYWEIGHT_REPS, s1Sets[0].trackingTypeSnapshot)
+        assertEquals(15, s1Sets[0].reps)
+        assertEquals(com.gymslut.app.data.local.entity.ExerciseTrackingType.DURATION, s1Sets[2].trackingTypeSnapshot)
+        assertEquals(45, s1Sets[2].durationSeconds)
+        assertEquals(com.gymslut.app.data.local.entity.ExerciseTrackingType.CARDIO_TIME_DISTANCE, s1Sets[4].trackingTypeSnapshot)
+        assertEquals(1200, s1Sets[4].durationSeconds)
+        assertEquals(2.5, s1Sets[4].distanceKm!!, 0.001)
+
+        // Edita e conclui s1
+        sessionRepo.updateSetReps(s1Sets[0].id, 20)
+        sessionRepo.updateSetDurationSeconds(s1Sets[2].id, 60)
+        sessionRepo.updateSetDurationSeconds(s1Sets[4].id, 1500)
+        sessionRepo.updateSetDistanceKm(s1Sets[4].id, 3.1)
+        s1Sets.forEach { sessionRepo.updateSetCompleted(it.id, true, 2_000L) }
+        sessionRepo.finishSession(s1, finishedAtEpochMs = 2_500L)
+
+        // Nova sessão s2 herda valores da última sessão concluída compatível
+        val s2 = sessionRepo.startWorkoutSession(tplId, startedAtEpochMs = 5_000L)
+        val s2Sets = sessionRepo.observeSetsForSession(s2).first()
+        assertEquals(20, s2Sets[0].reps)
+        assertEquals(60, s2Sets[2].durationSeconds)
+        assertEquals(1500, s2Sets[4].durationSeconds)
+        assertEquals(3.1, s2Sets[4].distanceKm!!, 0.001)
+
+        // Série extra preserva trackingTypeSnapshot, durationSeconds e distanceKm
+        val extraId = sessionRepo.addExtraSet(s2, exerciseOrderIndex = 2)
+        val extraSet = sessionRepo.observeSetsForSession(s2).first().first { it.id == extraId }
+        assertEquals(com.gymslut.app.data.local.entity.ExerciseTrackingType.CARDIO_TIME_DISTANCE, extraSet.trackingTypeSnapshot)
+        assertEquals(1500, extraSet.durationSeconds)
+        assertEquals(3.1, extraSet.distanceKm!!, 0.001)
+    }
 }

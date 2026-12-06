@@ -4,6 +4,7 @@ import com.gymslut.app.data.local.CatalogSeedData
 import com.gymslut.app.data.local.dao.DatabaseBackupSnapshot
 import com.gymslut.app.data.local.entity.EquipmentEntity
 import com.gymslut.app.data.local.entity.ExerciseEntity
+import com.gymslut.app.data.local.entity.ExerciseTrackingType
 import com.gymslut.app.data.local.entity.SessionSetEntity
 import com.gymslut.app.data.local.entity.TrainingPlanEntity
 import com.gymslut.app.data.local.entity.WeeklyScheduleEntity
@@ -44,6 +45,16 @@ class DebugMockDatasetGenerator @Inject constructor() {
 
         val random = Random(SEED)
         val referenceEpochMs = referenceDate.atTime(18, 0).toInstant(ZoneOffset.UTC).toEpochMilli()
+
+        if (preset == DebugMockPreset.MIXED_TRACKING_MODES) {
+            return generateMixedTrackingModesDataset(
+                equipment = equipment,
+                exercises = exercises,
+                equipmentById = equipmentById,
+                referenceDate = referenceDate,
+                referenceEpochMs = referenceEpochMs
+            )
+        }
 
         val plans = mutableListOf<TrainingPlanEntity>()
         val templates = mutableListOf<WorkoutTemplateEntity>()
@@ -238,14 +249,16 @@ class DebugMockDatasetGenerator @Inject constructor() {
             DebugMockPreset.THREE_MONTHS_HISTORY -> 36
             DebugMockPreset.ONE_YEAR_STRESS -> 180
             DebugMockPreset.IN_PROGRESS_EDGE_CASES -> 6
-            DebugMockPreset.EMPTY_FRESH -> 0
+            DebugMockPreset.EMPTY_FRESH,
+            DebugMockPreset.MIXED_TRACKING_MODES -> 0
         }
 
         val spanDays = when (preset) {
             DebugMockPreset.THREE_MONTHS_HISTORY -> 90L
             DebugMockPreset.ONE_YEAR_STRESS -> 360L
             DebugMockPreset.IN_PROGRESS_EDGE_CASES -> 14L
-            DebugMockPreset.EMPTY_FRESH -> 0L
+            DebugMockPreset.EMPTY_FRESH,
+            DebugMockPreset.MIXED_TRACKING_MODES -> 0L
         }
 
         for (index in 0 until completedSessionsCount) {
@@ -374,10 +387,147 @@ class DebugMockDatasetGenerator @Inject constructor() {
                 secondaryMuscle = item.secondaryMuscle,
                 equipmentId = equipmentIdByName.getValue(item.equipmentName),
                 notes = item.notes,
-                isCustom = false
+                isCustom = false,
+                youtubeUrl = item.youtubeUrl,
+                defaultImageKey = item.defaultImageKey,
+                trackingType = item.trackingType
             )
         }
         return equipment to exercises
+    }
+
+    private fun generateMixedTrackingModesDataset(
+        equipment: List<EquipmentEntity>,
+        exercises: List<ExerciseEntity>,
+        equipmentById: Map<Long, EquipmentEntity>,
+        referenceDate: LocalDate,
+        referenceEpochMs: Long
+    ): DatabaseBackupSnapshot {
+        fun findExercise(name: String): ExerciseEntity =
+            requireNotNull(exercises.firstOrNull { it.name.equals(name, ignoreCase = true) }) {
+                "Exercício seed não encontrado: $name"
+            }
+
+        val supinoMaquina = findExercise("Supino Máquina")
+        val flexao = findExercise("Flexão de Braço")
+        val agachamentoBw = findExercise("Agachamento Livre (Peso Corporal)")
+        val prancha = findExercise("Prancha Isométrica")
+        val esteira = findExercise("Caminhada / Trote na Esteira")
+
+        val planId = 1L
+        val plan = TrainingPlanEntity(
+            id = planId,
+            name = "Treino Misto (4 Modos)",
+            isActive = true,
+            createdAtEpochMs = referenceDate.minusDays(21).atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli()
+        )
+        val templateId = 1L
+        val template = WorkoutTemplateEntity(
+            id = templateId,
+            planId = planId,
+            name = "Treino Misto — 4 Modos",
+            orderIndex = 0
+        )
+
+        val workoutExercises = listOf(
+            WorkoutExerciseEntity(1L, templateId, supinoMaquina.id, 0, targetSets = 3, targetReps = 10, restSeconds = 60),
+            WorkoutExerciseEntity(2L, templateId, flexao.id, 1, targetSets = 3, targetReps = 15, restSeconds = 60),
+            WorkoutExerciseEntity(3L, templateId, agachamentoBw.id, 2, targetSets = 3, targetReps = 15, restSeconds = 60),
+            WorkoutExerciseEntity(4L, templateId, prancha.id, 3, targetSets = 3, targetReps = 1, restSeconds = 45, targetDurationSeconds = 45),
+            WorkoutExerciseEntity(5L, templateId, esteira.id, 4, targetSets = 1, targetReps = 1, restSeconds = 0, targetDurationSeconds = 1200, targetDistanceKm = 2.5)
+        )
+
+        val schedules = (1..7).map { day ->
+            WeeklyScheduleEntity(planId, day, if (day == 7) null else templateId)
+        }
+
+        val sessions = mutableListOf<WorkoutSessionEntity>()
+        val sessionSets = mutableListOf<SessionSetEntity>()
+        var nextSetId = 1L
+
+        val mixedItems = listOf(supinoMaquina, flexao, agachamentoBw, prancha, esteira)
+        listOf(7L, 3L).forEachIndexed { idx, daysAgo ->
+            val sessionId = (idx + 1).toLong()
+            val startMs = referenceDate.minusDays(daysAgo).atTime(18, 0).toInstant(ZoneOffset.UTC).toEpochMilli()
+            sessions += WorkoutSessionEntity(
+                id = sessionId,
+                planId = planId,
+                workoutTemplateId = templateId,
+                workoutNameSnapshot = template.name,
+                startedAtEpochMs = startMs,
+                finishedAtEpochMs = startMs + 48 * 60_000L
+            )
+            mixedItems.forEachIndexed { exOrder, ex ->
+                val we = workoutExercises[exOrder]
+                val eqName = equipmentById[ex.equipmentId]?.name ?: "Aparelho"
+                for (setNum in 1..we.targetSets) {
+                    sessionSets += SessionSetEntity(
+                        id = nextSetId++,
+                        sessionId = sessionId,
+                        exerciseId = ex.id,
+                        exerciseNameSnapshot = ex.name,
+                        equipmentNameSnapshot = eqName,
+                        exerciseOrderIndex = exOrder,
+                        setNumber = setNum,
+                        weightKg = if (ex.trackingType == ExerciseTrackingType.WEIGHT_REPS) 40.0 + idx * 2.5 else 0.0,
+                        reps = we.targetReps,
+                        completed = true,
+                        completedAtEpochMs = startMs + (exOrder * 8 + setNum * 2) * 60_000L,
+                        restSeconds = we.restSeconds,
+                        trackingTypeSnapshot = ex.trackingType,
+                        durationSeconds = we.targetDurationSeconds,
+                        distanceKm = we.targetDistanceKm?.let { it + idx * 0.2 }
+                    )
+                }
+            }
+        }
+
+        val openSessionId = 3L
+        val openStartMs = referenceEpochMs - 20 * 60_000L
+        sessions += WorkoutSessionEntity(
+            id = openSessionId,
+            planId = planId,
+            workoutTemplateId = templateId,
+            workoutNameSnapshot = template.name,
+            startedAtEpochMs = openStartMs,
+            finishedAtEpochMs = null
+        )
+        mixedItems.forEachIndexed { exOrder, ex ->
+            val we = workoutExercises[exOrder]
+            val eqName = equipmentById[ex.equipmentId]?.name ?: "Aparelho"
+            for (setNum in 1..we.targetSets) {
+                val completed = exOrder == 0 && setNum <= 2
+                sessionSets += SessionSetEntity(
+                    id = nextSetId++,
+                    sessionId = openSessionId,
+                    exerciseId = ex.id,
+                    exerciseNameSnapshot = ex.name,
+                    equipmentNameSnapshot = eqName,
+                    exerciseOrderIndex = exOrder,
+                    setNumber = setNum,
+                    weightKg = if (ex.trackingType == ExerciseTrackingType.WEIGHT_REPS) 42.5 else 0.0,
+                    reps = we.targetReps,
+                    completed = completed,
+                    completedAtEpochMs = if (completed) openStartMs + setNum * 3 * 60_000L else null,
+                    restSeconds = we.restSeconds,
+                    trackingTypeSnapshot = ex.trackingType,
+                    durationSeconds = we.targetDurationSeconds,
+                    distanceKm = we.targetDistanceKm
+                )
+            }
+        }
+
+        return DatabaseBackupSnapshot(
+            equipment = equipment,
+            exercises = exercises,
+            plans = listOf(plan),
+            templates = listOf(template),
+            workoutExercises = workoutExercises,
+            weeklySchedule = schedules,
+            sessions = sessions,
+            sessionSets = sessionSets,
+            bodyWeights = emptyList()
+        )
     }
 
     private fun roundToHalfKg(value: Double): Double = (value * 2.0).roundToInt() / 2.0

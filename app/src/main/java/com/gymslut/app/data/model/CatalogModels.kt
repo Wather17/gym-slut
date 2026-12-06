@@ -24,7 +24,8 @@ data class ExerciseWithEquipment(
 data class ExerciseSnapshotInfo(
     val exerciseId: Long,
     val exerciseName: String,
-    val equipmentName: String
+    val equipmentName: String,
+    val trackingType: ExerciseTrackingType = ExerciseTrackingType.WEIGHT_REPS
 )
 
 fun List<ExerciseWithEquipment>.filterCatalog(

@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gymslut.app.core.media.CatalogMediaStorage
 import com.gymslut.app.core.media.NoOpCatalogMediaStorage
+import com.gymslut.app.core.workout.ExerciseMetricsFormatter
 import com.gymslut.app.core.preferences.PreferencesRepository
 import com.gymslut.app.core.workout.DefaultRestTimerDurationResolver
 import com.gymslut.app.core.workout.RestTimerDurationResolver
@@ -124,6 +125,7 @@ class ActiveWorkoutViewModel @Inject constructor(
                     exerciseName = first.exerciseNameSnapshot,
                     equipmentName = first.equipmentNameSnapshot,
                     restSeconds = restSeconds,
+                    trackingType = first.trackingTypeSnapshot,
                     existsInTemplate = existsInTemplate,
                     sets = exerciseSets.sortedBy { it.setNumber },
                     referenceData = referenceData
@@ -155,6 +157,35 @@ class ActiveWorkoutViewModel @Inject constructor(
         val parsed = rawReps.trim().toIntOrNull()?.takeIf { it >= 0 } ?: return
         viewModelScope.launch {
             sessionRepository.updateSetReps(set.id, parsed)
+        }
+    }
+
+    fun updateSetDurationSeconds(set: SessionSetEntity, rawSeconds: String) {
+        val parsed = rawSeconds.trim().toIntOrNull()?.takeIf { it >= 0 } ?: return
+        viewModelScope.launch {
+            sessionRepository.updateSetDurationSeconds(set.id, parsed)
+        }
+    }
+
+    fun updateSetCardioMinutes(set: SessionSetEntity, rawMinutes: String) {
+        val parsedMinutes = ExerciseMetricsFormatter.parseDecimalInput(rawMinutes)
+            ?.takeIf { it >= 0.0 }
+            ?: return
+        val seconds = kotlin.math.round(parsedMinutes * 60.0).toInt().coerceAtLeast(0)
+        viewModelScope.launch {
+            sessionRepository.updateSetDurationSeconds(set.id, seconds)
+        }
+    }
+
+    fun updateSetDistanceKm(set: SessionSetEntity, rawDistance: String) {
+        val trimmed = rawDistance.trim()
+        val parsed: Double? = if (trimmed.isEmpty()) {
+            null
+        } else {
+            ExerciseMetricsFormatter.parseDecimalInput(trimmed)?.takeIf { it >= 0.0 } ?: return
+        }
+        viewModelScope.launch {
+            sessionRepository.updateSetDistanceKm(set.id, parsed)
         }
     }
 

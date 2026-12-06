@@ -1,9 +1,12 @@
 package com.gymslut.app.feature
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.Density
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.gymslut.app.core.designsystem.GymSlutTheme
 import com.gymslut.app.core.preferences.ThemeMode
@@ -11,6 +14,7 @@ import com.gymslut.app.core.preferences.WorkoutPreferences
 import com.gymslut.app.data.local.entity.EquipmentCategory
 import com.gymslut.app.data.local.entity.EquipmentEntity
 import com.gymslut.app.data.local.entity.ExerciseEntity
+import com.gymslut.app.data.local.entity.ExerciseTrackingType
 import com.gymslut.app.data.local.entity.MuscleGroup
 import com.gymslut.app.data.local.entity.SessionSetEntity
 import com.gymslut.app.data.local.entity.TrainingPlanEntity
@@ -173,6 +177,36 @@ class ScreensScreenshotTest {
     @Test
     fun waistMeasurementScreenLight() = renderWaistMeasurement(ThemeMode.LIGHT)
 
+    @Test
+    fun activeWorkoutMixedModesLargeFontDark() {
+        composeRule.setContent {
+            val baseDensity = LocalDensity.current
+            CompositionLocalProvider(
+                LocalDensity provides Density(baseDensity.density, fontScale = 1.3f)
+            ) {
+                GymSlutTheme(themeMode = ThemeMode.DARK) {
+                    ActiveWorkoutScreenContent(
+                        state = sampleMixedTrackingWorkoutState(),
+                        timerState = RestTimerState(),
+                        onWeightChange = { _, _ -> },
+                        onRepsChange = { _, _ -> },
+                        onToggleCompleted = { _, _ -> },
+                        onAddExtraSet = {},
+                        onRemoveSet = {},
+                        onSubtractTimer15s = {},
+                        onAddTimer15s = {},
+                        onToggleTimerPause = {},
+                        onSkipTimer = {},
+                        onConfirmFinish = {},
+                        onConfirmDiscard = {}
+                    )
+                }
+            }
+        }
+        composeRule.onNodeWithText("Flexão de Braço").assertIsDisplayed()
+        composeRule.onRoot().captureRoboImage()
+    }
+
     private fun renderToday(mode: ThemeMode) {
         composeRule.setContent {
             GymSlutTheme(themeMode = mode) {
@@ -292,8 +326,8 @@ class ScreensScreenshotTest {
                     onRemoveExercise = {},
                     onUpdatePickerSearch = {},
                     onSelectPickerMuscle = {},
-                    onAddExercise = { _, _, _, _, _ -> },
-                    onUpdatePrescription = { _, _, _, _, _ -> },
+                    onAddExercise = { _, _, _, _, _, _, _, _ -> },
+                    onUpdatePrescription = { _, _, _, _, _, _, _, _ -> },
                     onClearFormError = {},
                     onClearFeedbackMessage = {}
                 )
@@ -705,6 +739,64 @@ class ScreensScreenshotTest {
                 restSeconds = 60,
                 sets = listOf(
                     SessionSetEntity(4L, 99L, 102L, "Tríceps corda na polia", "Polia alta", 1, 1, 35.0, 12, false)
+                )
+            )
+        )
+    )
+
+    private fun sampleMixedTrackingWorkoutState(): ActiveWorkoutUiState = ActiveWorkoutUiState(
+        session = WorkoutSessionEntity(
+            id = 100L,
+            planId = 1L,
+            workoutTemplateId = 10L,
+            workoutNameSnapshot = "Treino Misto — 4 Modos",
+            startedAtEpochMs = 1_730_000_000_000L
+        ),
+        exerciseGroups = listOf(
+            ActiveExerciseGroup(
+                exerciseOrderIndex = 0,
+                exerciseId = 201L,
+                exerciseName = "Flexão de Braço",
+                equipmentName = "Peso Corporal",
+                restSeconds = 60,
+                trackingType = ExerciseTrackingType.BODYWEIGHT_REPS,
+                sets = listOf(
+                    SessionSetEntity(
+                        10L, 100L, 201L, "Flexão de Braço", "Peso Corporal", 0, 1,
+                        weightKg = 0.0, reps = 15, completed = true,
+                        trackingTypeSnapshot = ExerciseTrackingType.BODYWEIGHT_REPS
+                    )
+                )
+            ),
+            ActiveExerciseGroup(
+                exerciseOrderIndex = 1,
+                exerciseId = 202L,
+                exerciseName = "Prancha Isométrica",
+                equipmentName = "Peso Corporal",
+                restSeconds = 45,
+                trackingType = ExerciseTrackingType.DURATION,
+                sets = listOf(
+                    SessionSetEntity(
+                        11L, 100L, 202L, "Prancha Isométrica", "Peso Corporal", 1, 1,
+                        weightKg = 0.0, reps = 1, completed = false,
+                        trackingTypeSnapshot = ExerciseTrackingType.DURATION, durationSeconds = 45
+                    )
+                )
+            ),
+            ActiveExerciseGroup(
+                exerciseOrderIndex = 2,
+                exerciseId = 203L,
+                exerciseName = "Caminhada / Trote na Esteira",
+                equipmentName = "Esteira",
+                restSeconds = 0,
+                trackingType = ExerciseTrackingType.CARDIO_TIME_DISTANCE,
+                sets = listOf(
+                    SessionSetEntity(
+                        12L, 100L, 203L, "Caminhada / Trote na Esteira", "Esteira", 2, 1,
+                        weightKg = 0.0, reps = 1, completed = false,
+                        trackingTypeSnapshot = ExerciseTrackingType.CARDIO_TIME_DISTANCE,
+                        durationSeconds = 1200, distanceKm = 2.5
+                    )
                 )
             )
         )

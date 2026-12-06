@@ -115,7 +115,7 @@ internal fun ExerciseHistoryScreenContent(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Text(
-                                text = "${HistoryFormatters.formatKg(set.weightKg)} × ${set.reps}",
+                                text = HistoryFormatters.formatSetSummary(set),
                                 style = numeric.metricMedium,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
