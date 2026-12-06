@@ -273,9 +273,9 @@ class R2S3ClientTest {
 
     @Test
     fun `unreachable server maps to NETWORK category`() = runTest {
-        running = false
-        serverSocket.close()
-        val error = runCatching { client.testConnection(config) }.exceptionOrNull() as CloudBackupException
+        val deadPort = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { it.localPort }
+        val deadConfig = config.copy(customEndpointUrl = "http://127.0.0.1:$deadPort")
+        val error = runCatching { client.testConnection(deadConfig) }.exceptionOrNull() as CloudBackupException
         assertEquals(CloudBackupErrorCategory.NETWORK, error.category)
     }
 }
