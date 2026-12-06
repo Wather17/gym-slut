@@ -46,9 +46,9 @@ class R2S3ClientTest {
     private var lastAuthHeader: String? = null
 
     @Volatile
-<<<<<<< HEAD
     private var customListResponseProvider: ((String) -> ByteArray)? = null
-=======
+
+    @Volatile
     private var lastPath: String? = null
 
     @Volatile
@@ -56,7 +56,6 @@ class R2S3ClientTest {
 
     @Volatile
     private var lastContentSha256: String? = null
->>>>>>> origin/main
 
     @Before
     fun setup() {
