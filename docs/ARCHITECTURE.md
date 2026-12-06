@@ -81,6 +81,9 @@ com.gymslut.app
 - Exporta pacote `.zip` padrão (`java.util.zip`) contendo `backup.json` (`schemaVersion = 6`, incluindo `trackingType`, `trackingTypeSnapshot`, `targetDurationSeconds`, `targetDistanceKm`, `durationSeconds` e `distanceKm`) e `media/{equipment|exercises}/...` com as fotos locais referenciadas (sanitizando referências ausentes no disco).
 - A restauração detecta automaticamente `.zip` vs `.json` legado (`schemaVersion in 1..6`), extrai em diretório `staging` com proteção contra **Zip Slip** e **Zip Bomb** (limites de entradas e tamanho), valida integridade referencial e realiza swap reversível da pasta de mídia junto da transação atômica no Room (`BackupDao`).
 
+### Importação e Exportação Aditiva de Planos (`PlanTransferPayload`, `schemaVersion = 1`)
+- `PlanTransferManager` extrai blocos JSON (incluindo ` ```json ``` `), valida estrutura/cronograma (`MON..SUN`, `SEG..DOM`, `1..7`), faz matching tolerante no catálogo (`ExerciseCatalogMatcher`) e persiste via `PlanDao.importPlanTransactional` sem afetar planos existentes ou histórico; `PlanAiPromptBuilder` gera prompt com o catálogo atual do usuário.
+
 ---
 
 ## 4. Builds e Identidade

@@ -810,6 +810,8 @@ class ActiveWorkoutViewModelTest {
         override suspend fun removeWorkoutExercise(id: Long) = Unit
         override suspend fun moveWorkoutExercise(workoutTemplateId: Long, workoutExerciseId: Long, moveUp: Boolean) = Unit
         override suspend fun setScheduleDay(planId: Long, dayOfWeek: Int, workoutTemplateId: Long?) = Unit
+        override suspend fun importPlan(preview: com.gymslut.app.data.repository.PlanImportPreview, activateOnImport: Boolean, createdAtEpochMs: Long) = 0L
+        override suspend fun exportPlanToJson(planId: Long) = "{}"
     }
 
     private class FakeWorkoutCatalogRepository : CatalogRepository {

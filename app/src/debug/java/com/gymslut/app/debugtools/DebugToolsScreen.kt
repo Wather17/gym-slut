@@ -1,5 +1,8 @@
 package com.gymslut.app.debugtools
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -23,15 +26,18 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gymslut.app.core.designsystem.GymSlutTheme
+import kotlinx.coroutines.launch
 import com.gymslut.app.core.designsystem.components.GymSlutCard
 import com.gymslut.app.core.designsystem.components.GymSlutConfirmDialog
 import com.gymslut.app.core.designsystem.components.GymSlutDestructiveButton
@@ -122,6 +128,8 @@ internal fun DebugToolsScreenContent(
 ) {
     val spacing = GymSlutTheme.spacing
     val snackbarHostState = remember { SnackbarHostState() }
+    val coroutineScope = rememberCoroutineScope()
+    val context = LocalContext.current
     val diag = state.diagnostics
     var pendingAction by remember { mutableStateOf<PendingDestructiveAction?>(null) }
     var quickWeightInput by remember { mutableStateOf("80,0") }
@@ -360,6 +368,46 @@ internal fun DebugToolsScreenContent(
                 onLoadScenario = onLoadEightDayWaistScenario,
                 onClearSimulated = onClearSimulatedWaistMeasurements
             )
+
+            GymSlutCard(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(spacing.lg),
+                    verticalArrangement = Arrangement.spacedBy(spacing.sm)
+                ) {
+                    Text(
+                        text = "Importação de Plano JSON (Debug)",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "Copie exemplos prontos para testar a importação aditiva na aba Planos.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    GymSlutSecondaryButton(
+                        onClick = {
+                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            clipboard.setPrimaryClip(ClipData.newPlainText("Plano ABC JSON", DEBUG_VALID_ABC_PLAN_JSON))
+                            coroutineScope.launch { snackbarHostState.showSnackbar("JSON válido (ABC) copiado.") }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Copiar plano JSON válido (ABC)")
+                    }
+                    GymSlutSecondaryButton(
+                        onClick = {
+                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            clipboard.setPrimaryClip(ClipData.newPlainText("Plano Markdown Conflito", DEBUG_MARKDOWN_CONFLICT_PLAN_JSON))
+                            coroutineScope.launch { snackbarHostState.showSnackbar("JSON c/ conflito + Markdown copiado.") }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Copiar JSON c/ conflito + Markdown")
+                    }
+                }
+            }
 
             GymSlutCard(modifier = Modifier.fillMaxWidth()) {
                 Column(
@@ -839,3 +887,60 @@ private fun SimulatedMeasurementCard(
         }
     }
 }
+
+private const val DEBUG_VALID_ABC_PLAN_JSON = """{
+  "schemaVersion": 1,
+  "planName": "ABC Debug — Hipertrofia",
+  "workouts": [
+    {
+      "name": "Treino A — Peito e Tríceps",
+      "exercises": [
+        { "name": "Supino Reto com Barra", "equipmentName": "Barra Reta", "sets": 4, "reps": 8, "restSeconds": 90 },
+        { "name": "Tríceps Corda na Polia", "equipmentName": "Polia Alta", "sets": 3, "reps": 12, "restSeconds": 60 }
+      ]
+    },
+    {
+      "name": "Treino B — Costas e Bíceps",
+      "exercises": [
+        { "name": "Puxada Frontal Aberta", "equipmentName": "Polia Alta", "sets": 4, "reps": 10, "restSeconds": 90 },
+        { "name": "Rosca Direta com Barra W", "equipmentName": "Barra W", "sets": 3, "reps": 12, "restSeconds": 60 }
+      ]
+    },
+    {
+      "name": "Treino C — Pernas",
+      "exercises": [
+        { "name": "Leg Press 45°", "equipmentName": "Leg Press 45°", "sets": 4, "reps": 10, "restSeconds": 120 }
+      ]
+    }
+  ],
+  "weeklySchedule": {
+    "MON": "Treino A — Peito e Tríceps",
+    "WED": "Treino B — Costas e Bíceps",
+    "FRI": "Treino C — Pernas"
+  }
+}"""
+
+private const val DEBUG_MARKDOWN_CONFLICT_PLAN_JSON = """Aqui está a sugestão de treino gerada pela IA:
+
+```json
+{
+  "schemaVersion": 1,
+  "planName": "Treino IA com Conflito",
+  "workouts": [
+    {
+      "name": "Treino Único",
+      "exercises": [
+        { "name": "supino   reto com barra", "sets": 3, "reps": 10, "restSeconds": 60 },
+        { "name": "elevacao lateral com halteres", "sets": 3, "reps": 12, "restSeconds": 45 },
+        { "name": "Exercicio Inexistente XYZ", "sets": 3, "reps": 12, "restSeconds": 60 }
+      ]
+    }
+  ],
+  "weeklySchedule": {
+    "SEG": "Treino Único",
+    "QUA": "Treino Único"
+  }
+}
+```
+
+Bons treinos!"""

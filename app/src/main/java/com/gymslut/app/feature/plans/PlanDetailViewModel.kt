@@ -7,6 +7,7 @@ import com.gymslut.app.data.local.entity.TrainingPlanEntity
 import com.gymslut.app.data.local.entity.WeeklyScheduleEntity
 import com.gymslut.app.data.local.entity.WorkoutTemplateEntity
 import com.gymslut.app.data.repository.PlanRepository
+import com.gymslut.app.data.repository.PlanTransferManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -109,5 +110,22 @@ class PlanDetailViewModel @Inject constructor(
         viewModelScope.launch {
             planRepository.setScheduleDay(planId, dayOfWeek, workoutTemplateId)
         }
+    }
+
+    fun exportPlanJson(onReady: (json: String, suggestedFileName: String) -> Unit) {
+        viewModelScope.launch {
+            val json = planRepository.exportPlanToJson(planId)
+            val planName = uiState.value.plan?.name ?: "plano"
+            val fileName = PlanTransferManager.suggestExportFileName(planName)
+            onReady(json, fileName)
+        }
+    }
+
+    fun notifyJsonCopied() {
+        feedbackMessage.value = "JSON do plano copiado para a área de transferência."
+    }
+
+    fun notifyJsonSaved() {
+        feedbackMessage.value = "Plano exportado em JSON."
     }
 }
