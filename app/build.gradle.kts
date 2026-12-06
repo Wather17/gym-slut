@@ -160,6 +160,8 @@ kover {
                     "com.gymslut.app.MainActivity",
                     "com.gymslut.app.core.notification.RestTimerForegroundService",
                     "com.gymslut.app.core.notification.RestTimerForegroundService\$*",
+                    "com.gymslut.app.core.cloud.AndroidKeyStoreCipher",
+                    "com.gymslut.app.core.cloud.AndroidKeyStoreCipher\$*",
                     "*ComposableSingletons*",
                     "*$\$serializer",
                     "*.Hilt_*",

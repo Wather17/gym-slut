@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <exclude domain="sharedpref" path="gym_slut_r2_credentials.xml" />
+    <exclude domain="file" path="catalog_media/" />
+</full-backup-content>
