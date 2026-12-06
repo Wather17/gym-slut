@@ -144,6 +144,46 @@ class SettingsViewModelCloudTest {
         job.cancel()
     }
 
+    @Test
+    fun `settings toggles, dialog dismissals and error paths update state cleanly`() = runTest(testDispatcher) {
+        val job = launch { viewModel.uiState.collect() }
+        advanceUntilIdle()
+
+        viewModel.openCloudConfigDialog()
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.cloudBackup.showConfigDialog)
+        viewModel.dismissCloudConfigDialog()
+        advanceUntilIdle()
+        assertFalse(viewModel.uiState.value.cloudBackup.showConfigDialog)
+
+        viewModel.setAutoBackupEnabled(false)
+        viewModel.setWifiOnly(false)
+        viewModel.setRetentionCount(20)
+        advanceUntilIdle()
+        assertFalse(viewModel.uiState.value.cloudBackup.settings.autoBackupEnabled)
+        assertFalse(viewModel.uiState.value.cloudBackup.settings.wifiOnly)
+        assertEquals(20, viewModel.uiState.value.cloudBackup.settings.retentionCount)
+        assertEquals(2, fakeScheduler.syncCalls)
+
+        viewModel.triggerManualCloudBackup()
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.isError)
+
+        viewModel.openCloudRestoreDialog()
+        advanceUntilIdle()
+        assertNotNull(viewModel.uiState.value.cloudBackup.remoteBackupsError)
+        viewModel.dismissCloudRestoreDialog()
+        advanceUntilIdle()
+        assertFalse(viewModel.uiState.value.cloudBackup.showRestoreListDialog)
+
+        assertEquals("512 B", formatBytes(512))
+        assertEquals("2.0 KB", formatBytes(2048))
+        assertEquals("1.00 MB", formatBytes(1024L * 1024L))
+        assertTrue(formatEpochTimestamp(1_796_558_400_000L).isNotBlank())
+
+        job.cancel()
+    }
+
     private class RecordingCloudBackupScheduler : CloudBackupScheduler {
         var syncCalls = 0
         var cancelCalls = 0
