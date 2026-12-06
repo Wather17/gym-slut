@@ -222,6 +222,26 @@ class SettingsViewModelCloudTest {
         job.cancel()
     }
 
+    @Test
+    fun `stale RUNNING status in DataStore does not block isSyncing and dismiss cancels in-flight dialog jobs`() = runTest(testDispatcher) {
+        val job = launch { viewModel.uiState.collect() }
+        advanceUntilIdle()
+
+        cloudPrefsStore.updateStatus(
+            com.gymslut.app.core.cloud.CloudBackupStatus(lastStatus = CloudSyncStatus.RUNNING)
+        )
+        advanceUntilIdle()
+        assertFalse(viewModel.uiState.value.cloudBackup.isSyncing)
+
+        viewModel.openCloudConfigDialog()
+        viewModel.testAndSaveCloudConfig("acc123", "valid-bucket", "AK", "SK", "gymslut-debug/")
+        viewModel.dismissCloudConfigDialog()
+        advanceUntilIdle()
+        assertFalse(viewModel.uiState.value.cloudBackup.isConfigured)
+
+        job.cancel()
+    }
+
     private class RecordingCloudBackupScheduler : CloudBackupScheduler {
         var syncCalls = 0
         var cancelCalls = 0
