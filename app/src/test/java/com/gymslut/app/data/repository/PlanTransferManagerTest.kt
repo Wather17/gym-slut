@@ -234,4 +234,86 @@ class PlanTransferManagerTest {
         assertEquals(2.5, esteira.distanceKm!!, 0.001)
         assertEquals(0, esteira.effectiveRestSeconds)
     }
+
+    @Test
+    fun `v1 compatibility, multi-block extraction, strict matcher and upper limits work safely`() {
+        val mixedCatalog = listOf(
+            ExerciseWithEquipment(
+                ExerciseEntity(id = 1L, name = "Prancha Isométrica", primaryMuscle = MuscleGroup.CORE, equipmentId = 1L, trackingType = ExerciseTrackingType.DURATION),
+                "Peso Corporal", EquipmentCategory.BODYWEIGHT
+            ),
+            ExerciseWithEquipment(
+                ExerciseEntity(id = 2L, name = "Esteira", primaryMuscle = MuscleGroup.FULL_BODY, equipmentId = 2L, trackingType = ExerciseTrackingType.CARDIO_TIME_DISTANCE),
+                "Esteira", EquipmentCategory.MACHINE
+            ),
+            ExerciseWithEquipment(
+                ExerciseEntity(id = 3L, name = "Rosca Direta", primaryMuscle = MuscleGroup.BICEPS, equipmentId = 3L, trackingType = ExerciseTrackingType.WEIGHT_REPS),
+                "Barra Reta", EquipmentCategory.FREE_WEIGHT
+            ),
+            ExerciseWithEquipment(
+                ExerciseEntity(id = 4L, name = "Rosca Direta", primaryMuscle = MuscleGroup.BICEPS, equipmentId = 4L, trackingType = ExerciseTrackingType.WEIGHT_REPS),
+                "Halteres", EquipmentCategory.FREE_WEIGHT
+            )
+        )
+
+        // 1. v1 com apenas sets e reps para DURATION e CARDIO -> compatível com defaults seguros
+        val v1Json = """
+            {
+              "schemaVersion": 1,
+              "planName": "Legado V1",
+              "workouts": [
+                {
+                  "name": "Treino A",
+                  "exercises": [
+                    { "name": "Prancha Isométrica", "sets": 3, "reps": 10 },
+                    { "name": "Esteira", "sets": 1, "reps": 1 }
+                  ]
+                }
+              ]
+            }
+        """.trimIndent()
+        val v1Preview = PlanTransferManager.buildPreview(PlanTransferManager.parseAndValidate(v1Json), mixedCatalog)
+        assertTrue(v1Preview.canConfirm)
+        assertEquals(0, v1Preview.typeErrorCount)
+        assertEquals(45, v1Preview.workouts[0].exercises[0].durationSeconds)
+        assertEquals(1200, v1Preview.workouts[0].exercises[1].durationSeconds)
+
+        // 2. extractJsonPayload prioriza bloco ```json mesmo após outro bloco ``` e texto com chaves
+        val multiBlock = """
+            Aqui vai uma explicação {com chaves} e um exemplo:
+            ```
+            nota qualquer
+            ```
+            ```json
+            {"schemaVersion":2,"planName":"Multi","workouts":[{"name":"A","exercises":[{"name":"Esteira","durationMinutes":15}]}]}
+            ```
+        """.trimIndent()
+        val extracted = PlanTransferManager.parseAndValidate(multiBlock)
+        assertEquals("Multi", extracted.payload.planName)
+
+        // 3. Matcher não faz fallback silencioso para aparelho errado e retorna null em homônimo ambíguo
+        val wrongEq = com.gymslut.app.data.model.PlanTransferExerciseDto(
+            name = "Rosca Direta", equipmentName = "Polia", sets = 3, reps = 10
+        )
+        assertNull(ExerciseCatalogMatcher.match(wrongEq, mixedCatalog))
+        val ambiguous = com.gymslut.app.data.model.PlanTransferExerciseDto(
+            name = "Rosca Direta", equipmentName = null, sets = 3, reps = 10
+        )
+        assertNull(ExerciseCatalogMatcher.match(ambiguous, mixedCatalog))
+
+        // 4. Limites superiores rejeitam sets extremos e durationMinutes com risco de overflow
+        val extremeSets = """{"schemaVersion":2,"planName":"X","workouts":[{"name":"A","exercises":[{"name":"Esteira","sets":100000,"durationMinutes":10}]}]}"""
+        try {
+            PlanTransferManager.parseAndValidate(extremeSets)
+            org.junit.Assert.fail("Deveria rejeitar sets > 50")
+        } catch (_: com.gymslut.app.data.model.PlanTransferValidationException) {
+        }
+
+        val extremeMinutes = """{"schemaVersion":2,"planName":"X","workouts":[{"name":"A","exercises":[{"name":"Esteira","sets":1,"durationMinutes":71582789}]}]}"""
+        try {
+            PlanTransferManager.parseAndValidate(extremeMinutes)
+            org.junit.Assert.fail("Deveria rejeitar durationMinutes > 1440")
+        } catch (_: com.gymslut.app.data.model.PlanTransferValidationException) {
+        }
+    }
 }

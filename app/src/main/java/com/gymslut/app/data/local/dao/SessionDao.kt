@@ -6,6 +6,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Update
+import com.gymslut.app.data.local.entity.ExerciseTrackingType
 import com.gymslut.app.data.local.entity.SessionSetEntity
 import com.gymslut.app.data.local.entity.WorkoutSessionEntity
 import com.gymslut.app.data.model.ExerciseHistoryRow
@@ -73,6 +74,7 @@ interface SessionDao {
         INNER JOIN workout_sessions ws ON ss.sessionId = ws.id
         WHERE ss.exerciseId = :exerciseId
           AND ss.completed = 1
+          AND ss.trackingTypeSnapshot = :trackingType
           AND ws.finishedAtEpochMs IS NOT NULL
           AND ws.id = (
               SELECT ws2.id
@@ -80,14 +82,26 @@ interface SessionDao {
               INNER JOIN session_sets ss2 ON ss2.sessionId = ws2.id
               WHERE ss2.exerciseId = :exerciseId
                 AND ss2.completed = 1
+                AND ss2.trackingTypeSnapshot = :trackingType
                 AND ws2.finishedAtEpochMs IS NOT NULL
-              ORDER BY ws2.finishedAtEpochMs DESC
+              ORDER BY ws2.finishedAtEpochMs DESC, ws2.id DESC
               LIMIT 1
+          )
+          AND ss.exerciseOrderIndex = (
+              SELECT MIN(ss3.exerciseOrderIndex)
+              FROM session_sets ss3
+              WHERE ss3.sessionId = ws.id
+                AND ss3.exerciseId = :exerciseId
+                AND ss3.completed = 1
+                AND ss3.trackingTypeSnapshot = :trackingType
           )
         ORDER BY ss.setNumber ASC, ss.id ASC
         """
     )
-    suspend fun getLatestCompletedSetsForExercise(exerciseId: Long): List<SessionSetEntity>
+    suspend fun getLatestCompletedSetsForExercise(
+        exerciseId: Long,
+        trackingType: ExerciseTrackingType
+    ): List<SessionSetEntity>
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertSession(session: WorkoutSessionEntity): Long
@@ -163,9 +177,11 @@ interface SessionDao {
     @Transaction
     suspend fun deleteSetAndRenumber(setId: Long) {
         val target = getSetById(setId) ?: return
-        deleteSetById(setId)
-        val remaining = getSetsForSession(target.sessionId)
+        val groupSets = getSetsForSession(target.sessionId)
             .filter { it.exerciseOrderIndex == target.exerciseOrderIndex }
+        if (groupSets.size <= 1) return
+        deleteSetById(setId)
+        val remaining = groupSets.filterNot { it.id == setId }
         val renumbered = remaining.mapIndexedNotNull { index, set ->
             val expectedNumber = index + 1
             if (set.setNumber == expectedNumber) null else set.copy(setNumber = expectedNumber)
