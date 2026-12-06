@@ -1,13 +1,17 @@
 package com.gymslut.app.data.repository
 
+import com.gymslut.app.data.local.dao.ImportExerciseDraft
+import com.gymslut.app.data.local.dao.ImportWorkoutDraft
 import com.gymslut.app.data.local.dao.PlanDao
 import com.gymslut.app.data.local.dao.ScheduleDao
 import com.gymslut.app.data.local.entity.TrainingPlanEntity
 import com.gymslut.app.data.local.entity.WeeklyScheduleEntity
 import com.gymslut.app.data.local.entity.WorkoutExerciseEntity
 import com.gymslut.app.data.local.entity.WorkoutTemplateEntity
+import com.gymslut.app.data.model.PlanTransferValidationException
 import com.gymslut.app.data.model.WorkoutExerciseDetail
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -57,6 +61,14 @@ interface PlanRepository {
     suspend fun moveWorkoutExercise(workoutTemplateId: Long, workoutExerciseId: Long, moveUp: Boolean)
 
     suspend fun setScheduleDay(planId: Long, dayOfWeek: Int, workoutTemplateId: Long?)
+
+    suspend fun importPlan(
+        preview: PlanImportPreview,
+        activateOnImport: Boolean,
+        createdAtEpochMs: Long = System.currentTimeMillis()
+    ): Long
+
+    suspend fun exportPlanToJson(planId: Long): String
 }
 
 @Singleton
@@ -244,6 +256,59 @@ class RoomPlanRepository @Inject constructor(
                 dayOfWeek = dayOfWeek,
                 workoutTemplateId = workoutTemplateId
             )
+        )
+    }
+
+    override suspend fun importPlan(
+        preview: PlanImportPreview,
+        activateOnImport: Boolean,
+        createdAtEpochMs: Long
+    ): Long {
+        val cleanName = preview.planName.trim()
+        if (cleanName.isEmpty()) {
+            throw PlanTransferValidationException("Informe o nome do plano.")
+        }
+        if (!preview.canConfirm) {
+            throw PlanTransferValidationException("Resolva todos os exercícios pendentes antes de importar.")
+        }
+        val workoutDrafts = preview.workouts.map { workout ->
+            val activeExercises = workout.exercises
+                .filter { !it.ignored && it.resolvedExercise != null }
+                .map { item ->
+                    ImportExerciseDraft(
+                        exerciseId = item.resolvedExercise!!.exercise.id,
+                        targetSets = item.sets,
+                        targetReps = item.reps,
+                        restSeconds = item.restSeconds
+                    )
+                }
+            ImportWorkoutDraft(
+                name = workout.name,
+                exercises = activeExercises
+            )
+        }
+        return planDao.importPlanTransactional(
+            planName = cleanName,
+            createdAtEpochMs = createdAtEpochMs,
+            activateOnImport = activateOnImport,
+            workouts = workoutDrafts,
+            weeklyScheduleByWorkoutName = preview.weeklySchedule
+        )
+    }
+
+    override suspend fun exportPlanToJson(planId: Long): String {
+        val plan = planDao.getById(planId)
+            ?: throw IllegalArgumentException("Plano não encontrado.")
+        val templates = planDao.getTemplatesForPlan(planId)
+        val detailsByTemplate = templates.associate { tpl ->
+            tpl.id to planDao.getWorkoutExercisesWithDetails(tpl.id)
+        }
+        val schedule = scheduleDao.observeScheduleForPlan(planId).first()
+        return PlanTransferManager.exportToJson(
+            planName = plan.name,
+            templates = templates,
+            exercisesByTemplate = detailsByTemplate,
+            schedule = schedule
         )
     }
 }

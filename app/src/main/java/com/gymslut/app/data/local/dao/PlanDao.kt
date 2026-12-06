@@ -155,4 +155,71 @@ interface PlanDao {
 
     @Query("DELETE FROM workout_exercises WHERE id = :id")
     suspend fun deleteWorkoutExerciseById(id: Long)
+
+    @Transaction
+    suspend fun importPlanTransactional(
+        planName: String,
+        createdAtEpochMs: Long,
+        activateOnImport: Boolean,
+        workouts: List<ImportWorkoutDraft>,
+        weeklyScheduleByWorkoutName: Map<Int, String?>
+    ): Long {
+        val shouldActivate = activateOnImport || getActivePlan() == null
+        if (shouldActivate) {
+            clearActivePlans()
+        }
+        val planId = insertPlan(
+            TrainingPlanEntity(
+                name = planName,
+                isActive = shouldActivate,
+                createdAtEpochMs = createdAtEpochMs
+            )
+        )
+        val templateIdByName = mutableMapOf<String, Long>()
+        workouts.forEachIndexed { workoutIdx, workout ->
+            val templateId = insertTemplate(
+                WorkoutTemplateEntity(
+                    planId = planId,
+                    name = workout.name,
+                    orderIndex = workoutIdx
+                )
+            )
+            templateIdByName[workout.name] = templateId
+            workout.exercises.forEachIndexed { exIdx, ex ->
+                insertWorkoutExercise(
+                    WorkoutExerciseEntity(
+                        workoutTemplateId = templateId,
+                        exerciseId = ex.exerciseId,
+                        orderIndex = exIdx,
+                        targetSets = ex.targetSets,
+                        targetReps = ex.targetReps,
+                        restSeconds = ex.restSeconds
+                    )
+                )
+            }
+        }
+        val scheduleEntries = (1..7).map { day ->
+            val targetName = weeklyScheduleByWorkoutName[day]
+            val templateId = targetName?.let { templateIdByName[it] }
+            WeeklyScheduleEntity(
+                planId = planId,
+                dayOfWeek = day,
+                workoutTemplateId = templateId
+            )
+        }
+        upsertDefaultSchedule(scheduleEntries)
+        return planId
+    }
 }
+
+data class ImportWorkoutDraft(
+    val name: String,
+    val exercises: List<ImportExerciseDraft>
+)
+
+data class ImportExerciseDraft(
+    val exerciseId: Long,
+    val targetSets: Int,
+    val targetReps: Int,
+    val restSeconds: Int
+)

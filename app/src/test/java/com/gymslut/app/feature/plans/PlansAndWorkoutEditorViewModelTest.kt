@@ -57,7 +57,7 @@ class PlansAndWorkoutEditorViewModelTest {
 
     @Test
     fun plansViewModel_createsRenamesValidatesActivatesAndDeletesPlans() = runTest(testDispatcher) {
-        val vm = PlansViewModel(planRepo)
+        val vm = PlansViewModel(planRepo, FakeCatalogRepoForPlans())
         val job = launch { vm.uiState.collect() }
         advanceUntilIdle()
 
@@ -290,6 +290,64 @@ class PlansAndWorkoutEditorViewModelTest {
         job.cancel()
     }
 
+    @Test
+    fun plansViewModel_importJsonFlowResolvesConflictsAndPromptsCatalog() = runTest(testDispatcher) {
+        val planRepo = FakePlanRepository()
+        val catalogRepo = FakeCatalogRepoForPlans()
+        val vm = PlansViewModel(planRepo, catalogRepo)
+        val job = launch { vm.uiState.collect() }
+        advanceUntilIdle()
+
+        val prompt = vm.buildAiPrompt()
+        assertTrue(prompt.contains("Supino Reto"))
+        assertTrue(prompt.contains("Puxada Frontal"))
+
+        // Sem plano ativo -> activateOnImport inicia true
+        val raw = """
+            ```json
+            {
+              "schemaVersion": 1,
+              "planName": "Plano Importado",
+              "workouts": [
+                {
+                  "name": "Treino A",
+                  "exercises": [
+                    { "name": "supino reto", "sets": 3, "reps": 10, "restSeconds": 60 },
+                    { "name": "Exercicio Desconhecido", "sets": 3, "reps": 12, "restSeconds": 45 }
+                  ]
+                }
+              ],
+              "weeklySchedule": { "MON": "Treino A" }
+            }
+            ```
+        """.trimIndent()
+
+        vm.analyzeImportJson(raw)
+        advanceUntilIdle()
+        val preview = vm.uiState.value.importPreview!!
+        assertTrue(vm.uiState.value.activateOnImport)
+        assertEquals(1, preview.unresolvedCount)
+        assertFalse(preview.canConfirm)
+
+        // Substituir pendência
+        val replacement = vm.uiState.value.catalogExercises.last()
+        val unresolvedKey = preview.workouts.first().exercises.last().key
+        vm.replaceUnresolvedExercise(unresolvedKey, replacement)
+        advanceUntilIdle()
+        assertEquals(0, vm.uiState.value.importPreview!!.unresolvedCount)
+        assertTrue(vm.uiState.value.importPreview!!.canConfirm)
+
+        var imported = false
+        vm.confirmImport { imported = true }
+        advanceUntilIdle()
+        assertTrue(imported)
+        assertEquals(1, vm.uiState.value.plans.size)
+        assertEquals("Plano Importado", vm.uiState.value.plans.first().name)
+        assertNull(vm.uiState.value.importPreview)
+
+        job.cancel()
+    }
+
     private class FakePlanRepository : PlanRepository {
         private val plansFlow = MutableStateFlow<List<TrainingPlanEntity>>(emptyList())
         private val templatesFlow = MutableStateFlow<List<WorkoutTemplateEntity>>(emptyList())
@@ -435,6 +493,22 @@ class PlansAndWorkoutEditorViewModelTest {
             scheduleFlow.value = scheduleFlow.value.filterNot { it.planId == planId && it.dayOfWeek == dayOfWeek } +
                 WeeklyScheduleEntity(planId, dayOfWeek, workoutTemplateId)
         }
+
+        override suspend fun importPlan(
+            preview: com.gymslut.app.data.repository.PlanImportPreview,
+            activateOnImport: Boolean,
+            createdAtEpochMs: Long
+        ): Long {
+            val shouldActivate = activateOnImport || plansFlow.value.none { it.isActive }
+            if (shouldActivate) {
+                plansFlow.value = plansFlow.value.map { it.copy(isActive = false) }
+            }
+            val id = nextId++
+            plansFlow.value = plansFlow.value + TrainingPlanEntity(id, preview.planName, shouldActivate, createdAtEpochMs)
+            return id
+        }
+
+        override suspend fun exportPlanToJson(planId: Long): String = "{}"
     }
 
     private class FakeCatalogRepoForPlans : CatalogRepository {

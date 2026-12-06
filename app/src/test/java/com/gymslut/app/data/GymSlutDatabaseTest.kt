@@ -548,4 +548,58 @@ class GymSlutDatabaseTest {
         assertEquals(1500, extraSet.durationSeconds)
         assertEquals(3.1, extraSet.distanceKm!!, 0.001)
     }
+
+    @Test
+    fun planRepository_importPlanIsAdditiveAndRoundTripsExport() = runTest {
+        val eqId = catalogRepo.createEquipment("Barra Reta", EquipmentCategory.FREE_WEIGHT)
+        val ex1 = catalogRepo.createExercise("Supino Reto", MuscleGroup.CHEST, MuscleGroup.TRICEPS, eqId)
+        val ex2 = catalogRepo.createExercise("Remada Curvada", MuscleGroup.BACK, MuscleGroup.BICEPS, eqId)
+
+        // Plano e sessão existentes que NÃO devem ser afetados pela importação aditiva
+        val existingPlanId = planRepo.createPlan("Plano Existente", createdAtEpochMs = 100L)
+        val existingTplId = planRepo.createWorkoutTemplate(existingPlanId, "Treino Original")
+        planRepo.addExerciseToWorkout(existingTplId, ex1, 3, 10, 90)
+        val existingSessionId = sessionRepo.startWorkoutSession(existingTplId, startedAtEpochMs = 200L)
+        sessionRepo.finishSession(existingSessionId, finishedAtEpochMs = 300L)
+
+        val rawJson = """
+            {
+              "schemaVersion": 1,
+              "planName": "Importado Upper/Lower",
+              "workouts": [
+                {
+                  "name": "Upper",
+                  "exercises": [
+                    { "name": "supino reto", "equipmentName": "Barra Reta", "sets": 4, "reps": 8, "restSeconds": 90 },
+                    { "name": "remada curvada", "sets": 3, "reps": 10, "restSeconds": 75 }
+                  ]
+                }
+              ],
+              "weeklySchedule": {
+                "MON": "Upper",
+                "THU": "Upper"
+              }
+            }
+        """.trimIndent()
+
+        val catalog = catalogRepo.observeExercisesWithEquipment().first()
+        val parsed = com.gymslut.app.data.repository.PlanTransferManager.parseAndValidate(rawJson)
+        val preview = com.gymslut.app.data.repository.PlanTransferManager.buildPreview(parsed, catalog)
+        assertTrue(preview.canConfirm)
+
+        val importedPlanId = planRepo.importPlan(preview, activateOnImport = false, createdAtEpochMs = 500L)
+        val allPlans = planRepo.observeAllPlans().first()
+        assertEquals(2, allPlans.size)
+        assertTrue(allPlans.first { it.id == existingPlanId }.isActive)
+        assertEquals(false, allPlans.first { it.id == importedPlanId }.isActive)
+        assertEquals(1, sessionRepo.observeCompletedSessions().first().size)
+
+        // Round-trip export -> parse -> preview
+        val exportedJson = planRepo.exportPlanToJson(importedPlanId)
+        val reparsed = com.gymslut.app.data.repository.PlanTransferManager.parseAndValidate(exportedJson)
+        assertEquals("Importado Upper/Lower", reparsed.payload.planName)
+        assertEquals(2, reparsed.payload.workouts.first().exercises.size)
+        assertEquals("Upper", reparsed.normalizedSchedule[1])
+        assertEquals("Upper", reparsed.normalizedSchedule[4])
+    }
 }

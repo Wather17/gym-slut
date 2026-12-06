@@ -1,5 +1,10 @@
 package com.gymslut.app.feature.plans
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +25,7 @@ import androidx.compose.material.icons.outlined.ArrowDownward
 import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -38,12 +44,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gymslut.app.core.designsystem.GymSlutTheme
 import com.gymslut.app.core.designsystem.components.GymSlutCard
 import com.gymslut.app.core.designsystem.components.GymSlutConfirmDialog
+import com.gymslut.app.core.designsystem.components.GymSlutDialog
 import com.gymslut.app.core.designsystem.components.GymSlutEmptyState
 import com.gymslut.app.core.designsystem.components.GymSlutFab
 import com.gymslut.app.core.designsystem.components.GymSlutPrimaryButton
@@ -69,7 +77,10 @@ fun PlanDetailScreen(
         onDeleteWorkoutTemplate = viewModel::deleteWorkoutTemplate,
         onSetScheduleDay = viewModel::setScheduleDay,
         onClearFormError = viewModel::clearFormError,
-        onClearFeedbackMessage = viewModel::clearFeedbackMessage
+        onClearFeedbackMessage = viewModel::clearFeedbackMessage,
+        onRequestExportJson = viewModel::exportPlanJson,
+        onNotifyJsonCopied = viewModel::notifyJsonCopied,
+        onNotifyJsonSaved = viewModel::notifyJsonSaved
     )
 }
 
@@ -83,14 +94,33 @@ internal fun PlanDetailScreenContent(
     onDeleteWorkoutTemplate: (WorkoutTemplateEntity) -> Unit,
     onSetScheduleDay: (Int, Long?) -> Unit,
     onClearFormError: () -> Unit,
-    onClearFeedbackMessage: () -> Unit
+    onClearFeedbackMessage: () -> Unit,
+    onRequestExportJson: ((String, String) -> Unit) -> Unit = {},
+    onNotifyJsonCopied: () -> Unit = {},
+    onNotifyJsonSaved: () -> Unit = {}
 ) {
     val spacing = GymSlutTheme.spacing
+    val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
 
     var showTemplateDialog by remember { mutableStateOf(false) }
+    var showExportDialog by remember { mutableStateOf(false) }
+    var pendingExportJson by remember { mutableStateOf<String?>(null) }
     var editingTemplate by remember { mutableStateOf<WorkoutTemplateEntity?>(null) }
     var deletingTemplate by remember { mutableStateOf<WorkoutTemplateEntity?>(null) }
+
+    val createDocumentLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        val json = pendingExportJson
+        pendingExportJson = null
+        if (uri != null && json != null) {
+            context.contentResolver.openOutputStream(uri)?.use { stream ->
+                stream.write(json.toByteArray(Charsets.UTF_8))
+            }
+            onNotifyJsonSaved()
+        }
+    }
 
     LaunchedEffect(state.feedbackMessage) {
         val msg = state.feedbackMessage
@@ -171,6 +201,15 @@ internal fun PlanDetailScreenContent(
                                 }
                             }
                         }
+                    }
+                    Spacer(modifier = Modifier.height(spacing.sm))
+                    GymSlutSecondaryButton(
+                        onClick = { showExportDialog = true },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Outlined.FileDownload, contentDescription = null)
+                        Spacer(modifier = Modifier.padding(horizontal = 4.dp))
+                        Text("Exportar JSON")
                     }
                     Spacer(modifier = Modifier.height(spacing.md))
                     GymSlutSectionHeader(title = "Treinos da divisão")
@@ -279,6 +318,55 @@ internal fun PlanDetailScreenContent(
                 }
             }
         }
+    }
+
+    if (showExportDialog) {
+        GymSlutDialog(
+            onDismissRequest = { showExportDialog = false },
+            title = "Exportar plano em JSON",
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                    Text(
+                        text = "Copie o JSON para pedir ajustes a uma IA ou salve um arquivo .json portátil.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    GymSlutPrimaryButton(
+                        onClick = {
+                            onRequestExportJson { json, _ ->
+                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                clipboard.setPrimaryClip(ClipData.newPlainText("Plano Gym Slut JSON", json))
+                                onNotifyJsonCopied()
+                                showExportDialog = false
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Copiar JSON")
+                    }
+                    GymSlutSecondaryButton(
+                        onClick = {
+                            onRequestExportJson { json, fileName ->
+                                pendingExportJson = json
+                                showExportDialog = false
+                                createDocumentLauncher.launch(fileName)
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Salvar arquivo .json")
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                com.gymslut.app.core.designsystem.components.GymSlutTextButton(
+                    onClick = { showExportDialog = false }
+                ) {
+                    Text("Fechar", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        )
     }
 
     if (showTemplateDialog) {

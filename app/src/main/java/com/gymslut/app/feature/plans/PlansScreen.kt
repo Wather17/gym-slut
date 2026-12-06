@@ -1,5 +1,8 @@
 package com.gymslut.app.feature.plans
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -11,13 +14,16 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.FileUpload
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -34,6 +40,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -43,10 +50,12 @@ import com.gymslut.app.core.designsystem.components.GymSlutConfirmDialog
 import com.gymslut.app.core.designsystem.components.GymSlutDialog
 import com.gymslut.app.core.designsystem.components.GymSlutEmptyState
 import com.gymslut.app.core.designsystem.components.GymSlutFab
+import com.gymslut.app.core.designsystem.components.GymSlutSecondaryButton
 import com.gymslut.app.core.designsystem.components.GymSlutStatusBadge
 import com.gymslut.app.core.designsystem.components.GymSlutTextButton
 import com.gymslut.app.core.designsystem.components.GymSlutTextField
 import com.gymslut.app.data.local.entity.TrainingPlanEntity
+import com.gymslut.app.data.model.ExerciseWithEquipment
 
 @Composable
 fun PlansScreen(
@@ -62,7 +71,16 @@ fun PlansScreen(
         onSavePlan = viewModel::savePlan,
         onDeletePlan = viewModel::deletePlan,
         onClearFormError = viewModel::clearFormError,
-        onClearFeedbackMessage = viewModel::clearFeedbackMessage
+        onClearFeedbackMessage = viewModel::clearFeedbackMessage,
+        onAnalyzeImportJson = viewModel::analyzeImportJson,
+        onUpdateImportPlanName = viewModel::updateImportPlanName,
+        onReplaceUnresolved = viewModel::replaceUnresolvedExercise,
+        onIgnoreUnresolved = viewModel::ignoreUnresolvedExercise,
+        onToggleActivateOnImport = viewModel::setActivateOnImport,
+        onClearImportSession = viewModel::clearImportSession,
+        onConfirmImport = viewModel::confirmImport,
+        onBuildAiPrompt = viewModel::buildAiPrompt,
+        onNotifyPromptCopied = viewModel::notifyPromptCopied
     )
 }
 
@@ -74,12 +92,23 @@ internal fun PlansScreenContent(
     onSavePlan: (editingId: Long?, name: String, onSuccess: () -> Unit) -> Unit,
     onDeletePlan: (TrainingPlanEntity) -> Unit,
     onClearFormError: () -> Unit,
-    onClearFeedbackMessage: () -> Unit
+    onClearFeedbackMessage: () -> Unit,
+    onAnalyzeImportJson: (String) -> Unit = {},
+    onUpdateImportPlanName: (String) -> Unit = {},
+    onReplaceUnresolved: (String, ExerciseWithEquipment) -> Unit = { _, _ -> },
+    onIgnoreUnresolved: (String) -> Unit = {},
+    onToggleActivateOnImport: (Boolean) -> Unit = {},
+    onClearImportSession: () -> Unit = {},
+    onConfirmImport: (() -> Unit) -> Unit = {},
+    onBuildAiPrompt: () -> String = { "" },
+    onNotifyPromptCopied: () -> Unit = {}
 ) {
     val spacing = GymSlutTheme.spacing
+    val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
 
     var showPlanDialog by remember { mutableStateOf(false) }
+    var showImportDialog by remember { mutableStateOf(false) }
     var editingPlan by remember { mutableStateOf<TrainingPlanEntity?>(null) }
     var deletingPlan by remember { mutableStateOf<TrainingPlanEntity?>(null) }
 
@@ -107,22 +136,57 @@ internal fun PlansScreenContent(
             }
         }
     ) { innerPadding ->
-        if (state.plans.isEmpty()) {
-            GymSlutEmptyState(
-                title = "Nenhum plano cadastrado",
-                description = "Toque em + para criar sua primeira divisão de treinos.",
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .background(MaterialTheme.colorScheme.background)
+        ) {
+            Row(
                 modifier = Modifier
-                    .padding(innerPadding)
-                    .background(MaterialTheme.colorScheme.background)
-            )
-        } else {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding),
-                contentPadding = PaddingValues(spacing.lg, spacing.md, spacing.lg, 88.dp),
-                verticalArrangement = Arrangement.spacedBy(spacing.sm)
+                    .fillMaxWidth()
+                    .padding(horizontal = spacing.lg, vertical = spacing.sm),
+                horizontalArrangement = Arrangement.spacedBy(spacing.sm)
             ) {
+                GymSlutSecondaryButton(
+                    onClick = {
+                        onClearImportSession()
+                        showImportDialog = true
+                    },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(Icons.Outlined.FileUpload, contentDescription = null)
+                    Spacer(modifier = Modifier.width(spacing.xs))
+                    Text("Importar JSON")
+                }
+                GymSlutSecondaryButton(
+                    onClick = {
+                        val prompt = onBuildAiPrompt()
+                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        clipboard.setPrimaryClip(ClipData.newPlainText("Prompt Gym Slut", prompt))
+                        onNotifyPromptCopied()
+                    },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(Icons.Outlined.AutoAwesome, contentDescription = null)
+                    Spacer(modifier = Modifier.width(spacing.xs))
+                    Text("Prompt para IA")
+                }
+            }
+            if (state.plans.isEmpty()) {
+                GymSlutEmptyState(
+                    title = "Nenhum plano cadastrado",
+                    description = "Toque em + para criar sua primeira divisão de treinos ou importe um JSON.",
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(MaterialTheme.colorScheme.background)
+                )
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(spacing.lg, spacing.xs, spacing.lg, 88.dp),
+                    verticalArrangement = Arrangement.spacedBy(spacing.sm)
+                ) {
                 items(state.plans, key = { it.id }) { plan ->
                     GymSlutCard(
                         onClick = { onOpenPlan(plan.id) },
@@ -194,6 +258,29 @@ internal fun PlansScreenContent(
                 }
             }
         }
+    }
+    }
+
+    if (showImportDialog) {
+        PlanImportDialog(
+            importPreview = state.importPreview,
+            activateOnImport = state.activateOnImport,
+            importError = state.importError,
+            catalogExercises = state.catalogExercises,
+            onAnalyzeJson = onAnalyzeImportJson,
+            onUpdatePlanName = onUpdateImportPlanName,
+            onReplaceUnresolved = onReplaceUnresolved,
+            onIgnoreUnresolved = onIgnoreUnresolved,
+            onToggleActivateOnImport = onToggleActivateOnImport,
+            onBackToInput = onClearImportSession,
+            onConfirmImport = {
+                onConfirmImport { showImportDialog = false }
+            },
+            onDismiss = {
+                onClearImportSession()
+                showImportDialog = false
+            }
+        )
     }
 
     if (showPlanDialog) {

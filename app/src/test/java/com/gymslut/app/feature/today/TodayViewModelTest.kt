@@ -212,6 +212,9 @@ class TodayViewModelTest {
             schedule.value = schedule.value.filterNot { it.planId == planId && it.dayOfWeek == dayOfWeek } +
                 WeeklyScheduleEntity(planId, dayOfWeek, workoutTemplateId)
         }
+
+        override suspend fun importPlan(preview: com.gymslut.app.data.repository.PlanImportPreview, activateOnImport: Boolean, createdAtEpochMs: Long) = 0L
+        override suspend fun exportPlanToJson(planId: Long) = "{}"
     }
 
     private class FakeTodaySessionRepository : SessionRepository {
