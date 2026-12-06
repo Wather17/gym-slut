@@ -3,6 +3,7 @@ package com.gymslut.app.feature.workout
 import com.gymslut.app.core.notification.RestAlertNotifier
 import com.gymslut.app.core.notification.RestTimerServiceController
 import com.gymslut.app.core.preferences.PreferencesRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -46,9 +47,16 @@ class RestTimerSessionManager internal constructor(
     init {
         scope.launch {
             controller.finishedEvents.collect { exerciseName ->
-                serviceController.stop()
-                val vibrate = preferencesRepository.workoutPreferences.first().restTimerVibrationEnabled
-                restAlertNotifier.notifyRestFinished(exerciseName, vibrate = vibrate)
+                try {
+                    val vibrate = preferencesRepository.workoutPreferences.first().restTimerVibrationEnabled
+                    restAlertNotifier.notifyRestFinished(exerciseName, vibrate = vibrate)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Throwable) {
+                    // Mantém o coletor vivo em falhas transitórias de alerta/preferência
+                } finally {
+                    runCatching { serviceController.stop() }
+                }
             }
         }
     }
@@ -109,5 +117,12 @@ class RestTimerSessionManager internal constructor(
         controller.cancel()
         serviceController.stop()
         restAlertNotifier.cancelNotification()
+    }
+
+    fun onSessionClosed(sessionId: Long) {
+        val current = state.value
+        if (current.isActive && current.ownerSessionId == sessionId) {
+            cancel()
+        }
     }
 }
