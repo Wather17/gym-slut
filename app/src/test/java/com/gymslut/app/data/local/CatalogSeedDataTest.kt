@@ -7,6 +7,7 @@ import com.gymslut.app.core.media.YouTubeLinkHelper
 import com.gymslut.app.data.local.entity.EquipmentCategory
 import com.gymslut.app.data.local.entity.EquipmentEntity
 import com.gymslut.app.data.local.entity.ExerciseEntity
+import com.gymslut.app.data.local.entity.ExerciseTrackingType
 import com.gymslut.app.data.local.entity.MuscleGroup
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -98,6 +99,76 @@ class CatalogSeedDataTest {
             assertNull(custom.youtubeUrl)
 
             assertTrue(allExercises.none { it.name == "Puxada Triângulo" })
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun defaultExercises_classifyTrackingTypesAndIncludeNewBodyweightAndCardioSeeds() {
+        val byName = CatalogSeedData.defaultExercises.associateBy { it.name }
+        assertEquals(ExerciseTrackingType.BODYWEIGHT_REPS, byName.getValue("Flexão de Braço").trackingType)
+        assertEquals(ExerciseTrackingType.DURATION, byName.getValue("Prancha Isométrica").trackingType)
+        assertEquals(ExerciseTrackingType.CARDIO_TIME_DISTANCE, byName.getValue("Caminhada / Trote na Esteira").trackingType)
+
+        listOf(
+            "Agachamento Livre (Peso Corporal)" to ExerciseTrackingType.BODYWEIGHT_REPS,
+            "Afundo (Peso Corporal)" to ExerciseTrackingType.BODYWEIGHT_REPS,
+            "Elevação Pélvica no Solo" to ExerciseTrackingType.BODYWEIGHT_REPS,
+            "Panturrilha em Pé (Peso Corporal)" to ExerciseTrackingType.BODYWEIGHT_REPS,
+            "Flexão Inclinada" to ExerciseTrackingType.BODYWEIGHT_REPS,
+            "Polichinelo" to ExerciseTrackingType.BODYWEIGHT_REPS,
+            "Corrida / Caminhada ao Ar Livre" to ExerciseTrackingType.CARDIO_TIME_DISTANCE
+        ).forEach { (name, expectedType) ->
+            val seed = byName[name]
+            assertNotNull("Exercício v5 ausente: $name", seed)
+            assertEquals(5, seed!!.introducedInVersion)
+            assertEquals(expectedType, seed.trackingType)
+        }
+    }
+
+    @Test
+    fun seedIfNeeded_backfillsTrackingTypeWithoutOverwritingCustomOrDeletedItems() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, GymSlutDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val bwEqId = db.equipmentDao().insert(
+                EquipmentEntity(name = "Peso Corporal", category = EquipmentCategory.BODYWEIGHT, isCustom = false)
+            )
+            // Exercício padrão antigo com WEIGHT_REPS (default da migração 6->7) -> deve receber backfill para BODYWEIGHT_REPS
+            db.exerciseDao().insert(
+                ExerciseEntity(
+                    name = "Flexão de Braço",
+                    primaryMuscle = MuscleGroup.CHEST,
+                    secondaryMuscle = MuscleGroup.TRICEPS,
+                    equipmentId = bwEqId,
+                    isCustom = false,
+                    trackingType = ExerciseTrackingType.WEIGHT_REPS
+                )
+            )
+            // Exercício customizado -> deve preservar WEIGHT_REPS
+            db.exerciseDao().insert(
+                ExerciseEntity(
+                    name = "Flexão Customizada",
+                    primaryMuscle = MuscleGroup.CHEST,
+                    equipmentId = bwEqId,
+                    isCustom = true,
+                    trackingType = ExerciseTrackingType.WEIGHT_REPS
+                )
+            )
+
+            CatalogSeedData.seedIfNeeded(
+                equipmentDao = db.equipmentDao(),
+                exerciseDao = db.exerciseDao(),
+                fromVersion = 4
+            )
+
+            val allExercises = db.exerciseDao().getAll()
+            assertEquals(ExerciseTrackingType.BODYWEIGHT_REPS, allExercises.first { it.name == "Flexão de Braço" }.trackingType)
+            assertEquals(ExerciseTrackingType.WEIGHT_REPS, allExercises.first { it.name == "Flexão Customizada" }.trackingType)
+            assertTrue(allExercises.any { it.name == "Agachamento Livre (Peso Corporal)" })
         } finally {
             db.close()
         }

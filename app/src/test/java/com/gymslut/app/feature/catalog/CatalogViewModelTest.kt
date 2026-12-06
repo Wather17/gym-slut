@@ -3,6 +3,7 @@ package com.gymslut.app.feature.catalog
 import com.gymslut.app.data.local.entity.EquipmentCategory
 import com.gymslut.app.data.local.entity.EquipmentEntity
 import com.gymslut.app.data.local.entity.ExerciseEntity
+import com.gymslut.app.data.local.entity.ExerciseTrackingType
 import com.gymslut.app.data.local.entity.MuscleGroup
 import com.gymslut.app.data.model.DuplicateResourceException
 import com.gymslut.app.data.model.ExerciseWithEquipment
@@ -197,6 +198,54 @@ class CatalogViewModelTest {
         collectJob.cancel()
     }
 
+    @Test
+    fun saveExercise_createsAndUpdatesNonDefaultTrackingType() = runTest(testDispatcher) {
+        val collectJob = launch { viewModel.uiState.collect() }
+        advanceUntilIdle()
+
+        var created = false
+        viewModel.saveExercise(
+            editingId = null,
+            name = "Prancha Lateral",
+            primaryMuscle = MuscleGroup.CORE,
+            secondaryMuscle = null,
+            equipmentId = 1L,
+            notes = "",
+            youtubeUrl = null,
+            existingCustomImagePath = null,
+            pendingImageUri = null,
+            removeCustomImage = false,
+            trackingType = ExerciseTrackingType.DURATION
+        ) { created = true }
+        advanceUntilIdle()
+
+        assertTrue(created)
+        val createdExercise = viewModel.uiState.value.exercises.first { it.exercise.name == "Prancha Lateral" }
+        assertEquals(ExerciseTrackingType.DURATION, createdExercise.exercise.trackingType)
+
+        var updated = false
+        viewModel.saveExercise(
+            editingId = createdExercise.exercise.id,
+            name = "Prancha Lateral",
+            primaryMuscle = MuscleGroup.CORE,
+            secondaryMuscle = null,
+            equipmentId = 1L,
+            notes = "Atualizado",
+            youtubeUrl = null,
+            existingCustomImagePath = null,
+            pendingImageUri = null,
+            removeCustomImage = false,
+            trackingType = ExerciseTrackingType.BODYWEIGHT_REPS
+        ) { updated = true }
+        advanceUntilIdle()
+
+        assertTrue(updated)
+        val updatedExercise = viewModel.uiState.value.exercises.first { it.exercise.id == createdExercise.exercise.id }
+        assertEquals(ExerciseTrackingType.BODYWEIGHT_REPS, updatedExercise.exercise.trackingType)
+
+        collectJob.cancel()
+    }
+
     private class FakeCatalogRepository : CatalogRepository {
         private val equipmentFlow = MutableStateFlow(
             listOf(
@@ -276,7 +325,8 @@ class CatalogViewModelTest {
             equipmentId: Long,
             notes: String,
             youtubeUrl: String?,
-            customImagePath: String?
+            customImagePath: String?,
+            trackingType: ExerciseTrackingType
         ): Long {
             val clean = name.trim()
             if (exercisesFlow.value.any { it.equipmentId == equipmentId && it.name.equals(clean, ignoreCase = true) }) {
@@ -292,7 +342,8 @@ class CatalogViewModelTest {
                 notes = notes,
                 isCustom = true,
                 youtubeUrl = youtubeUrl,
-                customImagePath = customImagePath
+                customImagePath = customImagePath,
+                trackingType = trackingType
             )
             return id
         }
@@ -305,7 +356,8 @@ class CatalogViewModelTest {
             equipmentId: Long,
             notes: String,
             youtubeUrl: String?,
-            customImagePath: String?
+            customImagePath: String?,
+            trackingType: ExerciseTrackingType
         ) {
             exercisesFlow.value = exercisesFlow.value.map {
                 if (it.id == id) {
@@ -316,7 +368,8 @@ class CatalogViewModelTest {
                         equipmentId = equipmentId,
                         notes = notes,
                         youtubeUrl = youtubeUrl,
-                        customImagePath = customImagePath
+                        customImagePath = customImagePath,
+                        trackingType = trackingType
                     )
                 } else {
                     it

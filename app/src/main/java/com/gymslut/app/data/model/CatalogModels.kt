@@ -3,6 +3,7 @@ package com.gymslut.app.data.model
 import androidx.room.Embedded
 import com.gymslut.app.data.local.entity.EquipmentCategory
 import com.gymslut.app.data.local.entity.ExerciseEntity
+import com.gymslut.app.data.local.entity.ExerciseTrackingType
 import com.gymslut.app.data.local.entity.MuscleGroup
 
 /**
@@ -54,7 +55,10 @@ data class WorkoutExerciseDetail(
     val targetReps: Int,
     val restSeconds: Int,
     val exerciseName: String,
-    val equipmentName: String
+    val equipmentName: String,
+    val trackingType: ExerciseTrackingType = ExerciseTrackingType.WEIGHT_REPS,
+    val targetDurationSeconds: Int? = null,
+    val targetDistanceKm: Double? = null
 )
 
 /**

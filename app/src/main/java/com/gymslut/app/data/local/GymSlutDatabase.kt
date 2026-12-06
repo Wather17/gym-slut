@@ -40,7 +40,7 @@ import com.gymslut.app.data.local.entity.WorkoutTemplateEntity
         BodyWeightEntity::class,
         WaistMeasurementEntity::class
     ],
-    version = 6,
+    version = 7,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -107,6 +107,17 @@ abstract class GymSlutDatabase : RoomDatabase() {
                 db.execSQL("ALTER TABLE `equipment` ADD COLUMN `customImagePath` TEXT DEFAULT NULL")
                 db.execSQL("ALTER TABLE `exercises` ADD COLUMN `defaultImageKey` TEXT DEFAULT NULL")
                 db.execSQL("ALTER TABLE `exercises` ADD COLUMN `customImagePath` TEXT DEFAULT NULL")
+            }
+        }
+
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `exercises` ADD COLUMN `trackingType` TEXT NOT NULL DEFAULT 'WEIGHT_REPS'")
+                db.execSQL("ALTER TABLE `workout_exercises` ADD COLUMN `targetDurationSeconds` INTEGER DEFAULT NULL")
+                db.execSQL("ALTER TABLE `workout_exercises` ADD COLUMN `targetDistanceKm` REAL DEFAULT NULL")
+                db.execSQL("ALTER TABLE `session_sets` ADD COLUMN `trackingTypeSnapshot` TEXT NOT NULL DEFAULT 'WEIGHT_REPS'")
+                db.execSQL("ALTER TABLE `session_sets` ADD COLUMN `durationSeconds` INTEGER DEFAULT NULL")
+                db.execSQL("ALTER TABLE `session_sets` ADD COLUMN `distanceKm` REAL DEFAULT NULL")
             }
         }
     }

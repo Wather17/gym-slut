@@ -85,7 +85,7 @@ class GymSlutDatabaseTest {
 
         // Integridade do catálogo padrão: sem duplicatas nem referências quebradas
         assertEquals(55, CatalogSeedData.defaultEquipment.size)
-        assertEquals(111, CatalogSeedData.defaultExercises.size)
+        assertEquals(118, CatalogSeedData.defaultExercises.size)
         val distinctEquipmentKeys = CatalogSeedData.defaultEquipment
             .map { it.name.trim().lowercase() }
             .toSet()

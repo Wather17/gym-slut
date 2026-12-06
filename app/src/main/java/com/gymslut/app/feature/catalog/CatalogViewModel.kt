@@ -8,6 +8,7 @@ import com.gymslut.app.core.media.MediaKind
 import com.gymslut.app.core.media.NoOpCatalogMediaStorage
 import com.gymslut.app.data.local.entity.EquipmentCategory
 import com.gymslut.app.data.local.entity.EquipmentEntity
+import com.gymslut.app.data.local.entity.ExerciseTrackingType
 import com.gymslut.app.data.local.entity.MuscleGroup
 import com.gymslut.app.data.model.DuplicateResourceException
 import com.gymslut.app.data.model.ExerciseWithEquipment
@@ -182,6 +183,7 @@ class CatalogViewModel @Inject constructor(
         existingCustomImagePath: String? = null,
         pendingImageUri: Uri? = null,
         removeCustomImage: Boolean = false,
+        trackingType: ExerciseTrackingType = ExerciseTrackingType.WEIGHT_REPS,
         onSuccess: () -> Unit
     ) {
         val cleanName = name.trim()
@@ -215,7 +217,8 @@ class CatalogViewModel @Inject constructor(
                         equipmentId = equipmentId,
                         notes = notes,
                         youtubeUrl = youtubeUrl,
-                        customImagePath = targetImagePath
+                        customImagePath = targetImagePath,
+                        trackingType = trackingType
                     )
                     feedbackMessage.value = "Exercício \"$cleanName\" adicionado."
                 } else {
@@ -227,7 +230,8 @@ class CatalogViewModel @Inject constructor(
                         equipmentId = equipmentId,
                         notes = notes,
                         youtubeUrl = youtubeUrl,
-                        customImagePath = targetImagePath
+                        customImagePath = targetImagePath,
+                        trackingType = trackingType
                     )
                     feedbackMessage.value = "Exercício \"$cleanName\" atualizado."
                 }

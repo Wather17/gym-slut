@@ -40,7 +40,10 @@ interface SessionDao {
                ss.setNumber AS setNumber,
                ss.weightKg AS weightKg,
                ss.reps AS reps,
-               ss.completed AS completed
+               ss.completed AS completed,
+               ss.trackingTypeSnapshot AS trackingTypeSnapshot,
+               ss.durationSeconds AS durationSeconds,
+               ss.distanceKm AS distanceKm
         FROM session_sets ss
         INNER JOIN workout_sessions ws ON ss.sessionId = ws.id
         WHERE ss.exerciseId = :exerciseId

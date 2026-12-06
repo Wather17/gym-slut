@@ -10,6 +10,7 @@ import com.gymslut.app.data.local.dao.ExerciseDao
 import com.gymslut.app.data.local.entity.EquipmentCategory
 import com.gymslut.app.data.local.entity.EquipmentEntity
 import com.gymslut.app.data.local.entity.ExerciseEntity
+import com.gymslut.app.data.local.entity.ExerciseTrackingType
 import com.gymslut.app.data.local.entity.MuscleGroup
 import com.gymslut.app.data.model.DuplicateResourceException
 import com.gymslut.app.data.model.ExerciseWithEquipment
@@ -49,7 +50,8 @@ interface CatalogRepository {
         equipmentId: Long,
         notes: String = "",
         youtubeUrl: String? = null,
-        customImagePath: String? = null
+        customImagePath: String? = null,
+        trackingType: ExerciseTrackingType = ExerciseTrackingType.WEIGHT_REPS
     ): Long
 
     suspend fun updateExercise(
@@ -60,7 +62,8 @@ interface CatalogRepository {
         equipmentId: Long,
         notes: String = "",
         youtubeUrl: String? = null,
-        customImagePath: String? = null
+        customImagePath: String? = null,
+        trackingType: ExerciseTrackingType = ExerciseTrackingType.WEIGHT_REPS
     )
 
     suspend fun deleteExercise(id: Long)
@@ -154,7 +157,8 @@ class RoomCatalogRepository @Inject constructor(
         equipmentId: Long,
         notes: String,
         youtubeUrl: String?,
-        customImagePath: String?
+        customImagePath: String?,
+        trackingType: ExerciseTrackingType
     ): Long {
         val cleanName = name.trim()
         require(cleanName.isNotEmpty()) { "Informe o nome do exercício." }
@@ -173,7 +177,8 @@ class RoomCatalogRepository @Inject constructor(
                 notes = notes.trim(),
                 isCustom = true,
                 youtubeUrl = normalizedYoutubeUrl,
-                customImagePath = validatedImagePath
+                customImagePath = validatedImagePath,
+                trackingType = trackingType
             )
         )
     }
@@ -186,7 +191,8 @@ class RoomCatalogRepository @Inject constructor(
         equipmentId: Long,
         notes: String,
         youtubeUrl: String?,
-        customImagePath: String?
+        customImagePath: String?,
+        trackingType: ExerciseTrackingType
     ) {
         val current = exerciseDao.getById(id)
             ?: throw IllegalArgumentException("Exercício não encontrado.")
@@ -207,7 +213,8 @@ class RoomCatalogRepository @Inject constructor(
                 equipmentId = equipmentId,
                 notes = notes.trim(),
                 youtubeUrl = normalizedYoutubeUrl,
-                customImagePath = validatedImagePath
+                customImagePath = validatedImagePath,
+                trackingType = trackingType
             )
         )
         if (current.customImagePath != null && current.customImagePath != validatedImagePath) {
