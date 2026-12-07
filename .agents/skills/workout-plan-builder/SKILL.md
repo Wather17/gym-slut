@@ -50,7 +50,7 @@ Antes de gerar o JSON, colete apenas o que o usuário ainda não informou (em pe
 
 - **`WEIGHT_REPS` / `BODYWEIGHT_REPS`:** usa `sets` (≥ 1), `reps` (≥ 1) e `restSeconds` (`90–120s` compostos pesados, `60–90s` multiarticulares, `45–60s` isoladores/peso corporal).
 - **`DURATION` (isometria/tempo):** usa `sets` (≥ 1), `durationSeconds` (≥ 1, ex.: `45`) e `restSeconds` (`45–60s`).
-- **`CARDIO_TIME_DISTANCE`:** usa `sets` (`1` por padrão), `durationMinutes` (≥ 1, ex.: `20`) ou `durationSeconds`, `distanceKm` opcional (≥ `0.0`, ex.: `2.5`) e `restSeconds: 0`.
+- **`CARDIO_TIME_DISTANCE`:** usa `sets` (`1` por padrão), `durationMinutes` (inteiro ≥ 1, ex.: `20`) ou `durationSeconds`, `distanceKm` opcional (≥ `0.0`, ex.: `2.5`) e `restSeconds: 0`.
 
 ### Revisão de Plano Exportado
 
@@ -69,7 +69,7 @@ Quando o usuário colar o JSON exportado de `PlanDetailScreen`:
   - `schemaVersion`: `2`
   - `planName`: string não vazia
   - `workouts`: lista com ≥ 1 treino, cada um com `name` único (normalizado) e `exercises` com ≥ 1 item
-  - `exercises[]`: `name` (não vazio), `equipmentName` (opcional, recomendado para desambiguar), `sets` (≥ 1, padrão `1`), `reps` (obrigatório em `WEIGHT_REPS`/`BODYWEIGHT_REPS`), `durationSeconds` (obrigatório em `DURATION`), `durationMinutes` ou `durationSeconds` (obrigatório em `CARDIO_TIME_DISTANCE`), `distanceKm` (opcional em cardio, ≥ `0.0`), `restSeconds` (padrão `0` para cardio, `60` para os demais)
+  - `exercises[]`: `name` (não vazio), `equipmentName` (opcional, recomendado para desambiguar), `sets` (1..50, padrão `1`), `reps` (obrigatório em `WEIGHT_REPS`/`BODYWEIGHT_REPS`, 1..1000), `durationSeconds` (obrigatório em `DURATION`, 1..86400), `durationMinutes` (inteiro 1..1440) ou `durationSeconds` (obrigatório em `CARDIO_TIME_DISTANCE`), `distanceKm` (opcional em cardio, `0.0`..`1000.0`), `restSeconds` (0..3600, padrão `0` para cardio, `60` para os demais)
   - `weeklySchedule`: mapa opcional com chaves `MON`..`SUN` (ou `SEG`..`DOM` / `"1"`..`"7"`) apontando exatamente para um `workouts[].name`, ou `null`/omitido para descanso.
 
 ### Exemplo Mínimo Válido (`PlanTransferPayload` v2 — 4 Modos)

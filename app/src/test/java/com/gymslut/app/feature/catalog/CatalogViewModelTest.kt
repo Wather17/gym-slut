@@ -30,8 +30,13 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 @OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
 class CatalogViewModelTest {
 
     private val testDispatcher = StandardTestDispatcher()
@@ -283,6 +288,58 @@ class CatalogViewModelTest {
         viewModel.deleteEquipment(equipmentEntity)
         advanceUntilIdle()
         assertNull(viewModel.uiState.value.selectedEquipmentId)
+        collectJob.cancel()
+    }
+
+    @Test
+    fun saveWithPendingImage_persistsAndRollsBackNewlySavedImageOnError() = runTest(testDispatcher) {
+        val deletedPaths = mutableListOf<String>()
+        val fakeStorage = object : com.gymslut.app.core.media.CatalogMediaStorage {
+            override suspend fun saveFromUri(kind: com.gymslut.app.core.media.MediaKind, sourceUri: android.net.Uri): Result<String> =
+                Result.success("${kind.folder}/saved_123.jpg")
+            override suspend fun saveBitmap(kind: com.gymslut.app.core.media.MediaKind, bitmap: android.graphics.Bitmap): String =
+                "${kind.folder}/bmp.jpg"
+            override fun resolveFile(relativePath: String?): java.io.File? = null
+            override fun deleteImage(relativePath: String?) {
+                if (relativePath != null) deletedPaths.add(relativePath)
+            }
+            override fun clearAllCustomMedia() = Unit
+            override fun listRelativePaths(): Set<String> = emptySet()
+            override fun inspectStats(): com.gymslut.app.core.media.MediaStorageStats =
+                com.gymslut.app.core.media.MediaStorageStats(0, 0L)
+            override fun mediaRootDir(): java.io.File? = null
+            override fun createTempCameraCapture(): Pair<android.net.Uri, java.io.File>? = null
+            override fun deleteTempFile(file: java.io.File?) = Unit
+        }
+        val vm = CatalogViewModel(fakeRepo, fakeStorage)
+        val collectJob = launch { vm.uiState.collect() }
+        advanceUntilIdle()
+
+        // Sucesso ao salvar aparelho com foto
+        var savedOk = false
+        vm.saveEquipment(
+            editingId = null,
+            name = "Aparelho Com Foto",
+            category = EquipmentCategory.MACHINE,
+            notes = "",
+            pendingImageUri = android.net.Uri.parse("content://test/photo.jpg")
+        ) { savedOk = true }
+        advanceUntilIdle()
+        assertTrue(savedOk)
+        assertTrue(deletedPaths.isEmpty())
+
+        // Falha por nome duplicado deve fazer rollback da imagem recém-salva
+        var failedOk = false
+        vm.saveEquipment(
+            editingId = null,
+            name = "Aparelho Com Foto",
+            category = EquipmentCategory.MACHINE,
+            notes = "",
+            pendingImageUri = android.net.Uri.parse("content://test/photo2.jpg")
+        ) { failedOk = true }
+        advanceUntilIdle()
+        assertFalse(failedOk)
+        assertEquals(listOf("equipment/saved_123.jpg"), deletedPaths)
 
         collectJob.cancel()
     }

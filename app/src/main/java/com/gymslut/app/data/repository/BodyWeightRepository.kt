@@ -61,10 +61,7 @@ class RoomBodyWeightRepository @Inject constructor(
     }
 
     override suspend fun deleteWeightsByIds(ids: List<Long>) {
-        if (ids.isEmpty()) return
-        ids.chunked(DELETE_CHUNK_SIZE).forEach { chunk ->
-            bodyWeightDao.deleteByIds(chunk)
-        }
+        bodyWeightDao.deleteByIdsChunked(ids, DELETE_CHUNK_SIZE)
     }
 
     private fun validateMeasurement(weightKg: Double, measuredAtEpochMs: Long) {

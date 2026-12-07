@@ -30,8 +30,10 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.time.LocalDate
@@ -137,10 +139,32 @@ class TodayViewModelTest {
 
         sessionRepo.failOnStart = true
         vmThursday.startWorkout(999L) { startedIds += it }
+        assertTrue(vmThursday.uiState.value.inProgressSession != null)
+        assertFalse(vmThursday.uiState.value.isLoading)
+        assertEquals(1, vmThursday.uiState.value.templateExerciseCounts.values.firstOrNull())
+
+        sessionRepo.failOnStart = true
         vmThursday.discardAndStartWorkout(startedIds.first(), 999L) { startedIds += it }
         advanceUntilIdle()
         assertEquals(1, startedIds.size)
+        assertTrue(vmThursday.uiState.value.inProgressSession != null)
+        assertEquals("Treino não encontrado.", vmThursday.uiState.value.errorMessage)
+        vmThursday.clearError()
+        advanceUntilIdle()
+        assertNull(vmThursday.uiState.value.errorMessage)
         job2.cancel()
+    }
+
+    @Test
+    fun todayUiState_startsWithIsLoadingTrue() {
+        val vm = TodayViewModel(
+            planRepo,
+            sessionRepo,
+            bodyWeightRepo,
+            waistRepo,
+            CurrentDateProvider { fixedDate }
+        )
+        assertTrue(vm.uiState.value.isLoading)
     }
 
     private class FakeTodayPlanRepository : PlanRepository {
@@ -234,6 +258,16 @@ class TodayViewModelTest {
             val id = nextSessionId++
             inProgress.value = WorkoutSessionEntity(id, 1L, workoutTemplateId, "Treino", startedAtEpochMs, null)
             return id
+        }
+
+        override suspend fun replaceInProgressSessionWithNewWorkout(
+            existingSessionId: Long,
+            newWorkoutTemplateId: Long,
+            startedAtEpochMs: Long
+        ): Long {
+            if (failOnStart) throw IllegalArgumentException("Treino não encontrado.")
+            discardSession(existingSessionId)
+            return startWorkoutSession(newWorkoutTemplateId, startedAtEpochMs)
         }
 
         override suspend fun updateSet(set: SessionSetEntity) = Unit

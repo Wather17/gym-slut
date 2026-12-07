@@ -281,6 +281,11 @@ internal class InMemoryCloudBackupPreferencesStore : CloudBackupPreferencesStore
     override suspend fun clearStatus() {
         statusFlow.value = CloudBackupStatus()
     }
+
+    override suspend fun resetToDefaults() {
+        settingsFlow.value = CloudBackupSettings()
+        statusFlow.value = CloudBackupStatus()
+    }
 }
 
 internal class FakeCloudBackupClient : CloudBackupClient {

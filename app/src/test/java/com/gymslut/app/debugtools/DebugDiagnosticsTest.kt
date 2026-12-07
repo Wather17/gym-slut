@@ -150,7 +150,8 @@ class DebugDiagnosticsTest {
         val repository = DebugDiagnosticsRepository(
             backupDao = fakeDao,
             preferencesRepository = prefs,
-            restTimerSessionManager = timerManager
+            restTimerSessionManager = timerManager,
+            ioDispatcher = testDispatcher
         )
         val simulatedWeightStore = DebugSimulatedWeightStore.inMemory()
         val simulatedWaistStore = DebugSimulatedWaistStore.inMemory()
@@ -277,10 +278,11 @@ class DebugDiagnosticsTest {
             restTimerSessionManager = timerManager,
             datasetGenerator = DebugMockDatasetGenerator(),
             simulatedWeightStore = simulatedWeightStore,
-            simulatedWaistStore = simulatedWaistStore
+            simulatedWaistStore = simulatedWaistStore,
+            ioDispatcher = testDispatcher
         )
         val viewModel = DebugToolsViewModel(
-            diagnosticsRepository = DebugDiagnosticsRepository(failingDao, prefs, timerManager),
+            diagnosticsRepository = DebugDiagnosticsRepository(failingDao, prefs, timerManager, ioDispatcher = testDispatcher),
             debugDataManager = dataManager,
             dateOverrideStore = DebugDateOverrideStore.inMemory { LocalDate.of(2026, 11, 29) },
             timerOverrideStore = DebugTimerOverrideStore.inMemory(),
