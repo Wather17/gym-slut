@@ -18,13 +18,13 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 interface CloudBackupScheduler {
-    suspend fun schedulePostWorkoutBackup()
+    suspend fun schedulePostWorkoutBackup(): Boolean
     suspend fun syncPeriodicSchedule()
     fun cancelAll()
 }
 
 object NoOpCloudBackupScheduler : CloudBackupScheduler {
-    override suspend fun schedulePostWorkoutBackup() = Unit
+    override suspend fun schedulePostWorkoutBackup(): Boolean = false
     override suspend fun syncPeriodicSchedule() = Unit
     override fun cancelAll() = Unit
 }
@@ -47,10 +47,10 @@ class WorkManagerCloudBackupScheduler internal constructor(
         preferencesStore = preferencesStore
     )
 
-    override suspend fun schedulePostWorkoutBackup() {
-        val config = credentialsStore.getConfig() ?: return
+    override suspend fun schedulePostWorkoutBackup(): Boolean {
+        val config = credentialsStore.getConfig() ?: return false
         val settings = preferencesStore.getSettings()
-        if (!settings.autoBackupEnabled || config.bucketName.isBlank()) return
+        if (!settings.autoBackupEnabled || config.bucketName.isBlank()) return false
 
         val constraints = Constraints.Builder()
             .setRequiredNetworkType(
@@ -68,6 +68,7 @@ class WorkManagerCloudBackupScheduler internal constructor(
             ExistingWorkPolicy.REPLACE,
             request
         )
+        return true
     }
 
     override suspend fun syncPeriodicSchedule() {
