@@ -56,6 +56,7 @@ interface CloudBackupPreferencesStore {
     suspend fun setRetentionCount(count: Int)
     suspend fun updateStatus(status: CloudBackupStatus)
     suspend fun clearStatus()
+    suspend fun resetToDefaults()
 }
 
 private val Context.cloudBackupDataStore: DataStore<Preferences> by preferencesDataStore(
@@ -138,6 +139,10 @@ class DataStoreCloudBackupPreferencesStore internal constructor(
             prefs.remove(KEY_LAST_UPLOADED_BYTES)
             prefs.remove(KEY_LAST_ERROR_MESSAGE)
         }
+    }
+
+    override suspend fun resetToDefaults() {
+        dataStore.edit { it.clear() }
     }
 
     private fun <T> setOrRemove(
