@@ -197,4 +197,22 @@ class ExerciseReferenceSheetTest {
         composeRule.onNodeWithText("Editar aparelho").performScrollTo().performClick()
         assertTrue(edited)
     }
+
+    @Test
+    fun referenceSheet_displaysInlineExternalError() {
+        composeRule.setContent {
+            GymSlutTheme(themeMode = ThemeMode.DARK) {
+                ExerciseReferenceSheetContent(
+                    data = ExerciseReferenceUiData(
+                        exerciseName = "Supino Reto",
+                        equipmentName = "Barra"
+                    ),
+                    externalErrorMessage = "Nenhum aplicativo encontrado para abrir o vídeo.",
+                    onOpenYouTubeUrl = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Nenhum aplicativo encontrado para abrir o vídeo.").assertIsDisplayed()
+    }
 }

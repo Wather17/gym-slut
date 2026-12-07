@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.gymslut.app.core.designsystem.GymSlutTheme
 
@@ -103,7 +104,7 @@ fun GymSlutBottomBar(
                     icon = {
                         Icon(
                             imageVector = item.icon,
-                            contentDescription = item.label
+                            contentDescription = null
                         )
                     },
                     label = {
@@ -111,7 +112,8 @@ fun GymSlutBottomBar(
                             text = item.label,
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = if (item.selected) FontWeight.SemiBold else FontWeight.Normal,
-                            maxLines = 1
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     },
                     colors = NavigationBarItemDefaults.colors(

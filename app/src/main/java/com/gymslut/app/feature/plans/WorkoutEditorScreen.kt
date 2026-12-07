@@ -308,18 +308,19 @@ internal fun WorkoutEditorScreenContent(
     }
 
     inspectingReference?.let { reference ->
+        var referenceError by remember(reference) { mutableStateOf<String?>(null) }
         ExerciseReferenceSheet(
             data = reference,
             fileResolver = onResolveMediaFile,
-            onDismiss = { inspectingReference = null },
+            externalErrorMessage = referenceError,
+            onDismiss = {
+                referenceError = null
+                inspectingReference = null
+            },
             onOpenYouTubeUrl = { url ->
                 val opened = onOpenYouTubeUrl?.invoke(url)
                     ?: YouTubeLinkHelper.openExternalUrl(context, url)
-                if (!opened) {
-                    coroutineScope.launch {
-                        snackbarHostState.showSnackbar("Nenhum aplicativo encontrado para abrir o vídeo.")
-                    }
-                }
+                referenceError = if (opened) null else "Nenhum aplicativo encontrado para abrir o vídeo."
             }
         )
     }

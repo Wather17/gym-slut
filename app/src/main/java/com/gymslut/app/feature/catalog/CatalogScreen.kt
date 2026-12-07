@@ -300,22 +300,23 @@ internal fun CatalogScreenContent(
     }
 
     if (showEquipmentDialog) {
+        var localCameraError by remember(editingEquipment?.id) { mutableStateOf<String?>(null) }
         EquipmentFormDialog(
             initial = editingEquipment,
-            errorText = state.formError,
+            errorText = localCameraError ?: state.formError,
             fileResolver = onResolveMediaFile,
             onCreateTempCameraCapture = onCreateTempCameraCapture,
             onDeleteTempCaptureFile = onDeleteTempCaptureFile,
             onCameraUnavailable = {
-                coroutineScope.launch {
-                    snackbarHostState.showSnackbar("Nenhum aplicativo de câmera disponível.")
-                }
+                localCameraError = "Nenhum aplicativo de câmera disponível."
             },
             onDismiss = {
+                localCameraError = null
                 onClearFormError()
                 showEquipmentDialog = false
             },
             onConfirm = { name, category, notes, pendingUri, pendingCameraFile, removeCustom ->
+                localCameraError = null
                 onSaveEquipment(
                     editingEquipment?.id,
                     name,
@@ -333,23 +334,24 @@ internal fun CatalogScreenContent(
     }
 
     if (showExerciseDialog) {
+        var localCameraError by remember(editingExercise?.exercise?.id) { mutableStateOf<String?>(null) }
         ExerciseFormDialog(
             initial = editingExercise,
             equipmentList = state.allEquipment,
-            errorText = state.formError,
+            errorText = localCameraError ?: state.formError,
             fileResolver = onResolveMediaFile,
             onCreateTempCameraCapture = onCreateTempCameraCapture,
             onDeleteTempCaptureFile = onDeleteTempCaptureFile,
             onCameraUnavailable = {
-                coroutineScope.launch {
-                    snackbarHostState.showSnackbar("Nenhum aplicativo de câmera disponível.")
-                }
+                localCameraError = "Nenhum aplicativo de câmera disponível."
             },
             onDismiss = {
+                localCameraError = null
                 onClearFormError()
                 showExerciseDialog = false
             },
             onConfirm = { name, primary, secondary, equipmentId, notes, youtubeUrl, pendingUri, pendingCameraFile, removeCustom, trackingType ->
+                localCameraError = null
                 onSaveExercise(
                     editingExercise?.exercise?.id,
                     name,
@@ -386,18 +388,19 @@ internal fun CatalogScreenContent(
     }
 
     inspectingExercise?.let { target ->
+        var referenceError by remember(target.exercise.id) { mutableStateOf<String?>(null) }
         ExerciseReferenceSheet(
             data = target.toReferenceUiData(),
             fileResolver = onResolveMediaFile,
-            onDismiss = { inspectingExercise = null },
+            externalErrorMessage = referenceError,
+            onDismiss = {
+                referenceError = null
+                inspectingExercise = null
+            },
             onOpenYouTubeUrl = { url ->
                 val opened = onOpenYouTubeUrl?.invoke(url)
                     ?: YouTubeLinkHelper.openExternalUrl(context, url)
-                if (!opened) {
-                    coroutineScope.launch {
-                        snackbarHostState.showSnackbar("Nenhum aplicativo encontrado para abrir o vídeo.")
-                    }
-                }
+                referenceError = if (opened) null else "Nenhum aplicativo encontrado para abrir o vídeo."
             },
             onEditExercise = {
                 inspectingExercise = null
