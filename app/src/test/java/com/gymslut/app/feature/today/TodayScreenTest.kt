@@ -40,7 +40,7 @@ class TodayScreenTest {
         composeRule.setContent {
             GymSlutTheme(themeMode = ThemeMode.DARK) {
                 TodayScreenContent(
-                    state = TodayUiState(activePlan = null),
+                    state = TodayUiState(isLoading = false, activePlan = null),
                     onNavigateToPlans = { navigatedToPlans = true },
                     onOpenActiveSession = {},
                     onStartWorkout = {},
@@ -67,6 +67,7 @@ class TodayScreenTest {
             GymSlutTheme(themeMode = ThemeMode.DARK) {
                 TodayScreenContent(
                     state = TodayUiState(
+                        isLoading = false,
                         activePlan = plan,
                         todayDayOfWeek = 1,
                         weekDays = listOf(WeekDaySummary(1, "Seg", true, "Treino A")),
@@ -74,7 +75,8 @@ class TodayScreenTest {
                         scheduledExercises = listOf(
                             WorkoutExerciseDetail(1L, 10L, 1L, 0, 3, 10, 90, "Supino Reto", "Barra")
                         ),
-                        allTemplates = listOf(tplA, tplB)
+                        allTemplates = listOf(tplA, tplB),
+                        templateExerciseCounts = mapOf(10L to 1, 11L to 1)
                     ),
                     onNavigateToPlans = {},
                     onOpenActiveSession = {},
@@ -108,6 +110,7 @@ class TodayScreenTest {
         var discardedId: Long? = null
         var uiState by mutableStateOf(
             TodayUiState(
+                isLoading = false,
                 activePlan = plan,
                 todayDayOfWeek = 1,
                 weekDays = listOf(WeekDaySummary(1, "Seg", true, "Treino A")),
