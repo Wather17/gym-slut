@@ -173,4 +173,75 @@ class CatalogSeedDataTest {
             db.close()
         }
     }
+
+    @Test
+    fun seedIfNeeded_upgradesV5ToV6ReplacingDeprecatedWrongUrlsWhilePreservingUserEdits() = runTest {
+        val expectedCorrectedUrls = mapOf(
+            "Pullover com Halter" to "https://www.youtube.com/watch?v=UicU0kXYKTI",
+            "Face Pull na Polia" to "https://www.youtube.com/watch?v=Wv8mD-TahHA",
+            "Encolhimento com Halteres" to "https://www.youtube.com/watch?v=RhGjwIUe16E",
+            "Agachamento Pêndulo" to "https://www.youtube.com/watch?v=PMEuhRzu28M",
+            "Stiff com Barra" to "https://www.youtube.com/watch?v=u1E3_u2gJYE",
+            "Elevação de Pernas Suspenso" to "https://www.youtube.com/watch?v=d9kN1MePflw",
+            "Polichinelo" to "https://www.youtube.com/watch?v=S2uqQ9zHZMc"
+        )
+        expectedCorrectedUrls.forEach { (name, expectedUrl) ->
+            val seed = CatalogSeedData.defaultExercises.first { it.name == name }
+            assertEquals(expectedUrl, seed.youtubeUrl)
+        }
+
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, GymSlutDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val halteresId = db.equipmentDao().insert(
+                EquipmentEntity(name = "Halteres", category = EquipmentCategory.FREE_WEIGHT, isCustom = false)
+            )
+            val barraId = db.equipmentDao().insert(
+                EquipmentEntity(name = "Barra Reta", category = EquipmentCategory.FREE_WEIGHT, isCustom = false)
+            )
+
+            // Banco já na v5 com URL errada antiga -> deve atualizar para URL correta na v6
+            db.exerciseDao().insert(
+                ExerciseEntity(
+                    name = "Stiff com Barra",
+                    primaryMuscle = MuscleGroup.HAMSTRINGS,
+                    secondaryMuscle = MuscleGroup.GLUTES,
+                    equipmentId = barraId,
+                    isCustom = false,
+                    youtubeUrl = "https://www.youtube.com/watch?v=thg6cGXSlvY"
+                )
+            )
+            // Banco na v5 onde usuário editou manualmente a URL -> deve preservar
+            db.exerciseDao().insert(
+                ExerciseEntity(
+                    name = "Pullover com Halter",
+                    primaryMuscle = MuscleGroup.BACK,
+                    secondaryMuscle = MuscleGroup.CHEST,
+                    equipmentId = halteresId,
+                    isCustom = false,
+                    youtubeUrl = "https://www.youtube.com/watch?v=customUser123"
+                )
+            )
+
+            CatalogSeedData.seedIfNeeded(
+                equipmentDao = db.equipmentDao(),
+                exerciseDao = db.exerciseDao(),
+                fromVersion = 5
+            )
+
+            val all = db.exerciseDao().getAll()
+            assertEquals(
+                "https://www.youtube.com/watch?v=u1E3_u2gJYE",
+                all.first { it.name == "Stiff com Barra" }.youtubeUrl
+            )
+            assertEquals(
+                "https://www.youtube.com/watch?v=customUser123",
+                all.first { it.name == "Pullover com Halter" }.youtubeUrl
+            )
+        } finally {
+            db.close()
+        }
+    }
 }

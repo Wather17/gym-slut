@@ -14,7 +14,17 @@ import com.gymslut.app.data.local.entity.MuscleGroup
  */
 object CatalogSeedData {
 
-    const val SEED_VERSION: Int = 5
+    const val SEED_VERSION: Int = 6
+
+    private val DEPRECATED_WRONG_YOUTUBE_URLS: Map<String, String> = mapOf(
+        "Pullover com Halter" to "https://www.youtube.com/watch?v=m4h4jT9patY",
+        "Face Pull na Polia" to "https://www.youtube.com/watch?v=v6-QIOY0nW0",
+        "Encolhimento com Halteres" to "https://www.youtube.com/watch?v=m4h4jT9patY",
+        "Agachamento Pêndulo" to "https://www.youtube.com/watch?v=IGf9fR4Y7Iw",
+        "Stiff com Barra" to "https://www.youtube.com/watch?v=thg6cGXSlvY",
+        "Elevação de Pernas Suspenso" to "https://www.youtube.com/watch?v=ptK0azwOXwM",
+        "Polichinelo" to "https://www.youtube.com/watch?v=ApxlA_sn2yc"
+    )
 
     data class SeedEquipment(
         val name: String,
@@ -121,7 +131,7 @@ object CatalogSeedData {
         SeedExercise("Remada Curvada com Barra", MuscleGroup.BACK, MuscleGroup.BICEPS, "Barra Reta", youtubeUrl = "https://www.youtube.com/watch?v=TfxJMertfsw"),
         SeedExercise("Remada Unilateral (Serrote)", MuscleGroup.BACK, MuscleGroup.BICEPS, "Halteres", youtubeUrl = "https://www.youtube.com/watch?v=m4h4jT9patY"),
         SeedExercise("Pull-down com Corda", MuscleGroup.BACK, null, "Polia Alta", youtubeUrl = "https://www.youtube.com/watch?v=v6-QIOY0nW0"),
-        SeedExercise("Pullover com Halter", MuscleGroup.BACK, MuscleGroup.CHEST, "Halteres", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=m4h4jT9patY"),
+        SeedExercise("Pullover com Halter", MuscleGroup.BACK, MuscleGroup.CHEST, "Halteres", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=UicU0kXYKTI"),
         SeedExercise("Barra Fixa Pronada", MuscleGroup.BACK, MuscleGroup.BICEPS, "Barra Fixa", youtubeUrl = "https://www.youtube.com/watch?v=thg6cGXSlvY", trackingType = ExerciseTrackingType.BODYWEIGHT_REPS),
         SeedExercise("Barra Fixa Supinada", MuscleGroup.BACK, MuscleGroup.BICEPS, "Barra Fixa", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=thg6cGXSlvY", trackingType = ExerciseTrackingType.BODYWEIGHT_REPS),
         SeedExercise("Barra Fixa no Graviton", MuscleGroup.BACK, MuscleGroup.BICEPS, "Graviton", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=thg6cGXSlvY"),
@@ -140,10 +150,10 @@ object CatalogSeedData {
         SeedExercise("Elevação Lateral Unilateral na Polia", MuscleGroup.SHOULDERS, null, "Polia Regulável", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=sKPJdvVvHuI"),
         SeedExercise("Elevação Frontal com Halteres", MuscleGroup.SHOULDERS, null, "Halteres", youtubeUrl = "https://www.youtube.com/watch?v=NxSuojHZa8k"),
         SeedExercise("Remada Alta na Polia", MuscleGroup.SHOULDERS, MuscleGroup.BACK, "Polia Baixa", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=tm0IywBhIYM"),
-        SeedExercise("Face Pull na Polia", MuscleGroup.SHOULDERS, MuscleGroup.BACK, "Polia Regulável", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=v6-QIOY0nW0"),
+        SeedExercise("Face Pull na Polia", MuscleGroup.SHOULDERS, MuscleGroup.BACK, "Polia Regulável", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=Wv8mD-TahHA"),
         SeedExercise("Crucifixo Inverso Máquina", MuscleGroup.SHOULDERS, MuscleGroup.BACK, "Crucifixo Inverso Máquina", introducedInVersion = 2, youtubeUrl = "https://www.youtube.com/watch?v=5HDkxzxe400"),
         SeedExercise("Crucifixo Inverso no Cross", MuscleGroup.SHOULDERS, MuscleGroup.BACK, "Cross Over", youtubeUrl = "https://www.youtube.com/watch?v=5HDkxzxe400"),
-        SeedExercise("Encolhimento com Halteres", MuscleGroup.SHOULDERS, null, "Halteres", youtubeUrl = "https://www.youtube.com/watch?v=m4h4jT9patY"),
+        SeedExercise("Encolhimento com Halteres", MuscleGroup.SHOULDERS, null, "Halteres", youtubeUrl = "https://www.youtube.com/watch?v=RhGjwIUe16E"),
 
         // Bíceps
         SeedExercise("Rosca Bíceps Máquina", MuscleGroup.BICEPS, null, "Rosca Bíceps Máquina", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=Q8TqfD8E7BU"),
@@ -173,7 +183,7 @@ object CatalogSeedData {
         SeedExercise("Agachamento Livre", MuscleGroup.QUADS, MuscleGroup.GLUTES, "Barra Reta", youtubeUrl = "https://www.youtube.com/watch?v=Svwrs2CAcXE"),
         SeedExercise("Agachamento na Gaiola", MuscleGroup.QUADS, MuscleGroup.GLUTES, "Gaiola de Agachamento", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=syfDrU220FU"),
         SeedExercise("Agachamento no Smith", MuscleGroup.QUADS, MuscleGroup.GLUTES, "Smith Machine", youtubeUrl = "https://www.youtube.com/watch?v=EiZnx6a0zyw"),
-        SeedExercise("Agachamento Pêndulo", MuscleGroup.QUADS, MuscleGroup.GLUTES, "Agachamento Pêndulo", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=IGf9fR4Y7Iw"),
+        SeedExercise("Agachamento Pêndulo", MuscleGroup.QUADS, MuscleGroup.GLUTES, "Agachamento Pêndulo", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=PMEuhRzu28M"),
         SeedExercise("Hack Squat", MuscleGroup.QUADS, MuscleGroup.GLUTES, "Hack Machine", youtubeUrl = "https://www.youtube.com/watch?v=3tiUvOSz52k"),
         SeedExercise("Leg Press 45°", MuscleGroup.QUADS, MuscleGroup.GLUTES, "Leg Press 45°", youtubeUrl = "https://www.youtube.com/watch?v=nY8UsiAqwds"),
         SeedExercise("Leg Press Horizontal", MuscleGroup.QUADS, MuscleGroup.GLUTES, "Leg Press Horizontal", introducedInVersion = 2, youtubeUrl = "https://www.youtube.com/watch?v=nY8UsiAqwds"),
@@ -187,7 +197,7 @@ object CatalogSeedData {
         SeedExercise("Mesa Flexora", MuscleGroup.HAMSTRINGS, null, "Mesa Flexora", youtubeUrl = "https://www.youtube.com/watch?v=2-ULaRrQa7c"),
         SeedExercise("Cadeira Flexora", MuscleGroup.HAMSTRINGS, null, "Cadeira Flexora", youtubeUrl = "https://www.youtube.com/watch?v=Zss6E3VU6X0"),
         SeedExercise("Flexora em Pé Unilateral", MuscleGroup.HAMSTRINGS, null, "Caneleira", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=KomsEmm5oxA"),
-        SeedExercise("Stiff com Barra", MuscleGroup.HAMSTRINGS, MuscleGroup.GLUTES, "Barra Reta", youtubeUrl = "https://www.youtube.com/watch?v=thg6cGXSlvY"),
+        SeedExercise("Stiff com Barra", MuscleGroup.HAMSTRINGS, MuscleGroup.GLUTES, "Barra Reta", youtubeUrl = "https://www.youtube.com/watch?v=u1E3_u2gJYE"),
         SeedExercise("Stiff com Halteres", MuscleGroup.HAMSTRINGS, MuscleGroup.GLUTES, "Halteres", youtubeUrl = "https://www.youtube.com/watch?v=u1E3_u2gJYE"),
         SeedExercise("Levantamento Terra Romeno (RDL)", MuscleGroup.HAMSTRINGS, MuscleGroup.GLUTES, "Barra Reta", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=50AkPBZwACQ"),
         SeedExercise("Levantamento Terra na Barra Hexagonal", MuscleGroup.HAMSTRINGS, MuscleGroup.QUADS, "Barra Hexagonal (Trap Bar)", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=50AkPBZwACQ"),
@@ -214,7 +224,7 @@ object CatalogSeedData {
         SeedExercise("Abdominal Infra no Solo", MuscleGroup.CORE, null, "Peso Corporal", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=ixJcUH8AlL8", trackingType = ExerciseTrackingType.BODYWEIGHT_REPS),
         SeedExercise("Abdominal na Polia Alta", MuscleGroup.CORE, null, "Polia Alta", youtubeUrl = "https://www.youtube.com/watch?v=7YxVRiATugo"),
         SeedExercise("Abdominal na Roda", MuscleGroup.CORE, null, "Roda Abdominal", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=7YxVRiATugo"),
-        SeedExercise("Elevação de Pernas Suspenso", MuscleGroup.CORE, null, "Barra Fixa", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=ptK0azwOXwM", trackingType = ExerciseTrackingType.BODYWEIGHT_REPS),
+        SeedExercise("Elevação de Pernas Suspenso", MuscleGroup.CORE, null, "Barra Fixa", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=d9kN1MePflw", trackingType = ExerciseTrackingType.BODYWEIGHT_REPS),
         SeedExercise("Prancha Isométrica", MuscleGroup.CORE, null, "Peso Corporal", youtubeUrl = "https://www.youtube.com/watch?v=qNRqGqESAWU", trackingType = ExerciseTrackingType.DURATION),
         SeedExercise("Prancha Lateral", MuscleGroup.CORE, null, "Peso Corporal", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=qNRqGqESAWU", trackingType = ExerciseTrackingType.DURATION),
         SeedExercise("Pallof Press com Elástico", MuscleGroup.CORE, null, "Elástico / Superband", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=GC0NIcCGRvw"),
@@ -230,7 +240,7 @@ object CatalogSeedData {
         SeedExercise("Elevação Pélvica no Solo", MuscleGroup.GLUTES, MuscleGroup.HAMSTRINGS, "Peso Corporal", introducedInVersion = 5, youtubeUrl = "https://www.youtube.com/watch?v=SXjYxozrJL4", trackingType = ExerciseTrackingType.BODYWEIGHT_REPS),
         SeedExercise("Panturrilha em Pé (Peso Corporal)", MuscleGroup.CALVES, null, "Peso Corporal", introducedInVersion = 5, youtubeUrl = "https://www.youtube.com/watch?v=sv-eyvgdruo", trackingType = ExerciseTrackingType.BODYWEIGHT_REPS),
         SeedExercise("Flexão Inclinada", MuscleGroup.CHEST, MuscleGroup.TRICEPS, "Peso Corporal", "Mãos apoiadas em banco ou parede — progressão para iniciantes", introducedInVersion = 5, youtubeUrl = "https://www.youtube.com/watch?v=dHgoYiCraCw", trackingType = ExerciseTrackingType.BODYWEIGHT_REPS),
-        SeedExercise("Polichinelo", MuscleGroup.FULL_BODY, MuscleGroup.CALVES, "Peso Corporal", introducedInVersion = 5, youtubeUrl = "https://www.youtube.com/watch?v=ApxlA_sn2yc", trackingType = ExerciseTrackingType.BODYWEIGHT_REPS),
+        SeedExercise("Polichinelo", MuscleGroup.FULL_BODY, MuscleGroup.CALVES, "Peso Corporal", introducedInVersion = 5, youtubeUrl = "https://www.youtube.com/watch?v=S2uqQ9zHZMc", trackingType = ExerciseTrackingType.BODYWEIGHT_REPS),
         SeedExercise("Corrida / Caminhada ao Ar Livre", MuscleGroup.FULL_BODY, MuscleGroup.QUADS, "Peso Corporal", introducedInVersion = 5, youtubeUrl = "https://www.youtube.com/watch?v=msGx6m-Q6Ro", trackingType = ExerciseTrackingType.CARDIO_TIME_DISTANCE)
     )
 
@@ -304,7 +314,12 @@ object CatalogSeedData {
             val existing = existingExercisesByKey[exerciseKey]
             if (existing != null) {
                 if (!existing.isCustom) {
-                    val backfilledYoutube = if (existing.youtubeUrl.isNullOrBlank() && !exercise.youtubeUrl.isNullOrBlank()) {
+                    val deprecatedWrongUrl = DEPRECATED_WRONG_YOUTUBE_URLS[exercise.name]
+                    val shouldReplaceYoutube = (
+                        existing.youtubeUrl.isNullOrBlank() ||
+                            (deprecatedWrongUrl != null && existing.youtubeUrl == deprecatedWrongUrl)
+                        ) && !exercise.youtubeUrl.isNullOrBlank()
+                    val backfilledYoutube = if (shouldReplaceYoutube) {
                         exercise.youtubeUrl
                     } else {
                         existing.youtubeUrl
