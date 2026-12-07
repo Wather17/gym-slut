@@ -489,7 +489,8 @@ class GymSlutDatabaseTest {
         assertEquals(1, sessionRepo.observeCompletedSessions().first().size)
 
         val exHistory = sessionRepo.observeExerciseHistory(exId).first()
-        assertEquals(3, exHistory.size)
+        assertEquals(1, exHistory.size)
+        assertTrue(exHistory.single().completed)
         assertEquals("Supino Reto", exHistory.first().exerciseNameSnapshot)
     }
 
@@ -547,6 +548,12 @@ class GymSlutDatabaseTest {
         assertEquals(com.gymslut.app.data.local.entity.ExerciseTrackingType.CARDIO_TIME_DISTANCE, extraSet.trackingTypeSnapshot)
         assertEquals(1500, extraSet.durationSeconds)
         assertEquals(3.1, extraSet.distanceKm!!, 0.001)
+
+        // Sessão concluída sem séries marcadas como concluídas para flexão não aparece em observeExerciseHistory
+        sessionRepo.finishSession(s2, finishedAtEpochMs = 6_000L)
+        val bwHistory = sessionRepo.observeExerciseHistory(bwEx).first()
+        assertEquals(listOf(s1), bwHistory.map { it.sessionId }.distinct())
+        assertTrue(bwHistory.all { it.completed })
     }
 
     @Test

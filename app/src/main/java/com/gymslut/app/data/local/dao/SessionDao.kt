@@ -48,8 +48,9 @@ interface SessionDao {
         FROM session_sets ss
         INNER JOIN workout_sessions ws ON ss.sessionId = ws.id
         WHERE ss.exerciseId = :exerciseId
+          AND ss.completed = 1
           AND ws.finishedAtEpochMs IS NOT NULL
-        ORDER BY ws.finishedAtEpochMs DESC, ss.setNumber ASC, ss.id ASC
+        ORDER BY ws.finishedAtEpochMs DESC, ws.id DESC, ss.exerciseOrderIndex ASC, ss.setNumber ASC, ss.id ASC
         """
     )
     fun observeCompletedExerciseHistory(exerciseId: Long): Flow<List<ExerciseHistoryRow>>
