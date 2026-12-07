@@ -67,10 +67,7 @@ class RoomWaistMeasurementRepository @Inject constructor(
     }
 
     override suspend fun deleteMeasurementsByIds(ids: List<Long>) {
-        if (ids.isEmpty()) return
-        ids.chunked(DELETE_CHUNK_SIZE).forEach { chunk ->
-            waistMeasurementDao.deleteByIds(chunk)
-        }
+        waistMeasurementDao.deleteByIdsChunked(ids, DELETE_CHUNK_SIZE)
     }
 
     private fun validateMeasurement(circumferenceCm: Double, measuredAtEpochMs: Long) {

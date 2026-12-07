@@ -95,6 +95,9 @@ import com.gymslut.app.feature.catalog.ExerciseReferenceUiData
 import com.gymslut.app.feature.catalog.toReferenceUiData
 import kotlinx.coroutines.launch
 import java.io.File
+import java.math.RoundingMode
+import java.text.DecimalFormat
+import java.text.DecimalFormatSymbols
 import java.util.Locale
 
 @Composable
@@ -820,6 +823,11 @@ private fun ActiveSetRow(
                         weightText = value
                         onWeightChange(value)
                     },
+                    onFocusLost = {
+                        if (ActiveWorkoutViewModel.parseWeight(weightText) == null) {
+                            weightText = formatWeightInput(set.weightKg)
+                        }
+                    },
                     placeholder = "0",
                     contentDescriptionText = "Carga em kg da série ${set.setNumber}",
                     keyboardType = KeyboardType.Decimal,
@@ -831,6 +839,12 @@ private fun ActiveSetRow(
                     onValueChange = { value ->
                         repsText = value
                         onRepsChange(value)
+                    },
+                    onFocusLost = {
+                        val parsed = repsText.trim().toIntOrNull()?.takeIf { it >= 0 }
+                        if (parsed == null) {
+                            repsText = set.reps.toString()
+                        }
                     },
                     placeholder = "0",
                     contentDescriptionText = "Repetições da série ${set.setNumber}",
@@ -846,6 +860,12 @@ private fun ActiveSetRow(
                         repsText = value
                         onRepsChange(value)
                     },
+                    onFocusLost = {
+                        val parsed = repsText.trim().toIntOrNull()?.takeIf { it >= 0 }
+                        if (parsed == null) {
+                            repsText = set.reps.toString()
+                        }
+                    },
                     placeholder = "0",
                     contentDescriptionText = "Repetições da série ${set.setNumber}",
                     keyboardType = KeyboardType.Number,
@@ -859,6 +879,12 @@ private fun ActiveSetRow(
                     onValueChange = { value ->
                         durationSecondsText = value
                         onDurationSecondsChange(value)
+                    },
+                    onFocusLost = {
+                        val parsed = durationSecondsText.trim().toIntOrNull()?.takeIf { it >= 0 }
+                        if (parsed == null) {
+                            durationSecondsText = (set.durationSeconds ?: 45).toString()
+                        }
                     },
                     placeholder = "45",
                     contentDescriptionText = "Tempo em segundos da série ${set.setNumber}",
@@ -874,6 +900,15 @@ private fun ActiveSetRow(
                         cardioMinutesText = value
                         onCardioMinutesChange(value)
                     },
+                    onFocusLost = {
+                        val parsed = ExerciseMetricsFormatter.parseDecimalInput(cardioMinutesText)
+                            ?.takeIf { it >= 0.0 }
+                        if (parsed == null) {
+                            cardioMinutesText = ExerciseMetricsFormatter.secondsToMinutesInput(
+                                set.durationSeconds ?: 1200
+                            )
+                        }
+                    },
                     placeholder = "20",
                     contentDescriptionText = "Minutos da série ${set.setNumber}",
                     keyboardType = KeyboardType.Decimal,
@@ -885,6 +920,16 @@ private fun ActiveSetRow(
                     onValueChange = { value ->
                         distanceKmText = value
                         onDistanceKmChange(value)
+                    },
+                    onFocusLost = {
+                        val trimmed = distanceKmText.trim()
+                        if (trimmed.isNotEmpty()) {
+                            val parsed = ExerciseMetricsFormatter.parseDecimalInput(trimmed)
+                                ?.takeIf { it >= 0.0 }
+                            if (parsed == null) {
+                                distanceKmText = ExerciseMetricsFormatter.distanceToInput(set.distanceKm)
+                            }
+                        }
                     },
                     placeholder = "—",
                     contentDescriptionText = "Distância em km da série ${set.setNumber}",
@@ -925,6 +970,7 @@ private fun ActiveSetRow(
 private fun CompactNumericInput(
     value: String,
     onValueChange: (String) -> Unit,
+    onFocusLost: () -> Unit = {},
     placeholder: String,
     contentDescriptionText: String,
     keyboardType: KeyboardType,
@@ -959,7 +1005,11 @@ private fun CompactNumericInput(
         ) {
             BasicTextField(
                 value = value,
-                onValueChange = onValueChange,
+                onValueChange = { candidate ->
+                    if (isValidNumericInputCandidate(candidate, keyboardType)) {
+                        onValueChange(candidate)
+                    }
+                },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
                 textStyle = inputTextStyle.copy(
@@ -969,7 +1019,12 @@ private fun CompactNumericInput(
                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .onFocusChanged { isFocused = it.isFocused }
+                    .onFocusChanged { focusState ->
+                        if (isFocused && !focusState.isFocused) {
+                            onFocusLost()
+                        }
+                        isFocused = focusState.isFocused
+                    }
                     .semantics { contentDescription = contentDescriptionText },
                 decorationBox = { innerTextField ->
                     Box(
@@ -992,10 +1047,28 @@ private fun CompactNumericInput(
     }
 }
 
-private fun formatWeightInput(weightKg: Double): String {
-    return if (weightKg % 1.0 == 0.0) {
-        weightKg.toInt().toString()
+private fun isValidNumericInputCandidate(candidate: String, keyboardType: KeyboardType): Boolean {
+    if (candidate.isEmpty()) return true
+    return if (keyboardType == KeyboardType.Number) {
+        candidate.all { it.isDigit() }
     } else {
-        String.format(Locale.US, "%.1f", weightKg)
+        var separators = 0
+        candidate.all { ch ->
+            when {
+                ch.isDigit() -> true
+                ch == '.' || ch == ',' -> {
+                    separators++
+                    separators <= 1
+                }
+                else -> false
+            }
+        }
     }
+}
+
+internal fun formatWeightInput(weightKg: Double): String {
+    if (!weightKg.isFinite() || weightKg < 0.0) return "0"
+    return DecimalFormat("0.##", DecimalFormatSymbols(Locale.US)).apply {
+        roundingMode = RoundingMode.HALF_UP
+    }.format(weightKg)
 }

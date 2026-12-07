@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Update
 import com.gymslut.app.data.local.entity.WaistMeasurementEntity
 import kotlinx.coroutines.flow.Flow
@@ -34,4 +35,12 @@ interface WaistMeasurementDao {
 
     @Query("DELETE FROM waist_measurements WHERE id IN (:ids)")
     suspend fun deleteByIds(ids: List<Long>)
+
+    @Transaction
+    suspend fun deleteByIdsChunked(ids: List<Long>, chunkSize: Int = 500) {
+        if (ids.isEmpty()) return
+        ids.chunked(chunkSize).forEach { chunk ->
+            deleteByIds(chunk)
+        }
+    }
 }

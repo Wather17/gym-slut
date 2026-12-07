@@ -83,6 +83,12 @@ class ActiveWorkoutViewModelTest {
         assertNull(ActiveWorkoutViewModel.parseWeight(""))
         assertNull(ActiveWorkoutViewModel.parseWeight("abc"))
         assertNull(ActiveWorkoutViewModel.parseWeight("-1"))
+        assertNull(ActiveWorkoutViewModel.parseWeight("Infinity"))
+        assertNull(ActiveWorkoutViewModel.parseWeight("NaN"))
+        assertNull(ActiveWorkoutViewModel.parseWeight("1e309"))
+        assertNull(ActiveWorkoutViewModel.parseWeight("999999"))
+        assertEquals("12.25", formatWeightInput(12.25))
+        assertEquals("100", formatWeightInput(100.0))
     }
 
     @Test

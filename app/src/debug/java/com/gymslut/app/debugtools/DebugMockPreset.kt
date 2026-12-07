@@ -10,7 +10,7 @@ enum class DebugMockPreset(
 ) {
     EMPTY_FRESH(
         title = "Usuário Novo (Zerado)",
-        subtitle = "Apenas catálogo inicial (33 aparelhos e 65 exercícios), sem planos ou histórico.",
+        subtitle = "Apenas catálogo inicial (55 aparelhos e 118 exercícios), sem planos ou histórico.",
         badge = "0 sessões"
     ),
     THREE_MONTHS_HISTORY(

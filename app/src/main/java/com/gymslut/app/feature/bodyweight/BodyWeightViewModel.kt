@@ -81,10 +81,26 @@ class BodyWeightViewModel internal constructor(
     private val bodyWeightRepository: BodyWeightRepository,
     private val waistMeasurementRepository: WaistMeasurementRepository,
     private val currentDateProvider: CurrentDateProvider,
-    private val zoneId: ZoneId,
+    private val zoneIdProvider: () -> ZoneId,
     private val currentTimeProvider: () -> LocalTime,
     initialTab: BodyMeasurementTab = BodyMeasurementTab.WEIGHT
 ) : ViewModel() {
+
+    internal constructor(
+        bodyWeightRepository: BodyWeightRepository,
+        waistMeasurementRepository: WaistMeasurementRepository,
+        currentDateProvider: CurrentDateProvider,
+        zoneId: ZoneId,
+        currentTimeProvider: () -> LocalTime,
+        initialTab: BodyMeasurementTab = BodyMeasurementTab.WEIGHT
+    ) : this(
+        bodyWeightRepository = bodyWeightRepository,
+        waistMeasurementRepository = waistMeasurementRepository,
+        currentDateProvider = currentDateProvider,
+        zoneIdProvider = { zoneId },
+        currentTimeProvider = currentTimeProvider,
+        initialTab = initialTab
+    )
 
     @Inject
     constructor(
@@ -96,7 +112,7 @@ class BodyWeightViewModel internal constructor(
         bodyWeightRepository = bodyWeightRepository,
         waistMeasurementRepository = waistMeasurementRepository,
         currentDateProvider = currentDateProvider,
-        zoneId = ZoneId.systemDefault(),
+        zoneIdProvider = { ZoneId.systemDefault() },
         currentTimeProvider = { LocalTime.now().withSecond(0).withNano(0) },
         initialTab = BodyMeasurementTab.fromRouteArg(savedStateHandle["tab"])
     )
@@ -105,6 +121,7 @@ class BodyWeightViewModel internal constructor(
     private val referenceDate = MutableStateFlow(currentDateProvider.today())
     private val formError = MutableStateFlow<String?>(null)
     private val feedbackMessage = MutableStateFlow<String?>(null)
+    private var isSaving = false
 
     private data class ControlState(
         val selectedTab: BodyMeasurementTab,
@@ -132,6 +149,7 @@ class BodyWeightViewModel internal constructor(
         waistMeasurementRepository.observeMeasurements(),
         controlFlow
     ) { rawWeights, rawWaists, control ->
+        val zoneId = zoneIdProvider()
         val today = control.referenceDate
         val weightAnalysis = BodyWeightTrendCalculator.calculate(
             entries = rawWeights,
@@ -277,32 +295,41 @@ class BodyWeightViewModel internal constructor(
         onUpdate: suspend (Long, Double, Long) -> Unit,
         onSuccess: () -> Unit
     ) {
+        if (isSaving) return
         when (val parsed = parser(rawInput)) {
             is BodyWeightInputResult.Invalid -> {
                 formError.value = parsed.errorMessage
             }
             is BodyWeightInputResult.Valid -> {
+                isSaving = true
                 viewModelScope.launch {
-                    val epochMs = BodyWeightFormatters.combineDateAndTime(date, time, zoneId)
-                    val today = currentDateProvider.today()
-                    referenceDate.value = today
-                    if (editingId == null) {
-                        onInsert(parsed.valueKg, epochMs)
-                        feedbackMessage.value = if (date.isAfter(today)) {
-                            "$nounLabel salva para ${BodyWeightFormatters.formatDate(date)} (visível a partir dessa data)."
+                    try {
+                        val zoneId = zoneIdProvider()
+                        val epochMs = BodyWeightFormatters.combineDateAndTime(date, time, zoneId)
+                        val today = currentDateProvider.today()
+                        referenceDate.value = today
+                        if (editingId == null) {
+                            onInsert(parsed.valueKg, epochMs)
+                            feedbackMessage.value = if (date.isAfter(today)) {
+                                "$nounLabel salva para ${BodyWeightFormatters.formatDate(date)} (visível a partir dessa data)."
+                            } else {
+                                "$nounLabel registrada."
+                            }
                         } else {
-                            "$nounLabel registrada."
+                            onUpdate(editingId, parsed.valueKg, epochMs)
+                            feedbackMessage.value = if (date.isAfter(today)) {
+                                "$nounLabel atualizada para ${BodyWeightFormatters.formatDate(date)} (visível a partir dessa data)."
+                            } else {
+                                "$nounLabel atualizada."
+                            }
                         }
-                    } else {
-                        onUpdate(editingId, parsed.valueKg, epochMs)
-                        feedbackMessage.value = if (date.isAfter(today)) {
-                            "$nounLabel atualizada para ${BodyWeightFormatters.formatDate(date)} (visível a partir dessa data)."
-                        } else {
-                            "$nounLabel atualizada."
-                        }
+                        formError.value = null
+                        onSuccess()
+                    } catch (e: IllegalArgumentException) {
+                        formError.value = e.message ?: "Não foi possível salvar a medição."
+                    } finally {
+                        isSaving = false
                     }
-                    formError.value = null
-                    onSuccess()
                 }
             }
         }

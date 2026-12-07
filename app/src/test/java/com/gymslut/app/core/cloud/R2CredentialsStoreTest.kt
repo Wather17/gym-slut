@@ -17,12 +17,16 @@ import java.util.Base64
 @Config(sdk = [35])
 class R2CredentialsStoreTest {
 
-    private class FakeSecretCipher(var shouldFailDecrypt: Boolean = false) : SecretCipher {
+    private class FakeSecretCipher(
+        var shouldFailDecrypt: Boolean = false,
+        var transientDecryptFailure: Throwable? = null
+    ) : SecretCipher {
         override fun encrypt(plainText: String): String {
             return "ENC:" + Base64.getEncoder().encodeToString(plainText.toByteArray(Charsets.UTF_8))
         }
 
         override fun decrypt(cipherText: String): String {
+            transientDecryptFailure?.let { throw it }
             if (shouldFailDecrypt || !cipherText.startsWith("ENC:")) {
                 throw IllegalStateException("Decryption failed")
             }
@@ -83,5 +87,29 @@ class R2CredentialsStoreTest {
         cipher.shouldFailDecrypt = true
         assertNull(store.getConfig())
         assertEquals(0, prefs.all.size)
+    }
+
+    @Test
+    fun `transient keystore failure returns null without wiping saved credentials`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val prefs = context.getSharedPreferences(R2CredentialsStore.PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().clear().commit()
+
+        val cipher = FakeSecretCipher()
+        val store = R2CredentialsStore(prefs, cipher)
+        val config = R2Config(
+            accountId = "acc999",
+            bucketName = "gymslut-backups",
+            accessKeyId = "AK",
+            secretAccessKey = "SK"
+        )
+        store.saveConfig(config)
+
+        cipher.transientDecryptFailure = java.security.ProviderException("Keystore IPC unavailable")
+        assertNull(store.getConfig())
+        assertFalse(prefs.all.isEmpty())
+
+        cipher.transientDecryptFailure = null
+        assertEquals(config, store.getConfig())
     }
 }
