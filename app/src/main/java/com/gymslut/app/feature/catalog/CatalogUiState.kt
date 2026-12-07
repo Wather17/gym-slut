@@ -17,6 +17,7 @@ data class CatalogUiState(
     val selectedEquipmentId: Long? = null,
     val selectedCategory: EquipmentCategory? = null,
     val exercises: List<ExerciseWithEquipment> = emptyList(),
+    val allExercises: List<ExerciseWithEquipment> = emptyList(),
     val allEquipment: List<EquipmentEntity> = emptyList(),
     val filteredEquipment: List<EquipmentEntity> = emptyList(),
     val feedbackMessage: String? = null,

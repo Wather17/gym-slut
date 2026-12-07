@@ -5,6 +5,19 @@ import com.gymslut.app.data.local.entity.EquipmentCategory
 import com.gymslut.app.data.local.entity.ExerciseEntity
 import com.gymslut.app.data.local.entity.ExerciseTrackingType
 import com.gymslut.app.data.local.entity.MuscleGroup
+import java.text.Normalizer
+import java.util.Locale
+
+private val DIACRITICS_REGEX = Regex("\\p{Mn}+")
+private val PT_BR_LOCALE: Locale = Locale.forLanguageTag("pt-BR")
+
+internal fun String.normalizePtBrSearch(): String =
+    Normalizer.normalize(trim(), Normalizer.Form.NFD)
+        .replace(DIACRITICS_REGEX, "")
+        .lowercase(Locale.ROOT)
+
+internal fun String.normalizePtBrUniqueKey(): String =
+    trim().lowercase(PT_BR_LOCALE)
 
 /**
  * Projeção de exercício combinado com os dados do aparelho associado.
@@ -32,11 +45,11 @@ fun List<ExerciseWithEquipment>.filterCatalog(
     searchQuery: String,
     muscleFilter: MuscleGroup?
 ): List<ExerciseWithEquipment> {
-    val query = searchQuery.trim()
+    val query = searchQuery.normalizePtBrSearch()
     return filter { item ->
         val matchesQuery = query.isEmpty() ||
-            item.exercise.name.contains(query, ignoreCase = true) ||
-            item.equipmentName.contains(query, ignoreCase = true)
+            item.exercise.name.normalizePtBrSearch().contains(query) ||
+            item.equipmentName.normalizePtBrSearch().contains(query)
         val matchesMuscle = muscleFilter == null ||
             item.exercise.primaryMuscle == muscleFilter ||
             item.exercise.secondaryMuscle == muscleFilter

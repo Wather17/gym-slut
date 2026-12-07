@@ -29,6 +29,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -37,7 +38,9 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -75,7 +78,12 @@ class DebugCloudBackupClientTest {
         Dispatchers.setMain(testDispatcher)
         cacheDir = tempFolder.newFolder("cache")
         overrideStore = DebugCloudBackupOverrideStore(InMemorySharedPreferences())
-        debugClient = DebugCloudBackupClient(cacheDir, R2S3Client(), overrideStore)
+        debugClient = DebugCloudBackupClient(
+            cacheRootDir = cacheDir,
+            realClient = R2S3Client(),
+            overrideStore = overrideStore,
+            ioDispatcher = testDispatcher
+        )
         val context = ApplicationProvider.getApplicationContext<Context>()
         db = Room.inMemoryDatabaseBuilder(context, GymSlutDatabase::class.java)
             .allowMainThreadQueries()
@@ -203,13 +211,19 @@ class DebugCloudBackupClientTest {
             clockEpochMs = { 1_796_558_400_000L }
         )
         var workerEnqueued = 0
+        var allowEnqueue = true
+        var schedulerCancelled = 0
         val scheduler = object : CloudBackupScheduler {
-            override suspend fun schedulePostWorkoutBackup() {
+            override suspend fun schedulePostWorkoutBackup(): Boolean {
+                if (!allowEnqueue) return false
                 workerEnqueued++
+                return true
             }
 
             override suspend fun syncPeriodicSchedule() = Unit
-            override fun cancelAll() = Unit
+            override fun cancelAll() {
+                schedulerCancelled++
+            }
         }
         val prefsRepo = SimplePrefsRepo()
         val timerManager = createTimerManager(prefsRepo)
@@ -224,7 +238,11 @@ class DebugCloudBackupClientTest {
             datasetGenerator = DebugMockDatasetGenerator(),
             simulatedWeightStore = DebugSimulatedWeightStore.inMemory(),
             simulatedWaistStore = DebugSimulatedWaistStore.inMemory(),
-            debugCloudBackupClient = debugClient
+            debugCloudBackupClient = debugClient,
+            r2CredentialsStore = credentialsStore,
+            cloudBackupPreferencesStore = cloudPrefs,
+            cloudBackupScheduler = scheduler,
+            ioDispatcher = testDispatcher
         )
         val diagRepo = DebugDiagnosticsRepository(
             backupDao = db.backupDao(),
@@ -233,7 +251,8 @@ class DebugCloudBackupClientTest {
             r2CredentialsStore = credentialsStore,
             cloudPreferencesStore = cloudPrefs,
             cloudOverrideStore = overrideStore,
-            debugCloudClient = debugClient
+            debugCloudClient = debugClient,
+            ioDispatcher = testDispatcher
         )
         val alertNotifier = object : RestAlertNotifier {
             override fun notifyRestFinished(exerciseName: String, vibrate: Boolean) = Unit
@@ -262,46 +281,68 @@ class DebugCloudBackupClientTest {
             debugCloudClient = debugClient,
             r2CredentialsStore = credentialsStore,
             cloudBackupManager = manager,
-            cloudBackupScheduler = scheduler
+            cloudBackupScheduler = scheduler,
+            ioDispatcher = testDispatcher
         )
         advanceUntilIdle()
 
         viewModel.applyMockCloudCredentials()
-        advanceUntilIdle()
-        while (viewModel.uiState.value.isBusy) {
-            Thread.sleep(10)
-            advanceUntilIdle()
-        }
+        awaitNotBusy(viewModel)
         assertEquals(DebugCloudBackupMode.MOCK_SUCCESS, viewModel.uiState.value.cloudBackupMode)
         assertEquals(DebugToolsViewModel.MOCK_BUCKET_NAME, credentialsStore.getConfig()?.bucketName)
 
         viewModel.runCloudBackupDirect()
-        advanceUntilIdle()
-        while (viewModel.uiState.value.isBusy) {
-            Thread.sleep(10)
-            advanceUntilIdle()
-        }
+        awaitNotBusy(viewModel)
         assertEquals(1, debugClient.countFakeSnapshots())
 
         viewModel.enqueueCloudBackupWorker()
-        advanceUntilIdle()
-        while (viewModel.uiState.value.isBusy) {
-            Thread.sleep(10)
-            advanceUntilIdle()
-        }
+        awaitNotBusy(viewModel)
         assertEquals(1, workerEnqueued)
 
+        allowEnqueue = false
+        viewModel.enqueueCloudBackupWorker()
+        awaitNotBusy(viewModel)
+        assertEquals(1, workerEnqueued)
+        assertTrue(viewModel.uiState.value.feedbackMessage?.contains("não enfileirado") == true)
+
         viewModel.clearFakeCloudBucket()
-        advanceUntilIdle()
-        while (viewModel.uiState.value.isBusy) {
-            Thread.sleep(10)
-            advanceUntilIdle()
-        }
+        awaitNotBusy(viewModel)
         assertEquals(0, debugClient.countFakeSnapshots())
 
         viewModel.setCloudBackupMode(DebugCloudBackupMode.MOCK_AUTH_ERROR)
         advanceUntilIdle()
         assertEquals(DebugCloudBackupMode.MOCK_AUTH_ERROR, viewModel.uiState.value.cloudBackupMode)
+
+        viewModel.runCloudBackupDirect()
+        awaitNotBusy(viewModel)
+        assertEquals(
+            "ERROR",
+            viewModel.uiState.value.diagnostics.cloud?.lastStatus
+        )
+
+        dataManager.factoryReset()
+        advanceUntilIdle()
+        assertEquals(1, schedulerCancelled)
+        assertNull(credentialsStore.getConfig())
+        assertEquals(
+            com.gymslut.app.core.cloud.CloudSyncStatus.IDLE,
+            cloudPrefs.status.first().lastStatus
+        )
+    }
+
+    private fun kotlinx.coroutines.test.TestScope.awaitNotBusy(
+        viewModel: DebugToolsViewModel,
+        timeoutMs: Long = 5_000L
+    ) {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        advanceUntilIdle()
+        while (viewModel.uiState.value.isBusy) {
+            if (System.currentTimeMillis() >= deadline) {
+                fail("Timeout aguardando DebugToolsViewModel sair de isBusy")
+            }
+            Thread.sleep(10)
+            advanceUntilIdle()
+        }
     }
 
     private class SimplePrefsRepo : PreferencesRepository {

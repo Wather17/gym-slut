@@ -42,7 +42,8 @@ else
   if [[ "$PRERELEASE" =~ ([0-9]+)$ ]]; then
     PRE_NUM=$((10#${BASH_REMATCH[1]}))
     if (( PRE_NUM > 28 )); then
-      PRE_NUM=28
+      echo "Erro: número de pré-release ($PRE_NUM) excede o máximo suportado (28) em '$PRERELEASE'." >&2
+      exit 1
     fi
   fi
 
@@ -57,7 +58,8 @@ else
       OFFSET=$((10 + PRE_NUM))
       ;;
     *)
-      OFFSET=1
+      echo "Erro: sufixo de pré-release não suportado '$PRERELEASE' (use alpha, beta ou rc)." >&2
+      exit 1
       ;;
   esac
 fi

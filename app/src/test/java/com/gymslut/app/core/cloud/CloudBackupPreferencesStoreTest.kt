@@ -60,6 +60,11 @@ class CloudBackupPreferencesStoreTest {
         assertEquals(CloudSyncStatus.IDLE, cleared.lastStatus)
         assertNull(cleared.lastUploadedKey)
         assertNull(cleared.lastErrorMessage)
+
+        store.resetToDefaults()
+        val defaults = store.getSettings()
+        assertEquals(CloudBackupSettings(), defaults)
+        assertEquals(CloudBackupStatus(), store.status.first())
     }
 
     @Test

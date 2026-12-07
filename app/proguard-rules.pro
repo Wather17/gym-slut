@@ -41,3 +41,15 @@
     public static **[] values();
     public static ** valueOf(java.lang.String);
 }
+-keepclassmembers enum com.gymslut.app.data.local.entity.ExerciseTrackingType {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}
+-keepclassmembers enum com.gymslut.app.core.cloud.CloudSyncStatus {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}
+-keepclassmembers enum com.gymslut.app.feature.bodyweight.BodyMeasurementTab {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}

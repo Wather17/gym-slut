@@ -181,4 +181,26 @@ class BodyWeightScreenTest {
         composeRule.onNodeWithText("Excluir").performClick()
         assertEquals(20L, deletedWaistId)
     }
+
+    @Test
+    fun trendChart_exposesAccessibleContentDescription() {
+        composeRule.setContent {
+            GymSlutTheme(themeMode = ThemeMode.DARK) {
+                MeasurementTrendChart(
+                    title = "Evolução do peso",
+                    points = listOf(
+                        TrendChartPoint("03/12", 80.0, null),
+                        TrendChartPoint("04/12", 79.5, 79.75)
+                    ),
+                    dailyLegendLabel = "Peso do dia",
+                    trendLegendLabel = "Tendência",
+                    emptyStateText = "Sem dados",
+                    unitSuffix = "kg"
+                )
+            }
+        }
+
+        composeRule.onNodeWithContentDescription("Gráfico de Evolução do peso", substring = true)
+            .assertExists()
+    }
 }

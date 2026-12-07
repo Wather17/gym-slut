@@ -6,6 +6,11 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import java.security.InvalidKeyException
+import java.security.UnrecoverableKeyException
+import javax.crypto.AEADBadTagException
+import javax.crypto.BadPaddingException
+import javax.crypto.IllegalBlockSizeException
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -82,10 +87,29 @@ class R2CredentialsStore internal constructor(
                 keyPrefix = keyPrefix,
                 customEndpointUrl = customEndpoint
             ).validated()
+        } catch (_: AEADBadTagException) {
+            clearCorruptedConfig()
+        } catch (_: BadPaddingException) {
+            clearCorruptedConfig()
+        } catch (_: IllegalBlockSizeException) {
+            clearCorruptedConfig()
+        } catch (_: InvalidKeyException) {
+            clearCorruptedConfig()
+        } catch (_: UnrecoverableKeyException) {
+            clearCorruptedConfig()
+        } catch (_: IllegalArgumentException) {
+            clearCorruptedConfig()
+        } catch (_: IllegalStateException) {
+            clearCorruptedConfig()
         } catch (_: Throwable) {
-            prefs.edit().clear().apply()
+            // Falha transitória (ex.: ProviderException do AndroidKeyStore): preserva credenciais gravadas
             null
         }
+    }
+
+    private fun clearCorruptedConfig(): R2Config? {
+        prefs.edit().clear().apply()
+        return null
     }
 
     companion object {

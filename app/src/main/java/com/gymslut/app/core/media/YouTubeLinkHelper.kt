@@ -20,7 +20,8 @@ object YouTubeLinkHelper {
         "www.youtube.com",
         "m.youtube.com",
         "youtu.be",
-        "youtube-nocookie.com"
+        "youtube-nocookie.com",
+        "www.youtube-nocookie.com"
     )
 
     private val ALLOWED_VIDEO_PREFIXES = listOf(
@@ -51,6 +52,13 @@ object YouTubeLinkHelper {
             return Result.failure(IllegalArgumentException(INVALID_YOUTUBE_URL_MESSAGE))
         }
 
+        if (uri.rawUserInfo != null) {
+            return Result.failure(IllegalArgumentException(INVALID_YOUTUBE_URL_MESSAGE))
+        }
+        if (uri.port != -1 && uri.port != 80 && uri.port != 443) {
+            return Result.failure(IllegalArgumentException(INVALID_YOUTUBE_URL_MESSAGE))
+        }
+
         val host = uri.host?.lowercase()
         if (host == null || host !in ALLOWED_HOSTS) {
             return Result.failure(IllegalArgumentException(INVALID_YOUTUBE_URL_MESSAGE))
@@ -73,13 +81,19 @@ object YouTubeLinkHelper {
             return Result.failure(IllegalArgumentException(INVALID_YOUTUBE_URL_MESSAGE))
         }
 
-        val normalized = URI(
-            "https",
-            uri.rawAuthority,
-            uri.rawPath,
-            uri.rawQuery,
-            uri.rawFragment
-        ).toASCIIString()
+        val normalized = buildString {
+            append("https://")
+            append(host)
+            append(path)
+            if (!uri.rawQuery.isNullOrEmpty()) {
+                append('?')
+                append(uri.rawQuery)
+            }
+            if (!uri.rawFragment.isNullOrEmpty()) {
+                append('#')
+                append(uri.rawFragment)
+            }
+        }
 
         return Result.success(normalized)
     }
@@ -103,7 +117,16 @@ object YouTubeLinkHelper {
      * Retorna `false` caso nenhum aplicativo ou navegador esteja disponível.
      */
     fun openExternalUrl(context: Context, url: String): Boolean {
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+        val parsedUri = try {
+            Uri.parse(url)
+        } catch (_: Exception) {
+            return false
+        }
+        val scheme = parsedUri.scheme?.lowercase()
+        if (scheme != "http" && scheme != "https") {
+            return false
+        }
+        val intent = Intent(Intent.ACTION_VIEW, parsedUri).apply {
             if (context !is android.app.Activity) {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
@@ -112,6 +135,8 @@ object YouTubeLinkHelper {
             context.startActivity(intent)
             true
         } catch (_: ActivityNotFoundException) {
+            false
+        } catch (_: SecurityException) {
             false
         }
     }
