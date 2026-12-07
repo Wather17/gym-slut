@@ -89,7 +89,11 @@ fun GymSlutAppShell(
                 onBackClick = { backDispatcher?.onBackPressed() ?: navController.popBackStack() },
                 showSettingsAction = isTopLevelTab,
                 settingsContentDescription = stringResource(R.string.nav_settings),
-                onSettingsClick = { navController.navigate(AppDestination.Settings.route) }
+                onSettingsClick = {
+                    navController.navigate(AppDestination.Settings.route) {
+                        launchSingleTop = true
+                    }
+                }
             )
         },
         bottomBar = {
@@ -149,7 +153,9 @@ fun GymSlutAppShell(
                         }
                     },
                     onOpenActiveSession = { sessionId ->
-                        navController.navigate(AppDestination.ActiveWorkout.createRoute(sessionId))
+                        navController.navigate(AppDestination.ActiveWorkout.createRoute(sessionId)) {
+                            launchSingleTop = true
+                        }
                     },
                     onOpenBodyWeight = {
                         navController.navigate(AppDestination.BodyWeight.route) {
@@ -161,7 +167,9 @@ fun GymSlutAppShell(
             composable(AppDestination.Plans.route) {
                 PlansScreen(
                     onOpenPlan = { planId ->
-                        navController.navigate(AppDestination.PlanDetail.createRoute(planId))
+                        navController.navigate(AppDestination.PlanDetail.createRoute(planId)) {
+                            launchSingleTop = true
+                        }
                     }
                 )
             }
@@ -171,7 +179,9 @@ fun GymSlutAppShell(
             ) {
                 PlanDetailScreen(
                     onOpenWorkoutEditor = { templateId ->
-                        navController.navigate(AppDestination.WorkoutEditor.createRoute(templateId))
+                        navController.navigate(AppDestination.WorkoutEditor.createRoute(templateId)) {
+                            launchSingleTop = true
+                        }
                     }
                 )
             }
@@ -197,10 +207,14 @@ fun GymSlutAppShell(
             composable(AppDestination.History.route) {
                 HistoryScreen(
                     onOpenSessionDetail = { sessionId ->
-                        navController.navigate(AppDestination.SessionDetail.createRoute(sessionId))
+                        navController.navigate(AppDestination.SessionDetail.createRoute(sessionId)) {
+                            launchSingleTop = true
+                        }
                     },
                     onOpenExerciseHistory = { exerciseId ->
-                        navController.navigate(AppDestination.ExerciseHistory.createRoute(exerciseId))
+                        navController.navigate(AppDestination.ExerciseHistory.createRoute(exerciseId)) {
+                            launchSingleTop = true
+                        }
                     },
                     onOpenBodyWeight = {
                         navController.navigate(AppDestination.BodyWeight.route) {
@@ -224,7 +238,9 @@ fun GymSlutAppShell(
             ) {
                 SessionDetailScreen(
                     onOpenExerciseHistory = { exerciseId ->
-                        navController.navigate(AppDestination.ExerciseHistory.createRoute(exerciseId))
+                        navController.navigate(AppDestination.ExerciseHistory.createRoute(exerciseId)) {
+                            launchSingleTop = true
+                        }
                     },
                     onDeleted = { navController.popBackStack() }
                 )

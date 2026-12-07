@@ -404,10 +404,12 @@ class GymSlutDatabaseTest {
         } catch (_: IllegalArgumentException) {
         }
 
-        // Template vazio cria sessão sem séries
-        val emptySessionId = sessionRepo.startWorkoutSession(emptyTemplateId, startedAtEpochMs = 500L)
-        assertTrue(sessionRepo.observeSetsForSession(emptySessionId).first().isEmpty())
-        sessionRepo.discardSession(emptySessionId)
+        // Template vazio não pode iniciar sessão e preserva sessão existente em replaceInProgressSessionWithNewWorkout
+        try {
+            sessionRepo.startWorkoutSession(emptyTemplateId, startedAtEpochMs = 500L)
+            fail("Template vazio deveria lançar erro")
+        } catch (_: IllegalArgumentException) {
+        }
 
         // Sessão 1 concluída com apenas 1 série concluída (série 2 não concluída)
         val s1 = sessionRepo.startWorkoutSession(templateId, startedAtEpochMs = 1000L)
@@ -477,6 +479,16 @@ class GymSlutDatabaseTest {
             fail("exerciseOrderIndex inexistente deveria lançar erro")
         } catch (_: IllegalArgumentException) {
         }
+
+        // replaceInProgressSessionWithNewWorkout preserva sessão em andamento se novo template for vazio/inválido
+        val activeSessionId = sessionRepo.startWorkoutSession(templateId, startedAtEpochMs = 9_000L)
+        try {
+            sessionRepo.replaceInProgressSessionWithNewWorkout(activeSessionId, emptyTemplateId, startedAtEpochMs = 9_500L)
+            fail("Troca para template vazio deveria lançar erro")
+        } catch (_: IllegalArgumentException) {
+        }
+        assertNotNull(sessionRepo.observeInProgressSession().first())
+        sessionRepo.discardSession(activeSessionId)
 
         // Excluir s2 e s3; histórico concluído e por exercício preservam snapshots mesmo apagando o plano
         sessionRepo.discardSession(s2)
