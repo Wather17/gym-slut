@@ -123,6 +123,12 @@ class DebugDataManagerTest {
             com.gymslut.app.core.cloud.PassThroughCipher()
         )
         val cloudOverrideStore = DebugCloudBackupOverrideStore(com.gymslut.app.core.cloud.InMemorySharedPreferences())
+        val debugCloudClient = DebugCloudBackupClient(
+            cacheRootDir = java.nio.file.Files.createTempDirectory("debug-r2-test").toFile(),
+            realClient = com.gymslut.app.core.cloud.R2S3Client(),
+            overrideStore = cloudOverrideStore,
+            ioDispatcher = testDispatcher
+        )
         val manager = DebugDataManager(
             backupDao = dao,
             preferencesRepository = prefs,
@@ -131,6 +137,7 @@ class DebugDataManagerTest {
             datasetGenerator = DebugMockDatasetGenerator(),
             simulatedWeightStore = simulatedWeightStore,
             simulatedWaistStore = simulatedWaistStore,
+            debugCloudBackupClient = debugCloudClient,
             r2CredentialsStore = credentialsStore,
             cloudBackupPreferencesStore = fakeCloudPrefs,
             cloudBackupScheduler = fakeScheduler,
@@ -144,6 +151,7 @@ class DebugDataManagerTest {
                 r2CredentialsStore = credentialsStore,
                 cloudPreferencesStore = fakeCloudPrefs,
                 cloudOverrideStore = cloudOverrideStore,
+                debugCloudClient = debugCloudClient,
                 ioDispatcher = testDispatcher
             ),
             debugDataManager = manager,
@@ -155,6 +163,7 @@ class DebugDataManagerTest {
             restAlertNotifier = notifier,
             preferencesRepository = prefs,
             cloudOverrideStore = cloudOverrideStore,
+            debugCloudClient = debugCloudClient,
             r2CredentialsStore = credentialsStore,
             cloudBackupScheduler = fakeScheduler,
             ioDispatcher = testDispatcher
@@ -246,6 +255,10 @@ class DebugDataManagerTest {
         advanceUntilIdle()
         assertTrue(credentialsStore.getConfig() != null)
         assertEquals(DebugCloudBackupMode.MOCK_SUCCESS, viewModel.uiState.value.cloudBackupMode)
+
+        viewModel.clearFakeCloudBucket()
+        advanceUntilIdle()
+        assertEquals("Bucket simulado R2 limpo.", viewModel.uiState.value.feedbackMessage)
 
         viewModel.factoryReset()
         advanceUntilIdle()
