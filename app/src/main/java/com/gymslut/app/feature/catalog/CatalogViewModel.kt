@@ -13,6 +13,7 @@ import com.gymslut.app.data.local.entity.MuscleGroup
 import com.gymslut.app.data.model.DuplicateResourceException
 import com.gymslut.app.data.model.ExerciseWithEquipment
 import com.gymslut.app.data.model.ResourceInUseException
+import com.gymslut.app.data.model.normalizePtBrSearch
 import com.gymslut.app.data.repository.CatalogRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -51,16 +52,19 @@ class CatalogViewModel @Inject constructor(
         feedbackMessage,
         formError
     ) { exercises, equipment, filterState, feedback, error ->
-        val query = filterState.searchQuery.trim()
-        val filteredExercises = filterExercises(exercises, query, filterState.selectedMuscle, filterState.selectedEquipmentId)
+        val query = filterState.searchQuery.normalizePtBrSearch()
+        val effectiveEquipmentId = filterState.selectedEquipmentId
+            ?.takeIf { id -> equipment.any { it.id == id } }
+        val filteredExercises = filterExercises(exercises, query, filterState.selectedMuscle, effectiveEquipmentId)
         val filteredEquipment = filterEquipment(equipment, query, filterState.selectedCategory)
         CatalogUiState(
             activeTab = filterState.activeTab,
             searchQuery = filterState.searchQuery,
             selectedMuscle = filterState.selectedMuscle,
-            selectedEquipmentId = filterState.selectedEquipmentId,
+            selectedEquipmentId = effectiveEquipmentId,
             selectedCategory = filterState.selectedCategory,
             exercises = filteredExercises,
+            allExercises = exercises,
             allEquipment = equipment,
             filteredEquipment = filteredEquipment,
             feedbackMessage = feedback,
@@ -291,9 +295,9 @@ class CatalogViewModel @Inject constructor(
     ): List<ExerciseWithEquipment> {
         return items.filter { item ->
             val matchesQuery = query.isEmpty() ||
-                item.exercise.name.contains(query, ignoreCase = true) ||
-                item.exercise.notes.contains(query, ignoreCase = true) ||
-                item.equipmentName.contains(query, ignoreCase = true)
+                item.exercise.name.normalizePtBrSearch().contains(query) ||
+                item.exercise.notes.normalizePtBrSearch().contains(query) ||
+                item.equipmentName.normalizePtBrSearch().contains(query)
             val matchesMuscle = muscle == null ||
                 item.exercise.primaryMuscle == muscle ||
                 item.exercise.secondaryMuscle == muscle
@@ -309,8 +313,8 @@ class CatalogViewModel @Inject constructor(
     ): List<EquipmentEntity> {
         return items.filter { item ->
             val matchesQuery = query.isEmpty() ||
-                item.name.contains(query, ignoreCase = true) ||
-                item.notes.contains(query, ignoreCase = true)
+                item.name.normalizePtBrSearch().contains(query) ||
+                item.notes.normalizePtBrSearch().contains(query)
             val matchesCategory = category == null || item.category == category
             matchesQuery && matchesCategory
         }

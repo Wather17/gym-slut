@@ -17,6 +17,7 @@ import com.gymslut.app.data.local.entity.MuscleGroup
 import com.gymslut.app.data.model.DuplicateResourceException
 import com.gymslut.app.data.model.ExerciseWithEquipment
 import com.gymslut.app.data.model.ResourceInUseException
+import com.gymslut.app.data.model.normalizePtBrUniqueKey
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
@@ -98,18 +99,23 @@ class RoomCatalogRepository @Inject constructor(
         val cleanName = name.trim()
         require(cleanName.isNotEmpty()) { "Informe o nome do aparelho." }
         val validatedImagePath = validateOptionalImagePath(customImagePath)
-        if (equipmentDao.getByNameIgnoreCase(cleanName) != null) {
+        val normalizedKey = cleanName.normalizePtBrUniqueKey()
+        if (equipmentDao.getAll().any { it.name.normalizePtBrUniqueKey() == normalizedKey }) {
             throw DuplicateResourceException("Já existe um aparelho com o nome \"$cleanName\".")
         }
-        return equipmentDao.insert(
-            EquipmentEntity(
-                name = cleanName,
-                category = category,
-                notes = notes.trim(),
-                isCustom = true,
-                customImagePath = validatedImagePath
+        return try {
+            equipmentDao.insert(
+                EquipmentEntity(
+                    name = cleanName,
+                    category = category,
+                    notes = notes.trim(),
+                    isCustom = true,
+                    customImagePath = validatedImagePath
+                )
             )
-        )
+        } catch (_: SQLiteConstraintException) {
+            throw DuplicateResourceException("Já existe um aparelho com o nome \"$cleanName\".")
+        }
     }
 
     override suspend fun updateEquipment(
@@ -124,18 +130,24 @@ class RoomCatalogRepository @Inject constructor(
         val cleanName = name.trim()
         require(cleanName.isNotEmpty()) { "Informe o nome do aparelho." }
         val validatedImagePath = validateOptionalImagePath(customImagePath)
-        val existingWithName = equipmentDao.getByNameIgnoreCase(cleanName)
-        if (existingWithName != null && existingWithName.id != id) {
+        val normalizedKey = cleanName.normalizePtBrUniqueKey()
+        val existingWithName = equipmentDao.getAll()
+            .firstOrNull { it.id != id && it.name.normalizePtBrUniqueKey() == normalizedKey }
+        if (existingWithName != null) {
             throw DuplicateResourceException("Já existe um aparelho com o nome \"$cleanName\".")
         }
-        equipmentDao.update(
-            current.copy(
-                name = cleanName,
-                category = category,
-                notes = notes.trim(),
-                customImagePath = validatedImagePath
+        try {
+            equipmentDao.update(
+                current.copy(
+                    name = cleanName,
+                    category = category,
+                    notes = notes.trim(),
+                    customImagePath = validatedImagePath
+                )
             )
-        )
+        } catch (_: SQLiteConstraintException) {
+            throw DuplicateResourceException("Já existe um aparelho com o nome \"$cleanName\".")
+        }
         if (current.customImagePath != null && current.customImagePath != validatedImagePath) {
             withContext(Dispatchers.IO) { mediaStorage.deleteImage(current.customImagePath) }
         }
@@ -173,22 +185,30 @@ class RoomCatalogRepository @Inject constructor(
         require(equipmentDao.getById(equipmentId) != null) { "Selecione um aparelho válido." }
         val normalizedYoutubeUrl = YouTubeLinkHelper.normalizeAndValidateUrl(youtubeUrl).getOrThrow()
         val validatedImagePath = validateOptionalImagePath(customImagePath)
-        if (exerciseDao.getByNameAndEquipment(cleanName, equipmentId) != null) {
+        val normalizedKey = cleanName.normalizePtBrUniqueKey()
+        if (exerciseDao.getAll().any {
+                it.equipmentId == equipmentId && it.name.normalizePtBrUniqueKey() == normalizedKey
+            }
+        ) {
             throw DuplicateResourceException("Já existe o exercício \"$cleanName\" neste aparelho.")
         }
-        return exerciseDao.insert(
-            ExerciseEntity(
-                name = cleanName,
-                primaryMuscle = primaryMuscle,
-                secondaryMuscle = secondaryMuscle?.takeIf { it != primaryMuscle },
-                equipmentId = equipmentId,
-                notes = notes.trim(),
-                isCustom = true,
-                youtubeUrl = normalizedYoutubeUrl,
-                customImagePath = validatedImagePath,
-                trackingType = trackingType
+        return try {
+            exerciseDao.insert(
+                ExerciseEntity(
+                    name = cleanName,
+                    primaryMuscle = primaryMuscle,
+                    secondaryMuscle = secondaryMuscle?.takeIf { it != primaryMuscle },
+                    equipmentId = equipmentId,
+                    notes = notes.trim(),
+                    isCustom = true,
+                    youtubeUrl = normalizedYoutubeUrl,
+                    customImagePath = validatedImagePath,
+                    trackingType = trackingType
+                )
             )
-        )
+        } catch (_: SQLiteConstraintException) {
+            throw DuplicateResourceException("Já existe o exercício \"$cleanName\" neste aparelho.")
+        }
     }
 
     override suspend fun updateExercise(
@@ -209,39 +229,46 @@ class RoomCatalogRepository @Inject constructor(
         require(equipmentDao.getById(equipmentId) != null) { "Selecione um aparelho válido." }
         val normalizedYoutubeUrl = YouTubeLinkHelper.normalizeAndValidateUrl(youtubeUrl).getOrThrow()
         val validatedImagePath = validateOptionalImagePath(customImagePath)
-        val existing = exerciseDao.getByNameAndEquipment(cleanName, equipmentId)
-        if (existing != null && existing.id != id) {
+        val normalizedKey = cleanName.normalizePtBrUniqueKey()
+        val existing = exerciseDao.getAll().firstOrNull {
+            it.id != id && it.equipmentId == equipmentId && it.name.normalizePtBrUniqueKey() == normalizedKey
+        }
+        if (existing != null) {
             throw DuplicateResourceException("Já existe o exercício \"$cleanName\" neste aparelho.")
         }
         val editedSeededMetadata = !current.isCustom &&
             (trackingType != current.trackingType || normalizedYoutubeUrl != current.youtubeUrl)
-        transactionRunner.runInTransaction {
-            exerciseDao.update(
-                current.copy(
-                    name = cleanName,
-                    primaryMuscle = primaryMuscle,
-                    secondaryMuscle = secondaryMuscle?.takeIf { it != primaryMuscle },
-                    equipmentId = equipmentId,
-                    notes = notes.trim(),
-                    isCustom = current.isCustom || editedSeededMetadata,
-                    youtubeUrl = normalizedYoutubeUrl,
-                    customImagePath = validatedImagePath,
-                    trackingType = trackingType
+        try {
+            transactionRunner.runInTransaction {
+                exerciseDao.update(
+                    current.copy(
+                        name = cleanName,
+                        primaryMuscle = primaryMuscle,
+                        secondaryMuscle = secondaryMuscle?.takeIf { it != primaryMuscle },
+                        equipmentId = equipmentId,
+                        notes = notes.trim(),
+                        isCustom = current.isCustom || editedSeededMetadata,
+                        youtubeUrl = normalizedYoutubeUrl,
+                        customImagePath = validatedImagePath,
+                        trackingType = trackingType
+                    )
                 )
-            )
-            if (current.trackingType != trackingType && planDao != null) {
-                val linkedPrescriptions = planDao.getWorkoutExercisesForExercise(id)
-                if (linkedPrescriptions.isNotEmpty()) {
-                    val sanitized = linkedPrescriptions.map { existing ->
-                        WorkoutPrescriptionSanitizer.sanitizeForTrackingType(
-                            existing = existing,
-                            newTrackingType = trackingType,
-                            previousTrackingType = current.trackingType
-                        )
+                if (current.trackingType != trackingType && planDao != null) {
+                    val linkedPrescriptions = planDao.getWorkoutExercisesForExercise(id)
+                    if (linkedPrescriptions.isNotEmpty()) {
+                        val sanitized = linkedPrescriptions.map { existing ->
+                            WorkoutPrescriptionSanitizer.sanitizeForTrackingType(
+                                existing = existing,
+                                newTrackingType = trackingType,
+                                previousTrackingType = current.trackingType
+                            )
+                        }
+                        planDao.updateWorkoutExercises(sanitized)
                     }
-                    planDao.updateWorkoutExercises(sanitized)
                 }
             }
+        } catch (_: SQLiteConstraintException) {
+            throw DuplicateResourceException("Já existe o exercício \"$cleanName\" neste aparelho.")
         }
         if (current.customImagePath != null && current.customImagePath != validatedImagePath) {
             withContext(Dispatchers.IO) { mediaStorage.deleteImage(current.customImagePath) }

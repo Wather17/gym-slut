@@ -373,7 +373,7 @@ internal fun CatalogScreenContent(
     inspectingEquipment?.let { target ->
         EquipmentDetailSheet(
             equipment = target,
-            linkedExercises = state.exercises.filter { it.exercise.equipmentId == target.id },
+            linkedExercises = state.allExercises.filter { it.exercise.equipmentId == target.id },
             fileResolver = onResolveMediaFile,
             onDismiss = { inspectingEquipment = null },
             onEditEquipment = {
