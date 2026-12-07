@@ -147,6 +147,35 @@ class DebugDataManagerTest {
         assertEquals(0, viewModel.uiState.value.diagnostics.tableCounts.trainingPlans)
         assertEquals(ThemeMode.DARK, prefs.themeMode.first())
         assertEquals("Reset de fábrica concluído.", viewModel.uiState.value.feedbackMessage)
+
+        // Controles de data, timer, alerta e peso simulado no ViewModel
+        viewModel.selectDayOfWeek(3)
+        assertTrue(viewModel.uiState.value.feedbackMessage!!.contains("Data simulada:"))
+        viewModel.shiftDateDays(2)
+        viewModel.clearDateOverride()
+        assertEquals("Usando data real do aparelho.", viewModel.uiState.value.feedbackMessage)
+
+        viewModel.setTimerOverride(15)
+        advanceUntilIdle()
+        assertEquals(15, viewModel.uiState.value.timerOverrideSeconds)
+        viewModel.setTimerOverride(null)
+        advanceUntilIdle()
+        assertEquals(null, viewModel.uiState.value.timerOverrideSeconds)
+
+        viewModel.startTestTimer5s()
+        assertTrue(timerManager.state.value.isActive)
+        viewModel.cancelActiveTimer()
+        assertFalse(timerManager.state.value.isActive)
+        viewModel.triggerAlertNow()
+        advanceUntilIdle()
+
+        viewModel.insertQuickWeight("abc")
+        viewModel.insertQuickWeight("78.5")
+        advanceUntilIdle()
+        viewModel.loadEightDayWeightScenario()
+        advanceUntilIdle()
+        viewModel.clearSimulatedWeights()
+        advanceUntilIdle()
     }
 
     @Test
