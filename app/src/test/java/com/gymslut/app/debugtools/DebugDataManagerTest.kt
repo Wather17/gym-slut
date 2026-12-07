@@ -93,6 +93,50 @@ class DebugDataManagerTest {
             currentDateProvider = dateProvider,
             simulatedWaistStore = simulatedWaistStore
         )
+        var schedulerCancelled = 0
+        var schedulerNextResult = true
+        var cloudPrefsResetCount = 0
+        val fakeScheduler = object : com.gymslut.app.core.cloud.CloudBackupScheduler {
+            override suspend fun schedulePostWorkoutBackup(): Boolean = schedulerNextResult
+            override suspend fun syncPeriodicSchedule() = Unit
+            override fun cancelAll() { schedulerCancelled++ }
+        }
+        val fakeCloudPrefs = object : com.gymslut.app.core.cloud.CloudBackupPreferencesStore {
+            private val s = MutableStateFlow(com.gymslut.app.core.cloud.CloudBackupSettings())
+            private val st = MutableStateFlow(com.gymslut.app.core.cloud.CloudBackupStatus())
+            override val settings: Flow<com.gymslut.app.core.cloud.CloudBackupSettings> = s
+            override val status: Flow<com.gymslut.app.core.cloud.CloudBackupStatus> = st
+            override suspend fun getSettings() = s.value
+            override suspend fun setAutoBackupEnabled(enabled: Boolean) { s.value = s.value.copy(autoBackupEnabled = enabled) }
+            override suspend fun setWifiOnly(wifiOnly: Boolean) { s.value = s.value.copy(wifiOnly = wifiOnly) }
+            override suspend fun setRetentionCount(count: Int) { s.value = s.value.copy(retentionCount = count) }
+            override suspend fun updateStatus(status: com.gymslut.app.core.cloud.CloudBackupStatus) { st.value = status }
+            override suspend fun clearStatus() { st.value = com.gymslut.app.core.cloud.CloudBackupStatus() }
+            override suspend fun resetToDefaults() {
+                cloudPrefsResetCount++
+                s.value = com.gymslut.app.core.cloud.CloudBackupSettings()
+                st.value = com.gymslut.app.core.cloud.CloudBackupStatus()
+            }
+        }
+        val credentialsStore = com.gymslut.app.core.cloud.R2CredentialsStore(
+            com.gymslut.app.core.cloud.InMemorySharedPreferences(),
+            com.gymslut.app.core.cloud.PassThroughCipher()
+        )
+        val cloudOverrideStore = DebugCloudBackupOverrideStore(com.gymslut.app.core.cloud.InMemorySharedPreferences())
+        val debugCloudClient = DebugCloudBackupClient(
+            cacheRootDir = java.nio.file.Files.createTempDirectory("debug-r2-test").toFile(),
+            realClient = com.gymslut.app.core.cloud.R2S3Client(),
+            overrideStore = cloudOverrideStore,
+            ioDispatcher = testDispatcher
+        )
+        val cloudBackupManager = com.gymslut.app.core.cloud.CloudBackupManager(
+            cacheRootDir = java.nio.file.Files.createTempDirectory("debug-backup-cache").toFile(),
+            credentialsStore = credentialsStore,
+            cloudClient = debugCloudClient,
+            backupRepository = com.gymslut.app.core.cloud.FakeBackupRepository(),
+            preferencesStore = fakeCloudPrefs,
+            clockEpochMs = { 1_796_558_400_000L }
+        )
         val manager = DebugDataManager(
             backupDao = dao,
             preferencesRepository = prefs,
@@ -100,10 +144,24 @@ class DebugDataManagerTest {
             restTimerSessionManager = timerManager,
             datasetGenerator = DebugMockDatasetGenerator(),
             simulatedWeightStore = simulatedWeightStore,
-            simulatedWaistStore = simulatedWaistStore
+            simulatedWaistStore = simulatedWaistStore,
+            debugCloudBackupClient = debugCloudClient,
+            r2CredentialsStore = credentialsStore,
+            cloudBackupPreferencesStore = fakeCloudPrefs,
+            cloudBackupScheduler = fakeScheduler,
+            ioDispatcher = testDispatcher
         )
         val viewModel = DebugToolsViewModel(
-            diagnosticsRepository = DebugDiagnosticsRepository(dao, prefs, timerManager),
+            diagnosticsRepository = DebugDiagnosticsRepository(
+                backupDao = dao,
+                preferencesRepository = prefs,
+                restTimerSessionManager = timerManager,
+                r2CredentialsStore = credentialsStore,
+                cloudPreferencesStore = fakeCloudPrefs,
+                cloudOverrideStore = cloudOverrideStore,
+                debugCloudClient = debugCloudClient,
+                ioDispatcher = testDispatcher
+            ),
             debugDataManager = manager,
             dateOverrideStore = DebugDateOverrideStore.inMemory { LocalDate.of(2026, 11, 29) },
             timerOverrideStore = DebugTimerOverrideStore.inMemory(),
@@ -111,7 +169,13 @@ class DebugDataManagerTest {
             waistSimulator = waistSimulator,
             restTimerSessionManager = timerManager,
             restAlertNotifier = notifier,
-            preferencesRepository = prefs
+            preferencesRepository = prefs,
+            cloudOverrideStore = cloudOverrideStore,
+            debugCloudClient = debugCloudClient,
+            r2CredentialsStore = credentialsStore,
+            cloudBackupManager = cloudBackupManager,
+            cloudBackupScheduler = fakeScheduler,
+            ioDispatcher = testDispatcher
         )
         advanceUntilIdle()
 
@@ -146,6 +210,99 @@ class DebugDataManagerTest {
         assertEquals(0, viewModel.uiState.value.diagnostics.tableCounts.trainingPlans)
         assertEquals(ThemeMode.DARK, prefs.themeMode.first())
         assertEquals("Reset de fábrica concluído.", viewModel.uiState.value.feedbackMessage)
+
+        // Controles de data, timer, alerta e peso simulado no ViewModel
+        viewModel.selectDayOfWeek(3)
+        assertTrue(viewModel.uiState.value.feedbackMessage!!.contains("Data simulada:"))
+        viewModel.shiftDateDays(2)
+        viewModel.clearDateOverride()
+        assertEquals("Usando data real do aparelho.", viewModel.uiState.value.feedbackMessage)
+
+        viewModel.setTimerOverride(15)
+        advanceUntilIdle()
+        assertEquals(15, viewModel.uiState.value.timerOverrideSeconds)
+        viewModel.setTimerOverride(null)
+        advanceUntilIdle()
+        assertEquals(null, viewModel.uiState.value.timerOverrideSeconds)
+
+        viewModel.startTestTimer5s()
+        assertTrue(timerManager.state.value.isActive)
+        viewModel.cancelActiveTimer()
+        assertFalse(timerManager.state.value.isActive)
+        viewModel.triggerAlertNow()
+        advanceUntilIdle()
+
+        viewModel.insertQuickWeight("abc")
+        viewModel.insertQuickWeight("78.5")
+        advanceUntilIdle()
+        viewModel.loadEightDayWeightScenario()
+        advanceUntilIdle()
+        viewModel.clearSimulatedWeights()
+        advanceUntilIdle()
+
+        viewModel.insertQuickWaist("abc")
+        viewModel.insertQuickWaist("82.5")
+        advanceUntilIdle()
+        viewModel.loadEightDayWaistScenario()
+        advanceUntilIdle()
+        viewModel.clearSimulatedWaistMeasurements()
+        advanceUntilIdle()
+
+        viewModel.setCloudBackupMode(DebugCloudBackupMode.MOCK_SUCCESS)
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.feedbackMessage!!.contains("Modo R2 Debug:"))
+
+        viewModel.enqueueCloudBackupWorker()
+        advanceUntilIdle()
+        schedulerNextResult = false
+        viewModel.enqueueCloudBackupWorker()
+        advanceUntilIdle()
+        assertTrue(schedulerCancelled >= 1)
+        assertTrue(cloudPrefsResetCount >= 1)
+
+        viewModel.applyMockCloudCredentials()
+        advanceUntilIdle()
+        assertTrue(credentialsStore.getConfig() != null)
+        assertEquals(DebugCloudBackupMode.MOCK_SUCCESS, viewModel.uiState.value.cloudBackupMode)
+
+        viewModel.runCloudBackupDirect()
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.feedbackMessage!!.contains("Backup R2 concluído:"))
+
+        viewModel.clearFakeCloudBucket()
+        advanceUntilIdle()
+        assertEquals("Bucket simulado R2 limpo.", viewModel.uiState.value.feedbackMessage)
+
+        val r2Cfg = credentialsStore.getConfig()!!
+        val tmpDownload = java.io.File.createTempFile("debug-dl-", ".zip")
+        try {
+            cloudOverrideStore.setMode(DebugCloudBackupMode.MOCK_SUCCESS)
+            val missingDl = runCatching { debugCloudClient.downloadObject(r2Cfg, "missing.zip", tmpDownload) }
+            assertTrue(missingDl.isFailure)
+
+            for (mode in listOf(DebugCloudBackupMode.MOCK_NETWORK_ERROR, DebugCloudBackupMode.MOCK_AUTH_ERROR)) {
+                cloudOverrideStore.setMode(mode)
+                assertTrue(runCatching { debugCloudClient.listObjects(r2Cfg, "gymslut-debug/") }.isFailure)
+                assertTrue(runCatching { debugCloudClient.downloadObject(r2Cfg, "k.zip", tmpDownload) }.isFailure)
+                assertTrue(runCatching { debugCloudClient.deleteObject(r2Cfg, "k.zip") }.isFailure)
+            }
+        } finally {
+            tmpDownload.delete()
+        }
+
+        viewModel.factoryReset()
+        advanceUntilIdle()
+        assertTrue(credentialsStore.getConfig() == null)
+
+        assertFalse(com.gymslut.app.core.cloud.NoOpCloudBackupScheduler.schedulePostWorkoutBackup())
+        com.gymslut.app.core.cloud.NoOpCloudBackupScheduler.syncPeriodicSchedule()
+        com.gymslut.app.core.cloud.NoOpCloudBackupScheduler.cancelAll()
+
+        assertTrue(viewModel.buildClipboardReport().isNotBlank())
+        viewModel.reportCopiedToClipboard()
+        assertEquals("Resumo de diagnóstico copiado.", viewModel.uiState.value.feedbackMessage)
+        viewModel.clearFeedback()
+        assertEquals(null, viewModel.uiState.value.feedbackMessage)
     }
 
     @Test
@@ -190,10 +347,11 @@ class DebugDataManagerTest {
             restTimerSessionManager = timerManager,
             datasetGenerator = DebugMockDatasetGenerator(),
             simulatedWeightStore = simulatedWeightStore,
-            simulatedWaistStore = simulatedWaistStore
+            simulatedWaistStore = simulatedWaistStore,
+            ioDispatcher = testDispatcher
         )
         val viewModel = DebugToolsViewModel(
-            diagnosticsRepository = DebugDiagnosticsRepository(failingDao, prefs, timerManager),
+            diagnosticsRepository = DebugDiagnosticsRepository(failingDao, prefs, timerManager, ioDispatcher = testDispatcher),
             debugDataManager = manager,
             dateOverrideStore = DebugDateOverrideStore.inMemory { LocalDate.of(2026, 11, 29) },
             timerOverrideStore = DebugTimerOverrideStore.inMemory(),
@@ -209,6 +367,57 @@ class DebugDataManagerTest {
         advanceUntilIdle()
         assertFalse(viewModel.uiState.value.isBusy)
         assertTrue(viewModel.uiState.value.feedbackMessage!!.contains("falha no disco"))
+    }
+
+    @Test
+    fun refreshDiagnosticsReportsErrorWhenSnapshotLoadThrows() = runTest(testDispatcher) {
+        val snapshotFailingDao = object : InMemoryBackupDao() {
+            override suspend fun getAllEquipment(): List<EquipmentEntity> {
+                throw IllegalStateException("erro ao ler diagnostico")
+            }
+        }
+        val prefs = InMemoryPreferencesRepository()
+        val notifier = object : RestAlertNotifier {
+            override fun notifyRestFinished(exerciseName: String, vibrate: Boolean) = Unit
+            override fun cancelNotification() = Unit
+        }
+        val timerManager = RestTimerSessionManager(
+            elapsedTimeProvider = ElapsedTimeProvider { 0L },
+            preferencesRepository = prefs,
+            restAlertNotifier = notifier,
+            serviceController = object : RestTimerServiceController {
+                override fun start() = Unit
+                override fun stop() = Unit
+            },
+            scope = TestScope(testDispatcher)
+        )
+        val simulatedWeightStore = DebugSimulatedWeightStore.inMemory()
+        val simulatedWaistStore = DebugSimulatedWaistStore.inMemory()
+        val dateProvider = CurrentDateProvider { LocalDate.of(2026, 11, 29) }
+        val manager = DebugDataManager(
+            backupDao = snapshotFailingDao,
+            preferencesRepository = prefs,
+            currentDateProvider = dateProvider,
+            restTimerSessionManager = timerManager,
+            datasetGenerator = DebugMockDatasetGenerator(),
+            simulatedWeightStore = simulatedWeightStore,
+            simulatedWaistStore = simulatedWaistStore,
+            ioDispatcher = testDispatcher
+        )
+        val viewModel = DebugToolsViewModel(
+            diagnosticsRepository = DebugDiagnosticsRepository(snapshotFailingDao, prefs, timerManager, ioDispatcher = testDispatcher),
+            debugDataManager = manager,
+            dateOverrideStore = DebugDateOverrideStore.inMemory { LocalDate.of(2026, 11, 29) },
+            timerOverrideStore = DebugTimerOverrideStore.inMemory(),
+            weightSimulator = DebugWeightSimulator(NoOpBodyWeightRepository(), dateProvider, simulatedWeightStore),
+            waistSimulator = DebugWaistSimulator(NoOpWaistMeasurementRepository(), dateProvider, simulatedWaistStore),
+            restTimerSessionManager = timerManager,
+            restAlertNotifier = notifier,
+            preferencesRepository = prefs
+        )
+        advanceUntilIdle()
+        assertFalse(viewModel.uiState.value.isLoading)
+        assertTrue(viewModel.uiState.value.feedbackMessage!!.contains("erro ao ler diagnostico"))
     }
 
     private class InMemoryPreferencesRepository(

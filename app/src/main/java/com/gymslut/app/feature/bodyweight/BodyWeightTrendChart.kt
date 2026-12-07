@@ -107,6 +107,7 @@ internal fun MeasurementTrendChart(
             (rawMin - pad) to (rawMax + pad)
         }
         val yMid = (yMin + yMax) / 2.0
+        val axisSpan = yMax - yMin
 
         val chartHeight = 168.dp
         Row(
@@ -122,7 +123,7 @@ internal fun MeasurementTrendChart(
             ) {
                 listOf(yMax, yMid, yMin).forEach { tick ->
                     Text(
-                        text = "${BodyWeightFormatters.formatAxisValue(tick)} $unitSuffix",
+                        text = "${BodyWeightFormatters.formatAxisValue(tick, axisSpan)} $unitSuffix",
                         style = numeric.metricSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

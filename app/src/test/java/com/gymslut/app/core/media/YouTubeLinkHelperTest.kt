@@ -24,15 +24,16 @@ class YouTubeLinkHelperTest {
             "https://m.youtube.com/watch?v=dQw4w9WgXcQ&t=30" to "https://m.youtube.com/watch?v=dQw4w9WgXcQ&t=30",
             "https://www.youtube.com/shorts/abc123XYZ" to "https://www.youtube.com/shorts/abc123XYZ",
             "https://www.youtube.com/live/live123" to "https://www.youtube.com/live/live123",
-            "https://www.youtube-nocookie.com/embed/emb123" to "https://www.youtube-nocookie.com/embed/emb123".replace("www.youtube-nocookie.com", "www.youtube-nocookie.com")
+            "https://www.youtube-nocookie.com/embed/emb123" to "https://www.youtube-nocookie.com/embed/emb123",
+            "http://youtube-nocookie.com/embed/emb123" to "https://youtube-nocookie.com/embed/emb123",
+            "https://www.youtube.com/watch?v=dQw4w9WgXcQ&pp=ygUQ%3D%3D" to "https://www.youtube.com/watch?v=dQw4w9WgXcQ&pp=ygUQ%3D%3D"
         )
-        cases.dropLast(1).forEach { (input, expected) ->
-            assertEquals(expected, YouTubeLinkHelper.normalizeAndValidateUrl(input).getOrThrow())
+        cases.forEach { (input, expected) ->
+            val once = YouTubeLinkHelper.normalizeAndValidateUrl(input).getOrThrow()
+            assertEquals(expected, once)
+            val twice = YouTubeLinkHelper.normalizeAndValidateUrl(once).getOrThrow()
+            assertEquals(expected, twice)
         }
-        assertEquals(
-            "https://youtube-nocookie.com/embed/emb123",
-            YouTubeLinkHelper.normalizeAndValidateUrl("http://youtube-nocookie.com/embed/emb123").getOrThrow()
-        )
     }
 
     @Test
@@ -48,6 +49,8 @@ class YouTubeLinkHelperTest {
             "file:///etc/passwd",
             "intent://youtube.com/watch?v=123",
             "content://media/external/video/1",
+            "https://evil.com@youtube.com/watch?v=abc",
+            "https://youtube.com:9999/watch?v=abc",
             "not a url"
         )
         invalidUrls.forEach { raw ->

@@ -521,7 +521,9 @@ class GymSlutDatabaseMigrationTest {
             val finishedActive = completedSummaries.first { it.session.id == activeSession }
             assertTrue(finishedActive.sets.all { it.exerciseNameSnapshot == "Tríceps Testa" })
             assertTrue(sessionRepo.observeExerciseHistory(supino).first().isEmpty())
-            assertEquals(2, sessionRepo.observeExerciseHistory(customEx).first().size)
+            val customExHistory = sessionRepo.observeExerciseHistory(customEx).first()
+            assertEquals(1, customExHistory.size)
+            assertTrue(customExHistory.all { it.completed })
         } finally {
             db.close()
         }

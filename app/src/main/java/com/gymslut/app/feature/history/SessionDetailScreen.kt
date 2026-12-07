@@ -3,6 +3,8 @@ package com.gymslut.app.feature.history
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -44,6 +46,7 @@ fun SessionDetailScreen(
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SessionDetailScreenContent(
     state: SessionDetailUiState,
@@ -95,9 +98,10 @@ internal fun SessionDetailScreenContent(
                     val duration = session.finishedAtEpochMs?.let {
                         HistoryFormatters.formatDuration(session.startedAtEpochMs, it)
                     } ?: "-"
-                    Row(
+                    FlowRow(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalArrangement = Arrangement.spacedBy(spacing.sm)
                     ) {
                         MetricCell(label = "DURAÇÃO", value = duration)
                         if (state.hasWeightedVolume) {

@@ -13,7 +13,10 @@ import com.gymslut.app.data.model.BackupPayload
 import com.gymslut.app.feature.settings.formatEpochTimestamp
 import com.gymslut.app.feature.workout.RestTimerSessionManager
 import com.gymslut.app.feature.workout.RestTimerState
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -119,7 +122,7 @@ interface DebugDiagnosticsProvider {
 }
 
 @Singleton
-class DebugDiagnosticsRepository @Inject constructor(
+class DebugDiagnosticsRepository internal constructor(
     private val backupDao: BackupDao,
     private val preferencesRepository: PreferencesRepository,
     private val restTimerSessionManager: RestTimerSessionManager,
@@ -127,22 +130,49 @@ class DebugDiagnosticsRepository @Inject constructor(
     private val r2CredentialsStore: R2CredentialsStore? = null,
     private val cloudPreferencesStore: CloudBackupPreferencesStore? = null,
     private val cloudOverrideStore: DebugCloudBackupOverrideStore? = null,
-    private val debugCloudClient: DebugCloudBackupClient? = null
+    private val debugCloudClient: DebugCloudBackupClient? = null,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) : DebugDiagnosticsProvider {
+
+    @Inject
+    constructor(
+        backupDao: BackupDao,
+        preferencesRepository: PreferencesRepository,
+        restTimerSessionManager: RestTimerSessionManager,
+        mediaStorage: CatalogMediaStorage,
+        r2CredentialsStore: R2CredentialsStore?,
+        cloudPreferencesStore: CloudBackupPreferencesStore?,
+        cloudOverrideStore: DebugCloudBackupOverrideStore?,
+        debugCloudClient: DebugCloudBackupClient?
+    ) : this(
+        backupDao = backupDao,
+        preferencesRepository = preferencesRepository,
+        restTimerSessionManager = restTimerSessionManager,
+        mediaStorage = mediaStorage,
+        r2CredentialsStore = r2CredentialsStore,
+        cloudPreferencesStore = cloudPreferencesStore,
+        cloudOverrideStore = cloudOverrideStore,
+        debugCloudClient = debugCloudClient,
+        ioDispatcher = Dispatchers.IO
+    )
 
     override suspend fun loadSnapshot(): DebugDiagnosticsSnapshot {
         val db = backupDao.readFullSnapshot()
         val theme = preferencesRepository.themeMode.first()
         val prefs = preferencesRepository.workoutPreferences.first()
         val timer = restTimerSessionManager.state.value
-        val diskPaths = mediaStorage.listRelativePaths()
-        val stats = mediaStorage.inspectStats()
+        val (diskPaths, stats, r2Config) = withContext(ioDispatcher) {
+            Triple(
+                mediaStorage.listRelativePaths(),
+                mediaStorage.inspectStats(),
+                r2CredentialsStore?.getConfig()
+            )
+        }
         val referencedPaths = (
             db.equipment.mapNotNull { it.customImagePath } +
                 db.exercises.mapNotNull { it.customImagePath }
             ).toSet()
         val orphanCount = diskPaths.count { it !in referencedPaths }
-        val r2Config = r2CredentialsStore?.getConfig()
         val cloudSettings = cloudPreferencesStore?.settings?.first()
         val cloudStatus = cloudPreferencesStore?.status?.first()
         val cloudMode = cloudOverrideStore?.mode?.value ?: DebugCloudBackupMode.REAL

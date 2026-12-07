@@ -37,7 +37,10 @@ object BodyWeightFormatters {
         emptyMessage = "Informe o peso em kg.",
         separatorMessage = "Use apenas vírgula ou ponto como separador decimal (ex.: 78,5).",
         invalidNumberMessage = "Informe um peso numérico válido (ex.: 78,5).",
-        nonPositiveMessage = "O peso deve ser maior que zero."
+        nonPositiveMessage = "O peso deve ser maior que zero.",
+        minValue = MIN_WEIGHT_KG,
+        maxValue = MAX_WEIGHT_KG,
+        outOfRangeMessage = "Informe um peso entre 1 kg e 500 kg."
     )
 
     fun parseWaistCmInput(rawInput: String): BodyWeightInputResult = parsePositiveMeasurement(
@@ -45,7 +48,10 @@ object BodyWeightFormatters {
         emptyMessage = "Informe a medida da cintura em cm.",
         separatorMessage = "Use apenas vírgula ou ponto como separador decimal (ex.: 93,5).",
         invalidNumberMessage = "Informe uma medida numérica válida (ex.: 93,5).",
-        nonPositiveMessage = "A medida da cintura deve ser maior que zero."
+        nonPositiveMessage = "A medida da cintura deve ser maior que zero.",
+        minValue = MIN_WAIST_CM,
+        maxValue = MAX_WAIST_CM,
+        outOfRangeMessage = "Informe uma medida entre 10 cm e 300 cm."
     )
 
     private fun parsePositiveMeasurement(
@@ -53,7 +59,10 @@ object BodyWeightFormatters {
         emptyMessage: String,
         separatorMessage: String,
         invalidNumberMessage: String,
-        nonPositiveMessage: String
+        nonPositiveMessage: String,
+        minValue: Double,
+        maxValue: Double,
+        outOfRangeMessage: String
     ): BodyWeightInputResult {
         val trimmed = rawInput.trim()
         if (trimmed.isEmpty()) {
@@ -61,6 +70,9 @@ object BodyWeightFormatters {
         }
         if (trimmed.contains(',') && trimmed.contains('.')) {
             return BodyWeightInputResult.Invalid(separatorMessage)
+        }
+        if (trimmed.contains('e', ignoreCase = true) || !PLAIN_DECIMAL_REGEX.matches(trimmed)) {
+            return BodyWeightInputResult.Invalid(invalidNumberMessage)
         }
         val normalized = trimmed.replace(',', '.')
         val parsed = normalized.toDoubleOrNull()
@@ -70,8 +82,17 @@ object BodyWeightFormatters {
         if (parsed <= 0.0) {
             return BodyWeightInputResult.Invalid(nonPositiveMessage)
         }
+        if (parsed < minValue || parsed > maxValue) {
+            return BodyWeightInputResult.Invalid(outOfRangeMessage)
+        }
         return BodyWeightInputResult.Valid(parsed)
     }
+
+    private const val MIN_WEIGHT_KG = 1.0
+    private const val MAX_WEIGHT_KG = 500.0
+    private const val MIN_WAIST_CM = 10.0
+    private const val MAX_WAIST_CM = 300.0
+    private val PLAIN_DECIMAL_REGEX = Regex("^[+-]?[0-9]+([.,][0-9]+)?$")
 
     fun formatWeightKg(weightKg: Double): String = formatValueWithUnit(weightKg, "kg")
 
@@ -106,8 +127,10 @@ object BodyWeightFormatters {
     fun formatInputWeight(weightKg: Double): String =
         DecimalFormat("0.##", ptBrSymbols).format(weightKg)
 
-    fun formatAxisValue(value: Double): String =
-        DecimalFormat("0.#", ptBrSymbols).format(value)
+    fun formatAxisValue(value: Double, span: Double = 1.0): String {
+        val pattern = if (span < 0.4) "0.##" else "0.#"
+        return DecimalFormat(pattern, ptBrSymbols).format(value)
+    }
 
     fun formatDate(date: LocalDate): String = date.format(fullDateFormatter)
 

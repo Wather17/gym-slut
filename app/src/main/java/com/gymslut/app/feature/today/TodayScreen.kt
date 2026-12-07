@@ -3,20 +3,29 @@ package com.gymslut.app.feature.today
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -73,7 +82,8 @@ fun TodayScreen(
         onDiscardAndStartWorkout = { openSessionId, newTemplateId ->
             viewModel.discardAndStartWorkout(openSessionId, newTemplateId, onOpenActiveSession)
         },
-        onDiscardInProgressSession = viewModel::discardInProgressSession
+        onDiscardInProgressSession = viewModel::discardInProgressSession,
+        onClearError = viewModel::clearError
     )
 }
 
@@ -85,13 +95,21 @@ internal fun TodayScreenContent(
     onOpenBodyWeight: () -> Unit = {},
     onStartWorkout: (Long) -> Unit,
     onDiscardAndStartWorkout: (openSessionId: Long, newTemplateId: Long) -> Unit,
-    onDiscardInProgressSession: (Long) -> Unit
+    onDiscardInProgressSession: (Long) -> Unit,
+    onClearError: () -> Unit = {}
 ) {
     val spacing = GymSlutTheme.spacing
     val numeric = GymSlutTheme.numericTypography
     var showOtherWorkoutsDialog by remember { mutableStateOf(false) }
     var pendingTemplateToStart by remember { mutableStateOf<WorkoutTemplateEntity?>(null) }
     var pendingDiscardSession by remember { mutableStateOf<WorkoutSessionEntity?>(null) }
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(state.errorMessage) {
+        val message = state.errorMessage ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(message)
+        onClearError()
+    }
 
     fun handleStartTemplate(template: WorkoutTemplateEntity) {
         if (state.inProgressSession != null) {
@@ -102,6 +120,17 @@ internal fun TodayScreenContent(
     }
 
     val activePlan = state.activePlan
+    if (state.isLoading && activePlan == null) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background),
+            contentAlignment = Alignment.Center
+        ) {
+            CircularProgressIndicator()
+        }
+        return
+    }
     if (activePlan == null) {
         GymSlutEmptyState(
             title = "Nenhum plano de treino ativo",
@@ -116,9 +145,15 @@ internal fun TodayScreenContent(
         return
     }
 
+    Scaffold(
+        contentWindowInsets = WindowInsets(0),
+        containerColor = MaterialTheme.colorScheme.background,
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) }
+    ) { innerPadding ->
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
+            .padding(innerPadding)
             .background(MaterialTheme.colorScheme.background),
         contentPadding = PaddingValues(spacing.lg),
         verticalArrangement = Arrangement.spacedBy(spacing.md)
@@ -395,26 +430,53 @@ internal fun TodayScreenContent(
             )
         }
     }
+    }
 
     if (showOtherWorkoutsDialog) {
         GymSlutDialog(
             onDismissRequest = { showOtherWorkoutsDialog = false },
             title = "Escolher outro treino",
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
-                    state.allTemplates.forEach { template ->
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 360.dp),
+                    verticalArrangement = Arrangement.spacedBy(spacing.sm)
+                ) {
+                    items(state.allTemplates, key = { it.id }) { template ->
+                        val exerciseCount = state.templateExerciseCounts[template.id] ?: 0
+                        val hasExercises = exerciseCount > 0
                         GymSlutCard(
                             onClick = {
-                                showOtherWorkoutsDialog = false
-                                handleStartTemplate(template)
+                                if (hasExercises) {
+                                    showOtherWorkoutsDialog = false
+                                    handleStartTemplate(template)
+                                }
                             },
+                            enabled = hasExercises,
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text(
-                                text = template.name,
-                                style = MaterialTheme.typography.titleMedium,
-                                modifier = Modifier.padding(spacing.md)
-                            )
+                            Column(
+                                modifier = Modifier.padding(spacing.md),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = template.name,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = if (hasExercises) {
+                                        MaterialTheme.colorScheme.onSurface
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    }
+                                )
+                                if (!hasExercises) {
+                                    Text(
+                                        text = "Sem exercícios",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
                         }
                     }
                 }

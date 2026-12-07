@@ -8,6 +8,7 @@ import android.media.ExifInterface
 import android.net.Uri
 import androidx.core.content.FileProvider
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -79,12 +80,18 @@ class AndroidCatalogMediaStorage @Inject constructor(
     private val rootDir: File
         get() = File(context.filesDir, ROOT_FOLDER_NAME)
 
+    private val rootCanonicalPath: String? by lazy {
+        runCatching { rootDir.canonicalPath }.getOrNull()
+    }
+
     private val cameraCacheDir: File
         get() = File(context.cacheDir, CAMERA_CACHE_FOLDER)
 
     override suspend fun saveFromUri(kind: MediaKind, sourceUri: Uri): Result<String> =
         withContext(Dispatchers.IO) {
-            runCatching {
+            var decoded: Bitmap? = null
+            var oriented: Bitmap? = null
+            try {
                 val boundsOptions = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                 context.contentResolver.openInputStream(sourceUri)?.use { stream ->
                     BitmapFactory.decodeStream(stream, null, boundsOptions)
@@ -100,7 +107,7 @@ class AndroidCatalogMediaStorage @Inject constructor(
                     maxDimension = MAX_IMAGE_DIMENSION_PX
                 )
                 val decodeOptions = BitmapFactory.Options().apply { inSampleSize = sampleSize }
-                val decoded = context.contentResolver.openInputStream(sourceUri)?.use { stream ->
+                decoded = context.contentResolver.openInputStream(sourceUri)?.use { stream ->
                     BitmapFactory.decodeStream(stream, null, decodeOptions)
                 } ?: throw IllegalArgumentException("Não foi possível decodificar a imagem.")
 
@@ -113,17 +120,19 @@ class AndroidCatalogMediaStorage @Inject constructor(
                     } ?: ExifInterface.ORIENTATION_NORMAL
                 }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
 
-                val oriented = applyExifOrientation(decoded, exifOrientation)
+                oriented = applyExifOrientation(decoded, exifOrientation)
                 if (oriented !== decoded) {
                     decoded.recycle()
+                    decoded = null
                 }
-                val persisted = persistBitmapInternal(kind, oriented)
-                if (oriented !== decoded) {
-                    oriented.recycle()
-                } else {
-                    decoded.recycle()
-                }
-                persisted
+                Result.success(persistBitmapInternal(kind, oriented))
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (t: Throwable) {
+                Result.failure(t)
+            } finally {
+                oriented?.let { if (!it.isRecycled) it.recycle() }
+                decoded?.let { if (!it.isRecycled) it.recycle() }
             }
         }
 
@@ -135,7 +144,7 @@ class AndroidCatalogMediaStorage @Inject constructor(
     override fun resolveFile(relativePath: String?): File? {
         if (!CatalogMediaPaths.isValidRelativePath(relativePath)) return null
         val path = relativePath ?: return null
-        val rootCanonical = runCatching { rootDir.canonicalPath }.getOrNull() ?: return null
+        val rootCanonical = rootCanonicalPath ?: return null
         val target = File(rootDir, path)
         val targetCanonical = runCatching { target.canonicalPath }.getOrNull() ?: return null
         if (!targetCanonical.startsWith("$rootCanonical${File.separator}")) return null
@@ -145,7 +154,7 @@ class AndroidCatalogMediaStorage @Inject constructor(
     override fun deleteImage(relativePath: String?) {
         if (!CatalogMediaPaths.isValidRelativePath(relativePath)) return
         val path = relativePath ?: return
-        val rootCanonical = runCatching { rootDir.canonicalPath }.getOrNull() ?: return
+        val rootCanonical = rootCanonicalPath ?: return
         val target = File(rootDir, path)
         val targetCanonical = runCatching { target.canonicalPath }.getOrNull() ?: return
         if (targetCanonical.startsWith("$rootCanonical${File.separator}") && target.exists()) {
@@ -198,6 +207,13 @@ class AndroidCatalogMediaStorage @Inject constructor(
         return runCatching {
             if (!cameraCacheDir.exists()) {
                 cameraCacheDir.mkdirs()
+            } else {
+                val cutoffMs = System.currentTimeMillis() - STALE_CAMERA_CACHE_MAX_AGE_MS
+                cameraCacheDir.listFiles()?.forEach { stale ->
+                    if (stale.isFile && stale.lastModified() < cutoffMs) {
+                        runCatching { stale.delete() }
+                    }
+                }
             }
             val file = File(cameraCacheDir, "capture_${UUID.randomUUID()}.jpg")
             val uri = FileProvider.getUriForFile(
@@ -216,20 +232,29 @@ class AndroidCatalogMediaStorage @Inject constructor(
     }
 
     private fun persistBitmapInternal(kind: MediaKind, source: Bitmap): String {
-        val scaled = scaleDownIfNeeded(source, MAX_IMAGE_DIMENSION_PX)
+        var scaled: Bitmap? = null
         val folder = File(rootDir, kind.folder).apply { mkdirs() }
         val fileName = "${UUID.randomUUID()}.jpg"
         val destFile = File(folder, fileName)
-        FileOutputStream(destFile).use { out ->
-            val ok = scaled.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, out)
-            if (!ok) {
-                throw IllegalStateException("Falha ao salvar imagem comprimida.")
+        var succeeded = false
+        try {
+            scaled = scaleDownIfNeeded(source, MAX_IMAGE_DIMENSION_PX)
+            FileOutputStream(destFile).use { out ->
+                val ok = scaled.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, out)
+                if (!ok) {
+                    throw IllegalStateException("Falha ao salvar imagem comprimida.")
+                }
+            }
+            succeeded = true
+            return "${kind.folder}/$fileName"
+        } finally {
+            if (scaled != null && scaled !== source && !scaled.isRecycled) {
+                scaled.recycle()
+            }
+            if (!succeeded && destFile.exists()) {
+                destFile.delete()
             }
         }
-        if (scaled !== source) {
-            scaled.recycle()
-        }
-        return "${kind.folder}/$fileName"
     }
 
     companion object {
@@ -237,6 +262,7 @@ class AndroidCatalogMediaStorage @Inject constructor(
         const val CAMERA_CACHE_FOLDER = "camera_captures"
         const val MAX_IMAGE_DIMENSION_PX = 1080
         const val JPEG_QUALITY = 82
+        private const val STALE_CAMERA_CACHE_MAX_AGE_MS = 24L * 60L * 60L * 1000L
 
         internal fun calculateInSampleSize(width: Int, height: Int, maxDimension: Int): Int {
             var inSampleSize = 1
@@ -260,7 +286,7 @@ class AndroidCatalogMediaStorage @Inject constructor(
             return Bitmap.createScaledBitmap(bitmap, targetWidth, targetHeight, true)
         }
 
-        private fun applyExifOrientation(bitmap: Bitmap, orientation: Int): Bitmap {
+        internal fun applyExifOrientation(bitmap: Bitmap, orientation: Int): Bitmap {
             val matrix = Matrix()
             when (orientation) {
                 ExifInterface.ORIENTATION_ROTATE_90 -> matrix.postRotate(90f)
@@ -270,11 +296,11 @@ class AndroidCatalogMediaStorage @Inject constructor(
                 ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.preScale(1f, -1f)
                 ExifInterface.ORIENTATION_TRANSPOSE -> {
                     matrix.postRotate(90f)
-                    matrix.preScale(-1f, 1f)
+                    matrix.postScale(-1f, 1f)
                 }
                 ExifInterface.ORIENTATION_TRANSVERSE -> {
                     matrix.postRotate(270f)
-                    matrix.preScale(-1f, 1f)
+                    matrix.postScale(-1f, 1f)
                 }
                 else -> return bitmap
             }
