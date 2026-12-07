@@ -50,6 +50,7 @@ class RestTimerController(
     private val _finishedEvents = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val finishedEvents: SharedFlow<String> = _finishedEvents.asSharedFlow()
 
+    private val lock = Any()
     private var targetElapsedMs: Long = 0L
     private var pausedRemainingMs: Long = 0L
     private var tickerJob: Job? = null
@@ -61,114 +62,142 @@ class RestTimerController(
         ownerExerciseOrderIndex: Int? = null
     ) {
         if (durationSeconds <= 0) return
-        tickerJob?.cancel()
-        val durationMs = durationSeconds * 1_000L
-        targetElapsedMs = elapsedTimeProvider.elapsedRealtimeMs() + durationMs
-        pausedRemainingMs = durationMs
-        _state.value = RestTimerState(
-            isActive = true,
-            exerciseName = exerciseName,
-            remainingSeconds = durationSeconds,
-            isPaused = false,
-            ownerSessionId = ownerSessionId,
-            ownerExerciseOrderIndex = ownerExerciseOrderIndex
-        )
-        launchTicker()
+        synchronized(lock) {
+            tickerJob?.cancel()
+            val durationMs = durationSeconds * 1_000L
+            targetElapsedMs = elapsedTimeProvider.elapsedRealtimeMs() + durationMs
+            pausedRemainingMs = durationMs
+            _state.value = RestTimerState(
+                isActive = true,
+                exerciseName = exerciseName,
+                remainingSeconds = durationSeconds,
+                isPaused = false,
+                ownerSessionId = ownerSessionId,
+                ownerExerciseOrderIndex = ownerExerciseOrderIndex
+            )
+            launchTickerLocked()
+        }
     }
 
     fun updateOwnerOrderAfterRemoval(sessionId: Long, removedOrderIndex: Int) {
-        val current = _state.value
-        val currentOwnerIndex = current.ownerExerciseOrderIndex
-        if (current.isActive &&
-            current.ownerSessionId == sessionId &&
-            currentOwnerIndex != null &&
-            currentOwnerIndex > removedOrderIndex
-        ) {
-            _state.value = current.copy(ownerExerciseOrderIndex = currentOwnerIndex - 1)
+        synchronized(lock) {
+            val current = _state.value
+            val currentOwnerIndex = current.ownerExerciseOrderIndex
+            if (current.isActive &&
+                current.ownerSessionId == sessionId &&
+                currentOwnerIndex != null &&
+                currentOwnerIndex > removedOrderIndex
+            ) {
+                _state.value = current.copy(ownerExerciseOrderIndex = currentOwnerIndex - 1)
+            }
         }
     }
 
     fun addSeconds(deltaSeconds: Int) {
-        val current = _state.value
-        if (!current.isActive) return
-        val deltaMs = deltaSeconds * 1_000L
-        if (current.isPaused) {
-            val updatedMs = (pausedRemainingMs + deltaMs).coerceAtLeast(0L)
-            if (updatedMs == 0L) {
-                finishWithoutAlert()
+        synchronized(lock) {
+            val current = _state.value
+            if (!current.isActive) return
+            val deltaMs = deltaSeconds * 1_000L
+            if (current.isPaused) {
+                val updatedMs = (pausedRemainingMs + deltaMs).coerceAtLeast(0L)
+                if (updatedMs == 0L) {
+                    finishWithoutAlertLocked()
+                } else {
+                    pausedRemainingMs = updatedMs
+                    _state.value = current.copy(remainingSeconds = millisToCeilSeconds(updatedMs))
+                }
             } else {
-                pausedRemainingMs = updatedMs
-                _state.value = current.copy(remainingSeconds = millisToCeilSeconds(updatedMs))
+                targetElapsedMs += deltaMs
+                syncRemainingLocked()
             }
-        } else {
-            targetElapsedMs += deltaMs
-            syncRemaining()
         }
     }
 
     fun pause() {
-        val current = _state.value
-        if (!current.isActive || current.isPaused) return
-        tickerJob?.cancel()
-        pausedRemainingMs = (targetElapsedMs - elapsedTimeProvider.elapsedRealtimeMs()).coerceAtLeast(0L)
-        if (pausedRemainingMs == 0L) {
-            completeTimer()
-            return
+        synchronized(lock) {
+            val current = _state.value
+            if (!current.isActive || current.isPaused) return
+            tickerJob?.cancel()
+            pausedRemainingMs = (targetElapsedMs - elapsedTimeProvider.elapsedRealtimeMs()).coerceAtLeast(0L)
+            if (pausedRemainingMs == 0L) {
+                completeTimerLocked()
+                return
+            }
+            _state.value = current.copy(
+                isPaused = true,
+                remainingSeconds = millisToCeilSeconds(pausedRemainingMs)
+            )
         }
-        _state.value = current.copy(
-            isPaused = true,
-            remainingSeconds = millisToCeilSeconds(pausedRemainingMs)
-        )
     }
 
     fun resume() {
-        val current = _state.value
-        if (!current.isActive || !current.isPaused) return
-        targetElapsedMs = elapsedTimeProvider.elapsedRealtimeMs() + pausedRemainingMs
-        _state.value = current.copy(isPaused = false)
-        launchTicker()
+        synchronized(lock) {
+            val current = _state.value
+            if (!current.isActive || !current.isPaused) return
+            targetElapsedMs = elapsedTimeProvider.elapsedRealtimeMs() + pausedRemainingMs
+            _state.value = current.copy(isPaused = false)
+            launchTickerLocked()
+        }
     }
 
     fun skip() {
-        finishWithoutAlert()
+        synchronized(lock) {
+            finishWithoutAlertLocked()
+        }
     }
 
     fun cancel() {
-        finishWithoutAlert()
+        synchronized(lock) {
+            finishWithoutAlertLocked()
+        }
     }
 
     /**
      * Atualiza o tempo restante com base no relógio atual (útil também em testes determinísticos).
      */
     fun syncRemaining() {
+        synchronized(lock) {
+            syncRemainingLocked()
+        }
+    }
+
+    private fun syncRemainingLocked() {
         val current = _state.value
         if (!current.isActive || current.isPaused) return
         val remainingMs = targetElapsedMs - elapsedTimeProvider.elapsedRealtimeMs()
         if (remainingMs <= 0L) {
-            completeTimer()
+            completeTimerLocked()
         } else {
             _state.value = current.copy(remainingSeconds = millisToCeilSeconds(remainingMs))
         }
     }
 
-    private fun launchTicker() {
+    private fun launchTickerLocked() {
         tickerJob = scope.launch {
-            while (isActive && _state.value.isActive && !_state.value.isPaused) {
-                syncRemaining()
-                if (!_state.value.isActive) break
+            while (isActive) {
+                var shouldContinue = false
+                synchronized(lock) {
+                    if (_state.value.isActive && !_state.value.isPaused) {
+                        syncRemainingLocked()
+                        shouldContinue = _state.value.isActive
+                    }
+                }
+                if (!shouldContinue) break
                 delay(250L)
             }
         }
     }
 
-    private fun completeTimer() {
-        val exerciseName = _state.value.exerciseName
+    private fun completeTimerLocked() {
+        val current = _state.value
+        if (!current.isActive) return
+        val exerciseName = current.exerciseName
         tickerJob?.cancel()
         _state.value = RestTimerState()
         _finishedEvents.tryEmit(exerciseName)
     }
 
-    private fun finishWithoutAlert() {
+    private fun finishWithoutAlertLocked() {
         tickerJob?.cancel()
         _state.value = RestTimerState()
     }

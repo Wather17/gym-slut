@@ -48,6 +48,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -148,13 +149,19 @@ internal fun CatalogScreenContent(
     val coroutineScope = rememberCoroutineScope()
     val context = LocalContext.current
 
-    var showEquipmentDialog by remember { mutableStateOf(false) }
-    var editingEquipment by remember { mutableStateOf<EquipmentEntity?>(null) }
+    var showEquipmentDialog by rememberSaveable { mutableStateOf(false) }
+    var editingEquipmentId by rememberSaveable { mutableStateOf<Long?>(null) }
+    val editingEquipment = remember(editingEquipmentId, state.allEquipment) {
+        editingEquipmentId?.let { id -> state.allEquipment.firstOrNull { it.id == id } }
+    }
     var deletingEquipment by remember { mutableStateOf<EquipmentEntity?>(null) }
     var inspectingEquipment by remember { mutableStateOf<EquipmentEntity?>(null) }
 
-    var showExerciseDialog by remember { mutableStateOf(false) }
-    var editingExercise by remember { mutableStateOf<ExerciseWithEquipment?>(null) }
+    var showExerciseDialog by rememberSaveable { mutableStateOf(false) }
+    var editingExerciseId by rememberSaveable { mutableStateOf<Long?>(null) }
+    val editingExercise = remember(editingExerciseId, state.exercises) {
+        editingExerciseId?.let { id -> state.exercises.firstOrNull { it.exercise.id == id } }
+    }
     var deletingExercise by remember { mutableStateOf<ExerciseWithEquipment?>(null) }
     var inspectingExercise by remember { mutableStateOf<ExerciseWithEquipment?>(null) }
 
@@ -175,10 +182,10 @@ internal fun CatalogScreenContent(
                 onClick = {
                     onClearFormError()
                     if (state.activeTab == CatalogTab.EXERCISES) {
-                        editingExercise = null
+                        editingExerciseId = null
                         showExerciseDialog = true
                     } else {
-                        editingEquipment = null
+                        editingEquipmentId = null
                         showEquipmentDialog = true
                     }
                 }
@@ -266,7 +273,7 @@ internal fun CatalogScreenContent(
                     onInspect = { item -> inspectingExercise = item },
                     onEdit = { item ->
                         onClearFormError()
-                        editingExercise = item
+                        editingExerciseId = item.exercise.id
                         showExerciseDialog = true
                     },
                     onDelete = { item -> deletingExercise = item }
@@ -283,7 +290,7 @@ internal fun CatalogScreenContent(
                     onInspect = { eq -> inspectingEquipment = eq },
                     onEdit = { eq ->
                         onClearFormError()
-                        editingEquipment = eq
+                        editingEquipmentId = eq.id
                         showEquipmentDialog = true
                     },
                     onDelete = { eq -> deletingEquipment = eq }
@@ -308,7 +315,7 @@ internal fun CatalogScreenContent(
                 onClearFormError()
                 showEquipmentDialog = false
             },
-            onConfirm = { name, category, notes, pendingUri, removeCustom ->
+            onConfirm = { name, category, notes, pendingUri, pendingCameraFile, removeCustom ->
                 onSaveEquipment(
                     editingEquipment?.id,
                     name,
@@ -318,6 +325,7 @@ internal fun CatalogScreenContent(
                     pendingUri,
                     removeCustom
                 ) {
+                    onDeleteTempCaptureFile(pendingCameraFile)
                     showEquipmentDialog = false
                 }
             }
@@ -341,7 +349,7 @@ internal fun CatalogScreenContent(
                 onClearFormError()
                 showExerciseDialog = false
             },
-            onConfirm = { name, primary, secondary, equipmentId, notes, youtubeUrl, pendingUri, removeCustom, trackingType ->
+            onConfirm = { name, primary, secondary, equipmentId, notes, youtubeUrl, pendingUri, pendingCameraFile, removeCustom, trackingType ->
                 onSaveExercise(
                     editingExercise?.exercise?.id,
                     name,
@@ -355,6 +363,7 @@ internal fun CatalogScreenContent(
                     removeCustom,
                     trackingType
                 ) {
+                    onDeleteTempCaptureFile(pendingCameraFile)
                     showExerciseDialog = false
                 }
             }
@@ -370,7 +379,7 @@ internal fun CatalogScreenContent(
             onEditEquipment = {
                 inspectingEquipment = null
                 onClearFormError()
-                editingEquipment = target
+                editingEquipmentId = target.id
                 showEquipmentDialog = true
             }
         )
@@ -393,7 +402,7 @@ internal fun CatalogScreenContent(
             onEditExercise = {
                 inspectingExercise = null
                 onClearFormError()
-                editingExercise = target
+                editingExerciseId = target.exercise.id
                 showExerciseDialog = true
             }
         )
@@ -679,43 +688,49 @@ private fun EquipmentFormDialog(
         category: EquipmentCategory,
         notes: String,
         pendingImageUri: Uri?,
+        pendingCameraFile: File?,
         removeCustomImage: Boolean
     ) -> Unit
 ) {
     val spacing = GymSlutTheme.spacing
-    var name by remember(initial) { mutableStateOf(initial?.name ?: "") }
-    var category by remember(initial) { mutableStateOf(initial?.category ?: EquipmentCategory.MACHINE) }
-    var notes by remember(initial) { mutableStateOf(initial?.notes ?: "") }
+    var name by rememberSaveable(initial?.id) { mutableStateOf(initial?.name ?: "") }
+    var category by rememberSaveable(initial?.id) { mutableStateOf(initial?.category ?: EquipmentCategory.MACHINE) }
+    var notes by rememberSaveable(initial?.id) { mutableStateOf(initial?.notes ?: "") }
     var categoryExpanded by remember { mutableStateOf(false) }
 
-    var pendingImageUri by remember(initial) { mutableStateOf<Uri?>(null) }
-    var pendingCameraFile by remember(initial) { mutableStateOf<File?>(null) }
-    var removeCustomImage by remember(initial) { mutableStateOf(false) }
+    var pendingImageUriString by rememberSaveable(initial?.id) { mutableStateOf<String?>(null) }
+    var pendingCameraFilePath by rememberSaveable(initial?.id) { mutableStateOf<String?>(null) }
+    var removeCustomImage by rememberSaveable(initial?.id) { mutableStateOf(false) }
+    val pendingImageUri = pendingImageUriString?.let(Uri::parse)
+    val pendingCameraFile = pendingCameraFilePath?.let(::File)
 
     val galleryLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri ->
         if (uri != null) {
             onDeleteTempCaptureFile(pendingCameraFile)
-            pendingCameraFile = null
-            pendingImageUri = uri
+            pendingCameraFilePath = null
+            pendingImageUriString = uri.toString()
             removeCustomImage = false
         }
     }
 
-    var activeCapturePair by remember { mutableStateOf<Pair<Uri, File>?>(null) }
+    var activeCaptureUriString by rememberSaveable { mutableStateOf<String?>(null) }
+    var activeCaptureFilePath by rememberSaveable { mutableStateOf<String?>(null) }
     val cameraLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.TakePicture()
     ) { success ->
-        val capture = activeCapturePair
-        activeCapturePair = null
-        if (success && capture != null) {
+        val captureUri = activeCaptureUriString?.let(Uri::parse)
+        val captureFile = activeCaptureFilePath?.let(::File)
+        activeCaptureUriString = null
+        activeCaptureFilePath = null
+        if (success && captureUri != null && captureFile != null) {
             onDeleteTempCaptureFile(pendingCameraFile)
-            pendingCameraFile = capture.second
-            pendingImageUri = capture.first
+            pendingCameraFilePath = captureFile.absolutePath
+            pendingImageUriString = captureUri.toString()
             removeCustomImage = false
         } else {
-            onDeleteTempCaptureFile(capture?.second)
+            onDeleteTempCaptureFile(captureFile)
         }
     }
 
@@ -752,11 +767,13 @@ private fun EquipmentFormDialog(
                         if (capture == null) {
                             onCameraUnavailable()
                         } else {
-                            activeCapturePair = capture
+                            activeCaptureUriString = capture.first.toString()
+                            activeCaptureFilePath = capture.second.absolutePath
                             try {
                                 cameraLauncher.launch(capture.first)
                             } catch (_: ActivityNotFoundException) {
-                                activeCapturePair = null
+                                activeCaptureUriString = null
+                                activeCaptureFilePath = null
                                 onDeleteTempCaptureFile(capture.second)
                                 onCameraUnavailable()
                             }
@@ -764,8 +781,8 @@ private fun EquipmentFormDialog(
                     },
                     onRemovePhoto = {
                         onDeleteTempCaptureFile(pendingCameraFile)
-                        pendingCameraFile = null
-                        pendingImageUri = null
+                        pendingCameraFilePath = null
+                        pendingImageUriString = null
                         removeCustomImage = true
                     }
                 )
@@ -818,7 +835,7 @@ private fun EquipmentFormDialog(
         },
         confirmButton = {
             GymSlutTextButton(
-                onClick = { onConfirm(name, category, notes, pendingImageUri, removeCustomImage) }
+                onClick = { onConfirm(name, category, notes, pendingImageUri, pendingCameraFile, removeCustomImage) }
             ) {
                 Text("Salvar")
             }
@@ -855,56 +872,62 @@ private fun ExerciseFormDialog(
         notes: String,
         youtubeUrl: String?,
         pendingImageUri: Uri?,
+        pendingCameraFile: File?,
         removeCustomImage: Boolean,
         trackingType: ExerciseTrackingType
     ) -> Unit
 ) {
     val spacing = GymSlutTheme.spacing
-    var name by remember(initial) { mutableStateOf(initial?.exercise?.name ?: "") }
-    var primary by remember(initial) {
+    var name by rememberSaveable(initial?.exercise?.id) { mutableStateOf(initial?.exercise?.name ?: "") }
+    var primary by rememberSaveable(initial?.exercise?.id) {
         mutableStateOf(initial?.exercise?.primaryMuscle ?: MuscleGroup.CHEST)
     }
-    var secondary by remember(initial) {
+    var secondary by rememberSaveable(initial?.exercise?.id) {
         mutableStateOf(initial?.exercise?.secondaryMuscle)
     }
-    var selectedEquipmentId by remember(initial, equipmentList) {
+    var selectedEquipmentId by rememberSaveable(initial?.exercise?.id, equipmentList) {
         mutableStateOf(initial?.exercise?.equipmentId ?: equipmentList.firstOrNull()?.id)
     }
-    var notes by remember(initial) { mutableStateOf(initial?.exercise?.notes ?: "") }
-    var youtubeUrl by remember(initial) { mutableStateOf(initial?.exercise?.youtubeUrl ?: "") }
-    var trackingType by remember(initial) {
+    var notes by rememberSaveable(initial?.exercise?.id) { mutableStateOf(initial?.exercise?.notes ?: "") }
+    var youtubeUrl by rememberSaveable(initial?.exercise?.id) { mutableStateOf(initial?.exercise?.youtubeUrl ?: "") }
+    var trackingType by rememberSaveable(initial?.exercise?.id) {
         mutableStateOf(initial?.exercise?.trackingType ?: ExerciseTrackingType.WEIGHT_REPS)
     }
-    var userEditedTrackingType by remember(initial) { mutableStateOf(false) }
+    var userEditedTrackingType by rememberSaveable(initial?.exercise?.id) { mutableStateOf(false) }
 
-    var pendingImageUri by remember(initial) { mutableStateOf<Uri?>(null) }
-    var pendingCameraFile by remember(initial) { mutableStateOf<File?>(null) }
-    var removeCustomImage by remember(initial) { mutableStateOf(false) }
+    var pendingImageUriString by rememberSaveable(initial?.exercise?.id) { mutableStateOf<String?>(null) }
+    var pendingCameraFilePath by rememberSaveable(initial?.exercise?.id) { mutableStateOf<String?>(null) }
+    var removeCustomImage by rememberSaveable(initial?.exercise?.id) { mutableStateOf(false) }
+    val pendingImageUri = pendingImageUriString?.let(Uri::parse)
+    val pendingCameraFile = pendingCameraFilePath?.let(::File)
 
     val galleryLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri ->
         if (uri != null) {
             onDeleteTempCaptureFile(pendingCameraFile)
-            pendingCameraFile = null
-            pendingImageUri = uri
+            pendingCameraFilePath = null
+            pendingImageUriString = uri.toString()
             removeCustomImage = false
         }
     }
 
-    var activeCapturePair by remember { mutableStateOf<Pair<Uri, File>?>(null) }
+    var activeCaptureUriString by rememberSaveable { mutableStateOf<String?>(null) }
+    var activeCaptureFilePath by rememberSaveable { mutableStateOf<String?>(null) }
     val cameraLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.TakePicture()
     ) { success ->
-        val capture = activeCapturePair
-        activeCapturePair = null
-        if (success && capture != null) {
+        val captureUri = activeCaptureUriString?.let(Uri::parse)
+        val captureFile = activeCaptureFilePath?.let(::File)
+        activeCaptureUriString = null
+        activeCaptureFilePath = null
+        if (success && captureUri != null && captureFile != null) {
             onDeleteTempCaptureFile(pendingCameraFile)
-            pendingCameraFile = capture.second
-            pendingImageUri = capture.first
+            pendingCameraFilePath = captureFile.absolutePath
+            pendingImageUriString = captureUri.toString()
             removeCustomImage = false
         } else {
-            onDeleteTempCaptureFile(capture?.second)
+            onDeleteTempCaptureFile(captureFile)
         }
     }
 
@@ -948,11 +971,13 @@ private fun ExerciseFormDialog(
                         if (capture == null) {
                             onCameraUnavailable()
                         } else {
-                            activeCapturePair = capture
+                            activeCaptureUriString = capture.first.toString()
+                            activeCaptureFilePath = capture.second.absolutePath
                             try {
                                 cameraLauncher.launch(capture.first)
                             } catch (_: ActivityNotFoundException) {
-                                activeCapturePair = null
+                                activeCaptureUriString = null
+                                activeCaptureFilePath = null
                                 onDeleteTempCaptureFile(capture.second)
                                 onCameraUnavailable()
                             }
@@ -960,8 +985,8 @@ private fun ExerciseFormDialog(
                     },
                     onRemovePhoto = {
                         onDeleteTempCaptureFile(pendingCameraFile)
-                        pendingCameraFile = null
-                        pendingImageUri = null
+                        pendingCameraFilePath = null
+                        pendingImageUriString = null
                         removeCustomImage = true
                     }
                 )
@@ -1134,6 +1159,7 @@ private fun ExerciseFormDialog(
                         notes,
                         youtubeUrl.takeIf { it.isNotBlank() },
                         pendingImageUri,
+                        pendingCameraFile,
                         removeCustomImage,
                         trackingType
                     )

@@ -82,6 +82,13 @@ class RestTimerSessionManagerTest {
         assertFalse(manager.state.value.isActive)
         assertEquals(4, serviceController.stopCalls)
         assertEquals(1, notifier.cancelCalls)
+
+        // onSessionClosed cancela apenas se ownerSessionId corresponder
+        manager.start("Supino", 60, ownerSessionId = 42L)
+        manager.onSessionClosed(99L)
+        assertTrue(manager.state.value.isActive)
+        manager.onSessionClosed(42L)
+        assertFalse(manager.state.value.isActive)
     }
 
     private class FakeServiceController : RestTimerServiceController {
