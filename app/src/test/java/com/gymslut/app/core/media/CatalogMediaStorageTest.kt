@@ -73,6 +73,10 @@ class CatalogMediaStorageTest {
         val savedFile = storage.resolveFile(relPath)
         assertNotNull(savedFile)
         assertTrue(savedFile!!.length() > 0L)
+        val decodedBounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        android.graphics.BitmapFactory.decodeFile(savedFile.absolutePath, decodedBounds)
+        assertTrue(decodedBounds.outWidth <= AndroidCatalogMediaStorage.MAX_IMAGE_DIMENSION_PX)
+        assertTrue(decodedBounds.outHeight <= AndroidCatalogMediaStorage.MAX_IMAGE_DIMENSION_PX)
 
         val stats = storage.inspectStats()
         assertEquals(1, stats.fileCount)
@@ -93,5 +97,52 @@ class CatalogMediaStorageTest {
         val emptyFile = File(emptyDir, "empty.jpg").apply { createNewFile() }
         assertNull(storage.resolveFile("exercises/empty.jpg"))
         emptyFile.delete()
+    }
+
+    @Test
+    fun applyExifOrientation_handlesAllOrientations() {
+        val orientations = listOf(
+            android.media.ExifInterface.ORIENTATION_NORMAL,
+            android.media.ExifInterface.ORIENTATION_ROTATE_90,
+            android.media.ExifInterface.ORIENTATION_ROTATE_180,
+            android.media.ExifInterface.ORIENTATION_ROTATE_270,
+            android.media.ExifInterface.ORIENTATION_FLIP_HORIZONTAL,
+            android.media.ExifInterface.ORIENTATION_FLIP_VERTICAL,
+            android.media.ExifInterface.ORIENTATION_TRANSPOSE,
+            android.media.ExifInterface.ORIENTATION_TRANSVERSE
+        )
+        orientations.forEach { orientation ->
+            val src = Bitmap.createBitmap(8, 4, Bitmap.Config.ARGB_8888)
+            val result = AndroidCatalogMediaStorage.applyExifOrientation(src, orientation)
+            assertNotNull(result)
+            if (result !== src && !result.isRecycled) result.recycle()
+            if (!src.isRecycled) src.recycle()
+        }
+    }
+
+    @Test
+    fun createTempCameraCaptureUri_cleansStaleCacheAndHandlesMissingSource() = runTest {
+        val cacheDir = File(context.cacheDir, AndroidCatalogMediaStorage.CAMERA_CACHE_FOLDER).apply { mkdirs() }
+        val staleFile = File(cacheDir, "stale.jpg").apply {
+            writeBytes(byteArrayOf(1, 2, 3))
+            setLastModified(System.currentTimeMillis() - 48L * 60L * 60L * 1000L)
+        }
+        val freshFile = File(cacheDir, "fresh.jpg").apply {
+            writeBytes(byteArrayOf(4, 5, 6))
+        }
+
+        val captureResult = storage.createTempCameraCapture()
+        assertNotNull(captureResult)
+        assertFalse(staleFile.exists())
+        assertTrue(freshFile.exists())
+
+        val missingResult = storage.saveFromUri(
+            MediaKind.EQUIPMENT,
+            Uri.fromFile(File(context.cacheDir, "does_not_exist.jpg"))
+        )
+        assertTrue(missingResult.isFailure)
+
+        captureResult?.second?.delete()
+        freshFile.delete()
     }
 }
