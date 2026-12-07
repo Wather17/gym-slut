@@ -129,6 +129,14 @@ class DebugDataManagerTest {
             overrideStore = cloudOverrideStore,
             ioDispatcher = testDispatcher
         )
+        val cloudBackupManager = com.gymslut.app.core.cloud.CloudBackupManager(
+            cacheRootDir = java.nio.file.Files.createTempDirectory("debug-backup-cache").toFile(),
+            credentialsStore = credentialsStore,
+            cloudClient = debugCloudClient,
+            backupRepository = com.gymslut.app.core.cloud.FakeBackupRepository(),
+            preferencesStore = fakeCloudPrefs,
+            clockEpochMs = { 1_796_558_400_000L }
+        )
         val manager = DebugDataManager(
             backupDao = dao,
             preferencesRepository = prefs,
@@ -165,6 +173,7 @@ class DebugDataManagerTest {
             cloudOverrideStore = cloudOverrideStore,
             debugCloudClient = debugCloudClient,
             r2CredentialsStore = credentialsStore,
+            cloudBackupManager = cloudBackupManager,
             cloudBackupScheduler = fakeScheduler,
             ioDispatcher = testDispatcher
         )
@@ -255,6 +264,10 @@ class DebugDataManagerTest {
         advanceUntilIdle()
         assertTrue(credentialsStore.getConfig() != null)
         assertEquals(DebugCloudBackupMode.MOCK_SUCCESS, viewModel.uiState.value.cloudBackupMode)
+
+        viewModel.runCloudBackupDirect()
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.feedbackMessage!!.contains("Backup R2 concluído:"))
 
         viewModel.clearFakeCloudBucket()
         advanceUntilIdle()
