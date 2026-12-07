@@ -1,5 +1,7 @@
 # Especificação Técnica e de Produto — Gym Slut (MVP v1)
 
+> **Documento Histórico (MVP v1):** esta especificação preserva o escopo e as decisões iniciais da v1. Para a arquitetura vigente da **v1.7.0+** (Room `v7`, 4 modos de tracking, backup `.zip` `v6`, Cloudflare R2 opcional e timer monotônico via `SystemClock.elapsedRealtime()`), consulte [docs/ARCHITECTURE.md](ARCHITECTURE.md).
+
 ## 1. Visão Geral e Objetivos do MVP v1
 
 **Gym Slut** é um aplicativo Android offline-first em Português (PT-BR) voltado para planejamento de treinos de musculação, controle de cronograma semanal, execução rápida na academia e histórico objetivo de cargas.
