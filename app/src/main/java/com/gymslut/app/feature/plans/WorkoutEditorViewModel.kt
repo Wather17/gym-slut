@@ -31,6 +31,7 @@ data class WorkoutEditorUiState(
     val catalogById: Map<Long, ExerciseWithEquipment> = emptyMap(),
     val pickerSearchQuery: String = "",
     val pickerMuscleFilter: MuscleGroup? = null,
+    val isLoading: Boolean = true,
     val formError: String? = null,
     val feedbackMessage: String? = null
 )
@@ -47,25 +48,29 @@ class WorkoutEditorViewModel @Inject constructor(
 
     private val workoutTemplateId: Long = checkNotNull(savedStateHandle["workoutTemplateId"])
     private val templateFlow = MutableStateFlow<WorkoutTemplateEntity?>(null)
+    private val templateLoadedFlow = MutableStateFlow(false)
     private val pickerSearch = MutableStateFlow("")
     private val pickerMuscle = MutableStateFlow<MuscleGroup?>(null)
     private val formError = MutableStateFlow<String?>(null)
     private val feedbackMessage = MutableStateFlow<String?>(null)
+    private var isSavingPrescription = false
 
     init {
         viewModelScope.launch {
             templateFlow.value = planRepository.getTemplateById(workoutTemplateId)
+            templateLoadedFlow.value = true
         }
     }
 
     val uiState: StateFlow<WorkoutEditorUiState> = combine(
         templateFlow,
+        templateLoadedFlow,
         planRepository.observeWorkoutExercises(workoutTemplateId),
         catalogRepository.observeExercisesWithEquipment(),
         combine(pickerSearch, pickerMuscle, formError, feedbackMessage) { q, m, err, fb ->
             FilterMeta(q, m, err, fb)
         }
-    ) { template, workoutExercises, catalog, meta ->
+    ) { template, loaded, workoutExercises, catalog, meta ->
         val filteredCatalog = catalog.filterCatalog(meta.searchQuery, meta.muscle)
         WorkoutEditorUiState(
             template = template,
@@ -74,13 +79,14 @@ class WorkoutEditorViewModel @Inject constructor(
             catalogById = catalog.associateBy { it.exercise.id },
             pickerSearchQuery = meta.searchQuery,
             pickerMuscleFilter = meta.muscle,
+            isLoading = !loaded,
             formError = meta.formError,
             feedbackMessage = meta.feedbackMessage
         )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = WorkoutEditorUiState()
+        initialValue = WorkoutEditorUiState(isLoading = true)
     )
 
     fun updatePickerSearch(query: String) {
@@ -109,6 +115,7 @@ class WorkoutEditorViewModel @Inject constructor(
         targetDistanceKmRaw: String = "",
         onSuccess: () -> Unit
     ) {
+        if (isSavingPrescription) return
         val validated = validatePrescription(
             trackingType = trackingType,
             targetSetsRaw = targetSetsRaw,
@@ -117,19 +124,26 @@ class WorkoutEditorViewModel @Inject constructor(
             targetDurationRaw = targetDurationRaw,
             targetDistanceKmRaw = targetDistanceKmRaw
         ) ?: return
+        isSavingPrescription = true
         viewModelScope.launch {
-            planRepository.addExerciseToWorkout(
-                workoutTemplateId = workoutTemplateId,
-                exerciseId = exerciseId,
-                targetSets = validated.sets,
-                targetReps = validated.reps,
-                restSeconds = validated.restSeconds,
-                targetDurationSeconds = validated.targetDurationSeconds,
-                targetDistanceKm = validated.targetDistanceKm
-            )
-            formError.value = null
-            feedbackMessage.value = "Exercício adicionado ao treino."
-            onSuccess()
+            try {
+                planRepository.addExerciseToWorkout(
+                    workoutTemplateId = workoutTemplateId,
+                    exerciseId = exerciseId,
+                    targetSets = validated.sets,
+                    targetReps = validated.reps,
+                    restSeconds = validated.restSeconds,
+                    targetDurationSeconds = validated.targetDurationSeconds,
+                    targetDistanceKm = validated.targetDistanceKm
+                )
+                formError.value = null
+                feedbackMessage.value = "Exercício adicionado ao treino."
+                onSuccess()
+            } catch (e: Exception) {
+                formError.value = e.message ?: "Não foi possível adicionar o exercício."
+            } finally {
+                isSavingPrescription = false
+            }
         }
     }
 
@@ -143,6 +157,7 @@ class WorkoutEditorViewModel @Inject constructor(
         targetDistanceKmRaw: String = "",
         onSuccess: () -> Unit
     ) {
+        if (isSavingPrescription) return
         val validated = validatePrescription(
             trackingType = trackingType,
             targetSetsRaw = targetSetsRaw,
@@ -151,18 +166,25 @@ class WorkoutEditorViewModel @Inject constructor(
             targetDurationRaw = targetDurationRaw,
             targetDistanceKmRaw = targetDistanceKmRaw
         ) ?: return
+        isSavingPrescription = true
         viewModelScope.launch {
-            planRepository.updateWorkoutExercise(
-                id = workoutExerciseId,
-                targetSets = validated.sets,
-                targetReps = validated.reps,
-                restSeconds = validated.restSeconds,
-                targetDurationSeconds = validated.targetDurationSeconds,
-                targetDistanceKm = validated.targetDistanceKm
-            )
-            formError.value = null
-            feedbackMessage.value = "Prescrição atualizada."
-            onSuccess()
+            try {
+                planRepository.updateWorkoutExercise(
+                    id = workoutExerciseId,
+                    targetSets = validated.sets,
+                    targetReps = validated.reps,
+                    restSeconds = validated.restSeconds,
+                    targetDurationSeconds = validated.targetDurationSeconds,
+                    targetDistanceKm = validated.targetDistanceKm
+                )
+                formError.value = null
+                feedbackMessage.value = "Prescrição atualizada."
+                onSuccess()
+            } catch (e: Exception) {
+                formError.value = e.message ?: "Não foi possível atualizar a prescrição."
+            } finally {
+                isSavingPrescription = false
+            }
         }
     }
 
