@@ -93,6 +93,13 @@ class DebugDataManagerTest {
             currentDateProvider = dateProvider,
             simulatedWaistStore = simulatedWaistStore
         )
+        var schedulerCancelled = 0
+        var schedulerNextResult = true
+        val fakeScheduler = object : com.gymslut.app.core.cloud.CloudBackupScheduler {
+            override suspend fun schedulePostWorkoutBackup(): Boolean = schedulerNextResult
+            override suspend fun syncPeriodicSchedule() = Unit
+            override fun cancelAll() { schedulerCancelled++ }
+        }
         val manager = DebugDataManager(
             backupDao = dao,
             preferencesRepository = prefs,
@@ -101,6 +108,7 @@ class DebugDataManagerTest {
             datasetGenerator = DebugMockDatasetGenerator(),
             simulatedWeightStore = simulatedWeightStore,
             simulatedWaistStore = simulatedWaistStore,
+            cloudBackupScheduler = fakeScheduler,
             ioDispatcher = testDispatcher
         )
         val viewModel = DebugToolsViewModel(
@@ -112,7 +120,8 @@ class DebugDataManagerTest {
             waistSimulator = waistSimulator,
             restTimerSessionManager = timerManager,
             restAlertNotifier = notifier,
-            preferencesRepository = prefs
+            preferencesRepository = prefs,
+            cloudBackupScheduler = fakeScheduler
         )
         advanceUntilIdle()
 
@@ -176,6 +185,31 @@ class DebugDataManagerTest {
         advanceUntilIdle()
         viewModel.clearSimulatedWeights()
         advanceUntilIdle()
+
+        viewModel.insertQuickWaist("abc")
+        viewModel.insertQuickWaist("82.5")
+        advanceUntilIdle()
+        viewModel.loadEightDayWaistScenario()
+        advanceUntilIdle()
+        viewModel.clearSimulatedWaistMeasurements()
+        advanceUntilIdle()
+
+        viewModel.setCloudBackupMode(DebugCloudBackupMode.MOCK_SUCCESS)
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.feedbackMessage!!.contains("Modo R2 Debug:"))
+
+        viewModel.enqueueCloudBackupWorker()
+        advanceUntilIdle()
+        schedulerNextResult = false
+        viewModel.enqueueCloudBackupWorker()
+        advanceUntilIdle()
+        assertTrue(schedulerCancelled >= 1)
+
+        assertTrue(viewModel.buildClipboardReport().isNotBlank())
+        viewModel.reportCopiedToClipboard()
+        assertEquals("Resumo de diagnóstico copiado.", viewModel.uiState.value.feedbackMessage)
+        viewModel.clearFeedback()
+        assertEquals(null, viewModel.uiState.value.feedbackMessage)
     }
 
     @Test
