@@ -20,6 +20,14 @@ RC_META="$(./scripts/resolve-release-version.sh v1.1.0-rc.1)"
 printf '%s\n' "$RC_META" | grep -Fxq "VERSION_NAME=1.1.0-rc.1"
 printf '%s\n' "$RC_META" | grep -Fxq "VERSION_CODE=1010071"
 printf '%s\n' "$RC_META" | grep -Fxq "IS_PRERELEASE=true"
+if ./scripts/resolve-release-version.sh v1.0.0-rc.29 >/dev/null 2>&1; then
+  echo "Erro: resolve-release-version.sh deveria rejeitar rc.29." >&2
+  exit 1
+fi
+if ./scripts/resolve-release-version.sh v1.0.0-preview.1 >/dev/null 2>&1; then
+  echo "Erro: resolve-release-version.sh deveria rejeitar preview.1." >&2
+  exit 1
+fi
 echo "OK: resolve-release-version.sh"
 
 echo "=== 2. Validando rejeição de configuração parcial no Gradle ==="

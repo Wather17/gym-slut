@@ -67,9 +67,11 @@ jobs:
       - name: Detect release packaging changes in PR
         id: packaging_changes
         if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
         run: |
-          CHANGED=$(git diff --name-only "origin/${{ github.base_ref }}...HEAD" || true)
-          if echo "$CHANGED" | grep -Eq '^(scripts/(test-release-packaging|resolve-release-version|verify-and-package-release)\.sh|app/build\.gradle\.kts|\.github/workflows/)'; then
+          CHANGED=$(git diff --name-only "origin/${BASE_REF}...HEAD")
+          if echo "$CHANGED" | grep -Eq '^(scripts/(test-release-packaging|resolve-release-version|verify-and-package-release)\.sh|app/build\.gradle\.kts|app/proguard-rules\.pro|app/src/(main|debug)/res/values/strings\.xml|\.github/workflows/)'; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
             echo "run=false" >> "$GITHUB_OUTPUT"

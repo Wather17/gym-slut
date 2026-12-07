@@ -149,4 +149,4 @@ sha256sum -c gym-slut-v1.1.0-debug.apk.sha256
 adb install -r gym-slut-v1.1.0-debug.apk
 ```
 
-> **Migração única de instalação Debug anterior:** se você já tinha um APK Debug instalado localmente com a chave efêmera padrão do Android Studio/Gradle, exporte seus dados de teste via **Configurações → Exportar backup (JSON)**, desinstale **apenas** o **Gym Slut (Debug)** (`com.gymslut.app.debug`) — **nunca desinstale a produção (`com.gymslut.app`)** — e instale o novo `gym-slut-<tag>-debug.apk`. A partir daí, todas as releases futuras atualizarão a variante Debug in-place preservando os dados de teste.
+> **Migração única de instalação Debug anterior:** se você já tinha um APK Debug instalado localmente com a chave efêmera padrão do Android Studio/Gradle, exporte seus dados de teste via **Configurações → Exportar backup (.zip)**, desinstale **apenas** o **Gym Slut (Debug)** (`com.gymslut.app.debug`) — **nunca desinstale a produção (`com.gymslut.app`)** — e instale o novo `gym-slut-<tag>-debug.apk`. A partir daí, todas as releases futuras atualizarão a variante Debug in-place preservando os dados de teste.

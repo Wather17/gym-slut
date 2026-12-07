@@ -77,22 +77,35 @@ class PlansViewModel @Inject constructor(
         feedbackMessage.value = null
     }
 
+    private var isSavingPlan = false
+    private var isImportingPlan = false
+
     fun savePlan(editingId: Long?, name: String, onSuccess: () -> Unit) {
+        if (isSavingPlan) return
         val cleanName = name.trim()
         if (cleanName.isEmpty()) {
             formError.value = "Informe o nome do plano."
             return
         }
+        isSavingPlan = true
         viewModelScope.launch {
-            if (editingId == null) {
-                planRepository.createPlan(cleanName)
-                feedbackMessage.value = "Plano \"$cleanName\" criado."
-            } else {
-                planRepository.renamePlan(editingId, cleanName)
-                feedbackMessage.value = "Plano renomeado para \"$cleanName\"."
+            try {
+                if (editingId == null) {
+                    planRepository.createPlan(cleanName)
+                    feedbackMessage.value = "Plano \"$cleanName\" criado."
+                } else {
+                    planRepository.renamePlan(editingId, cleanName)
+                    feedbackMessage.value = "Plano renomeado para \"$cleanName\"."
+                }
+                formError.value = null
+                onSuccess()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (t: Throwable) {
+                formError.value = t.message ?: "Não foi possível salvar o plano."
+            } finally {
+                isSavingPlan = false
             }
-            formError.value = null
-            onSuccess()
         }
     }
 
@@ -147,11 +160,17 @@ class PlansViewModel @Inject constructor(
                                     ex.durationSeconds ?: 1200
                                 else -> null
                             }
+                            val adjustedDistance = if (targetType == com.gymslut.app.data.local.entity.ExerciseTrackingType.CARDIO_TIME_DISTANCE) {
+                                ex.distanceKm
+                            } else {
+                                null
+                            }
                             ex.copy(
                                 resolvedExercise = replacement,
                                 ignored = false,
                                 reps = adjustedReps,
-                                durationSeconds = adjustedDuration
+                                durationSeconds = adjustedDuration,
+                                distanceKm = adjustedDistance
                             )
                         } else {
                             ex
@@ -185,6 +204,7 @@ class PlansViewModel @Inject constructor(
     }
 
     fun confirmImport(onSuccess: () -> Unit) {
+        if (isImportingPlan) return
         val preview = importPreview.value ?: return
         if (!preview.canConfirm) {
             importError.value = preview.firstTypeError ?: if (preview.hasEmptyWorkout) {
@@ -194,6 +214,7 @@ class PlansViewModel @Inject constructor(
             }
             return
         }
+        isImportingPlan = true
         viewModelScope.launch {
             try {
                 planRepository.importPlan(preview, activateOnImport.value)
@@ -201,8 +222,14 @@ class PlansViewModel @Inject constructor(
                 clearImportSession()
                 feedbackMessage.value = "Plano \"$importedName\" importado."
                 onSuccess()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: PlanTransferValidationException) {
                 importError.value = e.message ?: "Não foi possível importar o plano."
+            } catch (t: Throwable) {
+                importError.value = "Não foi possível importar o plano: ${t.message ?: "erro inesperado"}."
+            } finally {
+                isImportingPlan = false
             }
         }
     }

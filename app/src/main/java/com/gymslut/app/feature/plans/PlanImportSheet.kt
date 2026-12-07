@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,7 +43,12 @@ import com.gymslut.app.data.local.entity.MuscleGroup
 import com.gymslut.app.data.model.ExerciseWithEquipment
 import com.gymslut.app.data.model.filterCatalog
 import com.gymslut.app.data.repository.PlanImportPreview
+import com.gymslut.app.data.repository.PlanTransferManager
 import com.gymslut.app.feature.catalog.ExerciseCatalogPickerDialog
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 import java.nio.charset.StandardCharsets
 
 private val dayShortLabels = mapOf(
@@ -72,6 +78,7 @@ internal fun PlanImportDialog(
 ) {
     val spacing = GymSlutTheme.spacing
     val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
     var rawJsonText by remember { mutableStateOf("") }
     var fileReadError by remember { mutableStateOf<String?>(null) }
     var replacingItemKey by remember { mutableStateOf<String?>(null) }
@@ -82,19 +89,38 @@ internal fun PlanImportDialog(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri != null) {
-            try {
-                val content = context.contentResolver.openInputStream(uri)?.use { stream ->
-                    stream.bufferedReader(StandardCharsets.UTF_8).readText()
+            coroutineScope.launch {
+                val readResult = withContext(Dispatchers.IO) {
+                    runCatching {
+                        context.contentResolver.openInputStream(uri)?.use { stream ->
+                            val buffer = ByteArray(8192)
+                            val out = ByteArrayOutputStream()
+                            var total = 0
+                            while (true) {
+                                val read = stream.read(buffer)
+                                if (read <= 0) break
+                                total += read
+                                if (total > PlanTransferManager.MAX_IMPORT_BYTES) {
+                                    throw IllegalArgumentException("Arquivo muito grande (limite de 1 MB).")
+                                }
+                                out.write(buffer, 0, read)
+                            }
+                            out.toByteArray().toString(StandardCharsets.UTF_8)
+                        }
+                    }
                 }
-                if (content != null) {
-                    rawJsonText = content
-                    fileReadError = null
-                    onAnalyzeJson(content)
-                } else {
-                    fileReadError = "Não foi possível ler o arquivo selecionado."
+                readResult.onSuccess { content ->
+                    if (content != null) {
+                        rawJsonText = content
+                        fileReadError = null
+                        onAnalyzeJson(content)
+                    } else {
+                        fileReadError = "Não foi possível ler o arquivo selecionado."
+                    }
+                }.onFailure { err ->
+                    fileReadError = (err as? IllegalArgumentException)?.message
+                        ?: "Erro ao abrir o arquivo .json."
                 }
-            } catch (_: Exception) {
-                fileReadError = "Erro ao abrir o arquivo .json."
             }
         }
     }
@@ -178,7 +204,16 @@ internal fun PlanImportDialog(
                             contentColor = MaterialTheme.colorScheme.onErrorContainer,
                             borderColor = MaterialTheme.colorScheme.error
                         )
-                    } else if (importPreview.hasEmptyWorkout) {
+                    }
+                    if (importPreview.typeErrorCount > 0) {
+                        GymSlutStatusBadge(
+                            text = "${importPreview.typeErrorCount} INCOMPATIBILIDADE(S) DE TIPO",
+                            containerColor = MaterialTheme.colorScheme.errorContainer,
+                            contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                            borderColor = MaterialTheme.colorScheme.error
+                        )
+                    }
+                    if (importPreview.unresolvedCount == 0 && importPreview.typeErrorCount == 0 && importPreview.hasEmptyWorkout) {
                         Text(
                             text = "Todo treino precisa manter ao menos 1 exercício.",
                             style = MaterialTheme.typography.bodySmall,
@@ -253,7 +288,7 @@ internal fun PlanImportDialog(
                                                 color = MaterialTheme.colorScheme.error
                                             )
                                         }
-                                        if (!item.ignored && item.resolvedExercise == null) {
+                                        if (!item.ignored && (item.resolvedExercise == null || item.validationError != null)) {
                                             Row(
                                                 horizontalArrangement = Arrangement.spacedBy(spacing.xs)
                                             ) {

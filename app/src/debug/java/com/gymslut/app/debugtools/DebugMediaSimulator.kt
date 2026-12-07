@@ -8,6 +8,8 @@ import com.gymslut.app.core.media.CatalogMediaStorage
 import com.gymslut.app.core.media.MediaKind
 import com.gymslut.app.data.local.dao.EquipmentDao
 import com.gymslut.app.data.local.dao.ExerciseDao
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -27,7 +29,7 @@ class DebugMediaSimulator @Inject constructor(
     private val mediaStorage: CatalogMediaStorage
 ) {
 
-    suspend fun generateMockCatalogPhotos(): DebugMediaSimulationResult {
+    suspend fun generateMockCatalogPhotos(): DebugMediaSimulationResult = withContext(Dispatchers.Default) {
         val allEquipment = equipmentDao.getAll()
         val allExercises = exerciseDao.getAll()
 
@@ -90,7 +92,7 @@ class DebugMediaSimulator @Inject constructor(
             brokenCount = 1
         }
 
-        return DebugMediaSimulationResult(
+        return@withContext DebugMediaSimulationResult(
             equipmentPhotosGenerated = eqCount,
             exercisePhotosGenerated = exCount,
             brokenPathExercises = brokenCount

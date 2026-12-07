@@ -1,10 +1,12 @@
 package com.gymslut.app.di
 
-import com.gymslut.app.core.cloud.AndroidKeyStoreCipher
+import com.gymslut.app.core.cloud.AesGcmSecretCipher
+import com.gymslut.app.core.cloud.AndroidKeyStoreKeyProvider
 import com.gymslut.app.core.cloud.CloudBackupPreferencesStore
 import com.gymslut.app.core.cloud.CloudBackupScheduler
 import com.gymslut.app.core.cloud.DataStoreCloudBackupPreferencesStore
 import com.gymslut.app.core.cloud.SecretCipher
+import com.gymslut.app.core.cloud.SecretKeyProvider
 import com.gymslut.app.core.cloud.WorkManagerCloudBackupScheduler
 import dagger.Binds
 import dagger.Module
@@ -18,8 +20,14 @@ abstract class CloudBackupModule {
 
     @Binds
     @Singleton
+    abstract fun bindSecretKeyProvider(
+        impl: AndroidKeyStoreKeyProvider
+    ): SecretKeyProvider
+
+    @Binds
+    @Singleton
     abstract fun bindSecretCipher(
-        impl: AndroidKeyStoreCipher
+        impl: AesGcmSecretCipher
     ): SecretCipher
 
     @Binds

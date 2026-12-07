@@ -126,6 +126,7 @@ class PlansAndWorkoutEditorViewModelTest {
         assertNull(vm.uiState.value.feedbackMessage)
 
         vm.saveWorkoutTemplate(null, "Treino A") {}
+        advanceUntilIdle()
         vm.saveWorkoutTemplate(null, "Treino B") {}
         advanceUntilIdle()
         assertEquals(listOf("Treino A", "Treino B"), vm.uiState.value.templates.map { it.name })
@@ -198,6 +199,7 @@ class PlansAndWorkoutEditorViewModelTest {
         assertFalse(added)
 
         vm.addExercise(1L, "4", "10", "90") { added = true }
+        advanceUntilIdle()
         vm.addExercise(2L, "3", "12", "60") {}
         advanceUntilIdle()
         assertTrue(added)
@@ -346,6 +348,43 @@ class PlansAndWorkoutEditorViewModelTest {
         assertNull(vm.uiState.value.importPreview)
 
         job.cancel()
+    }
+
+    @Test
+    fun planDetailAndWorkoutEditor_loadingExportAndDuplicateGuardWork() = runTest(testDispatcher) {
+        val planId = planRepo.createPlan("Plano Export", 1_000L)
+        val detailVm = PlanDetailViewModel(SavedStateHandle(mapOf("planId" to planId)), planRepo)
+        assertTrue(detailVm.uiState.value.isLoading)
+
+        val job1 = launch { detailVm.uiState.collect() }
+        advanceUntilIdle()
+        assertFalse(detailVm.uiState.value.isLoading)
+
+        // Export guarda pendingExportJson no ViewModel e consome apenas uma vez
+        var exportedName: String? = null
+        detailVm.exportPlanJson { _, fileName -> exportedName = fileName }
+        advanceUntilIdle()
+        assertNotNull(exportedName)
+        assertEquals("{}", detailVm.consumePendingExportJson())
+        assertNull(detailVm.consumePendingExportJson())
+
+        detailVm.notifyJsonSaveFailed("Falha de I/O")
+        advanceUntilIdle()
+        assertEquals("Falha de I/O", detailVm.uiState.value.feedbackMessage)
+
+        val tplId = planRepo.createWorkoutTemplate(planId, "Treino A")
+        val editorVm = WorkoutEditorViewModel(
+            SavedStateHandle(mapOf("workoutTemplateId" to tplId)),
+            planRepo,
+            catalogRepo
+        )
+        assertTrue(editorVm.uiState.value.isLoading)
+        val job2 = launch { editorVm.uiState.collect() }
+        advanceUntilIdle()
+        assertFalse(editorVm.uiState.value.isLoading)
+
+        job1.cancel()
+        job2.cancel()
     }
 
     private class FakePlanRepository : PlanRepository {

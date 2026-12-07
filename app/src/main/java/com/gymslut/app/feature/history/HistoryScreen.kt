@@ -3,6 +3,8 @@ package com.gymslut.app.feature.history
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -60,6 +62,7 @@ fun HistoryScreen(
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun HistoryScreenContent(
     state: HistoryUiState,
@@ -149,20 +152,29 @@ internal fun HistoryScreenContent(
                                 thickness = spacing.hairline,
                                 color = MaterialTheme.colorScheme.outlineVariant
                             )
-                            Row(
+                            FlowRow(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                                verticalArrangement = Arrangement.spacedBy(spacing.sm)
                             ) {
                                 MetricCell(
                                     label = "SÉRIES",
                                     value = session.completedSetsCount.toString()
                                 )
-                                MetricCell(
-                                    label = "VOLUME",
-                                    value = HistoryFormatters.formatKg(session.totalVolumeKg),
-                                    accent = true
-                                )
+                                if (session.hasWeightedVolume) {
+                                    MetricCell(
+                                        label = "VOLUME",
+                                        value = HistoryFormatters.formatKg(session.totalVolumeKg),
+                                        accent = true
+                                    )
+                                }
+                                session.cardioSummary?.let { cardio ->
+                                    MetricCell(
+                                        label = "CARDIO",
+                                        value = cardio,
+                                        accent = !session.hasWeightedVolume
+                                    )
+                                }
                             }
                         }
                     }
