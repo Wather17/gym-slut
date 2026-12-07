@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.gymslut.app.data.local.entity.TrainingPlanEntity
 import com.gymslut.app.data.local.entity.WeeklyScheduleEntity
 import com.gymslut.app.data.local.entity.WorkoutTemplateEntity
+import com.gymslut.app.data.model.DuplicateResourceException
 import com.gymslut.app.data.repository.PlanRepository
 import com.gymslut.app.data.repository.PlanTransferManager
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -22,6 +23,7 @@ data class PlanDetailUiState(
     val plan: TrainingPlanEntity? = null,
     val templates: List<WorkoutTemplateEntity> = emptyList(),
     val scheduleByDay: Map<Int, Long?> = (1..7).associateWith { null },
+    val isLoading: Boolean = true,
     val formError: String? = null,
     val feedbackMessage: String? = null
 )
@@ -35,6 +37,8 @@ class PlanDetailViewModel @Inject constructor(
     private val planId: Long = checkNotNull(savedStateHandle["planId"])
     private val formError = MutableStateFlow<String?>(null)
     private val feedbackMessage = MutableStateFlow<String?>(null)
+    private var pendingExportJson: String? = null
+    private var isSavingTemplate = false
 
     val uiState: StateFlow<PlanDetailUiState> = combine(
         planRepository.observeAllPlans().map { plans -> plans.firstOrNull { it.id == planId } },
@@ -50,13 +54,14 @@ class PlanDetailViewModel @Inject constructor(
             plan = plan,
             templates = templates,
             scheduleByDay = scheduleMap,
+            isLoading = false,
             formError = error,
             feedbackMessage = feedback
         )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = PlanDetailUiState()
+        initialValue = PlanDetailUiState(isLoading = true)
     )
 
     fun clearFormError() {
@@ -75,21 +80,31 @@ class PlanDetailViewModel @Inject constructor(
     }
 
     fun saveWorkoutTemplate(editingId: Long?, name: String, onSuccess: () -> Unit) {
+        if (isSavingTemplate) return
         val cleanName = name.trim()
         if (cleanName.isEmpty()) {
             formError.value = "Informe o nome do treino."
             return
         }
+        isSavingTemplate = true
         viewModelScope.launch {
-            if (editingId == null) {
-                planRepository.createWorkoutTemplate(planId, cleanName)
-                feedbackMessage.value = "Treino \"$cleanName\" criado."
-            } else {
-                planRepository.renameWorkoutTemplate(editingId, cleanName)
-                feedbackMessage.value = "Treino renomeado para \"$cleanName\"."
+            try {
+                if (editingId == null) {
+                    planRepository.createWorkoutTemplate(planId, cleanName)
+                    feedbackMessage.value = "Treino \"$cleanName\" criado."
+                } else {
+                    planRepository.renameWorkoutTemplate(editingId, cleanName)
+                    feedbackMessage.value = "Treino renomeado para \"$cleanName\"."
+                }
+                formError.value = null
+                onSuccess()
+            } catch (e: DuplicateResourceException) {
+                formError.value = e.message
+            } catch (e: IllegalArgumentException) {
+                formError.value = e.message ?: "Não foi possível salvar o treino."
+            } finally {
+                isSavingTemplate = false
             }
-            formError.value = null
-            onSuccess()
         }
     }
 
@@ -114,18 +129,39 @@ class PlanDetailViewModel @Inject constructor(
 
     fun exportPlanJson(onReady: (json: String, suggestedFileName: String) -> Unit) {
         viewModelScope.launch {
-            val json = planRepository.exportPlanToJson(planId)
-            val planName = uiState.value.plan?.name ?: "plano"
-            val fileName = PlanTransferManager.suggestExportFileName(planName)
-            onReady(json, fileName)
+            try {
+                val json = planRepository.exportPlanToJson(planId)
+                val planName = uiState.value.plan?.name ?: "plano"
+                val fileName = PlanTransferManager.suggestExportFileName(planName)
+                pendingExportJson = json
+                onReady(json, fileName)
+            } catch (e: IllegalArgumentException) {
+                feedbackMessage.value = e.message ?: "Não foi possível exportar o plano."
+            }
         }
     }
 
+    fun consumePendingExportJson(): String? {
+        val json = pendingExportJson
+        pendingExportJson = null
+        return json
+    }
+
+    fun clearPendingExportJson() {
+        pendingExportJson = null
+    }
+
     fun notifyJsonCopied() {
+        pendingExportJson = null
         feedbackMessage.value = "JSON do plano copiado para a área de transferência."
     }
 
     fun notifyJsonSaved() {
         feedbackMessage.value = "Plano exportado em JSON."
+    }
+
+    fun notifyJsonSaveFailed(errorMessage: String?) {
+        feedbackMessage.value = errorMessage?.takeIf { it.isNotBlank() }
+            ?: "Não foi possível salvar o arquivo JSON."
     }
 }

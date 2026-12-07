@@ -26,7 +26,9 @@ import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FileDownload
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -41,6 +43,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,6 +51,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.IOException
 import com.gymslut.app.core.designsystem.GymSlutTheme
 import com.gymslut.app.core.designsystem.components.GymSlutCard
 import com.gymslut.app.core.designsystem.components.GymSlutConfirmDialog
@@ -79,8 +86,11 @@ fun PlanDetailScreen(
         onClearFormError = viewModel::clearFormError,
         onClearFeedbackMessage = viewModel::clearFeedbackMessage,
         onRequestExportJson = viewModel::exportPlanJson,
+        onConsumePendingExportJson = viewModel::consumePendingExportJson,
+        onClearPendingExportJson = viewModel::clearPendingExportJson,
         onNotifyJsonCopied = viewModel::notifyJsonCopied,
-        onNotifyJsonSaved = viewModel::notifyJsonSaved
+        onNotifyJsonSaved = viewModel::notifyJsonSaved,
+        onNotifyJsonSaveFailed = viewModel::notifyJsonSaveFailed
     )
 }
 
@@ -96,29 +106,45 @@ internal fun PlanDetailScreenContent(
     onClearFormError: () -> Unit,
     onClearFeedbackMessage: () -> Unit,
     onRequestExportJson: ((String, String) -> Unit) -> Unit = {},
+    onConsumePendingExportJson: () -> String? = { null },
+    onClearPendingExportJson: () -> Unit = {},
     onNotifyJsonCopied: () -> Unit = {},
-    onNotifyJsonSaved: () -> Unit = {}
+    onNotifyJsonSaved: () -> Unit = {},
+    onNotifyJsonSaveFailed: (String?) -> Unit = {}
 ) {
     val spacing = GymSlutTheme.spacing
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
+    val coroutineScope = rememberCoroutineScope()
 
     var showTemplateDialog by remember { mutableStateOf(false) }
     var showExportDialog by remember { mutableStateOf(false) }
-    var pendingExportJson by remember { mutableStateOf<String?>(null) }
     var editingTemplate by remember { mutableStateOf<WorkoutTemplateEntity?>(null) }
     var deletingTemplate by remember { mutableStateOf<WorkoutTemplateEntity?>(null) }
 
     val createDocumentLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json")
     ) { uri ->
-        val json = pendingExportJson
-        pendingExportJson = null
-        if (uri != null && json != null) {
-            context.contentResolver.openOutputStream(uri)?.use { stream ->
-                stream.write(json.toByteArray(Charsets.UTF_8))
+        val json = onConsumePendingExportJson()
+        if (uri == null) {
+            onClearPendingExportJson()
+            return@rememberLauncherForActivityResult
+        }
+        if (json == null) {
+            onNotifyJsonSaveFailed("Conteúdo de exportação indisponível.")
+            return@rememberLauncherForActivityResult
+        }
+        coroutineScope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    val stream = context.contentResolver.openOutputStream(uri)
+                        ?: throw IOException("Não foi possível abrir o arquivo de destino.")
+                    stream.use { it.write(json.toByteArray(Charsets.UTF_8)) }
+                }
+                onNotifyJsonSaved()
+            } catch (e: Exception) {
+                onNotifyJsonSaveFailed(e.message ?: "Não foi possível salvar o arquivo JSON.")
             }
-            onNotifyJsonSaved()
         }
     }
 
@@ -135,19 +161,30 @@ internal fun PlanDetailScreenContent(
         contentWindowInsets = WindowInsets(0),
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         floatingActionButton = {
-            GymSlutFab(
-                onClick = {
-                    onClearFormError()
-                    editingTemplate = null
-                    showTemplateDialog = true
+            if (state.plan != null) {
+                GymSlutFab(
+                    onClick = {
+                        onClearFormError()
+                        editingTemplate = null
+                        showTemplateDialog = true
+                    }
+                ) {
+                    Icon(Icons.Outlined.Add, contentDescription = "Adicionar treino")
                 }
-            ) {
-                Icon(Icons.Outlined.Add, contentDescription = "Adicionar treino")
             }
         }
     ) { innerPadding ->
         val plan = state.plan
-        if (plan == null) {
+        if (state.isLoading && plan == null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+                contentAlignment = Alignment.Center
+            ) {
+                CircularProgressIndicator()
+            }
+        } else if (plan == null) {
             GymSlutEmptyState(
                 title = "Plano não encontrado.",
                 modifier = Modifier.padding(innerPadding)
@@ -346,8 +383,7 @@ internal fun PlanDetailScreenContent(
                     }
                     GymSlutSecondaryButton(
                         onClick = {
-                            onRequestExportJson { json, fileName ->
-                                pendingExportJson = json
+                            onRequestExportJson { _, fileName ->
                                 showExportDialog = false
                                 createDocumentLauncher.launch(fileName)
                             }

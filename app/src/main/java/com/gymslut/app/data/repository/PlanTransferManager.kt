@@ -112,13 +112,13 @@ object ExerciseCatalogMatcher {
         val rawEq = dto.equipmentName?.trim().orEmpty()
         if (rawEq.isNotEmpty()) {
             val normalizedEq = normalize(rawEq)
-            val exactPair = catalog.firstOrNull {
+            return catalog.firstOrNull {
                 normalize(it.exercise.name) == normalizedName &&
                     normalize(it.equipmentName) == normalizedEq
             }
-            if (exactPair != null) return exactPair
         }
-        return catalog.firstOrNull { normalize(it.exercise.name) == normalizedName }
+        val matches = catalog.filter { normalize(it.exercise.name) == normalizedName }
+        return matches.singleOrNull()
     }
 }
 
@@ -135,7 +135,15 @@ object PlanTransferManager {
         explicitNulls = false
     }
 
-    private val fencedBlockRegex = Regex("```(?:json)?\\s*([\\s\\S]*?)```", RegexOption.IGNORE_CASE)
+    const val MAX_SETS = 50
+    const val MAX_REPS = 1000
+    const val MAX_REST_SECONDS = 3600
+    const val MAX_DURATION_SECONDS = 86_400
+    const val MAX_DURATION_MINUTES = 1440
+    const val MAX_DISTANCE_KM = 1000.0
+    const val MAX_IMPORT_BYTES = 1024 * 1024
+
+    private val fencedBlockRegex = Regex("```(\\w*)\\s*([\\s\\S]*?)```", RegexOption.IGNORE_CASE)
 
     private val dayKeyMap = mapOf(
         "MON" to 1, "SEG" to 1, "1" to 1,
@@ -162,24 +170,57 @@ object PlanTransferManager {
         if (trimmed.isEmpty()) {
             throw PlanTransferValidationException("Cole um JSON válido ou selecione um arquivo .json.")
         }
-        val fencedMatch = fencedBlockRegex.find(trimmed)
-        if (fencedMatch != null) {
-            val inner = fencedMatch.groupValues[1].trim()
-            if (inner.startsWith("{") && inner.endsWith("}")) {
-                return inner
-            }
-            val start = inner.indexOf('{')
-            val end = inner.lastIndexOf('}')
-            if (start != -1 && end > start) {
-                return inner.substring(start, end + 1)
-            }
+        val fencedMatches = fencedBlockRegex.findAll(trimmed).toList()
+        val prioritizedBlocks = fencedMatches.sortedByDescending {
+            it.groupValues[1].trim().equals("json", ignoreCase = true)
         }
+        for (match in prioritizedBlocks) {
+            val inner = match.groupValues[2].trim()
+            extractBalancedJsonObject(inner)?.let { return it }
+        }
+        extractBalancedJsonObject(trimmed)?.let { return it }
         val start = trimmed.indexOf('{')
         val end = trimmed.lastIndexOf('}')
         if (start != -1 && end > start) {
             return trimmed.substring(start, end + 1)
         }
         throw PlanTransferValidationException("Nenhum objeto JSON encontrado no texto informado.")
+    }
+
+    private fun extractBalancedJsonObject(text: String): String? {
+        var depth = 0
+        var startIdx = -1
+        var inString = false
+        var escaped = false
+        for (i in text.indices) {
+            val c = text[i]
+            if (escaped) {
+                escaped = false
+                continue
+            }
+            if (c == '\\' && inString) {
+                escaped = true
+                continue
+            }
+            if (c == '"') {
+                inString = !inString
+                continue
+            }
+            if (!inString) {
+                if (c == '{') {
+                    if (depth == 0) startIdx = i
+                    depth++
+                } else if (c == '}') {
+                    if (depth > 0) {
+                        depth--
+                        if (depth == 0 && startIdx != -1) {
+                            return text.substring(startIdx, i + 1)
+                        }
+                    }
+                }
+            }
+        }
+        return null
     }
 
     fun parseAndValidate(rawInput: String): ParsedPlanTransfer {
@@ -226,28 +267,28 @@ object PlanTransferManager {
                 if (cleanExName.isEmpty()) {
                     throw PlanTransferValidationException("Exercício com nome vazio no treino \"$cleanWorkoutName\".")
                 }
-                if (ex.sets < 1) {
-                    throw PlanTransferValidationException("Séries inválidas em \"$cleanExName\" (mínimo 1).")
+                if (ex.sets !in 1..MAX_SETS) {
+                    throw PlanTransferValidationException("Séries inválidas em \"$cleanExName\" (1..$MAX_SETS).")
                 }
-                if (ex.reps != null && ex.reps < 1) {
-                    throw PlanTransferValidationException("Repetições inválidas em \"$cleanExName\" (mínimo 1).")
+                if (ex.reps != null && ex.reps !in 1..MAX_REPS) {
+                    throw PlanTransferValidationException("Repetições inválidas em \"$cleanExName\" (1..$MAX_REPS).")
                 }
-                if (ex.durationSeconds != null && ex.durationSeconds < 1) {
-                    throw PlanTransferValidationException("Duração em segundos inválida em \"$cleanExName\" (mínimo 1).")
+                if (ex.durationSeconds != null && ex.durationSeconds !in 1..MAX_DURATION_SECONDS) {
+                    throw PlanTransferValidationException("Duração em segundos inválida em \"$cleanExName\" (1..$MAX_DURATION_SECONDS).")
                 }
-                if (ex.durationMinutes != null && ex.durationMinutes < 1) {
-                    throw PlanTransferValidationException("Duração em minutos inválida em \"$cleanExName\" (mínimo 1).")
+                if (ex.durationMinutes != null && ex.durationMinutes !in 1..MAX_DURATION_MINUTES) {
+                    throw PlanTransferValidationException("Duração em minutos inválida em \"$cleanExName\" (1..$MAX_DURATION_MINUTES).")
                 }
-                if (ex.durationSeconds != null && ex.durationMinutes != null && ex.durationSeconds != ex.durationMinutes * 60) {
+                if (ex.durationSeconds != null && ex.durationMinutes != null && ex.durationSeconds.toLong() != ex.durationMinutes.toLong() * 60L) {
                     throw PlanTransferValidationException(
                         "\"$cleanExName\" possui durationSeconds (${ex.durationSeconds}) e durationMinutes (${ex.durationMinutes}) conflitantes."
                     )
                 }
-                if (ex.distanceKm != null && (!ex.distanceKm.isFinite() || ex.distanceKm < 0.0)) {
-                    throw PlanTransferValidationException("Distância inválida em \"$cleanExName\" (>= 0).")
+                if (ex.distanceKm != null && (!ex.distanceKm.isFinite() || ex.distanceKm < 0.0 || ex.distanceKm > MAX_DISTANCE_KM)) {
+                    throw PlanTransferValidationException("Distância inválida em \"$cleanExName\" (0..$MAX_DISTANCE_KM km).")
                 }
-                if (ex.restSeconds != null && ex.restSeconds < 0) {
-                    throw PlanTransferValidationException("Descanso negativo não é permitido em \"$cleanExName\".")
+                if (ex.restSeconds != null && ex.restSeconds !in 0..MAX_REST_SECONDS) {
+                    throw PlanTransferValidationException("Descanso inválido em \"$cleanExName\" (0..$MAX_REST_SECONDS s).")
                 }
                 if (ex.reps == null && ex.durationSeconds == null && ex.durationMinutes == null) {
                     throw PlanTransferValidationException(
@@ -294,17 +335,37 @@ object PlanTransferManager {
             PlanImportWorkoutPreview(
                 name = workout.name,
                 exercises = workout.exercises.mapIndexed { eIdx, ex ->
-                    val effectiveDuration = ex.durationSeconds ?: ex.durationMinutes?.let { it * 60 }
+                    val rawDuration = ex.durationSeconds ?: ex.durationMinutes?.let {
+                        (it.toLong() * 60L).coerceAtMost(MAX_DURATION_SECONDS.toLong()).toInt()
+                    }
+                    val resolved = ExerciseCatalogMatcher.match(ex, catalog)
+                    val isV1Compat = parsed.payload.schemaVersion == 1 && resolved != null
+                    val effectiveType = resolved?.exercise?.trackingType ?: ExerciseTrackingType.WEIGHT_REPS
+                    val effectiveDuration = when {
+                        rawDuration != null -> rawDuration
+                        isV1Compat && effectiveType == ExerciseTrackingType.DURATION -> 45
+                        isV1Compat && effectiveType == ExerciseTrackingType.CARDIO_TIME_DISTANCE -> 1200
+                        else -> null
+                    }
+                    val effectiveReps = when {
+                        isV1Compat && (effectiveType == ExerciseTrackingType.DURATION || effectiveType == ExerciseTrackingType.CARDIO_TIME_DISTANCE) -> 1
+                        else -> ex.reps
+                    }
+                    val effectiveRest = when {
+                        ex.restSeconds != null -> ex.restSeconds
+                        isV1Compat && effectiveType == ExerciseTrackingType.CARDIO_TIME_DISTANCE -> 0
+                        else -> null
+                    }
                     PlanImportExerciseItem(
                         key = "$wIdx-$eIdx",
                         sourceName = ex.name,
                         sourceEquipmentName = ex.equipmentName,
                         sets = ex.sets,
-                        reps = ex.reps,
+                        reps = effectiveReps,
                         durationSeconds = effectiveDuration,
                         distanceKm = ex.distanceKm,
-                        restSeconds = ex.restSeconds,
-                        resolvedExercise = ExerciseCatalogMatcher.match(ex, catalog)
+                        restSeconds = effectiveRest,
+                        resolvedExercise = resolved
                     )
                 }
             )
@@ -404,7 +465,7 @@ object PlanAiPromptBuilder {
             appendLine("REGRAS DO FORMATO DE RESPOSTA:")
             appendLine("1. Responda com um bloco ```json ... ``` válido seguindo exatamente o schema v2 abaixo.")
             appendLine("2. Use APENAS nomes de exercícios e aparelhos da lista do meu catálogo abaixo (para o app vincular automaticamente).")
-            appendLine("3. Respeite o tipo de cada exercício: exercícios padrão e [peso corporal] usam `sets` e `reps`; exercícios [tempo] usam `sets` e `durationSeconds`; exercícios [cardio] usam `durationMinutes` (ou `durationSeconds`), `distanceKm` opcional e `restSeconds: 0`.")
+            appendLine("3. Respeite o tipo de cada exercício: exercícios padrão e [peso corporal] usam `sets` e `reps`; exercícios [tempo] usam `sets` e `durationSeconds`; exercícios [cardio] usam `durationMinutes` (inteiro >= 1, ou `durationSeconds`), `distanceKm` opcional e `restSeconds: 0`.")
             appendLine("4. Em weeklySchedule, use as chaves MON, TUE, WED, THU, FRI, SAT, SUN (omita ou use null para dias de descanso).")
             appendLine()
             appendLine("SCHEMA JSON v2 (EXEMPLO MISTO):")

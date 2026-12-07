@@ -139,16 +139,36 @@ internal fun WorkoutEditorScreenContent(
         contentWindowInsets = WindowInsets(0),
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         floatingActionButton = {
-            GymSlutFab(
-                onClick = {
-                    onClearFormError()
-                    showPickerDialog = true
+            if (state.template != null) {
+                GymSlutFab(
+                    onClick = {
+                        onClearFormError()
+                        showPickerDialog = true
+                    }
+                ) {
+                    Icon(Icons.Outlined.Add, contentDescription = "Adicionar exercício ao treino")
                 }
-            ) {
-                Icon(Icons.Outlined.Add, contentDescription = "Adicionar exercício ao treino")
             }
         }
     ) { innerPadding ->
+        if (state.isLoading && state.template == null) {
+            androidx.compose.foundation.layout.Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+                contentAlignment = Alignment.Center
+            ) {
+                androidx.compose.material3.CircularProgressIndicator()
+            }
+            return@Scaffold
+        }
+        if (state.template == null) {
+            GymSlutEmptyState(
+                title = "Ficha não encontrada.",
+                modifier = Modifier.padding(innerPadding)
+            )
+            return@Scaffold
+        }
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -288,18 +308,19 @@ internal fun WorkoutEditorScreenContent(
     }
 
     inspectingReference?.let { reference ->
+        var referenceError by remember(reference) { mutableStateOf<String?>(null) }
         ExerciseReferenceSheet(
             data = reference,
             fileResolver = onResolveMediaFile,
-            onDismiss = { inspectingReference = null },
+            externalErrorMessage = referenceError,
+            onDismiss = {
+                referenceError = null
+                inspectingReference = null
+            },
             onOpenYouTubeUrl = { url ->
                 val opened = onOpenYouTubeUrl?.invoke(url)
                     ?: YouTubeLinkHelper.openExternalUrl(context, url)
-                if (!opened) {
-                    coroutineScope.launch {
-                        snackbarHostState.showSnackbar("Nenhum aplicativo encontrado para abrir o vídeo.")
-                    }
-                }
+                referenceError = if (opened) null else "Nenhum aplicativo encontrado para abrir o vídeo."
             }
         )
     }

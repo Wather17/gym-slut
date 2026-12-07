@@ -8,6 +8,7 @@ import com.gymslut.app.data.local.entity.MuscleGroup
 import com.gymslut.app.data.model.DuplicateResourceException
 import com.gymslut.app.data.model.ExerciseWithEquipment
 import com.gymslut.app.data.model.ResourceInUseException
+import com.gymslut.app.data.model.filterCatalog
 import com.gymslut.app.data.repository.CatalogRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -29,8 +30,13 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 @OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
 class CatalogViewModelTest {
 
     private val testDispatcher = StandardTestDispatcher()
@@ -242,6 +248,98 @@ class CatalogViewModelTest {
         assertTrue(updated)
         val updatedExercise = viewModel.uiState.value.exercises.first { it.exercise.id == createdExercise.exercise.id }
         assertEquals(ExerciseTrackingType.BODYWEIGHT_REPS, updatedExercise.exercise.trackingType)
+
+        collectJob.cancel()
+    }
+
+    @Test
+    fun accentInsensitiveSearch_allExercisesPreservedAndOrphanEquipmentFilterCleared() = runTest(testDispatcher) {
+        val collectJob = launch { viewModel.uiState.collect() }
+        advanceUntilIdle()
+
+        viewModel.saveEquipment(null, "Tríceps Máquina", EquipmentCategory.MACHINE, "", null, null, false) {}
+        advanceUntilIdle()
+        val machineId = viewModel.uiState.value.allEquipment.first { it.name == "Tríceps Máquina" }.id
+        viewModel.saveExercise(
+            null, "Agachamento Búlgaro", MuscleGroup.QUADS, null, machineId, "", null, null, null, false
+        ) {}
+        advanceUntilIdle()
+
+        // Busca sem acento encontra itens acentuados e allExercises permanece completo
+        viewModel.updateSearchQuery("triceps")
+        advanceUntilIdle()
+        assertEquals(1, viewModel.uiState.value.exercises.size)
+        assertEquals(1, viewModel.uiState.value.filteredEquipment.size)
+        assertEquals(3, viewModel.uiState.value.allExercises.size)
+
+        val pickerFiltered = viewModel.uiState.value.allExercises.filterCatalog("bulgaro", null)
+        assertEquals(1, pickerFiltered.size)
+
+        // Excluir aparelho selecionado limpa selectedEquipmentId automaticamente
+        viewModel.updateSearchQuery("")
+        viewModel.selectEquipmentFilter(machineId)
+        advanceUntilIdle()
+        assertEquals(machineId, viewModel.uiState.value.selectedEquipmentId)
+
+        val equipmentEntity = viewModel.uiState.value.allEquipment.first { it.id == machineId }
+        val exerciseItem = viewModel.uiState.value.allExercises.first { it.exercise.equipmentId == machineId }
+        viewModel.deleteExercise(exerciseItem)
+        advanceUntilIdle()
+        viewModel.deleteEquipment(equipmentEntity)
+        advanceUntilIdle()
+        assertNull(viewModel.uiState.value.selectedEquipmentId)
+        collectJob.cancel()
+    }
+
+    @Test
+    fun saveWithPendingImage_persistsAndRollsBackNewlySavedImageOnError() = runTest(testDispatcher) {
+        val deletedPaths = mutableListOf<String>()
+        val fakeStorage = object : com.gymslut.app.core.media.CatalogMediaStorage {
+            override suspend fun saveFromUri(kind: com.gymslut.app.core.media.MediaKind, sourceUri: android.net.Uri): Result<String> =
+                Result.success("${kind.folder}/saved_123.jpg")
+            override suspend fun saveBitmap(kind: com.gymslut.app.core.media.MediaKind, bitmap: android.graphics.Bitmap): String =
+                "${kind.folder}/bmp.jpg"
+            override fun resolveFile(relativePath: String?): java.io.File? = null
+            override fun deleteImage(relativePath: String?) {
+                if (relativePath != null) deletedPaths.add(relativePath)
+            }
+            override fun clearAllCustomMedia() = Unit
+            override fun listRelativePaths(): Set<String> = emptySet()
+            override fun inspectStats(): com.gymslut.app.core.media.MediaStorageStats =
+                com.gymslut.app.core.media.MediaStorageStats(0, 0L)
+            override fun mediaRootDir(): java.io.File? = null
+            override fun createTempCameraCapture(): Pair<android.net.Uri, java.io.File>? = null
+            override fun deleteTempFile(file: java.io.File?) = Unit
+        }
+        val vm = CatalogViewModel(fakeRepo, fakeStorage)
+        val collectJob = launch { vm.uiState.collect() }
+        advanceUntilIdle()
+
+        // Sucesso ao salvar aparelho com foto
+        var savedOk = false
+        vm.saveEquipment(
+            editingId = null,
+            name = "Aparelho Com Foto",
+            category = EquipmentCategory.MACHINE,
+            notes = "",
+            pendingImageUri = android.net.Uri.parse("content://test/photo.jpg")
+        ) { savedOk = true }
+        advanceUntilIdle()
+        assertTrue(savedOk)
+        assertTrue(deletedPaths.isEmpty())
+
+        // Falha por nome duplicado deve fazer rollback da imagem recém-salva
+        var failedOk = false
+        vm.saveEquipment(
+            editingId = null,
+            name = "Aparelho Com Foto",
+            category = EquipmentCategory.MACHINE,
+            notes = "",
+            pendingImageUri = android.net.Uri.parse("content://test/photo2.jpg")
+        ) { failedOk = true }
+        advanceUntilIdle()
+        assertFalse(failedOk)
+        assertEquals(listOf("equipment/saved_123.jpg"), deletedPaths)
 
         collectJob.cancel()
     }

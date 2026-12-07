@@ -23,13 +23,13 @@ Baixe o APK oficial assinado diretamente na página de releases do GitHub:
 
 ## Funcionalidades
 
-- **Catálogo de Aparelhos e Exercícios (PT-BR)**: banco local pré-populado com **33 aparelhos** e **65 exercícios** (máquinas guiadas, polias, pesos livres, bancos e peso corporal), busca em tempo real, filtros por grupo muscular/aparelho e CRUD completo de itens customizados.
-- **Múltiplos Planos e Fichas**: crie várias divisões (ex.: `ABC`, `Push/Pull/Legs`, `Upper/Lower`), mantenha 1 plano ativo e configure séries, repetições e tempo de descanso por exercício com reordenação.
-- **Cronograma Semanal + Tela Hoje**: vincule treinos ou dias de descanso de segunda a domingo, mantendo liberdade total para iniciar qualquer outro treino do plano no dia.
-- **Execução de Treino Ativo**: registro inline de carga (`kg`) e repetições por série com sugestão automática da última sessão concluída, séries extras e persistência imediata.
-- **Timer de Descanso Automático**: inicia ao concluir cada série, com vibração, notificação ao finalizar e controles rápidos de `-15s`, `+15s`, pausar/retomar e pular.
-- **Histórico Objetivo**: lista de sessões concluídas com detalhes por série e tela dedicada de evolução/últimas cargas por exercício (preservando snapshots históricos mesmo se um plano for apagado).
-- **Tema e Backup em JSON**: tema escuro padrão (com alternância para claro ou seguir o sistema) e exportação/restauração atômica em JSON (`schemaVersion = 1`).
+- **Catálogo de Aparelhos e Exercícios (PT-BR)**: banco local pré-populado com **55 aparelhos** e **118 exercícios** (máquinas guiadas, polias, pesos livres, bancos, peso corporal e cardio), busca em tempo real, filtros por grupo muscular/aparelho, fotos locais (Galeria/Câmera), links do YouTube e CRUD completo de itens customizados.
+- **Múltiplos Planos e Fichas (JSON v2)**: crie várias divisões (ex.: `ABC`, `Push/Pull/Legs`, `Upper/Lower`), mantenha 1 plano ativo e configure os **4 modos de tracking** (`WEIGHT_REPS`, `BODYWEIGHT_REPS`, `DURATION`, `CARDIO_TIME_DISTANCE`), séries, repetições/duração/distância e tempo de descanso por exercício com reordenação, além de importação/exportação em JSON (`schemaVersion = 2`, compatível com `v1`).
+- **Cronograma Semanal + Tela Hoje**: vincule treinos ou dias de descanso de segunda a domingo, mantendo liberdade total para iniciar qualquer outro treino do plano no dia e acesso rápido ao hub de Medidas Corporais.
+- **Execução de Treino Ativo**: registro inline adaptado ao modo do exercício com sugestão automática da última sessão concluída compatível, séries extras, substituição/exclusão em sessão e persistência imediata.
+- **Timer de Descanso Automático**: inicia ao concluir cada série (`restSeconds > 0`), com `ForegroundService`, vibração, notificação ao finalizar e controles rápidos de `-15s`, `+15s`, pausar/retomar e pular.
+- **Histórico Objetivo e Medidas Corporais**: lista de sessões concluídas com detalhes por série, evolução por exercício (preservando snapshots históricos mesmo se um plano for apagado) e hub de **Peso (kg)** e **Cintura (cm)** com média móvel de 7 dias em gráfico `Canvas`.
+- **Tema, Backup Portátil (.zip) e Cloudflare R2**: tema escuro padrão (com alternância para claro ou seguir o sistema), exportação/restauração atômica em `.zip` (`schemaVersion = 6`, aceita `.json` legado `v1..v6`) e backup automático opcional em **Cloudflare R2** (via permissões opcionais `INTERNET` / `ACCESS_NETWORK_STATE`).
 
 ---
 
@@ -38,9 +38,9 @@ Baixe o APK oficial assinado diretamente na página de releases do GitHub:
 - **Linguagem**: Kotlin (JVM 21)
 - **UI**: Jetpack Compose + Material 3 + Navigation Compose + Adaptive Icon (inclui monocromático Android 13+)
 - **Arquitetura**: MVVM + Repositories + Hilt (DI)
-- **Persistência**: Room (`version = 1`, KSP, `exportSchema = true`) + DataStore Preferences
+- **Persistência**: Room (`version = 7`, 6 migrações, KSP, `exportSchema = true`) + DataStore Preferences + WorkManager (`HiltWorker`)
 - **Serialização**: `kotlinx.serialization`
-- **Qualidade**: JUnit 4 + Coroutines Test + Robolectric + JetBrains Kover (gate mínimo de **90%** de cobertura de linhas no CI)
+- **Qualidade**: JUnit 4 + Coroutines Test + Robolectric + Roborazzi (snapshots visuais) + JetBrains Kover (gate mínimo de **90%** de cobertura de linhas no CI)
 - **Compatibilidade**: Android 8.0+ (`minSdk = 26`, `targetSdk = 36`, `compileSdk = 36`)
 
 ---
@@ -71,6 +71,9 @@ Baixe o APK oficial assinado diretamente na página de releases do GitHub:
 
 # Cobertura de código com Kover (gate >= 90%) e relatório HTML
 ./gradlew koverVerifyDebug koverLogDebug koverHtmlReportDebug
+
+# Snapshots visuais com Roborazzi (obrigatório na CI)
+./gradlew verifyRoborazziDebug
 
 # Android Lint
 ./gradlew lintDebug

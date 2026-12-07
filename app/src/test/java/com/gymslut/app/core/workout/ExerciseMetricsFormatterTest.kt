@@ -98,6 +98,8 @@ class ExerciseMetricsFormatterTest {
         assertEquals(1200, ExerciseMetricsFormatter.parseMinutesToSeconds("20"))
         assertNull(ExerciseMetricsFormatter.parseMinutesToSeconds("0"))
         assertNull(ExerciseMetricsFormatter.parseDecimalInput("   "))
+        assertEquals("50000000", ExerciseMetricsFormatter.distanceToInput(50_000_000.0))
+        assertEquals("50000000", ExerciseMetricsFormatter.formatDistanceNumber(50_000_000.0))
         assertEquals(2.75, ExerciseMetricsFormatter.parseDecimalInput(" 2,75 ")!!, 0.001)
     }
 }

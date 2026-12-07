@@ -992,7 +992,7 @@ private const val DEBUG_VALID_ABC_PLAN_JSON = """{
     {
       "name": "Treino A — Peito e Tríceps",
       "exercises": [
-        { "name": "Supino Reto com Barra", "equipmentName": "Barra Reta", "sets": 4, "reps": 8, "restSeconds": 90 },
+        { "name": "Supino Reto", "equipmentName": "Barra Reta", "sets": 4, "reps": 8, "restSeconds": 90 },
         { "name": "Tríceps Corda na Polia", "equipmentName": "Polia Alta", "sets": 3, "reps": 12, "restSeconds": 60 }
       ]
     },

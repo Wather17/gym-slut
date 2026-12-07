@@ -32,6 +32,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -586,8 +587,8 @@ private fun MeasurementFormDialog(
             editingEntry?.let { BodyWeightFormatters.formatInputWeight(it.rawValue) }.orEmpty()
         )
     }
-    var selectedDate by remember(editingEntry?.id, defaultDate, createTitle) { mutableStateOf(defaultDate) }
-    var selectedTime by remember(editingEntry?.id, defaultTime, createTitle) { mutableStateOf(defaultTime) }
+    var selectedDate by remember(editingEntry?.id, createTitle) { mutableStateOf(defaultDate) }
+    var selectedTime by remember(editingEntry?.id, createTitle) { mutableStateOf(defaultTime) }
     var showDatePicker by remember { mutableStateOf(false) }
     var showTimePicker by remember { mutableStateOf(false) }
 
@@ -702,7 +703,12 @@ private fun MeasurementFormDialog(
             initialSelectedDateMillis = selectedDate
                 .atStartOfDay(ZoneOffset.UTC)
                 .toInstant()
-                .toEpochMilli()
+                .toEpochMilli(),
+            yearRange = 1970..2100,
+            selectableDates = object : SelectableDates {
+                override fun isSelectableDate(utcTimeMillis: Long): Boolean = utcTimeMillis >= 0L
+                override fun isSelectableYear(year: Int): Boolean = year >= 1970
+            }
         )
         DatePickerDialog(
             onDismissRequest = { showDatePicker = false },

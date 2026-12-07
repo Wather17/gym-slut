@@ -55,6 +55,7 @@ class ActiveWorkoutViewModel @Inject constructor(
 
     private val sessionId: Long = checkNotNull(savedStateHandle["sessionId"])
     private var isClosingSession = false
+    private var isMutatingStructure = false
 
     private val pickerSearchQuery = MutableStateFlow("")
     private val pickerMuscleFilter = MutableStateFlow<MuscleGroup?>(null)
@@ -237,14 +238,30 @@ class ActiveWorkoutViewModel @Inject constructor(
     }
 
     fun addExtraSet(exerciseOrderIndex: Int) {
+        if (isMutatingStructure || isClosingSession) return
+        isMutatingStructure = true
         viewModelScope.launch {
-            sessionRepository.addExtraSet(sessionId, exerciseOrderIndex)
+            try {
+                sessionRepository.addExtraSet(sessionId, exerciseOrderIndex)
+            } catch (_: IllegalArgumentException) {
+            } catch (_: IllegalStateException) {
+            } finally {
+                isMutatingStructure = false
+            }
         }
     }
 
     fun removeSet(setId: Long) {
+        if (isMutatingStructure || isClosingSession) return
+        isMutatingStructure = true
         viewModelScope.launch {
-            sessionRepository.removeSet(setId)
+            try {
+                sessionRepository.removeSet(setId)
+            } catch (_: IllegalArgumentException) {
+            } catch (_: IllegalStateException) {
+            } finally {
+                isMutatingStructure = false
+            }
         }
     }
 
@@ -266,15 +283,23 @@ class ActiveWorkoutViewModel @Inject constructor(
         newExerciseId: Long,
         alsoUpdateTemplate: Boolean
     ) {
+        if (isMutatingStructure || isClosingSession) return
+        isMutatingStructure = true
         viewModelScope.launch {
-            sessionRepository.replaceSessionExercise(
-                sessionId = sessionId,
-                exerciseOrderIndex = group.exerciseOrderIndex,
-                newExerciseId = newExerciseId,
-                fallbackRestSeconds = group.restSeconds,
-                alsoUpdateTemplate = alsoUpdateTemplate
-            )
-            restTimerSessionManager.onSessionExerciseReplaced(sessionId, group.exerciseOrderIndex)
+            try {
+                sessionRepository.replaceSessionExercise(
+                    sessionId = sessionId,
+                    exerciseOrderIndex = group.exerciseOrderIndex,
+                    newExerciseId = newExerciseId,
+                    fallbackRestSeconds = group.restSeconds,
+                    alsoUpdateTemplate = alsoUpdateTemplate
+                )
+                restTimerSessionManager.onSessionExerciseReplaced(sessionId, group.exerciseOrderIndex)
+            } catch (_: IllegalArgumentException) {
+            } catch (_: IllegalStateException) {
+            } finally {
+                isMutatingStructure = false
+            }
         }
     }
 
@@ -282,14 +307,22 @@ class ActiveWorkoutViewModel @Inject constructor(
         group: ActiveExerciseGroup,
         alsoUpdateTemplate: Boolean
     ) {
+        if (isMutatingStructure || isClosingSession) return
         if (uiState.value.exerciseGroups.size <= 1) return
+        isMutatingStructure = true
         viewModelScope.launch {
-            sessionRepository.removeSessionExercise(
-                sessionId = sessionId,
-                exerciseOrderIndex = group.exerciseOrderIndex,
-                alsoUpdateTemplate = alsoUpdateTemplate
-            )
-            restTimerSessionManager.onSessionExerciseRemoved(sessionId, group.exerciseOrderIndex)
+            try {
+                sessionRepository.removeSessionExercise(
+                    sessionId = sessionId,
+                    exerciseOrderIndex = group.exerciseOrderIndex,
+                    alsoUpdateTemplate = alsoUpdateTemplate
+                )
+                restTimerSessionManager.onSessionExerciseRemoved(sessionId, group.exerciseOrderIndex)
+            } catch (_: IllegalArgumentException) {
+            } catch (_: IllegalStateException) {
+            } finally {
+                isMutatingStructure = false
+            }
         }
     }
 
@@ -324,11 +357,11 @@ class ActiveWorkoutViewModel @Inject constructor(
 
     companion object {
         const val DEFAULT_REST_SECONDS = 60
+        const val MAX_WEIGHT_KG = 10_000.0
 
         fun parseWeight(raw: String): Double? {
-            val normalized = raw.trim().replace(',', '.')
-            val parsed = normalized.toDoubleOrNull() ?: return null
-            return parsed.takeIf { it >= 0.0 }
+            val parsed = ExerciseMetricsFormatter.parseDecimalInput(raw) ?: return null
+            return parsed.takeIf { it >= 0.0 && it <= MAX_WEIGHT_KG }
         }
     }
 }

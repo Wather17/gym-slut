@@ -1,0 +1,150 @@
+package com.gymslut.app.feature.today
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import com.gymslut.app.core.designsystem.GymSlutTheme
+import com.gymslut.app.core.preferences.ThemeMode
+import com.gymslut.app.data.local.entity.TrainingPlanEntity
+import com.gymslut.app.data.local.entity.WorkoutSessionEntity
+import com.gymslut.app.data.local.entity.WorkoutTemplateEntity
+import com.gymslut.app.data.model.WorkoutExerciseDetail
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class TodayScreenTest {
+
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    @Test
+    fun emptyState_navigatesToPlans() {
+        var navigatedToPlans = false
+        composeRule.setContent {
+            GymSlutTheme(themeMode = ThemeMode.DARK) {
+                TodayScreenContent(
+                    state = TodayUiState(isLoading = false, activePlan = null),
+                    onNavigateToPlans = { navigatedToPlans = true },
+                    onOpenActiveSession = {},
+                    onStartWorkout = {},
+                    onDiscardAndStartWorkout = { _, _ -> },
+                    onDiscardInProgressSession = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Nenhum plano de treino ativo").assertIsDisplayed()
+        composeRule.onNodeWithText("Ir para Planos").performClick()
+        assertTrue(navigatedToPlans)
+    }
+
+    @Test
+    fun scheduledWorkout_andOtherWorkoutsDialog_andBodyWeightShortcutWork() {
+        val plan = TrainingPlanEntity(1L, "ABC", isActive = true, createdAtEpochMs = 1_000L)
+        val tplA = WorkoutTemplateEntity(10L, 1L, "Treino A", 0)
+        val tplB = WorkoutTemplateEntity(11L, 1L, "Treino B", 1)
+        val startedIds = mutableListOf<Long>()
+        var openedBodyWeight = false
+
+        composeRule.setContent {
+            GymSlutTheme(themeMode = ThemeMode.DARK) {
+                TodayScreenContent(
+                    state = TodayUiState(
+                        isLoading = false,
+                        activePlan = plan,
+                        todayDayOfWeek = 1,
+                        weekDays = listOf(WeekDaySummary(1, "Seg", true, "Treino A")),
+                        scheduledTemplate = tplA,
+                        scheduledExercises = listOf(
+                            WorkoutExerciseDetail(1L, 10L, 1L, 0, 3, 10, 90, "Supino Reto", "Barra")
+                        ),
+                        allTemplates = listOf(tplA, tplB),
+                        templateExerciseCounts = mapOf(10L to 1, 11L to 1)
+                    ),
+                    onNavigateToPlans = {},
+                    onOpenActiveSession = {},
+                    onOpenBodyWeight = { openedBodyWeight = true },
+                    onStartWorkout = { startedIds += it },
+                    onDiscardAndStartWorkout = { _, _ -> },
+                    onDiscardInProgressSession = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Iniciar treino").assertIsEnabled().performClick()
+        assertEquals(listOf(10L), startedIds)
+
+        composeRule.onNodeWithText("Escolher outro treino").performClick()
+        composeRule.onNodeWithText("Treino B").assertIsDisplayed().performClick()
+        assertEquals(listOf(10L, 11L), startedIds)
+
+        composeRule.onNode(hasScrollToNodeAction())
+            .performScrollToNode(hasText("Medidas corporais", substring = true))
+        composeRule.onNodeWithText("Medidas corporais", substring = true).performClick()
+        assertTrue(openedBodyWeight)
+    }
+
+    @Test
+    fun inProgressSession_resumeAndDiscardWithConfirmationWork() {
+        val plan = TrainingPlanEntity(1L, "ABC", isActive = true, createdAtEpochMs = 1_000L)
+        val tplA = WorkoutTemplateEntity(10L, 1L, "Treino A", 0)
+        val openSession = WorkoutSessionEntity(55L, 1L, 10L, "Treino A", 1_000L, null)
+        var resumedId: Long? = null
+        var discardedId: Long? = null
+        var uiState by mutableStateOf(
+            TodayUiState(
+                isLoading = false,
+                activePlan = plan,
+                todayDayOfWeek = 1,
+                weekDays = listOf(WeekDaySummary(1, "Seg", true, "Treino A")),
+                scheduledTemplate = tplA,
+                scheduledExercises = listOf(
+                    WorkoutExerciseDetail(1L, 10L, 1L, 0, 3, 10, 90, "Supino Reto", "Barra")
+                ),
+                allTemplates = listOf(tplA),
+                inProgressSession = openSession
+            )
+        )
+
+        composeRule.setContent {
+            GymSlutTheme(themeMode = ThemeMode.DARK) {
+                TodayScreenContent(
+                    state = uiState,
+                    onNavigateToPlans = {},
+                    onOpenActiveSession = { resumedId = it },
+                    onStartWorkout = {},
+                    onDiscardAndStartWorkout = { _, _ -> },
+                    onDiscardInProgressSession = {
+                        discardedId = it
+                        uiState = uiState.copy(inProgressSession = null)
+                    }
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Retomar treino").performClick()
+        assertEquals(55L, resumedId)
+
+        composeRule.onNodeWithText("Descartar").performClick()
+        composeRule.onNodeWithText("Descartar treino").assertIsDisplayed()
+        composeRule.onAllNodesWithText("Descartar").onLast().performClick()
+        assertEquals(55L, discardedId)
+    }
+}

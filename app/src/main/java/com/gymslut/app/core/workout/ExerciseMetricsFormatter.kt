@@ -4,6 +4,7 @@ import com.gymslut.app.data.local.entity.ExerciseTrackingType
 import com.gymslut.app.data.local.entity.SessionSetEntity
 import com.gymslut.app.data.model.ExerciseHistoryRow
 import com.gymslut.app.data.model.WorkoutExerciseDetail
+import java.math.RoundingMode
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
 import java.util.Locale
@@ -16,11 +17,12 @@ object ExerciseMetricsFormatter {
     private val ptBrLocale: Locale = Locale.forLanguageTag("pt-BR")
 
     private fun decimalFormat(maxDecimals: Int): DecimalFormat =
-        DecimalFormat("0.${"#".repeat(maxDecimals)}", DecimalFormatSymbols(ptBrLocale))
+        DecimalFormat("0.${"#".repeat(maxDecimals)}", DecimalFormatSymbols(ptBrLocale)).apply {
+            roundingMode = RoundingMode.HALF_UP
+        }
 
     fun formatDistanceNumber(distanceKm: Double): String {
-        val rounded = (distanceKm * 100.0).roundToInt() / 100.0
-        return decimalFormat(2).format(rounded)
+        return decimalFormat(2).format(distanceKm)
     }
 
     fun formatDistanceKm(distanceKm: Double): String = "${formatDistanceNumber(distanceKm)} km"
@@ -138,15 +140,17 @@ object ExerciseMetricsFormatter {
         return if (safe % 60 == 0) {
             (safe / 60).toString()
         } else {
-            val mins = ((safe / 60.0) * 10.0).roundToInt() / 10.0
-            DecimalFormat("0.#", DecimalFormatSymbols(Locale.US)).format(mins)
+            DecimalFormat("0.#", DecimalFormatSymbols(Locale.US)).apply {
+                roundingMode = RoundingMode.HALF_UP
+            }.format(safe / 60.0)
         }
     }
 
     fun distanceToInput(distanceKm: Double?): String {
         if (distanceKm == null) return ""
-        val rounded = (distanceKm * 100.0).roundToInt() / 100.0
-        return DecimalFormat("0.##", DecimalFormatSymbols(Locale.US)).format(rounded)
+        return DecimalFormat("0.##", DecimalFormatSymbols(Locale.US)).apply {
+            roundingMode = RoundingMode.HALF_UP
+        }.format(distanceKm)
     }
 
     fun parseDecimalInput(raw: String): Double? {

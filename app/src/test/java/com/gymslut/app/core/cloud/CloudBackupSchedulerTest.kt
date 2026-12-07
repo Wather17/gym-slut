@@ -9,6 +9,7 @@ import androidx.work.WorkManager
 import androidx.work.testing.WorkManagerTestInitHelper
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -59,6 +60,8 @@ class CloudBackupSchedulerTest {
             .get()
         assertEquals(1, infos.size)
         assertEquals(WorkInfo.State.ENQUEUED, infos[0].state)
+        assertEquals(NetworkType.UNMETERED, infos[0].constraints.requiredNetworkType)
+        assertFalse(infos[0].constraints.requiresBatteryNotLow())
     }
 
     @Test
@@ -70,6 +73,8 @@ class CloudBackupSchedulerTest {
             .get()
         assertEquals(1, infos.size)
         assertEquals(WorkInfo.State.ENQUEUED, infos[0].state)
+        assertEquals(NetworkType.UNMETERED, infos[0].constraints.requiredNetworkType)
+        assertTrue(infos[0].constraints.requiresBatteryNotLow())
 
         credentialsStore.clearConfig()
         scheduler.syncPeriodicSchedule()
