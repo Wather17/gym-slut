@@ -102,8 +102,9 @@ class ActiveWorkoutViewModelTest {
         )
         var scheduleCalls = 0
         val recordingScheduler = object : com.gymslut.app.core.cloud.CloudBackupScheduler {
-            override suspend fun schedulePostWorkoutBackup() {
+            override suspend fun schedulePostWorkoutBackup(): Boolean {
                 scheduleCalls++
+                return true
             }
             override suspend fun syncPeriodicSchedule() = Unit
             override fun cancelAll() = Unit
