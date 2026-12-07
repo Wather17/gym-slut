@@ -118,6 +118,11 @@ class DebugDataManagerTest {
                 st.value = com.gymslut.app.core.cloud.CloudBackupStatus()
             }
         }
+        val credentialsStore = com.gymslut.app.core.cloud.R2CredentialsStore(
+            com.gymslut.app.core.cloud.InMemorySharedPreferences(),
+            com.gymslut.app.core.cloud.PassThroughCipher()
+        )
+        val cloudOverrideStore = DebugCloudBackupOverrideStore(com.gymslut.app.core.cloud.InMemorySharedPreferences())
         val manager = DebugDataManager(
             backupDao = dao,
             preferencesRepository = prefs,
@@ -126,6 +131,7 @@ class DebugDataManagerTest {
             datasetGenerator = DebugMockDatasetGenerator(),
             simulatedWeightStore = simulatedWeightStore,
             simulatedWaistStore = simulatedWaistStore,
+            r2CredentialsStore = credentialsStore,
             cloudBackupPreferencesStore = fakeCloudPrefs,
             cloudBackupScheduler = fakeScheduler,
             ioDispatcher = testDispatcher
@@ -135,7 +141,9 @@ class DebugDataManagerTest {
                 backupDao = dao,
                 preferencesRepository = prefs,
                 restTimerSessionManager = timerManager,
+                r2CredentialsStore = credentialsStore,
                 cloudPreferencesStore = fakeCloudPrefs,
+                cloudOverrideStore = cloudOverrideStore,
                 ioDispatcher = testDispatcher
             ),
             debugDataManager = manager,
@@ -146,7 +154,10 @@ class DebugDataManagerTest {
             restTimerSessionManager = timerManager,
             restAlertNotifier = notifier,
             preferencesRepository = prefs,
-            cloudBackupScheduler = fakeScheduler
+            cloudOverrideStore = cloudOverrideStore,
+            r2CredentialsStore = credentialsStore,
+            cloudBackupScheduler = fakeScheduler,
+            ioDispatcher = testDispatcher
         )
         advanceUntilIdle()
 
@@ -230,6 +241,19 @@ class DebugDataManagerTest {
         advanceUntilIdle()
         assertTrue(schedulerCancelled >= 1)
         assertTrue(cloudPrefsResetCount >= 1)
+
+        viewModel.applyMockCloudCredentials()
+        advanceUntilIdle()
+        assertTrue(credentialsStore.getConfig() != null)
+        assertEquals(DebugCloudBackupMode.MOCK_SUCCESS, viewModel.uiState.value.cloudBackupMode)
+
+        viewModel.factoryReset()
+        advanceUntilIdle()
+        assertTrue(credentialsStore.getConfig() == null)
+
+        assertFalse(com.gymslut.app.core.cloud.NoOpCloudBackupScheduler.schedulePostWorkoutBackup())
+        com.gymslut.app.core.cloud.NoOpCloudBackupScheduler.syncPeriodicSchedule()
+        com.gymslut.app.core.cloud.NoOpCloudBackupScheduler.cancelAll()
 
         assertTrue(viewModel.buildClipboardReport().isNotBlank())
         viewModel.reportCopiedToClipboard()
