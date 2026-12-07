@@ -501,7 +501,8 @@ class GymSlutDatabaseTest {
         assertEquals(1, sessionRepo.observeCompletedSessions().first().size)
 
         val exHistory = sessionRepo.observeExerciseHistory(exId).first()
-        assertEquals(3, exHistory.size)
+        assertEquals(1, exHistory.size)
+        assertTrue(exHistory.single().completed)
         assertEquals("Supino Reto", exHistory.first().exerciseNameSnapshot)
     }
 
@@ -559,6 +560,12 @@ class GymSlutDatabaseTest {
         assertEquals(com.gymslut.app.data.local.entity.ExerciseTrackingType.CARDIO_TIME_DISTANCE, extraSet.trackingTypeSnapshot)
         assertEquals(1500, extraSet.durationSeconds)
         assertEquals(3.1, extraSet.distanceKm!!, 0.001)
+
+        // Sessão concluída sem séries marcadas como concluídas para flexão não aparece em observeExerciseHistory
+        sessionRepo.finishSession(s2, finishedAtEpochMs = 6_000L)
+        val bwHistory = sessionRepo.observeExerciseHistory(bwEx).first()
+        assertEquals(listOf(s1), bwHistory.map { it.sessionId }.distinct())
+        assertTrue(bwHistory.all { it.completed })
     }
 
     @Test
@@ -654,5 +661,92 @@ class GymSlutDatabaseTest {
         val reparsed = com.gymslut.app.data.repository.PlanTransferManager.parseAndValidate(exported)
         assertEquals(25 * 60, reparsed.payload.workouts.first().exercises[1].durationMinutes!! * 60)
         assertEquals(3.5, reparsed.payload.workouts.first().exercises[1].distanceKm!!, 0.001)
+    }
+
+    @Test
+    fun trackingModeReconciliation_catalogUpdate_crossModeReplace_contiguousRemove_andHistoryFilter() = runTest {
+        val txRunner = com.gymslut.app.data.local.RoomDatabaseTransactionRunner(db)
+        val fullCatalogRepo = RoomCatalogRepository(
+            equipmentDao = db.equipmentDao(),
+            exerciseDao = db.exerciseDao(),
+            planDao = db.planDao(),
+            transactionRunner = txRunner
+        )
+        val fullSessionRepo = RoomSessionRepository(db.sessionDao(), db.planDao(), txRunner)
+
+        val eqId = fullCatalogRepo.createEquipment("Peso Corporal", EquipmentCategory.BODYWEIGHT)
+        val plankId = fullCatalogRepo.createExercise(
+            "Prancha", MuscleGroup.CORE, null, eqId,
+            trackingType = com.gymslut.app.data.local.entity.ExerciseTrackingType.DURATION
+        )
+        val pushupId = fullCatalogRepo.createExercise(
+            "Flexão", MuscleGroup.CHEST, null, eqId,
+            trackingType = com.gymslut.app.data.local.entity.ExerciseTrackingType.BODYWEIGHT_REPS
+        )
+        val isoHoldId = fullCatalogRepo.createExercise(
+            "Isometria", MuscleGroup.CORE, null, eqId,
+            trackingType = com.gymslut.app.data.local.entity.ExerciseTrackingType.DURATION
+        )
+
+        val planId = planRepo.createPlan("Treino Misto")
+        planRepo.setActivePlan(planId)
+        val templateId = planRepo.createWorkoutTemplate(planId, "Dia A")
+        val we1 = planRepo.addExerciseToWorkout(templateId, plankId, targetSets = 2, targetReps = 1, restSeconds = 45, targetDurationSeconds = 60)
+        val we2 = planRepo.addExerciseToWorkout(templateId, pushupId, targetSets = 2, targetReps = 12, restSeconds = 60)
+        val we3 = planRepo.addExerciseToWorkout(templateId, isoHoldId, targetSets = 2, targetReps = 1, restSeconds = 45, targetDurationSeconds = 30)
+
+        // 1. removeWorkoutExercise mantém orderIndex contíguo (0..1)
+        planRepo.removeWorkoutExercise(we2)
+        assertEquals(listOf(0, 1), db.planDao().getWorkoutExercises(templateId).map { it.orderIndex })
+
+        // 2. Trocar trackingType no catálogo sanitiza workout_exercises vinculados atomicamente
+        fullCatalogRepo.updateExercise(
+            id = plankId,
+            name = "Prancha",
+            primaryMuscle = MuscleGroup.CORE,
+            secondaryMuscle = null,
+            equipmentId = eqId,
+            trackingType = com.gymslut.app.data.local.entity.ExerciseTrackingType.BODYWEIGHT_REPS
+        )
+        val sanitizedWe1 = db.planDao().getWorkoutExerciseById(we1)!!
+        assertEquals(com.gymslut.app.data.repository.WorkoutPrescriptionSanitizer.DEFAULT_REPS, sanitizedWe1.targetReps)
+        assertNull(sanitizedWe1.targetDurationSeconds)
+
+        // 3. Substituir DURATION -> BODYWEIGHT_REPS sem histórico usa DEFAULT_REPS (nunca 1) e sanitiza ficha
+        val sessionId = fullSessionRepo.startWorkoutSession(templateId)
+        fullSessionRepo.replaceSessionExercise(
+            sessionId = sessionId,
+            exerciseOrderIndex = 1,
+            newExerciseId = pushupId,
+            fallbackRestSeconds = 45,
+            alsoUpdateTemplate = true
+        )
+        val replacedSets = db.sessionDao().getSetsForSession(sessionId).filter { it.exerciseOrderIndex == 1 }
+        assertEquals(2, replacedSets.size)
+        assertEquals(com.gymslut.app.data.repository.WorkoutPrescriptionSanitizer.DEFAULT_REPS, replacedSets[0].reps)
+        assertNull(replacedSets[0].durationSeconds)
+        val updatedWe3 = db.planDao().getWorkoutExerciseById(we3)!!
+        assertEquals(pushupId, updatedWe3.exerciseId)
+        assertEquals(com.gymslut.app.data.repository.WorkoutPrescriptionSanitizer.DEFAULT_REPS, updatedWe3.targetReps)
+        assertNull(updatedWe3.targetDurationSeconds)
+
+        // 4. getLatestCompletedSetsForExercise filtra por trackingTypeSnapshot no SQL
+        val firstSet = db.sessionDao().getSetsForSession(sessionId).first { it.exerciseOrderIndex == 1 }
+        fullSessionRepo.updateSetReps(firstSet.id, 18)
+        fullSessionRepo.updateSetCompleted(firstSet.id, true, 5_000L)
+        fullSessionRepo.finishSession(sessionId, finishedAtEpochMs = 6_000L)
+
+        val bwHistory = db.sessionDao().getLatestCompletedSetsForExercise(
+            pushupId,
+            com.gymslut.app.data.local.entity.ExerciseTrackingType.BODYWEIGHT_REPS
+        )
+        assertEquals(1, bwHistory.size)
+        assertEquals(18, bwHistory[0].reps)
+
+        val durationHistory = db.sessionDao().getLatestCompletedSetsForExercise(
+            pushupId,
+            com.gymslut.app.data.local.entity.ExerciseTrackingType.DURATION
+        )
+        assertTrue(durationHistory.isEmpty())
     }
 }

@@ -2,17 +2,21 @@ package com.gymslut.app.core.cloud
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -55,7 +59,8 @@ interface CloudBackupPreferencesStore {
 }
 
 private val Context.cloudBackupDataStore: DataStore<Preferences> by preferencesDataStore(
-    name = "cloud_backup_preferences"
+    name = "cloud_backup_preferences",
+    corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() }
 )
 
 @Singleton
@@ -66,7 +71,15 @@ class DataStoreCloudBackupPreferencesStore internal constructor(
     @Inject
     constructor(@ApplicationContext context: Context) : this(context.cloudBackupDataStore)
 
-    override val settings: Flow<CloudBackupSettings> = dataStore.data.map { prefs ->
+    private val safeData: Flow<Preferences> = dataStore.data.catch { e ->
+        if (e is IOException) {
+            emit(emptyPreferences())
+        } else {
+            throw e
+        }
+    }
+
+    override val settings: Flow<CloudBackupSettings> = safeData.map { prefs ->
         CloudBackupSettings(
             autoBackupEnabled = prefs[KEY_AUTO_BACKUP_ENABLED] ?: true,
             wifiOnly = prefs[KEY_WIFI_ONLY] ?: true,
@@ -74,7 +87,7 @@ class DataStoreCloudBackupPreferencesStore internal constructor(
         )
     }
 
-    override val status: Flow<CloudBackupStatus> = dataStore.data.map { prefs ->
+    override val status: Flow<CloudBackupStatus> = safeData.map { prefs ->
         val rawStatus = prefs[KEY_LAST_STATUS]
         val parsedStatus = rawStatus?.let { name ->
             runCatching { CloudSyncStatus.valueOf(name) }.getOrNull()

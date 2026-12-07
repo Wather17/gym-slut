@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
@@ -52,9 +53,16 @@ class AndroidRestTimerNotifier @Inject constructor(
             @Suppress("DEPRECATION")
             context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
         }
-        vibrator?.vibrate(
-            VibrationEffect.createOneShot(450L, VibrationEffect.DEFAULT_AMPLITUDE)
-        )
+        val effect = VibrationEffect.createOneShot(450L, VibrationEffect.DEFAULT_AMPLITUDE)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val attrs = VibrationAttributes.Builder()
+                .setUsage(VibrationAttributes.USAGE_ALARM)
+                .build()
+            vibrator?.vibrate(effect, attrs)
+        } else {
+            @Suppress("DEPRECATION")
+            vibrator?.vibrate(effect)
+        }
     }
 
     private fun sendNotificationIfPermitted(exerciseName: String) {
@@ -97,7 +105,9 @@ class AndroidRestTimerNotifier @Inject constructor(
                 CHANNEL_ID,
                 context.getString(R.string.rest_channel_name),
                 NotificationManager.IMPORTANCE_HIGH
-            )
+            ).apply {
+                enableVibration(true)
+            }
             manager.createNotificationChannel(channel)
         }
     }

@@ -77,7 +77,9 @@ class BodyWeightViewModelTest {
 
         // Salvar pesagens em dias 03/12 e 04/12 (2 no mesmo dia)
         vm.saveWeight(null, "100,0", fixedDate.minusDays(1), LocalTime.of(7, 0)) { callbackCount++ }
+        advanceUntilIdle()
         vm.saveWeight(null, "99.6", fixedDate, LocalTime.of(7, 15)) { callbackCount++ }
+        advanceUntilIdle()
         vm.saveWeight(null, "99,1", fixedDate, LocalTime.of(20, 0)) { callbackCount++ }
         advanceUntilIdle()
 
@@ -152,7 +154,9 @@ class BodyWeightViewModelTest {
         vm.selectTab(BodyMeasurementTab.WAIST)
 
         vm.saveWaist(null, "94,0", fixedDate.minusDays(1), LocalTime.of(7, 0)) { callbackCount++ }
+        advanceUntilIdle()
         vm.saveWaist(null, "93.6", fixedDate, LocalTime.of(7, 15)) { callbackCount++ }
+        advanceUntilIdle()
         vm.saveWaist(null, "94,2", fixedDate, LocalTime.of(20, 0)) { callbackCount++ }
         advanceUntilIdle()
 
@@ -183,6 +187,42 @@ class BodyWeightViewModelTest {
         advanceUntilIdle()
         assertEquals(3, vm.uiState.value.waistEntries.size)
         assertEquals("Medida de cintura excluída.", vm.uiState.value.feedbackMessage)
+
+        job.cancel()
+    }
+
+    @Test
+    fun saveWeight_catchesRepositoryValidationErrorAndBlocksConcurrentSubmit() = runTest(testDispatcher) {
+        val rejectingRepo = object : BodyWeightRepository by repo {
+            override suspend fun addWeight(weightKg: Double, measuredAtEpochMs: Long): Long {
+                require(measuredAtEpochMs >= 0L) { "Data e hora da pesagem inválidas." }
+                return repo.addWeight(weightKg, measuredAtEpochMs)
+            }
+        }
+        val vm = BodyWeightViewModel(
+            bodyWeightRepository = rejectingRepo,
+            waistMeasurementRepository = waistRepo,
+            currentDateProvider = CurrentDateProvider { fixedDate },
+            zoneId = ZoneOffset.UTC,
+            currentTimeProvider = { LocalTime.of(7, 30) }
+        )
+        val job = launch { vm.uiState.collect() }
+        advanceUntilIdle()
+
+        var successCount = 0
+        vm.saveWeight(null, "80,0", LocalDate.of(1969, 12, 31), LocalTime.of(7, 0)) {
+            successCount++
+        }
+        advanceUntilIdle()
+        assertEquals(0, successCount)
+        assertEquals("Data e hora da pesagem inválidas.", vm.uiState.value.formError)
+
+        // Submissão concorrente (duplo clique) não duplica registro
+        vm.saveWeight(null, "80,0", fixedDate, LocalTime.of(7, 0)) { successCount++ }
+        vm.saveWeight(null, "80,0", fixedDate, LocalTime.of(7, 0)) { successCount++ }
+        advanceUntilIdle()
+        assertEquals(1, successCount)
+        assertEquals(1, vm.uiState.value.entries.size)
 
         job.cancel()
     }

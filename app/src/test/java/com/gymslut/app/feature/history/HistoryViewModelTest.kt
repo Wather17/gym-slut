@@ -179,6 +179,80 @@ class HistoryViewModelTest {
         assertEquals("20 min • 2,5 km", HistoryFormatters.formatSetSummary(sets[3]))
     }
 
+    @Test
+    fun historyViewModels_handleAllTrackingModesAndFilterIncompleteSetsInExerciseHistory() = runTest(testDispatcher) {
+        val bwSet = SessionSetEntity(
+            id = 301L, sessionId = 30L, exerciseId = 9L,
+            exerciseNameSnapshot = "Flexão", equipmentNameSnapshot = "Peso Corporal",
+            exerciseOrderIndex = 0, setNumber = 1, weightKg = 0.0, reps = 15,
+            completed = true,
+            trackingTypeSnapshot = com.gymslut.app.data.local.entity.ExerciseTrackingType.BODYWEIGHT_REPS
+        )
+        val durSet = SessionSetEntity(
+            id = 302L, sessionId = 30L, exerciseId = 10L,
+            exerciseNameSnapshot = "Prancha", equipmentNameSnapshot = "Peso Corporal",
+            exerciseOrderIndex = 1, setNumber = 1, weightKg = 0.0, reps = 1,
+            completed = true,
+            trackingTypeSnapshot = com.gymslut.app.data.local.entity.ExerciseTrackingType.DURATION,
+            durationSeconds = 60
+        )
+        val cardioSet = SessionSetEntity(
+            id = 303L, sessionId = 30L, exerciseId = 11L,
+            exerciseNameSnapshot = "Esteira", equipmentNameSnapshot = "Esteira",
+            exerciseOrderIndex = 2, setNumber = 1, weightKg = 0.0, reps = 1,
+            completed = true,
+            trackingTypeSnapshot = com.gymslut.app.data.local.entity.ExerciseTrackingType.CARDIO_TIME_DISTANCE,
+            durationSeconds = 900, distanceKm = 1.5
+        )
+        val incompleteCardioSet = cardioSet.copy(id = 304L, setNumber = 2, completed = false)
+
+        sessionRepo.setSessions(
+            listOf(
+                SessionWithSets(
+                    session = WorkoutSessionEntity(30L, 1L, 3L, "Treino Cardio/BW", 3_000_000L, 3_000_000L + 25 * 60_000L),
+                    sets = listOf(bwSet, durSet, cardioSet, incompleteCardioSet)
+                )
+            )
+        )
+
+        val historyVm = HistoryViewModel(
+            sessionRepo,
+            catalogRepo,
+            bodyWeightRepo,
+            waistRepo,
+            CurrentDateProvider { fixedDate }
+        )
+        val job1 = launch { historyVm.uiState.collect() }
+        val detailVm = SessionDetailViewModel(SavedStateHandle(mapOf("sessionId" to 30L)), sessionRepo)
+        val job2 = launch { detailVm.uiState.collect() }
+        val exVm = ExerciseHistoryViewModel(SavedStateHandle(mapOf("exerciseId" to 11L)), sessionRepo)
+        val job3 = launch { exVm.uiState.collect() }
+        advanceUntilIdle()
+
+        val card = historyVm.uiState.value.sessions.single()
+        assertEquals(3, card.completedSetsCount)
+        assertEquals(false, card.hasWeightedVolume)
+        assertEquals("15 min • 1,5 km", card.cardioSummary)
+
+        val detail = detailVm.uiState.value
+        assertEquals(false, detail.hasWeightedVolume)
+        assertEquals("15 min • 1,5 km", detail.cardioSummary)
+        assertEquals(3, detail.completedSetsCount)
+
+        val entries = exVm.uiState.value.entries
+        assertEquals(1, entries.size)
+        assertEquals(1, entries.single().sets.size)
+        assertEquals(
+            com.gymslut.app.data.local.entity.ExerciseTrackingType.CARDIO_TIME_DISTANCE,
+            entries.single().sets.single().trackingTypeSnapshot
+        )
+        assertEquals("15 min • 1,5 km", HistoryFormatters.formatSetSummary(entries.single().sets.single()))
+
+        job1.cancel()
+        job2.cancel()
+        job3.cancel()
+    }
+
     private class FakeHistorySessionRepository : SessionRepository {
         private val sessionsFlow = MutableStateFlow(
             listOf(
@@ -197,6 +271,10 @@ class HistoryViewModelTest {
             )
         )
 
+        fun setSessions(newSessions: List<SessionWithSets>) {
+            sessionsFlow.value = newSessions
+        }
+
         override fun observeInProgressSession(): Flow<WorkoutSessionEntity?> = flowOf(null)
         override fun observeCompletedSessions(): Flow<List<WorkoutSessionEntity>> =
             sessionsFlow.map { list -> list.map { it.session } }
@@ -206,20 +284,26 @@ class HistoryViewModelTest {
         override fun observeExerciseHistory(exerciseId: Long): Flow<List<ExerciseHistoryRow>> =
             sessionsFlow.map { list ->
                 list.flatMap { sws ->
-                    sws.sets.filter { it.exerciseId == exerciseId }.map { set ->
-                        ExerciseHistoryRow(
-                            sessionId = sws.session.id,
-                            workoutNameSnapshot = sws.session.workoutNameSnapshot,
-                            startedAtEpochMs = sws.session.startedAtEpochMs,
-                            finishedAtEpochMs = sws.session.finishedAtEpochMs ?: 0L,
-                            exerciseNameSnapshot = set.exerciseNameSnapshot,
-                            equipmentNameSnapshot = set.equipmentNameSnapshot,
-                            setNumber = set.setNumber,
-                            weightKg = set.weightKg,
-                            reps = set.reps,
-                            completed = set.completed
-                        )
-                    }
+                    sws.sets
+                        .filter { it.exerciseId == exerciseId && it.completed }
+                        .sortedWith(compareBy({ it.exerciseOrderIndex }, { it.setNumber }, { it.id }))
+                        .map { set ->
+                            ExerciseHistoryRow(
+                                sessionId = sws.session.id,
+                                workoutNameSnapshot = sws.session.workoutNameSnapshot,
+                                startedAtEpochMs = sws.session.startedAtEpochMs,
+                                finishedAtEpochMs = sws.session.finishedAtEpochMs ?: 0L,
+                                exerciseNameSnapshot = set.exerciseNameSnapshot,
+                                equipmentNameSnapshot = set.equipmentNameSnapshot,
+                                setNumber = set.setNumber,
+                                weightKg = set.weightKg,
+                                reps = set.reps,
+                                completed = set.completed,
+                                trackingTypeSnapshot = set.trackingTypeSnapshot,
+                                durationSeconds = set.durationSeconds,
+                                distanceKm = set.distanceKm
+                            )
+                        }
                 }
             }
 

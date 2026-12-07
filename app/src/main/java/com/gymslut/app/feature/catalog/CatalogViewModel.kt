@@ -15,6 +15,8 @@ import com.gymslut.app.data.model.ExerciseWithEquipment
 import com.gymslut.app.data.model.ResourceInUseException
 import com.gymslut.app.data.repository.CatalogRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -111,7 +113,14 @@ class CatalogViewModel @Inject constructor(
 
     fun createTempCameraCapture(): Pair<Uri, File>? = mediaStorage.createTempCameraCapture()
 
-    fun deleteTempCaptureFile(file: File?) = mediaStorage.deleteTempFile(file)
+    fun deleteTempCaptureFile(file: File?) {
+        if (file == null) return
+        viewModelScope.launch(Dispatchers.IO) {
+            mediaStorage.deleteTempFile(file)
+        }
+    }
+
+    private var isSaving = false
 
     fun saveEquipment(
         editingId: Long?,
@@ -123,11 +132,13 @@ class CatalogViewModel @Inject constructor(
         removeCustomImage: Boolean = false,
         onSuccess: () -> Unit
     ) {
+        if (isSaving) return
         val cleanName = name.trim()
         if (cleanName.isEmpty()) {
             formError.value = "Informe o nome do aparelho."
             return
         }
+        isSaving = true
         viewModelScope.launch {
             var newlySavedPath: String? = null
             try {
@@ -151,12 +162,18 @@ class CatalogViewModel @Inject constructor(
                 }
                 formError.value = null
                 onSuccess()
-            } catch (e: DuplicateResourceException) {
-                if (newlySavedPath != null) mediaStorage.deleteImage(newlySavedPath)
-                formError.value = e.message
-            } catch (e: IllegalArgumentException) {
-                if (newlySavedPath != null) mediaStorage.deleteImage(newlySavedPath)
-                formError.value = e.message ?: "Dados inválidos."
+            } catch (ce: CancellationException) {
+                if (newlySavedPath != null) {
+                    mediaStorage.deleteImage(newlySavedPath)
+                }
+                throw ce
+            } catch (t: Throwable) {
+                if (newlySavedPath != null) {
+                    mediaStorage.deleteImage(newlySavedPath)
+                }
+                formError.value = t.message ?: "Dados inválidos."
+            } finally {
+                isSaving = false
             }
         }
     }
@@ -186,6 +203,7 @@ class CatalogViewModel @Inject constructor(
         trackingType: ExerciseTrackingType = ExerciseTrackingType.WEIGHT_REPS,
         onSuccess: () -> Unit
     ) {
+        if (isSaving) return
         val cleanName = name.trim()
         if (cleanName.isEmpty()) {
             formError.value = "Informe o nome do exercício."
@@ -195,6 +213,7 @@ class CatalogViewModel @Inject constructor(
             formError.value = "Selecione um aparelho."
             return
         }
+        isSaving = true
         viewModelScope.launch {
             var newlySavedPath: String? = null
             try {
@@ -237,12 +256,18 @@ class CatalogViewModel @Inject constructor(
                 }
                 formError.value = null
                 onSuccess()
-            } catch (e: DuplicateResourceException) {
-                if (newlySavedPath != null) mediaStorage.deleteImage(newlySavedPath)
-                formError.value = e.message
-            } catch (e: IllegalArgumentException) {
-                if (newlySavedPath != null) mediaStorage.deleteImage(newlySavedPath)
-                formError.value = e.message ?: "Dados inválidos."
+            } catch (ce: CancellationException) {
+                if (newlySavedPath != null) {
+                    mediaStorage.deleteImage(newlySavedPath)
+                }
+                throw ce
+            } catch (t: Throwable) {
+                if (newlySavedPath != null) {
+                    mediaStorage.deleteImage(newlySavedPath)
+                }
+                formError.value = t.message ?: "Dados inválidos."
+            } finally {
+                isSaving = false
             }
         }
     }

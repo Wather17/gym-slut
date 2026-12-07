@@ -1,6 +1,7 @@
 package com.gymslut.app.feature.catalog
 
 import android.graphics.BitmapFactory
+import android.media.ExifInterface
 import android.net.Uri
 import android.util.LruCache
 import androidx.compose.foundation.BorderStroke
@@ -62,7 +63,17 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 private object CatalogBitmapMemoryCache {
-    private val cache = object : LruCache<String, ImageBitmap>(32) {}
+    private val maxKb = minOf(
+        (Runtime.getRuntime().maxMemory() / 1024L / 8L).toInt(),
+        32 * 1024
+    ).coerceAtLeast(4 * 1024)
+
+    private val cache = object : LruCache<String, ImageBitmap>(maxKb) {
+        override fun sizeOf(key: String, value: ImageBitmap): Int =
+            ((value.width.toLong() * value.height.toLong() * 4L) / 1024L)
+                .toInt()
+                .coerceAtLeast(1)
+    }
 
     fun get(key: String): ImageBitmap? = cache.get(key)
     fun put(key: String, bitmap: ImageBitmap) {
@@ -109,9 +120,22 @@ internal fun rememberPreviewUriBitmap(uri: Uri?, targetMaxPx: Int = 512): ImageB
                     targetMaxPx
                 )
                 val opts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
-                context.contentResolver.openInputStream(uri)?.use { stream ->
-                    BitmapFactory.decodeStream(stream, null, opts)?.asImageBitmap()
+                val decoded = context.contentResolver.openInputStream(uri)?.use { stream ->
+                    BitmapFactory.decodeStream(stream, null, opts)
+                } ?: return@runCatching null
+                val exifOrientation = runCatching {
+                    context.contentResolver.openInputStream(uri)?.use { stream ->
+                        ExifInterface(stream).getAttributeInt(
+                            ExifInterface.TAG_ORIENTATION,
+                            ExifInterface.ORIENTATION_NORMAL
+                        )
+                    } ?: ExifInterface.ORIENTATION_NORMAL
+                }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
+                val oriented = AndroidCatalogMediaStorage.applyExifOrientation(decoded, exifOrientation)
+                if (oriented !== decoded && !decoded.isRecycled) {
+                    decoded.recycle()
                 }
+                oriented.asImageBitmap()
             }.getOrNull()
         }
     }
