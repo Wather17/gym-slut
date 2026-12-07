@@ -95,10 +95,28 @@ class DebugDataManagerTest {
         )
         var schedulerCancelled = 0
         var schedulerNextResult = true
+        var cloudPrefsResetCount = 0
         val fakeScheduler = object : com.gymslut.app.core.cloud.CloudBackupScheduler {
             override suspend fun schedulePostWorkoutBackup(): Boolean = schedulerNextResult
             override suspend fun syncPeriodicSchedule() = Unit
             override fun cancelAll() { schedulerCancelled++ }
+        }
+        val fakeCloudPrefs = object : com.gymslut.app.core.cloud.CloudBackupPreferencesStore {
+            private val s = MutableStateFlow(com.gymslut.app.core.cloud.CloudBackupSettings())
+            private val st = MutableStateFlow(com.gymslut.app.core.cloud.CloudBackupStatus())
+            override val settings: Flow<com.gymslut.app.core.cloud.CloudBackupSettings> = s
+            override val status: Flow<com.gymslut.app.core.cloud.CloudBackupStatus> = st
+            override suspend fun getSettings() = s.value
+            override suspend fun setAutoBackupEnabled(enabled: Boolean) { s.value = s.value.copy(autoBackupEnabled = enabled) }
+            override suspend fun setWifiOnly(wifiOnly: Boolean) { s.value = s.value.copy(wifiOnly = wifiOnly) }
+            override suspend fun setRetentionCount(count: Int) { s.value = s.value.copy(retentionCount = count) }
+            override suspend fun updateStatus(status: com.gymslut.app.core.cloud.CloudBackupStatus) { st.value = status }
+            override suspend fun clearStatus() { st.value = com.gymslut.app.core.cloud.CloudBackupStatus() }
+            override suspend fun resetToDefaults() {
+                cloudPrefsResetCount++
+                s.value = com.gymslut.app.core.cloud.CloudBackupSettings()
+                st.value = com.gymslut.app.core.cloud.CloudBackupStatus()
+            }
         }
         val manager = DebugDataManager(
             backupDao = dao,
@@ -108,11 +126,18 @@ class DebugDataManagerTest {
             datasetGenerator = DebugMockDatasetGenerator(),
             simulatedWeightStore = simulatedWeightStore,
             simulatedWaistStore = simulatedWaistStore,
+            cloudBackupPreferencesStore = fakeCloudPrefs,
             cloudBackupScheduler = fakeScheduler,
             ioDispatcher = testDispatcher
         )
         val viewModel = DebugToolsViewModel(
-            diagnosticsRepository = DebugDiagnosticsRepository(dao, prefs, timerManager, ioDispatcher = testDispatcher),
+            diagnosticsRepository = DebugDiagnosticsRepository(
+                backupDao = dao,
+                preferencesRepository = prefs,
+                restTimerSessionManager = timerManager,
+                cloudPreferencesStore = fakeCloudPrefs,
+                ioDispatcher = testDispatcher
+            ),
             debugDataManager = manager,
             dateOverrideStore = DebugDateOverrideStore.inMemory { LocalDate.of(2026, 11, 29) },
             timerOverrideStore = DebugTimerOverrideStore.inMemory(),
@@ -204,6 +229,7 @@ class DebugDataManagerTest {
         viewModel.enqueueCloudBackupWorker()
         advanceUntilIdle()
         assertTrue(schedulerCancelled >= 1)
+        assertTrue(cloudPrefsResetCount >= 1)
 
         assertTrue(viewModel.buildClipboardReport().isNotBlank())
         viewModel.reportCopiedToClipboard()
