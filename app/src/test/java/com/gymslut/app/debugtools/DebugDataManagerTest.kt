@@ -276,6 +276,57 @@ class DebugDataManagerTest {
         assertTrue(viewModel.uiState.value.feedbackMessage!!.contains("falha no disco"))
     }
 
+    @Test
+    fun refreshDiagnosticsReportsErrorWhenSnapshotLoadThrows() = runTest(testDispatcher) {
+        val snapshotFailingDao = object : InMemoryBackupDao() {
+            override suspend fun getAllEquipment(): List<EquipmentEntity> {
+                throw IllegalStateException("erro ao ler diagnostico")
+            }
+        }
+        val prefs = InMemoryPreferencesRepository()
+        val notifier = object : RestAlertNotifier {
+            override fun notifyRestFinished(exerciseName: String, vibrate: Boolean) = Unit
+            override fun cancelNotification() = Unit
+        }
+        val timerManager = RestTimerSessionManager(
+            elapsedTimeProvider = ElapsedTimeProvider { 0L },
+            preferencesRepository = prefs,
+            restAlertNotifier = notifier,
+            serviceController = object : RestTimerServiceController {
+                override fun start() = Unit
+                override fun stop() = Unit
+            },
+            scope = TestScope(testDispatcher)
+        )
+        val simulatedWeightStore = DebugSimulatedWeightStore.inMemory()
+        val simulatedWaistStore = DebugSimulatedWaistStore.inMemory()
+        val dateProvider = CurrentDateProvider { LocalDate.of(2026, 11, 29) }
+        val manager = DebugDataManager(
+            backupDao = snapshotFailingDao,
+            preferencesRepository = prefs,
+            currentDateProvider = dateProvider,
+            restTimerSessionManager = timerManager,
+            datasetGenerator = DebugMockDatasetGenerator(),
+            simulatedWeightStore = simulatedWeightStore,
+            simulatedWaistStore = simulatedWaistStore,
+            ioDispatcher = testDispatcher
+        )
+        val viewModel = DebugToolsViewModel(
+            diagnosticsRepository = DebugDiagnosticsRepository(snapshotFailingDao, prefs, timerManager, ioDispatcher = testDispatcher),
+            debugDataManager = manager,
+            dateOverrideStore = DebugDateOverrideStore.inMemory { LocalDate.of(2026, 11, 29) },
+            timerOverrideStore = DebugTimerOverrideStore.inMemory(),
+            weightSimulator = DebugWeightSimulator(NoOpBodyWeightRepository(), dateProvider, simulatedWeightStore),
+            waistSimulator = DebugWaistSimulator(NoOpWaistMeasurementRepository(), dateProvider, simulatedWaistStore),
+            restTimerSessionManager = timerManager,
+            restAlertNotifier = notifier,
+            preferencesRepository = prefs
+        )
+        advanceUntilIdle()
+        assertFalse(viewModel.uiState.value.isLoading)
+        assertTrue(viewModel.uiState.value.feedbackMessage!!.contains("erro ao ler diagnostico"))
+    }
+
     private class InMemoryPreferencesRepository(
         initialTheme: ThemeMode = ThemeMode.DARK,
         initialWorkout: WorkoutPreferences = WorkoutPreferences()
