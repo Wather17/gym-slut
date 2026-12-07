@@ -25,7 +25,9 @@ data class CompletedSessionCard(
     val formattedDate: String,
     val formattedDuration: String,
     val completedSetsCount: Int,
-    val totalVolumeKg: Double
+    val totalVolumeKg: Double,
+    val hasWeightedVolume: Boolean = true,
+    val cardioSummary: String? = null
 )
 
 data class HistoryUiState(
@@ -57,6 +59,8 @@ class HistoryViewModel @Inject constructor(
             val finishedAt = item.session.finishedAtEpochMs ?: return@mapNotNull null
             val completedSets = item.sets.count { it.completed }
             val volume = HistoryFormatters.calculateTotalVolumeKg(item.sets)
+            val hasWeighted = HistoryFormatters.hasWeightedSets(item.sets)
+            val cardio = HistoryFormatters.formatCardioSessionSummary(item.sets)
             CompletedSessionCard(
                 sessionId = item.session.id,
                 workoutName = item.session.workoutNameSnapshot,
@@ -68,7 +72,9 @@ class HistoryViewModel @Inject constructor(
                     finishedAt
                 ),
                 completedSetsCount = completedSets,
-                totalVolumeKg = volume
+                totalVolumeKg = volume,
+                hasWeightedVolume = hasWeighted,
+                cardioSummary = cardio
             )
         }
         val weightSummary = BodyWeightFormatters.formatCompactSummary(weights, today)

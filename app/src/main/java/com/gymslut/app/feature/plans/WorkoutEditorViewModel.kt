@@ -210,21 +210,21 @@ class WorkoutEditorViewModel @Inject constructor(
         targetDistanceKmRaw: String
     ): PrescriptionValues? {
         val sets = targetSetsRaw.trim().toIntOrNull()
-        if (sets == null || sets < 1) {
-            formError.value = "Informe um número de séries válido (>= 1)."
+        if (sets == null || sets !in 1..com.gymslut.app.data.repository.PlanTransferManager.MAX_SETS) {
+            formError.value = "Informe um número de séries válido (1..${com.gymslut.app.data.repository.PlanTransferManager.MAX_SETS})."
             return null
         }
         val rest = restSecondsRaw.trim().toIntOrNull()
-        if (rest == null || rest < 0) {
-            formError.value = "Informe um descanso válido em segundos (>= 0)."
+        if (rest == null || rest !in 0..com.gymslut.app.data.repository.PlanTransferManager.MAX_REST_SECONDS) {
+            formError.value = "Informe um descanso válido em segundos (0..${com.gymslut.app.data.repository.PlanTransferManager.MAX_REST_SECONDS})."
             return null
         }
         return when (trackingType) {
             ExerciseTrackingType.WEIGHT_REPS,
             ExerciseTrackingType.BODYWEIGHT_REPS -> {
                 val reps = targetRepsRaw.trim().toIntOrNull()
-                if (reps == null || reps < 1) {
-                    formError.value = "Informe um número de repetições válido (>= 1)."
+                if (reps == null || reps !in 1..com.gymslut.app.data.repository.PlanTransferManager.MAX_REPS) {
+                    formError.value = "Informe um número de repetições válido (1..${com.gymslut.app.data.repository.PlanTransferManager.MAX_REPS})."
                     return null
                 }
                 PrescriptionValues(sets = sets, reps = reps, restSeconds = rest)
@@ -232,8 +232,8 @@ class WorkoutEditorViewModel @Inject constructor(
 
             ExerciseTrackingType.DURATION -> {
                 val durationSeconds = targetDurationRaw.trim().toIntOrNull()
-                if (durationSeconds == null || durationSeconds < 1) {
-                    formError.value = "Informe um tempo alvo válido em segundos (>= 1)."
+                if (durationSeconds == null || durationSeconds !in 1..com.gymslut.app.data.repository.PlanTransferManager.MAX_DURATION_SECONDS) {
+                    formError.value = "Informe um tempo alvo válido em segundos (1..${com.gymslut.app.data.repository.PlanTransferManager.MAX_DURATION_SECONDS})."
                     return null
                 }
                 PrescriptionValues(
@@ -246,16 +246,16 @@ class WorkoutEditorViewModel @Inject constructor(
 
             ExerciseTrackingType.CARDIO_TIME_DISTANCE -> {
                 val durationSeconds = ExerciseMetricsFormatter.parseMinutesToSeconds(targetDurationRaw)
-                if (durationSeconds == null || durationSeconds < 1) {
-                    formError.value = "Informe um tempo válido em minutos (>= 1)."
+                if (durationSeconds == null || durationSeconds !in 1..com.gymslut.app.data.repository.PlanTransferManager.MAX_DURATION_SECONDS) {
+                    formError.value = "Informe um tempo válido em minutos (1..${com.gymslut.app.data.repository.PlanTransferManager.MAX_DURATION_MINUTES})."
                     return null
                 }
                 val distanceKm = if (targetDistanceKmRaw.isBlank()) {
                     null
                 } else {
                     val parsed = ExerciseMetricsFormatter.parseDecimalInput(targetDistanceKmRaw)
-                    if (parsed == null || parsed < 0.0) {
-                        formError.value = "Informe uma distância válida em km (>= 0)."
+                    if (parsed == null || parsed < 0.0 || parsed > com.gymslut.app.data.repository.PlanTransferManager.MAX_DISTANCE_KM) {
+                        formError.value = "Informe uma distância válida em km (0..${com.gymslut.app.data.repository.PlanTransferManager.MAX_DISTANCE_KM.toInt()})."
                         return null
                     }
                     parsed

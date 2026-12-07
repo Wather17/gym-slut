@@ -153,6 +153,9 @@ interface PlanDao {
     )
     suspend fun getWorkoutExercisesWithDetails(workoutTemplateId: Long): List<WorkoutExerciseDetail>
 
+    @Query("SELECT * FROM workout_exercises WHERE exerciseId = :exerciseId")
+    suspend fun getWorkoutExercisesForExercise(exerciseId: Long): List<WorkoutExerciseEntity>
+
     @Query("SELECT * FROM workout_exercises WHERE workoutTemplateId = :workoutTemplateId ORDER BY orderIndex ASC, id ASC")
     suspend fun getWorkoutExercises(workoutTemplateId: Long): List<WorkoutExerciseEntity>
 
@@ -183,6 +186,19 @@ interface PlanDao {
         items[targetIndex] = swapped
         val reindexed = items.mapIndexed { idx, item -> item.copy(orderIndex = idx) }
         updateWorkoutExercises(reindexed)
+    }
+
+    @Transaction
+    suspend fun deleteWorkoutExerciseAndReindex(id: Long) {
+        val target = getWorkoutExerciseById(id) ?: return
+        deleteWorkoutExerciseById(id)
+        val remaining = getWorkoutExercises(target.workoutTemplateId)
+        val reindexed = remaining.mapIndexedNotNull { index, item ->
+            if (item.orderIndex == index) null else item.copy(orderIndex = index)
+        }
+        if (reindexed.isNotEmpty()) {
+            updateWorkoutExercises(reindexed)
+        }
     }
 
     @Transaction
