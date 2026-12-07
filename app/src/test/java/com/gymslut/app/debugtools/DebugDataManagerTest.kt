@@ -273,6 +273,23 @@ class DebugDataManagerTest {
         advanceUntilIdle()
         assertEquals("Bucket simulado R2 limpo.", viewModel.uiState.value.feedbackMessage)
 
+        val r2Cfg = credentialsStore.getConfig()!!
+        val tmpDownload = java.io.File.createTempFile("debug-dl-", ".zip")
+        try {
+            cloudOverrideStore.setMode(DebugCloudBackupMode.MOCK_SUCCESS)
+            val missingDl = runCatching { debugCloudClient.downloadObject(r2Cfg, "missing.zip", tmpDownload) }
+            assertTrue(missingDl.isFailure)
+
+            for (mode in listOf(DebugCloudBackupMode.MOCK_NETWORK_ERROR, DebugCloudBackupMode.MOCK_AUTH_ERROR)) {
+                cloudOverrideStore.setMode(mode)
+                assertTrue(runCatching { debugCloudClient.listObjects(r2Cfg, "gymslut-debug/") }.isFailure)
+                assertTrue(runCatching { debugCloudClient.downloadObject(r2Cfg, "k.zip", tmpDownload) }.isFailure)
+                assertTrue(runCatching { debugCloudClient.deleteObject(r2Cfg, "k.zip") }.isFailure)
+            }
+        } finally {
+            tmpDownload.delete()
+        }
+
         viewModel.factoryReset()
         advanceUntilIdle()
         assertTrue(credentialsStore.getConfig() == null)
