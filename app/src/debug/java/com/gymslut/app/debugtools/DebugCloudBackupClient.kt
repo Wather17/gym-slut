@@ -8,6 +8,7 @@ import com.gymslut.app.core.cloud.R2Config
 import com.gymslut.app.core.cloud.R2S3Client
 import com.gymslut.app.core.cloud.RemoteBackupObject
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -18,7 +19,8 @@ import javax.inject.Singleton
 class DebugCloudBackupClient internal constructor(
     private val cacheRootDir: File,
     private val realClient: R2S3Client,
-    private val overrideStore: DebugCloudBackupOverrideStore
+    private val overrideStore: DebugCloudBackupOverrideStore,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) : CloudBackupClient {
 
     @Inject
@@ -29,7 +31,8 @@ class DebugCloudBackupClient internal constructor(
     ) : this(
         cacheRootDir = context.cacheDir,
         realClient = realClient,
-        overrideStore = overrideStore
+        overrideStore = overrideStore,
+        ioDispatcher = Dispatchers.IO
     )
 
     private val fakeBucketDir: File
@@ -61,7 +64,7 @@ class DebugCloudBackupClient internal constructor(
     ) {
         when (overrideStore.mode.value) {
             DebugCloudBackupMode.REAL -> realClient.uploadObject(config, key, file, contentType)
-            DebugCloudBackupMode.MOCK_SUCCESS -> withContext(Dispatchers.IO) {
+            DebugCloudBackupMode.MOCK_SUCCESS -> withContext(ioDispatcher) {
                 config.validated()
                 val target = resolveFakeObjectFile(key)
                 target.parentFile?.mkdirs()
@@ -82,7 +85,7 @@ class DebugCloudBackupClient internal constructor(
     override suspend fun listObjects(config: R2Config, prefix: String): List<RemoteBackupObject> {
         return when (overrideStore.mode.value) {
             DebugCloudBackupMode.REAL -> realClient.listObjects(config, prefix)
-            DebugCloudBackupMode.MOCK_SUCCESS -> withContext(Dispatchers.IO) {
+            DebugCloudBackupMode.MOCK_SUCCESS -> withContext(ioDispatcher) {
                 config.validated()
                 val root = fakeBucketDir
                 if (!root.exists()) return@withContext emptyList()
@@ -119,7 +122,7 @@ class DebugCloudBackupClient internal constructor(
     override suspend fun downloadObject(config: R2Config, key: String, destinationFile: File) {
         when (overrideStore.mode.value) {
             DebugCloudBackupMode.REAL -> realClient.downloadObject(config, key, destinationFile)
-            DebugCloudBackupMode.MOCK_SUCCESS -> withContext(Dispatchers.IO) {
+            DebugCloudBackupMode.MOCK_SUCCESS -> withContext(ioDispatcher) {
                 config.validated()
                 val source = resolveFakeObjectFile(key)
                 if (!source.exists() || !source.isFile) {
@@ -147,7 +150,7 @@ class DebugCloudBackupClient internal constructor(
     override suspend fun deleteObject(config: R2Config, key: String) {
         when (overrideStore.mode.value) {
             DebugCloudBackupMode.REAL -> realClient.deleteObject(config, key)
-            DebugCloudBackupMode.MOCK_SUCCESS -> withContext(Dispatchers.IO) {
+            DebugCloudBackupMode.MOCK_SUCCESS -> withContext(ioDispatcher) {
                 config.validated()
                 val target = resolveFakeObjectFile(key)
                 if (target.exists()) {
@@ -166,13 +169,13 @@ class DebugCloudBackupClient internal constructor(
         }
     }
 
-    fun countFakeSnapshots(): Int {
+    suspend fun countFakeSnapshots(): Int = withContext(ioDispatcher) {
         val root = fakeBucketDir
-        if (!root.exists()) return 0
-        return root.walkTopDown().count { it.isFile && it.name.endsWith(".zip") }
+        if (!root.exists()) return@withContext 0
+        root.walkTopDown().count { it.isFile && it.name.endsWith(".zip") }
     }
 
-    fun clearFakeBucket() {
+    suspend fun clearFakeBucket() = withContext(ioDispatcher) {
         val root = fakeBucketDir
         if (root.exists()) {
             root.deleteRecursively()

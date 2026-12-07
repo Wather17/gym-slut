@@ -13,6 +13,10 @@ import com.gymslut.app.feature.bodyweight.BodyWeightInputResult
 import com.gymslut.app.feature.workout.RestTimerSessionManager
 import com.gymslut.app.feature.workout.RestTimerState
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -37,7 +41,7 @@ data class DebugToolsUiState(
 )
 
 @HiltViewModel
-class DebugToolsViewModel @Inject constructor(
+class DebugToolsViewModel internal constructor(
     private val diagnosticsRepository: DebugDiagnosticsRepository,
     private val debugDataManager: DebugDataManager,
     private val dateOverrideStore: DebugDateOverrideStore,
@@ -52,8 +56,45 @@ class DebugToolsViewModel @Inject constructor(
     private val debugCloudClient: DebugCloudBackupClient? = null,
     private val r2CredentialsStore: R2CredentialsStore? = null,
     private val cloudBackupManager: CloudBackupManager? = null,
-    private val cloudBackupScheduler: CloudBackupScheduler? = null
+    private val cloudBackupScheduler: CloudBackupScheduler? = null,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) : ViewModel() {
+
+    @Inject
+    constructor(
+        diagnosticsRepository: DebugDiagnosticsRepository,
+        debugDataManager: DebugDataManager,
+        dateOverrideStore: DebugDateOverrideStore,
+        timerOverrideStore: DebugTimerOverrideStore,
+        weightSimulator: DebugWeightSimulator,
+        waistSimulator: DebugWaistSimulator,
+        restTimerSessionManager: RestTimerSessionManager,
+        restAlertNotifier: RestAlertNotifier,
+        preferencesRepository: PreferencesRepository,
+        mediaSimulator: DebugMediaSimulator?,
+        cloudOverrideStore: DebugCloudBackupOverrideStore?,
+        debugCloudClient: DebugCloudBackupClient?,
+        r2CredentialsStore: R2CredentialsStore?,
+        cloudBackupManager: CloudBackupManager?,
+        cloudBackupScheduler: CloudBackupScheduler?
+    ) : this(
+        diagnosticsRepository = diagnosticsRepository,
+        debugDataManager = debugDataManager,
+        dateOverrideStore = dateOverrideStore,
+        timerOverrideStore = timerOverrideStore,
+        weightSimulator = weightSimulator,
+        waistSimulator = waistSimulator,
+        restTimerSessionManager = restTimerSessionManager,
+        restAlertNotifier = restAlertNotifier,
+        preferencesRepository = preferencesRepository,
+        mediaSimulator = mediaSimulator,
+        cloudOverrideStore = cloudOverrideStore,
+        debugCloudClient = debugCloudClient,
+        r2CredentialsStore = r2CredentialsStore,
+        cloudBackupManager = cloudBackupManager,
+        cloudBackupScheduler = cloudBackupScheduler,
+        ioDispatcher = Dispatchers.IO
+    )
 
     private val _uiState = MutableStateFlow(
         DebugToolsUiState(
@@ -121,6 +162,8 @@ class DebugToolsViewModel @Inject constructor(
             try {
                 val snapshot = diagnosticsRepository.loadSnapshot()
                 _uiState.update { it.copy(diagnostics = snapshot, isLoading = false) }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _uiState.update {
                     it.copy(
@@ -311,15 +354,17 @@ class DebugToolsViewModel @Inject constructor(
     fun applyMockCloudCredentials() {
         val store = r2CredentialsStore ?: return
         runDataAction(successMessage = "Credenciais mock R2 aplicadas (${MOCK_BUCKET_NAME}).") {
-            store.saveConfig(
-                R2Config(
-                    accountId = MOCK_ACCOUNT_ID,
-                    bucketName = MOCK_BUCKET_NAME,
-                    accessKeyId = MOCK_ACCESS_KEY,
-                    secretAccessKey = MOCK_SECRET_KEY,
-                    keyPrefix = "gymslut-debug/"
+            withContext(ioDispatcher) {
+                store.saveConfig(
+                    R2Config(
+                        accountId = MOCK_ACCOUNT_ID,
+                        bucketName = MOCK_BUCKET_NAME,
+                        accessKeyId = MOCK_ACCESS_KEY,
+                        secretAccessKey = MOCK_SECRET_KEY,
+                        keyPrefix = "gymslut-debug/"
+                    )
                 )
-            )
+            }
             if (cloudOverrideStore?.mode?.value == DebugCloudBackupMode.REAL) {
                 cloudOverrideStore.setMode(DebugCloudBackupMode.MOCK_SUCCESS)
             }
@@ -336,8 +381,13 @@ class DebugToolsViewModel @Inject constructor(
 
     fun enqueueCloudBackupWorker() {
         val scheduler = cloudBackupScheduler ?: return
-        runDataAction(successMessage = "Worker de backup na nuvem enfileirado (WorkManager).") {
-            scheduler.schedulePostWorkoutBackup()
+        runDataActionWithDynamicMessage {
+            val enqueued = scheduler.schedulePostWorkoutBackup()
+            if (enqueued) {
+                "Worker de backup na nuvem enfileirado (WorkManager)."
+            } else {
+                "Backup automático desativado ou credenciais R2 ausentes; worker não enfileirado."
+            }
         }
     }
 
@@ -379,9 +429,13 @@ class DebugToolsViewModel @Inject constructor(
                         feedbackMessage = message
                     )
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
+                val snapshot = runCatching { diagnosticsRepository.loadSnapshot() }.getOrNull()
                 _uiState.update {
                     it.copy(
+                        diagnostics = snapshot ?: it.diagnostics,
                         isBusy = false,
                         feedbackMessage = "Erro ao executar ação de debug: ${e.message ?: "erro"}"
                     )
