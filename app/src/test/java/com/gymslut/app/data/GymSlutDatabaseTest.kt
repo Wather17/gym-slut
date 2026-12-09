@@ -14,6 +14,11 @@ import com.gymslut.app.data.model.ResourceInUseException
 import com.gymslut.app.data.repository.RoomCatalogRepository
 import com.gymslut.app.data.repository.RoomPlanRepository
 import com.gymslut.app.data.repository.RoomSessionRepository
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -27,6 +32,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.util.concurrent.Executors
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -393,6 +399,147 @@ class GymSlutDatabaseTest {
         assertNull(db.planDao().getActivePlan())
         val p3 = planRepo.createPlan("Plano C", createdAtEpochMs = 300L)
         assertEquals(p3, db.planDao().getActivePlan()?.id)
+    }
+
+    @Test
+    fun planRepository_rejectsDuplicateTemplateNamesAndEmptyExports() = runTest {
+        val planId = planRepo.createPlan("Plano de testes")
+        val firstTemplateId = planRepo.createWorkoutTemplate(planId, "Treino A")
+        val secondTemplateId = planRepo.createWorkoutTemplate(planId, "Treino B")
+
+        try {
+            planRepo.createWorkoutTemplate(planId, " treino a ")
+            fail("Nome duplicado ignorando caixa e espaços deveria falhar")
+        } catch (_: DuplicateResourceException) {
+        }
+
+        try {
+            planRepo.renameWorkoutTemplate(secondTemplateId, "TREINO A")
+            fail("Renomear para uma ficha existente ignorando caixa deveria falhar")
+        } catch (_: DuplicateResourceException) {
+        }
+
+        planRepo.renameWorkoutTemplate(firstTemplateId, "treino a")
+        assertEquals("treino a", planRepo.getTemplateById(firstTemplateId)?.name)
+
+        val emptyPlanId = planRepo.createPlan("Plano sem fichas")
+        try {
+            planRepo.exportPlanToJson(emptyPlanId)
+            fail("Exportar plano sem fichas deveria falhar")
+        } catch (_: IllegalArgumentException) {
+        }
+
+        val emptyTemplateId = planRepo.createWorkoutTemplate(emptyPlanId, "Ficha vazia")
+        assertNotNull(planRepo.getTemplateById(emptyTemplateId))
+        try {
+            planRepo.exportPlanToJson(emptyPlanId)
+            fail("Exportar plano com ficha sem exercícios deveria falhar")
+        } catch (_: IllegalArgumentException) {
+        }
+    }
+
+    @Test
+    fun planDao_concurrentDisjointReordersPreserveOrderAndIndexes() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val queryExecutor = Executors.newFixedThreadPool(4)
+        val transactionExecutor = Executors.newSingleThreadExecutor()
+        val concurrentDb = Room.inMemoryDatabaseBuilder(context, GymSlutDatabase::class.java)
+            .setQueryExecutor(queryExecutor)
+            .setTransactionExecutor(transactionExecutor)
+            .allowMainThreadQueries()
+            .build()
+
+        try {
+            val concurrentCatalogRepo = RoomCatalogRepository(
+                concurrentDb.equipmentDao(),
+                concurrentDb.exerciseDao()
+            )
+            val concurrentPlanRepo = RoomPlanRepository(
+                concurrentDb.planDao(),
+                concurrentDb.scheduleDao()
+            )
+            val planId = concurrentPlanRepo.createPlan("Plano concorrente")
+            val templateIds = listOf("A", "B", "C", "D").map { name ->
+                concurrentPlanRepo.createWorkoutTemplate(planId, "Treino $name")
+            }
+            val equipmentId = concurrentCatalogRepo.createEquipment(
+                "Aparelho concorrente",
+                EquipmentCategory.BENCH_RACK
+            )
+            val exerciseIds = listOf("A", "B", "C", "D").map { name ->
+                concurrentCatalogRepo.createExercise("Exercício $name", MuscleGroup.CHEST, null, equipmentId)
+            }
+            val exerciseTemplateId = templateIds.first()
+            val workoutExerciseIds = exerciseIds.map { exerciseId ->
+                concurrentPlanRepo.addExerciseToWorkout(
+                    exerciseTemplateId,
+                    exerciseId,
+                    targetSets = 3,
+                    targetReps = 10,
+                    restSeconds = 60
+                )
+            }
+
+            suspend fun runTogether(first: suspend () -> Unit, second: suspend () -> Unit) = coroutineScope {
+                val start = CompletableDeferred<Unit>()
+                val firstMove = async(Dispatchers.Default, start = CoroutineStart.UNDISPATCHED) {
+                    start.await()
+                    first()
+                }
+                val secondMove = async(Dispatchers.Default, start = CoroutineStart.UNDISPATCHED) {
+                    start.await()
+                    second()
+                }
+                start.complete(Unit)
+                firstMove.await()
+                secondMove.await()
+            }
+
+            repeat(20) {
+                runTogether(
+                    first = { concurrentPlanRepo.moveWorkoutTemplate(planId, templateIds[1], moveUp = true) },
+                    second = { concurrentPlanRepo.moveWorkoutTemplate(planId, templateIds[3], moveUp = true) }
+                )
+                val reorderedTemplates = concurrentDb.planDao().getTemplatesForPlan(planId)
+                assertEquals(
+                    listOf("Treino B", "Treino A", "Treino D", "Treino C"),
+                    reorderedTemplates.map { it.name }
+                )
+                assertEquals(listOf(0, 1, 2, 3), reorderedTemplates.map { it.orderIndex })
+
+                runTogether(
+                    first = { concurrentPlanRepo.moveWorkoutTemplate(planId, templateIds[1], moveUp = false) },
+                    second = { concurrentPlanRepo.moveWorkoutTemplate(planId, templateIds[3], moveUp = false) }
+                )
+                assertEquals(
+                    listOf("Treino A", "Treino B", "Treino C", "Treino D"),
+                    concurrentDb.planDao().getTemplatesForPlan(planId).map { it.name }
+                )
+
+                runTogether(
+                    first = { concurrentPlanRepo.moveWorkoutExercise(exerciseTemplateId, workoutExerciseIds[1], moveUp = true) },
+                    second = { concurrentPlanRepo.moveWorkoutExercise(exerciseTemplateId, workoutExerciseIds[3], moveUp = true) }
+                )
+                val reorderedExercises = concurrentDb.planDao().getWorkoutExercises(exerciseTemplateId)
+                assertEquals(
+                    listOf(exerciseIds[1], exerciseIds[0], exerciseIds[3], exerciseIds[2]),
+                    reorderedExercises.map { it.exerciseId }
+                )
+                assertEquals(listOf(0, 1, 2, 3), reorderedExercises.map { it.orderIndex })
+
+                runTogether(
+                    first = { concurrentPlanRepo.moveWorkoutExercise(exerciseTemplateId, workoutExerciseIds[1], moveUp = false) },
+                    second = { concurrentPlanRepo.moveWorkoutExercise(exerciseTemplateId, workoutExerciseIds[3], moveUp = false) }
+                )
+                val restoredExercises = concurrentDb.planDao().getWorkoutExercises(exerciseTemplateId)
+                assertEquals(exerciseIds, restoredExercises.map { it.exerciseId })
+                assertEquals(listOf(0, 1, 2, 3), restoredExercises.map { it.orderIndex })
+            }
+        } finally {
+            concurrentDb.close()
+            queryExecutor.shutdownNow()
+            transactionExecutor.shutdownNow()
+        }
     }
 
     @Test

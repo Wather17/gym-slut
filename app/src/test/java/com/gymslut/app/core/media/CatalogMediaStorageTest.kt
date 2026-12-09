@@ -3,6 +3,7 @@ package com.gymslut.app.core.media
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.media.ExifInterface
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.test.runTest
@@ -101,22 +102,118 @@ class CatalogMediaStorageTest {
 
     @Test
     fun applyExifOrientation_handlesAllOrientations() {
-        val orientations = listOf(
-            android.media.ExifInterface.ORIENTATION_NORMAL,
-            android.media.ExifInterface.ORIENTATION_ROTATE_90,
-            android.media.ExifInterface.ORIENTATION_ROTATE_180,
-            android.media.ExifInterface.ORIENTATION_ROTATE_270,
-            android.media.ExifInterface.ORIENTATION_FLIP_HORIZONTAL,
-            android.media.ExifInterface.ORIENTATION_FLIP_VERTICAL,
-            android.media.ExifInterface.ORIENTATION_TRANSPOSE,
-            android.media.ExifInterface.ORIENTATION_TRANSVERSE
+        data class ExpectedOrientation(
+            val orientation: Int,
+            val width: Int,
+            val height: Int,
+            val corners: List<Int>
         )
-        orientations.forEach { orientation ->
-            val src = Bitmap.createBitmap(8, 4, Bitmap.Config.ARGB_8888)
-            val result = AndroidCatalogMediaStorage.applyExifOrientation(src, orientation)
-            assertNotNull(result)
-            if (result !== src && !result.isRecycled) result.recycle()
-            if (!src.isRecycled) src.recycle()
+
+        val expected = listOf(
+            ExpectedOrientation(
+                ExifInterface.ORIENTATION_NORMAL,
+                4,
+                2,
+                listOf(Color.RED, Color.GREEN, Color.BLUE, Color.YELLOW)
+            ),
+            ExpectedOrientation(
+                ExifInterface.ORIENTATION_ROTATE_90,
+                2,
+                4,
+                listOf(Color.BLUE, Color.RED, Color.YELLOW, Color.GREEN)
+            ),
+            ExpectedOrientation(
+                ExifInterface.ORIENTATION_ROTATE_180,
+                4,
+                2,
+                listOf(Color.YELLOW, Color.BLUE, Color.GREEN, Color.RED)
+            ),
+            ExpectedOrientation(
+                ExifInterface.ORIENTATION_ROTATE_270,
+                2,
+                4,
+                listOf(Color.GREEN, Color.YELLOW, Color.RED, Color.BLUE)
+            ),
+            ExpectedOrientation(
+                ExifInterface.ORIENTATION_FLIP_HORIZONTAL,
+                4,
+                2,
+                listOf(Color.GREEN, Color.RED, Color.YELLOW, Color.BLUE)
+            ),
+            ExpectedOrientation(
+                ExifInterface.ORIENTATION_FLIP_VERTICAL,
+                4,
+                2,
+                listOf(Color.BLUE, Color.YELLOW, Color.RED, Color.GREEN)
+            ),
+            ExpectedOrientation(
+                ExifInterface.ORIENTATION_TRANSPOSE,
+                2,
+                4,
+                listOf(Color.RED, Color.BLUE, Color.GREEN, Color.YELLOW)
+            ),
+            ExpectedOrientation(
+                ExifInterface.ORIENTATION_TRANSVERSE,
+                2,
+                4,
+                listOf(Color.YELLOW, Color.GREEN, Color.BLUE, Color.RED)
+            )
+        )
+
+        expected.forEach { item ->
+            val src = Bitmap.createBitmap(4, 2, Bitmap.Config.ARGB_8888).apply {
+                setPixel(0, 0, Color.RED)
+                setPixel(3, 0, Color.GREEN)
+                setPixel(0, 1, Color.BLUE)
+                setPixel(3, 1, Color.YELLOW)
+            }
+            val result = AndroidCatalogMediaStorage.applyExifOrientation(src, item.orientation)
+            try {
+                assertEquals("width for orientation ${item.orientation}", item.width, result.width)
+                assertEquals("height for orientation ${item.orientation}", item.height, result.height)
+                val actualCorners = listOf(
+                    result.getPixel(0, 0),
+                    result.getPixel(result.width - 1, 0),
+                    result.getPixel(0, result.height - 1),
+                    result.getPixel(result.width - 1, result.height - 1)
+                )
+                assertEquals(
+                    "corner mapping for orientation ${item.orientation}",
+                    item.corners,
+                    actualCorners
+                )
+            } finally {
+                if (result !== src && !result.isRecycled) result.recycle()
+                if (!src.isRecycled) src.recycle()
+            }
+        }
+    }
+
+    @Test
+    fun saveFromUri_appliesExifRotate90Orientation() = runTest {
+        val sourceFile = File(context.cacheDir, "exif_rotate_90_test.jpg")
+        val bitmap = Bitmap.createBitmap(20, 10, Bitmap.Config.ARGB_8888).apply {
+            eraseColor(Color.MAGENTA)
+        }
+        try {
+            FileOutputStream(sourceFile).use { out ->
+                bitmap.compress(Bitmap.CompressFormat.JPEG, 100, out)
+            }
+            ExifInterface(sourceFile.absolutePath).apply {
+                setAttribute(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_ROTATE_90.toString())
+                saveAttributes()
+            }
+
+            val relativePath = storage.saveFromUri(MediaKind.EQUIPMENT, Uri.fromFile(sourceFile)).getOrThrow()
+            val savedFile = storage.resolveFile(relativePath)
+            assertNotNull(savedFile)
+            val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            android.graphics.BitmapFactory.decodeFile(savedFile!!.absolutePath, bounds)
+            assertEquals(10, bounds.outWidth)
+            assertEquals(20, bounds.outHeight)
+        } finally {
+            bitmap.recycle()
+            sourceFile.delete()
         }
     }
 
