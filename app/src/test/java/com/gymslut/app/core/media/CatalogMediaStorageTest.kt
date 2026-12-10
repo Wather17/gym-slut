@@ -112,70 +112,81 @@ class CatalogMediaStorageTest {
         val expected = listOf(
             ExpectedOrientation(
                 ExifInterface.ORIENTATION_NORMAL,
+                8,
                 4,
-                2,
                 listOf(Color.RED, Color.GREEN, Color.BLUE, Color.YELLOW)
             ),
             ExpectedOrientation(
                 ExifInterface.ORIENTATION_ROTATE_90,
-                2,
                 4,
+                8,
                 listOf(Color.BLUE, Color.RED, Color.YELLOW, Color.GREEN)
             ),
             ExpectedOrientation(
                 ExifInterface.ORIENTATION_ROTATE_180,
+                8,
                 4,
-                2,
                 listOf(Color.YELLOW, Color.BLUE, Color.GREEN, Color.RED)
             ),
             ExpectedOrientation(
                 ExifInterface.ORIENTATION_ROTATE_270,
-                2,
                 4,
+                8,
                 listOf(Color.GREEN, Color.YELLOW, Color.RED, Color.BLUE)
             ),
             ExpectedOrientation(
                 ExifInterface.ORIENTATION_FLIP_HORIZONTAL,
+                8,
                 4,
-                2,
                 listOf(Color.GREEN, Color.RED, Color.YELLOW, Color.BLUE)
             ),
             ExpectedOrientation(
                 ExifInterface.ORIENTATION_FLIP_VERTICAL,
+                8,
                 4,
-                2,
                 listOf(Color.BLUE, Color.YELLOW, Color.RED, Color.GREEN)
             ),
             ExpectedOrientation(
                 ExifInterface.ORIENTATION_TRANSPOSE,
-                2,
                 4,
+                8,
                 listOf(Color.RED, Color.BLUE, Color.GREEN, Color.YELLOW)
             ),
             ExpectedOrientation(
                 ExifInterface.ORIENTATION_TRANSVERSE,
-                2,
                 4,
+                8,
                 listOf(Color.YELLOW, Color.GREEN, Color.BLUE, Color.RED)
             )
         )
 
         expected.forEach { item ->
-            val src = Bitmap.createBitmap(4, 2, Bitmap.Config.ARGB_8888).apply {
-                setPixel(0, 0, Color.RED)
-                setPixel(3, 0, Color.GREEN)
-                setPixel(0, 1, Color.BLUE)
-                setPixel(3, 1, Color.YELLOW)
+            val src = Bitmap.createBitmap(8, 4, Bitmap.Config.ARGB_8888).apply {
+                for (y in 0 until height) {
+                    for (x in 0 until width) {
+                        val color = when {
+                            x < width / 2 && y < height / 2 -> Color.RED
+                            x >= width / 2 && y < height / 2 -> Color.GREEN
+                            x < width / 2 -> Color.BLUE
+                            else -> Color.YELLOW
+                        }
+                        setPixel(x, y, color)
+                    }
+                }
             }
             val result = AndroidCatalogMediaStorage.applyExifOrientation(src, item.orientation)
             try {
                 assertEquals("width for orientation ${item.orientation}", item.width, result.width)
                 assertEquals("height for orientation ${item.orientation}", item.height, result.height)
+                val leftX = result.width / 4 - 1
+                val rightX = result.width * 3 / 4 - 1
+                val topY = result.height / 4 - 1
+                val bottomY = result.height * 3 / 4 - 1
                 val actualCorners = listOf(
-                    result.getPixel(0, 0),
-                    result.getPixel(result.width - 1, 0),
-                    result.getPixel(0, result.height - 1),
-                    result.getPixel(result.width - 1, result.height - 1)
+                    result.getPixel(leftX, topY),
+                    result.getPixel(rightX, topY),
+                    result.getPixel(leftX, bottomY),
+                    result.getPixel(rightX, bottomY)
                 )
                 assertEquals(
                     "corner mapping for orientation ${item.orientation}",
