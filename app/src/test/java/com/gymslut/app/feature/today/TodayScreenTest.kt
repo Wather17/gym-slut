@@ -10,6 +10,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
@@ -33,6 +34,41 @@ class TodayScreenTest {
 
     @get:Rule
     val composeRule = createComposeRule()
+
+    @Test
+    fun weeklyStrip_exposesConsolidatedAccessibleDayDescriptions() {
+        composeRule.setContent {
+            GymSlutTheme(themeMode = ThemeMode.DARK) {
+                TodayScreenContent(
+                    state = TodayUiState(
+                        isLoading = false,
+                        activePlan = TrainingPlanEntity(
+                            1L,
+                            "ABC",
+                            isActive = true,
+                            createdAtEpochMs = 1_000L
+                        ),
+                        todayDayOfWeek = 1,
+                        weekDays = listOf(
+                            WeekDaySummary(1, "Seg", true, "Treino A"),
+                            WeekDaySummary(2, "Ter", false, null)
+                        )
+                    ),
+                    onNavigateToPlans = {},
+                    onOpenActiveSession = {},
+                    onStartWorkout = {},
+                    onDiscardAndStartWorkout = { _, _ -> },
+                    onDiscardInProgressSession = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithContentDescription("Segunda-feira, hoje, Treino A").assertExists()
+        composeRule.onNodeWithContentDescription("Terça-feira, Descanso").assertExists()
+        composeRule.onNodeWithText("Seg").assertDoesNotExist()
+        composeRule.onNodeWithText("•").assertDoesNotExist()
+        composeRule.onNodeWithText("—").assertDoesNotExist()
+    }
 
     @Test
     fun emptyState_navigatesToPlans() {

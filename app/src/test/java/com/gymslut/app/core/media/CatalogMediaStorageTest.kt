@@ -3,6 +3,7 @@ package com.gymslut.app.core.media
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.media.ExifInterface
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.test.runTest
@@ -102,14 +103,14 @@ class CatalogMediaStorageTest {
     @Test
     fun applyExifOrientation_handlesAllOrientations() {
         val orientations = listOf(
-            android.media.ExifInterface.ORIENTATION_NORMAL,
-            android.media.ExifInterface.ORIENTATION_ROTATE_90,
-            android.media.ExifInterface.ORIENTATION_ROTATE_180,
-            android.media.ExifInterface.ORIENTATION_ROTATE_270,
-            android.media.ExifInterface.ORIENTATION_FLIP_HORIZONTAL,
-            android.media.ExifInterface.ORIENTATION_FLIP_VERTICAL,
-            android.media.ExifInterface.ORIENTATION_TRANSPOSE,
-            android.media.ExifInterface.ORIENTATION_TRANSVERSE
+            ExifInterface.ORIENTATION_NORMAL,
+            ExifInterface.ORIENTATION_ROTATE_90,
+            ExifInterface.ORIENTATION_ROTATE_180,
+            ExifInterface.ORIENTATION_ROTATE_270,
+            ExifInterface.ORIENTATION_FLIP_HORIZONTAL,
+            ExifInterface.ORIENTATION_FLIP_VERTICAL,
+            ExifInterface.ORIENTATION_TRANSPOSE,
+            ExifInterface.ORIENTATION_TRANSVERSE
         )
         orientations.forEach { orientation ->
             val src = Bitmap.createBitmap(8, 4, Bitmap.Config.ARGB_8888)
@@ -117,6 +118,34 @@ class CatalogMediaStorageTest {
             assertNotNull(result)
             if (result !== src && !result.isRecycled) result.recycle()
             if (!src.isRecycled) src.recycle()
+        }
+    }
+
+    @Test
+    fun saveFromUri_appliesExifRotate90Orientation() = runTest {
+        val sourceFile = File(context.cacheDir, "exif_rotate_90_test.jpg")
+        val bitmap = Bitmap.createBitmap(20, 10, Bitmap.Config.ARGB_8888).apply {
+            eraseColor(Color.MAGENTA)
+        }
+        try {
+            FileOutputStream(sourceFile).use { out ->
+                bitmap.compress(Bitmap.CompressFormat.JPEG, 100, out)
+            }
+            ExifInterface(sourceFile.absolutePath).apply {
+                setAttribute(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_ROTATE_90.toString())
+                saveAttributes()
+            }
+
+            val relativePath = storage.saveFromUri(MediaKind.EQUIPMENT, Uri.fromFile(sourceFile)).getOrThrow()
+            val savedFile = storage.resolveFile(relativePath)
+            assertNotNull(savedFile)
+            val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            android.graphics.BitmapFactory.decodeFile(savedFile!!.absolutePath, bounds)
+            assertEquals(10, bounds.outWidth)
+            assertEquals(20, bounds.outHeight)
+        } finally {
+            bitmap.recycle()
+            sourceFile.delete()
         }
     }
 
