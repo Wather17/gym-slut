@@ -23,7 +23,6 @@ import java.io.File
 import java.io.FileOutputStream
 
 @RunWith(RobolectricTestRunner::class)
-@GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35])
 class CatalogMediaStorageTest {
 
@@ -103,6 +102,7 @@ class CatalogMediaStorageTest {
     }
 
     @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun applyExifOrientation_handlesAllOrientations() {
         data class ExpectedOrientation(
             val orientation: Int,
