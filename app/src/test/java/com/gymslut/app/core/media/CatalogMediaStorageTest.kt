@@ -178,10 +178,10 @@ class CatalogMediaStorageTest {
             try {
                 assertEquals("width for orientation ${item.orientation}", item.width, result.width)
                 assertEquals("height for orientation ${item.orientation}", item.height, result.height)
-                val leftX = result.width / 4 - 1
-                val rightX = result.width * 3 / 4 - 1
-                val topY = result.height / 4 - 1
-                val bottomY = result.height * 3 / 4 - 1
+                val leftX = result.width / 4
+                val rightX = result.width * 3 / 4
+                val topY = result.height / 4
+                val bottomY = result.height * 3 / 4
                 val actualCorners = listOf(
                     result.getPixel(leftX, topY),
                     result.getPixel(rightX, topY),
