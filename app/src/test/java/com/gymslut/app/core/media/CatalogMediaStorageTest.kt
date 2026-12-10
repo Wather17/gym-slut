@@ -174,6 +174,10 @@ class CatalogMediaStorageTest {
                     }
                 }
             }
+            assertEquals(Color.RED, src.getPixel(2, 1))
+            assertEquals(Color.GREEN, src.getPixel(6, 1))
+            assertEquals(Color.BLUE, src.getPixel(2, 3))
+            assertEquals(Color.YELLOW, src.getPixel(6, 3))
             val result = AndroidCatalogMediaStorage.applyExifOrientation(src, item.orientation)
             try {
                 assertEquals("width for orientation ${item.orientation}", item.width, result.width)
