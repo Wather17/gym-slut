@@ -56,6 +56,7 @@ import com.gymslut.app.data.local.entity.MealPlanEntity
 enum class MealsHubTab(val labelPtBr: String) {
     PLANS("Planos"),
     SHOPPING("Compras"),
+    BUDGET("Orçamento"),
     FOODS("Alimentos")
 }
 
@@ -64,6 +65,7 @@ fun MealsHubScreen(
     onOpenMealPlan: (Long) -> Unit,
     mealPlansViewModel: MealPlansViewModel = hiltViewModel(),
     shoppingListViewModel: ShoppingListViewModel = hiltViewModel(),
+    mealBudgetViewModel: MealBudgetViewModel = hiltViewModel(),
     foodCatalogViewModel: FoodCatalogViewModel = hiltViewModel()
 ) {
     val spacing = GymSlutTheme.spacing
@@ -102,6 +104,10 @@ fun MealsHubScreen(
                 onDeletePlan = mealPlansViewModel::deletePlan
             )
             MealsHubTab.SHOPPING -> ShoppingListScreen(viewModel = shoppingListViewModel)
+            MealsHubTab.BUDGET -> MealBudgetScreen(
+                onOpenFoodsTab = { selectedTab = MealsHubTab.FOODS },
+                viewModel = mealBudgetViewModel
+            )
             MealsHubTab.FOODS -> FoodCatalogScreen(viewModel = foodCatalogViewModel)
         }
     }

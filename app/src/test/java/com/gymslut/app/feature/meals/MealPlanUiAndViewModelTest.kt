@@ -110,7 +110,14 @@ class MealPlanUiAndViewModelTest {
         val detailVm = MealPlanDetailViewModel(
             SavedStateHandle(mapOf("mealPlanId" to createdId)),
             planRepo,
-            foodRepo
+            foodRepo,
+            object : com.gymslut.app.data.repository.FoodPriceRepository {
+                override fun observeAllPrices(): Flow<List<com.gymslut.app.data.local.entity.FoodPriceEntity>> = MutableStateFlow(emptyList())
+                override suspend fun getAllPrices() = emptyList<com.gymslut.app.data.local.entity.FoodPriceEntity>()
+                override suspend fun getPriceForFood(foodItemId: Long): com.gymslut.app.data.local.entity.FoodPriceEntity? = null
+                override suspend fun upsertPrice(foodItemId: Long, priceCents: Long, packageQuantity: Double, packageUnit: FoodUnit, packagePrepState: FoodPrepState, updatedAtEpochMs: Long) = Unit
+                override suspend fun removePrice(foodItemId: Long) = Unit
+            }
         )
         val detailJob = launch { detailVm.uiState.collect() }
         advanceUntilIdle()
