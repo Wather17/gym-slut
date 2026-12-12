@@ -18,11 +18,16 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -72,6 +77,9 @@ fun MealOptionEditorScreen(
         onItemUnitChange = viewModel::updateItemUnit,
         onItemPrepStateChange = viewModel::updateItemPrepState,
         onRemoveItem = viewModel::removeItem,
+        onApplySubstituteInPlace = viewModel::applySubstituteInPlace,
+        onSaveSubstituteAsVariation = viewModel::saveSubstituteAsVariation,
+        onConsumeBanner = viewModel::consumeBannerMessage,
         onSave = { viewModel.save(onSaved) }
     )
 }
@@ -94,15 +102,31 @@ internal fun MealOptionEditorScreenContent(
     onItemUnitChange: (Long, FoodUnit) -> Unit,
     onItemPrepStateChange: (Long, FoodPrepState) -> Unit,
     onRemoveItem: (Long) -> Unit,
+    onApplySubstituteInPlace: (Long, FoodItemEntity, Double, FoodUnit, FoodPrepState) -> Unit = { _, _, _, _, _ -> },
+    onSaveSubstituteAsVariation: (Long, FoodItemEntity, Double, FoodUnit, FoodPrepState) -> Unit = { _, _, _, _, _ -> },
+    onConsumeBanner: () -> Unit = {},
     onSave: () -> Unit
 ) {
     val spacing = GymSlutTheme.spacing
     val numeric = GymSlutTheme.numericTypography
+    val snackbarHostState = remember { SnackbarHostState() }
     var showFoodPicker by remember { mutableStateOf(false) }
+    var substitutingItem by remember { mutableStateOf<MealOptionEditorItemUi?>(null) }
 
+    LaunchedEffect(state.bannerMessage) {
+        state.bannerMessage?.let { msg ->
+            snackbarHostState.showSnackbar(msg)
+            onConsumeBanner()
+        }
+    }
+
+    Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) }
+    ) { innerPadding ->
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
+            .padding(innerPadding)
             .padding(horizontal = spacing.lg),
         verticalArrangement = Arrangement.spacedBy(spacing.sm),
         contentPadding = PaddingValues(vertical = spacing.md)
@@ -241,6 +265,9 @@ internal fun MealOptionEditorScreenContent(
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.weight(1f)
                         )
+                        IconButton(onClick = { substitutingItem = itemUi }) {
+                            Icon(Icons.Outlined.SwapHoriz, contentDescription = "Substituir ${itemUi.food.name}")
+                        }
                         IconButton(onClick = { onRemoveItem(itemUi.localId) }) {
                             Icon(Icons.Outlined.Delete, contentDescription = "Remover ingrediente")
                         }
@@ -312,6 +339,26 @@ internal fun MealOptionEditorScreenContent(
                 Text("Salvar combinação")
             }
         }
+    }
+    }
+
+    substitutingItem?.let { itemUi ->
+        val parsedQty = FoodCatalogViewModel.parseDecimal(itemUi.quantityText)?.takeIf { it > 0.0 } ?: 1.0
+        IngredientSubstituteSheet(
+            sourceItem = itemUi,
+            sourceQuantity = parsedQty,
+            allFoods = state.allFoods.ifEmpty { state.catalogFoods },
+            canSaveAsVariation = state.isEditing,
+            onDismiss = { substitutingItem = null },
+            onApplyInPlace = { candidate, qty, unit, prep ->
+                substitutingItem = null
+                onApplySubstituteInPlace(itemUi.localId, candidate, qty, unit, prep)
+            },
+            onSaveAsVariation = { candidate, qty, unit, prep ->
+                substitutingItem = null
+                onSaveSubstituteAsVariation(itemUi.localId, candidate, qty, unit, prep)
+            }
+        )
     }
 
     if (showFoodPicker) {
