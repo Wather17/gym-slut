@@ -101,6 +101,7 @@ class ActiveWorkoutNotificationControllerTest {
             preferences = WorkoutPreferences(autoStartRestTimer = false),
             exerciseCount = 2
         )
+        fixture.controller.awaitInitialState()
         fixture.controller.start()
         advanceUntilIdle()
 
