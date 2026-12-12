@@ -10,11 +10,14 @@ import com.gymslut.app.data.local.entity.EquipmentEntity
 import com.gymslut.app.data.local.entity.ExerciseEntity
 import com.gymslut.app.data.local.entity.FoodItemEntity
 import com.gymslut.app.data.local.entity.FoodPriceEntity
+import com.gymslut.app.data.local.entity.FoodShoppingPreferenceEntity
 import com.gymslut.app.data.local.entity.MealOptionEntity
 import com.gymslut.app.data.local.entity.MealOptionItemEntity
 import com.gymslut.app.data.local.entity.MealPlanEntity
 import com.gymslut.app.data.local.entity.MealSlotEntity
 import com.gymslut.app.data.local.entity.SessionSetEntity
+import com.gymslut.app.data.local.entity.ShoppingCheckedStateEntity
+import com.gymslut.app.data.local.entity.ShoppingManualItemEntity
 import com.gymslut.app.data.local.entity.TrainingPlanEntity
 import com.gymslut.app.data.local.entity.WaistMeasurementEntity
 import com.gymslut.app.data.local.entity.WeeklyScheduleEntity
@@ -38,7 +41,10 @@ data class DatabaseBackupSnapshot(
     val mealSlots: List<MealSlotEntity> = emptyList(),
     val mealOptions: List<MealOptionEntity> = emptyList(),
     val mealOptionItems: List<MealOptionItemEntity> = emptyList(),
-    val foodPrices: List<FoodPriceEntity> = emptyList()
+    val foodPrices: List<FoodPriceEntity> = emptyList(),
+    val foodShoppingPreferences: List<FoodShoppingPreferenceEntity> = emptyList(),
+    val shoppingManualItems: List<ShoppingManualItemEntity> = emptyList(),
+    val shoppingCheckedStates: List<ShoppingCheckedStateEntity> = emptyList()
 )
 
 @Dao
@@ -61,7 +67,10 @@ interface BackupDao {
         mealSlots = getAllMealSlots(),
         mealOptions = getAllMealOptions(),
         mealOptionItems = getAllMealOptionItems(),
-        foodPrices = getAllFoodPrices()
+        foodPrices = getAllFoodPrices(),
+        foodShoppingPreferences = getAllFoodShoppingPreferences(),
+        shoppingManualItems = getAllShoppingManualItems(),
+        shoppingCheckedStates = getAllShoppingCheckedStates()
     )
 
     @Query("SELECT * FROM equipment ORDER BY id ASC")
@@ -111,6 +120,24 @@ interface BackupDao {
 
     @Query("SELECT * FROM food_prices ORDER BY foodItemId ASC")
     suspend fun getAllFoodPrices(): List<FoodPriceEntity>
+
+    @Query("SELECT * FROM food_shopping_preferences ORDER BY foodItemId ASC")
+    suspend fun getAllFoodShoppingPreferences(): List<FoodShoppingPreferenceEntity>
+
+    @Query("SELECT * FROM shopping_manual_items ORDER BY id ASC")
+    suspend fun getAllShoppingManualItems(): List<ShoppingManualItemEntity>
+
+    @Query("SELECT * FROM shopping_checked_states ORDER BY entryKey ASC")
+    suspend fun getAllShoppingCheckedStates(): List<ShoppingCheckedStateEntity>
+
+    @Query("DELETE FROM shopping_checked_states")
+    suspend fun clearShoppingCheckedStates()
+
+    @Query("DELETE FROM shopping_manual_items")
+    suspend fun clearShoppingManualItems()
+
+    @Query("DELETE FROM food_shopping_preferences")
+    suspend fun clearFoodShoppingPreferences()
 
     @Query("DELETE FROM food_prices")
     suspend fun clearFoodPrices()
@@ -214,6 +241,15 @@ interface BackupDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertFoodPrices(items: List<FoodPriceEntity>)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertFoodShoppingPreferences(items: List<FoodShoppingPreferenceEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertShoppingManualItems(items: List<ShoppingManualItemEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertShoppingCheckedStates(items: List<ShoppingCheckedStateEntity>)
+
     @Transaction
     suspend fun replaceAllData(
         equipment: List<EquipmentEntity>,
@@ -231,8 +267,14 @@ interface BackupDao {
         mealSlots: List<MealSlotEntity> = emptyList(),
         mealOptions: List<MealOptionEntity> = emptyList(),
         mealOptionItems: List<MealOptionItemEntity> = emptyList(),
-        foodPrices: List<FoodPriceEntity> = emptyList()
+        foodPrices: List<FoodPriceEntity> = emptyList(),
+        foodShoppingPreferences: List<FoodShoppingPreferenceEntity> = emptyList(),
+        shoppingManualItems: List<ShoppingManualItemEntity> = emptyList(),
+        shoppingCheckedStates: List<ShoppingCheckedStateEntity> = emptyList()
     ) {
+        clearShoppingCheckedStates()
+        clearShoppingManualItems()
+        clearFoodShoppingPreferences()
         clearFoodPrices()
         clearMealOptionItems()
         clearMealOptions()
@@ -266,5 +308,8 @@ interface BackupDao {
         insertMealOptions(mealOptions)
         insertMealOptionItems(mealOptionItems)
         insertFoodPrices(foodPrices)
+        insertFoodShoppingPreferences(foodShoppingPreferences)
+        insertShoppingManualItems(shoppingManualItems)
+        insertShoppingCheckedStates(shoppingCheckedStates)
     }
 }

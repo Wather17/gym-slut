@@ -341,6 +341,12 @@ class DebugDiagnosticsTest {
         override suspend fun getAllMealOptions() = emptyList<com.gymslut.app.data.local.entity.MealOptionEntity>()
         override suspend fun getAllMealOptionItems() = emptyList<com.gymslut.app.data.local.entity.MealOptionItemEntity>()
         override suspend fun getAllFoodPrices() = emptyList<com.gymslut.app.data.local.entity.FoodPriceEntity>()
+        override suspend fun getAllFoodShoppingPreferences() = emptyList<com.gymslut.app.data.local.entity.FoodShoppingPreferenceEntity>()
+        override suspend fun getAllShoppingManualItems() = emptyList<com.gymslut.app.data.local.entity.ShoppingManualItemEntity>()
+        override suspend fun getAllShoppingCheckedStates() = emptyList<com.gymslut.app.data.local.entity.ShoppingCheckedStateEntity>()
+        override suspend fun clearShoppingCheckedStates() = Unit
+        override suspend fun clearShoppingManualItems() = Unit
+        override suspend fun clearFoodShoppingPreferences() = Unit
         override suspend fun clearFoodPrices() = Unit
         override suspend fun clearMealOptionItems() = Unit
         override suspend fun clearMealOptions() = Unit
@@ -373,6 +379,9 @@ class DebugDiagnosticsTest {
         override suspend fun insertMealOptions(items: List<com.gymslut.app.data.local.entity.MealOptionEntity>) = Unit
         override suspend fun insertMealOptionItems(items: List<com.gymslut.app.data.local.entity.MealOptionItemEntity>) = Unit
         override suspend fun insertFoodPrices(items: List<com.gymslut.app.data.local.entity.FoodPriceEntity>) = Unit
+        override suspend fun insertFoodShoppingPreferences(items: List<com.gymslut.app.data.local.entity.FoodShoppingPreferenceEntity>) = Unit
+        override suspend fun insertShoppingManualItems(items: List<com.gymslut.app.data.local.entity.ShoppingManualItemEntity>) = Unit
+        override suspend fun insertShoppingCheckedStates(items: List<com.gymslut.app.data.local.entity.ShoppingCheckedStateEntity>) = Unit
     }
 
     private class StubBodyWeightRepository : BodyWeightRepository {

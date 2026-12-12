@@ -15,17 +15,21 @@ import com.gymslut.app.data.local.dao.MealPlanDao
 import com.gymslut.app.data.local.dao.PlanDao
 import com.gymslut.app.data.local.dao.ScheduleDao
 import com.gymslut.app.data.local.dao.SessionDao
+import com.gymslut.app.data.local.dao.ShoppingDao
 import com.gymslut.app.data.local.dao.WaistMeasurementDao
 import com.gymslut.app.data.local.entity.BodyWeightEntity
 import com.gymslut.app.data.local.entity.EquipmentEntity
 import com.gymslut.app.data.local.entity.ExerciseEntity
 import com.gymslut.app.data.local.entity.FoodItemEntity
 import com.gymslut.app.data.local.entity.FoodPriceEntity
+import com.gymslut.app.data.local.entity.FoodShoppingPreferenceEntity
 import com.gymslut.app.data.local.entity.MealOptionEntity
 import com.gymslut.app.data.local.entity.MealOptionItemEntity
 import com.gymslut.app.data.local.entity.MealPlanEntity
 import com.gymslut.app.data.local.entity.MealSlotEntity
 import com.gymslut.app.data.local.entity.SessionSetEntity
+import com.gymslut.app.data.local.entity.ShoppingCheckedStateEntity
+import com.gymslut.app.data.local.entity.ShoppingManualItemEntity
 import com.gymslut.app.data.local.entity.TrainingPlanEntity
 import com.gymslut.app.data.local.entity.WaistMeasurementEntity
 import com.gymslut.app.data.local.entity.WeeklyScheduleEntity
@@ -53,9 +57,12 @@ import com.gymslut.app.data.local.entity.WorkoutTemplateEntity
         MealSlotEntity::class,
         MealOptionEntity::class,
         MealOptionItemEntity::class,
-        FoodPriceEntity::class
+        FoodPriceEntity::class,
+        FoodShoppingPreferenceEntity::class,
+        ShoppingManualItemEntity::class,
+        ShoppingCheckedStateEntity::class
     ],
-    version = 10,
+    version = 11,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -70,6 +77,7 @@ abstract class GymSlutDatabase : RoomDatabase() {
     abstract fun foodDao(): FoodDao
     abstract fun foodPriceDao(): FoodPriceDao
     abstract fun mealPlanDao(): MealPlanDao
+    abstract fun shoppingDao(): ShoppingDao
     abstract fun backupDao(): BackupDao
 
     companion object {
@@ -253,6 +261,46 @@ abstract class GymSlutDatabase : RoomDatabase() {
                         `updatedAtEpochMs` INTEGER NOT NULL,
                         PRIMARY KEY(`foodItemId`),
                         FOREIGN KEY(`foodItemId`) REFERENCES `food_items`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
+        val MIGRATION_10_11 = object : Migration(10, 11) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `food_shopping_preferences` (
+                        `foodItemId` INTEGER NOT NULL,
+                        `priority` TEXT NOT NULL,
+                        PRIMARY KEY(`foodItemId`),
+                        FOREIGN KEY(`foodItemId`) REFERENCES `food_items`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `shopping_manual_items` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `foodItemId` INTEGER NOT NULL,
+                        `quantity` REAL DEFAULT NULL,
+                        `unit` TEXT DEFAULT NULL,
+                        `prepState` TEXT DEFAULT NULL,
+                        `checked` INTEGER NOT NULL,
+                        FOREIGN KEY(`foodItemId`) REFERENCES `food_items`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_shopping_manual_items_foodItemId` ON `shopping_manual_items` (`foodItemId`)"
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `shopping_checked_states` (
+                        `entryKey` TEXT NOT NULL,
+                        `checked` INTEGER NOT NULL,
+                        PRIMARY KEY(`entryKey`)
                     )
                     """.trimIndent()
                 )

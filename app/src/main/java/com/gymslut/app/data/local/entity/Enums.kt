@@ -88,3 +88,11 @@ enum class MealPracticality(val labelPtBr: String) {
     MODERATE("Moderada"),
     ELABORATE("Elaborada")
 }
+
+/**
+ * Prioridade permanente de compra de um alimento.
+ */
+enum class ShoppingPriority(val labelPtBr: String) {
+    ESSENTIAL("Essencial"),
+    OPTIONAL("Opcional")
+}

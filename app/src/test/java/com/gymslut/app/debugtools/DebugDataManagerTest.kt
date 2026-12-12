@@ -498,6 +498,9 @@ class DebugDataManagerTest {
         private var mealOptions = emptyList<com.gymslut.app.data.local.entity.MealOptionEntity>()
         private var mealOptionItems = emptyList<com.gymslut.app.data.local.entity.MealOptionItemEntity>()
         private var foodPrices = emptyList<com.gymslut.app.data.local.entity.FoodPriceEntity>()
+        private var shoppingPrefs = emptyList<com.gymslut.app.data.local.entity.FoodShoppingPreferenceEntity>()
+        private var shoppingManuals = emptyList<com.gymslut.app.data.local.entity.ShoppingManualItemEntity>()
+        private var shoppingChecks = emptyList<com.gymslut.app.data.local.entity.ShoppingCheckedStateEntity>()
 
         override suspend fun getAllEquipment() = equipment
         override suspend fun getAllExercises() = exercises
@@ -515,6 +518,12 @@ class DebugDataManagerTest {
         override suspend fun getAllMealOptions() = mealOptions
         override suspend fun getAllMealOptionItems() = mealOptionItems
         override suspend fun getAllFoodPrices() = foodPrices
+        override suspend fun getAllFoodShoppingPreferences() = shoppingPrefs
+        override suspend fun getAllShoppingManualItems() = shoppingManuals
+        override suspend fun getAllShoppingCheckedStates() = shoppingChecks
+        override suspend fun clearShoppingCheckedStates() { shoppingChecks = emptyList() }
+        override suspend fun clearShoppingManualItems() { shoppingManuals = emptyList() }
+        override suspend fun clearFoodShoppingPreferences() { shoppingPrefs = emptyList() }
         override suspend fun clearFoodPrices() { foodPrices = emptyList() }
         override suspend fun clearMealOptionItems() { mealOptionItems = emptyList() }
         override suspend fun clearMealOptions() { mealOptions = emptyList() }
@@ -551,6 +560,9 @@ class DebugDataManagerTest {
         override suspend fun insertMealOptions(items: List<com.gymslut.app.data.local.entity.MealOptionEntity>) { mealOptions = items }
         override suspend fun insertMealOptionItems(items: List<com.gymslut.app.data.local.entity.MealOptionItemEntity>) { mealOptionItems = items }
         override suspend fun insertFoodPrices(items: List<com.gymslut.app.data.local.entity.FoodPriceEntity>) { foodPrices = items }
+        override suspend fun insertFoodShoppingPreferences(items: List<com.gymslut.app.data.local.entity.FoodShoppingPreferenceEntity>) { shoppingPrefs = items }
+        override suspend fun insertShoppingManualItems(items: List<com.gymslut.app.data.local.entity.ShoppingManualItemEntity>) { shoppingManuals = items }
+        override suspend fun insertShoppingCheckedStates(items: List<com.gymslut.app.data.local.entity.ShoppingCheckedStateEntity>) { shoppingChecks = items }
     }
 
     private class NoOpBodyWeightRepository : BodyWeightRepository {

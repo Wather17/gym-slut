@@ -111,7 +111,10 @@ class RoomBackupRepository @Inject constructor(
                 mealSlots = snapshot.mealSlots.map { it.toBackupDto() },
                 mealOptions = snapshot.mealOptions.map { it.toBackupDto() },
                 mealOptionItems = snapshot.mealOptionItems.map { it.toBackupDto() },
-                foodPrices = snapshot.foodPrices.map { it.toBackupDto() }
+                foodPrices = snapshot.foodPrices.map { it.toBackupDto() },
+                foodShoppingPreferences = snapshot.foodShoppingPreferences.map { it.toBackupDto() },
+                shoppingManualItems = snapshot.shoppingManualItems.map { it.toBackupDto() },
+                shoppingCheckedStates = snapshot.shoppingCheckedStates.map { it.toBackupDto() }
             )
             json.encodeToString(BackupPayload.serializer(), payload)
         }
@@ -158,7 +161,10 @@ class RoomBackupRepository @Inject constructor(
                 mealSlots = snapshot.mealSlots.map { it.toBackupDto() },
                 mealOptions = snapshot.mealOptions.map { it.toBackupDto() },
                 mealOptionItems = snapshot.mealOptionItems.map { it.toBackupDto() },
-                foodPrices = snapshot.foodPrices.map { it.toBackupDto() }
+                foodPrices = snapshot.foodPrices.map { it.toBackupDto() },
+                foodShoppingPreferences = snapshot.foodShoppingPreferences.map { it.toBackupDto() },
+                shoppingManualItems = snapshot.shoppingManualItems.map { it.toBackupDto() },
+                shoppingCheckedStates = snapshot.shoppingCheckedStates.map { it.toBackupDto() }
             )
             val jsonBytes = json.encodeToString(BackupPayload.serializer(), payload).toByteArray(Charsets.UTF_8)
 
@@ -391,7 +397,10 @@ class RoomBackupRepository @Inject constructor(
                     mealSlots = payload.mealSlots.map { it.toEntity() },
                     mealOptions = payload.mealOptions.map { it.toEntity() },
                     mealOptionItems = payload.mealOptionItems.map { it.toEntity() },
-                    foodPrices = payload.foodPrices.map { it.toEntity() }
+                    foodPrices = payload.foodPrices.map { it.toEntity() },
+                    foodShoppingPreferences = payload.foodShoppingPreferences.map { it.toEntity() },
+                    shoppingManualItems = payload.shoppingManualItems.map { it.toEntity() },
+                    shoppingCheckedStates = payload.shoppingCheckedStates.map { it.toEntity() }
                 )
 
                 backupOldMediaDir?.deleteRecursively()

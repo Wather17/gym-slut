@@ -752,6 +752,7 @@ internal fun DebugToolsScreenContent(
                     KeyValueMonoRow("Alimentos (food_items)", counts.foodItems.toString())
                     TableCountPairRow("Planos dieta", counts.mealPlans, "Combinações", counts.mealOptions)
                     KeyValueMonoRow("Preços (food_prices)", counts.foodPrices.toString())
+                    TableCountPairRow("Pref. compras", counts.shoppingPreferences, "Manuais compras", counts.shoppingManualItems)
                     TableCountPairRow("Fotos aparelhos", diag.media.equipmentWithCustomPhoto, "Fotos exercícios", diag.media.exercisesWithCustomPhoto)
                     TableCountPairRow("Links YouTube", diag.media.exercisesWithYouTubeUrl, "Órfãos disco", diag.media.orphanFileCount)
                     KeyValueMonoRow("Disco mídia (${diag.media.diskFileCount} arq.)", diag.media.formattedDiskSize)

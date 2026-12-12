@@ -25,8 +25,10 @@ import com.gymslut.app.data.repository.RoomFoodPriceRepository
 import com.gymslut.app.data.repository.RoomMealPlanRepository
 import com.gymslut.app.data.repository.RoomPlanRepository
 import com.gymslut.app.data.repository.RoomSessionRepository
+import com.gymslut.app.data.repository.RoomShoppingRepository
 import com.gymslut.app.data.repository.RoomWaistMeasurementRepository
 import com.gymslut.app.data.repository.SessionRepository
+import com.gymslut.app.data.repository.ShoppingRepository
 import com.gymslut.app.data.repository.WaistMeasurementRepository
 import dagger.Binds
 import dagger.Module
@@ -79,6 +81,12 @@ abstract class RepositoryModule {
     abstract fun bindFoodPriceRepository(
         impl: RoomFoodPriceRepository
     ): FoodPriceRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindShoppingRepository(
+        impl: RoomShoppingRepository
+    ): ShoppingRepository
 
     @Binds
     @Singleton
