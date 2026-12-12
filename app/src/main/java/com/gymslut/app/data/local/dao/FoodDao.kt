@@ -34,4 +34,7 @@ interface FoodDao {
 
     @Query("SELECT COUNT(*) FROM food_items")
     suspend fun countAll(): Int
+
+    @Query("SELECT COUNT(*) FROM meal_option_items WHERE foodItemId = :foodId")
+    suspend fun countMealOptionReferences(foodId: Long): Int
 }

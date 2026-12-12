@@ -336,6 +336,14 @@ class DebugDiagnosticsTest {
         override suspend fun getAllBodyWeights() = bodyWeights
         override suspend fun getAllWaistMeasurements() = waistMeasurements
         override suspend fun getAllFoodItems() = emptyList<com.gymslut.app.data.local.entity.FoodItemEntity>()
+        override suspend fun getAllMealPlans() = emptyList<com.gymslut.app.data.local.entity.MealPlanEntity>()
+        override suspend fun getAllMealSlots() = emptyList<com.gymslut.app.data.local.entity.MealSlotEntity>()
+        override suspend fun getAllMealOptions() = emptyList<com.gymslut.app.data.local.entity.MealOptionEntity>()
+        override suspend fun getAllMealOptionItems() = emptyList<com.gymslut.app.data.local.entity.MealOptionItemEntity>()
+        override suspend fun clearMealOptionItems() = Unit
+        override suspend fun clearMealOptions() = Unit
+        override suspend fun clearMealSlots() = Unit
+        override suspend fun clearMealPlans() = Unit
         override suspend fun clearFoodItems() = Unit
         override suspend fun clearWaistMeasurements() = Unit
         override suspend fun clearBodyWeights() = Unit
@@ -358,6 +366,10 @@ class DebugDiagnosticsTest {
         override suspend fun insertBodyWeights(items: List<BodyWeightEntity>) = Unit
         override suspend fun insertWaistMeasurements(items: List<WaistMeasurementEntity>) = Unit
         override suspend fun insertFoodItems(items: List<com.gymslut.app.data.local.entity.FoodItemEntity>) = Unit
+        override suspend fun insertMealPlans(items: List<com.gymslut.app.data.local.entity.MealPlanEntity>) = Unit
+        override suspend fun insertMealSlots(items: List<com.gymslut.app.data.local.entity.MealSlotEntity>) = Unit
+        override suspend fun insertMealOptions(items: List<com.gymslut.app.data.local.entity.MealOptionEntity>) = Unit
+        override suspend fun insertMealOptionItems(items: List<com.gymslut.app.data.local.entity.MealOptionItemEntity>) = Unit
     }
 
     private class StubBodyWeightRepository : BodyWeightRepository {

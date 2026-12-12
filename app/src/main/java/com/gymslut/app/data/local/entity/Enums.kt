@@ -69,3 +69,22 @@ enum class FoodCategory(val labelPtBr: String) {
     BEVERAGE("Bebidas"),
     OTHER("Outros")
 }
+
+/**
+ * Tipo de refeição em um plano alimentar.
+ */
+enum class MealType(val labelPtBr: String) {
+    BREAKFAST("Café da manhã"),
+    LUNCH("Almoço"),
+    DINNER("Jantar"),
+    SNACK("Lanche")
+}
+
+/**
+ * Nível opcional de praticidade de preparo de uma combinação.
+ */
+enum class MealPracticality(val labelPtBr: String) {
+    QUICK("Rápida"),
+    MODERATE("Moderada"),
+    ELABORATE("Elaborada")
+}

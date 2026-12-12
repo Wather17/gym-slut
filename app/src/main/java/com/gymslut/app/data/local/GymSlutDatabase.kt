@@ -10,6 +10,7 @@ import com.gymslut.app.data.local.dao.BodyWeightDao
 import com.gymslut.app.data.local.dao.EquipmentDao
 import com.gymslut.app.data.local.dao.ExerciseDao
 import com.gymslut.app.data.local.dao.FoodDao
+import com.gymslut.app.data.local.dao.MealPlanDao
 import com.gymslut.app.data.local.dao.PlanDao
 import com.gymslut.app.data.local.dao.ScheduleDao
 import com.gymslut.app.data.local.dao.SessionDao
@@ -18,6 +19,10 @@ import com.gymslut.app.data.local.entity.BodyWeightEntity
 import com.gymslut.app.data.local.entity.EquipmentEntity
 import com.gymslut.app.data.local.entity.ExerciseEntity
 import com.gymslut.app.data.local.entity.FoodItemEntity
+import com.gymslut.app.data.local.entity.MealOptionEntity
+import com.gymslut.app.data.local.entity.MealOptionItemEntity
+import com.gymslut.app.data.local.entity.MealPlanEntity
+import com.gymslut.app.data.local.entity.MealSlotEntity
 import com.gymslut.app.data.local.entity.SessionSetEntity
 import com.gymslut.app.data.local.entity.TrainingPlanEntity
 import com.gymslut.app.data.local.entity.WaistMeasurementEntity
@@ -41,9 +46,13 @@ import com.gymslut.app.data.local.entity.WorkoutTemplateEntity
         SessionSetEntity::class,
         BodyWeightEntity::class,
         WaistMeasurementEntity::class,
-        FoodItemEntity::class
+        FoodItemEntity::class,
+        MealPlanEntity::class,
+        MealSlotEntity::class,
+        MealOptionEntity::class,
+        MealOptionItemEntity::class
     ],
-    version = 8,
+    version = 9,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -56,6 +65,7 @@ abstract class GymSlutDatabase : RoomDatabase() {
     abstract fun bodyWeightDao(): BodyWeightDao
     abstract fun waistMeasurementDao(): WaistMeasurementDao
     abstract fun foodDao(): FoodDao
+    abstract fun mealPlanDao(): MealPlanDao
     abstract fun backupDao(): BackupDao
 
     companion object {
@@ -151,6 +161,77 @@ abstract class GymSlutDatabase : RoomDatabase() {
                 )
                 db.execSQL(
                     "CREATE UNIQUE INDEX IF NOT EXISTS `index_food_items_stableKey` ON `food_items` (`stableKey`)"
+                )
+            }
+        }
+
+        val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `meal_plans` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `name` TEXT NOT NULL,
+                        `isActive` INTEGER NOT NULL,
+                        `notes` TEXT NOT NULL,
+                        `createdAtEpochMs` INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `meal_slots` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `mealPlanId` INTEGER NOT NULL,
+                        `mealType` TEXT NOT NULL,
+                        `label` TEXT NOT NULL,
+                        `orderIndex` INTEGER NOT NULL,
+                        FOREIGN KEY(`mealPlanId`) REFERENCES `meal_plans`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_meal_slots_mealPlanId` ON `meal_slots` (`mealPlanId`)"
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `meal_options` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `mealSlotId` INTEGER NOT NULL,
+                        `name` TEXT NOT NULL,
+                        `orderIndex` INTEGER NOT NULL,
+                        `occurrencesPerWeek` INTEGER NOT NULL,
+                        `prepTimeMinutes` INTEGER DEFAULT NULL,
+                        `practicalityLevel` TEXT DEFAULT NULL,
+                        `yieldServings` REAL DEFAULT NULL,
+                        `notes` TEXT NOT NULL,
+                        FOREIGN KEY(`mealSlotId`) REFERENCES `meal_slots`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_meal_options_mealSlotId` ON `meal_options` (`mealSlotId`)"
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `meal_option_items` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `mealOptionId` INTEGER NOT NULL,
+                        `foodItemId` INTEGER NOT NULL,
+                        `orderIndex` INTEGER NOT NULL,
+                        `quantity` REAL NOT NULL,
+                        `unit` TEXT NOT NULL,
+                        `prepState` TEXT NOT NULL,
+                        FOREIGN KEY(`mealOptionId`) REFERENCES `meal_options`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE,
+                        FOREIGN KEY(`foodItemId`) REFERENCES `food_items`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_meal_option_items_mealOptionId` ON `meal_option_items` (`mealOptionId`)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_meal_option_items_foodItemId` ON `meal_option_items` (`foodItemId`)"
                 )
             }
         }

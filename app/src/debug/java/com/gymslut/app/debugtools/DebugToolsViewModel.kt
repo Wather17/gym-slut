@@ -293,6 +293,12 @@ class DebugToolsViewModel internal constructor(
         }
     }
 
+    fun loadDemoMealPlan() {
+        runDataAction(successMessage = "Plano alimentar demo carregado e ativado.") {
+            debugDataManager.loadDemoMealPlan()
+        }
+    }
+
     fun insertQuickWeight(rawWeightInput: String) {
         when (val parsed = BodyWeightFormatters.parseWeightKgInput(rawWeightInput)) {
             is BodyWeightInputResult.Invalid -> {

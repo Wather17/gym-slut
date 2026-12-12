@@ -90,7 +90,7 @@ class BackupManagerTest {
         waistRepo.addMeasurement(circumferenceCm = 93.2, measuredAtEpochMs = 4_000L)
 
         val exportedJson = backupRepo.exportToJson(exportedAtEpochMs = 5_000L)
-        assertTrue(exportedJson.contains("\"schemaVersion\": 7"))
+        assertTrue(exportedJson.contains("\"schemaVersion\": 8"))
         assertTrue(exportedJson.contains("\"bodyWeights\""))
         assertTrue(exportedJson.contains("\"waistMeasurements\""))
         assertTrue(exportedJson.contains("\"restSeconds\": 90"))
@@ -564,7 +564,11 @@ class BackupManagerTest {
                 sessionSets: List<com.gymslut.app.data.local.entity.SessionSetEntity>,
                 bodyWeights: List<com.gymslut.app.data.local.entity.BodyWeightEntity>,
                 waistMeasurements: List<com.gymslut.app.data.local.entity.WaistMeasurementEntity>,
-                foodItems: List<com.gymslut.app.data.local.entity.FoodItemEntity>
+                foodItems: List<com.gymslut.app.data.local.entity.FoodItemEntity>,
+                mealPlans: List<com.gymslut.app.data.local.entity.MealPlanEntity>,
+                mealSlots: List<com.gymslut.app.data.local.entity.MealSlotEntity>,
+                mealOptions: List<com.gymslut.app.data.local.entity.MealOptionEntity>,
+                mealOptionItems: List<com.gymslut.app.data.local.entity.MealOptionItemEntity>
             ) {
                 throw IllegalStateException("Simulated DB failure")
             }
@@ -624,5 +628,72 @@ class BackupManagerTest {
         val preparedV6 = backupRepo.prepareRestore(ByteArrayInputStream(legacyV6.toByteArray(Charsets.UTF_8)))
         backupRepo.confirmRestore(preparedV6)
         assertEquals(0, db.foodDao().countAll())
+    }
+
+    @Test
+    fun backupExportAndRestore_preservesMealPlansSlotsOptionsAndItems() = runTest {
+        val foodId = db.foodDao().insert(
+            com.gymslut.app.data.local.entity.FoodItemEntity(
+                stableKey = "ovo_bkp",
+                name = "Ovo",
+                category = com.gymslut.app.data.local.entity.FoodCategory.PROTEIN,
+                referenceQuantity = 1.0,
+                referenceUnit = com.gymslut.app.data.local.entity.FoodUnit.UNIT,
+                referencePrepState = com.gymslut.app.data.local.entity.FoodPrepState.RAW,
+                kcal = 72.0,
+                proteinGrams = 6.3,
+                carbsGrams = 0.4,
+                fatGrams = 4.8,
+                gramsPerUnit = 50.0
+            )
+        )
+        val planId = db.mealPlanDao().insertPlan(
+            com.gymslut.app.data.local.entity.MealPlanEntity(name = "Dieta Backup", isActive = true)
+        )
+        val slotId = db.mealPlanDao().insertSlot(
+            com.gymslut.app.data.local.entity.MealSlotEntity(
+                mealPlanId = planId,
+                mealType = com.gymslut.app.data.local.entity.MealType.BREAKFAST,
+                label = "Café da manhã",
+                orderIndex = 0
+            )
+        )
+        val optionId = db.mealPlanDao().insertOption(
+            com.gymslut.app.data.local.entity.MealOptionEntity(
+                mealSlotId = slotId,
+                name = "Opção A",
+                orderIndex = 0,
+                occurrencesPerWeek = 4,
+                prepTimeMinutes = 10,
+                practicalityLevel = com.gymslut.app.data.local.entity.MealPracticality.QUICK
+            )
+        )
+        db.mealPlanDao().insertOptionItems(
+            listOf(
+                com.gymslut.app.data.local.entity.MealOptionItemEntity(
+                    mealOptionId = optionId,
+                    foodItemId = foodId,
+                    orderIndex = 0,
+                    quantity = 2.0,
+                    unit = com.gymslut.app.data.local.entity.FoodUnit.UNIT,
+                    prepState = com.gymslut.app.data.local.entity.FoodPrepState.RAW
+                )
+            )
+        )
+
+        val exportedJson = backupRepo.exportToJson(999_000L)
+        db.backupDao().clearMealOptionItems()
+        db.backupDao().clearMealOptions()
+        db.backupDao().clearMealSlots()
+        db.backupDao().clearMealPlans()
+        db.backupDao().clearFoodItems()
+
+        val prepared = backupRepo.prepareRestore(ByteArrayInputStream(exportedJson.toByteArray(Charsets.UTF_8)))
+        backupRepo.confirmRestore(prepared)
+
+        assertEquals(1, db.mealPlanDao().getAllPlans().size)
+        assertEquals(1, db.mealPlanDao().getSlotsForPlan(planId).size)
+        assertEquals(4, db.mealPlanDao().getOptionById(optionId)!!.occurrencesPerWeek)
+        assertEquals(1, db.mealPlanDao().getItemsForOption(optionId).size)
     }
 }
