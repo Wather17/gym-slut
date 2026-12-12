@@ -3,6 +3,7 @@ package com.gymslut.app.data.repository
 import com.gymslut.app.data.local.DatabaseTransactionRunner
 import com.gymslut.app.data.local.dao.FoodDao
 import com.gymslut.app.data.local.dao.MealPlanDao
+import com.gymslut.app.data.local.entity.FoodItemEntity
 import com.gymslut.app.data.local.entity.FoodPrepState
 import com.gymslut.app.data.local.entity.FoodUnit
 import com.gymslut.app.data.local.entity.MealOptionEntity
@@ -87,6 +88,12 @@ interface MealPlanRepository {
     ): Long
 
     suspend fun deleteOption(optionId: Long)
+
+    suspend fun importMealPlanTransactional(
+        preview: MealPlanImportPreview,
+        activate: Boolean,
+        createdAtEpochMs: Long = System.currentTimeMillis()
+    ): Long
 }
 
 @Singleton
@@ -439,5 +446,165 @@ class RoomMealPlanRepository @Inject constructor(
             }
             newOptionId
         }
+    }
+
+    override suspend fun importMealPlanTransactional(
+        preview: MealPlanImportPreview,
+        activate: Boolean,
+        createdAtEpochMs: Long
+    ): Long {
+        val cleanPlanName = preview.planName.trim()
+        require(cleanPlanName.isNotEmpty()) { "Informe o nome do plano alimentar." }
+        require(preview.canConfirm) {
+            "Resolva todas as pendências de alimentos antes de confirmar a importação."
+        }
+
+        return transactionRunner.runInTransaction {
+            val existingPlans = mealPlanDao.getAllPlans()
+            val normalizedPlanName = cleanPlanName.normalizePtBrUniqueKey()
+            if (existingPlans.any { it.name.normalizePtBrUniqueKey() == normalizedPlanName }) {
+                throw DuplicateResourceException("Já existe um plano alimentar chamado \"$cleanPlanName\".")
+            }
+
+            val existingFoods = foodDao.getAll()
+            val existingKeys = existingFoods.map { it.stableKey }.toMutableSet()
+            val existingPairs = existingFoods.associateBy {
+                it.name.normalizePtBrUniqueKey() to it.variant.normalizePtBrUniqueKey()
+            }
+            val createdFoodIdByPair = mutableMapOf<Pair<String, String>, Long>()
+
+            preview.allItems.forEach { item ->
+                val action = item.action
+                if (action is MealPlanImportItemAction.CreateNewFood) {
+                    val dto = action.foodDto
+                    val cleanName = dto.name.trim()
+                    val cleanVariant = (dto.variant ?: "").trim()
+                    val pair = cleanName.normalizePtBrUniqueKey() to cleanVariant.normalizePtBrUniqueKey()
+                    if (pair !in createdFoodIdByPair) {
+                        val existingConflict = existingPairs[pair]
+                        if (existingConflict != null) {
+                            throw DuplicateResourceException(
+                                "Já existe um alimento cadastrado como \"$cleanName\"."
+                            )
+                        }
+                        val requestedKey = dto.stableKey?.trim()?.takeIf { it.isNotEmpty() }
+                        val stableKey = if (requestedKey != null && requestedKey !in existingKeys) {
+                            requestedKey
+                        } else {
+                            generateUniqueFoodStableKey(cleanName, cleanVariant, existingKeys)
+                        }
+                        existingKeys.add(stableKey)
+                        val newFoodId = foodDao.insert(
+                            FoodItemEntity(
+                                stableKey = stableKey,
+                                name = cleanName,
+                                variant = cleanVariant,
+                                category = dto.category,
+                                referenceQuantity = dto.referenceQuantity,
+                                referenceUnit = dto.referenceUnit,
+                                referencePrepState = dto.referencePrepState,
+                                kcal = dto.kcal,
+                                proteinGrams = dto.proteinGrams,
+                                carbsGrams = dto.carbsGrams,
+                                fatGrams = dto.fatGrams,
+                                gramsPerUnit = dto.gramsPerUnit,
+                                gramsPerMl = dto.gramsPerMl,
+                                preparedPerRawFactor = dto.preparedPerRawFactor,
+                                notes = (dto.notes ?: "").trim()
+                            )
+                        )
+                        createdFoodIdByPair[pair] = newFoodId
+                    }
+                }
+            }
+
+            if (activate) {
+                mealPlanDao.clearAllActiveFlags()
+            }
+
+            val planId = mealPlanDao.insertPlan(
+                MealPlanEntity(
+                    name = cleanPlanName,
+                    isActive = activate,
+                    notes = preview.planNotes.trim(),
+                    createdAtEpochMs = createdAtEpochMs
+                )
+            )
+
+            preview.meals.forEachIndexed { mealIdx, meal ->
+                val slotId = mealPlanDao.insertSlot(
+                    MealSlotEntity(
+                        mealPlanId = planId,
+                        mealType = meal.mealType,
+                        label = meal.label.trim(),
+                        orderIndex = mealIdx
+                    )
+                )
+                meal.options.forEachIndexed { optIdx, option ->
+                    val validItems = option.items.filter {
+                        it.action is MealPlanImportItemAction.UseLocalFood ||
+                            it.action is MealPlanImportItemAction.CreateNewFood
+                    }
+                    require(validItems.isNotEmpty()) {
+                        "A combinação \"${option.name}\" não possui nenhum alimento válido."
+                    }
+                    val optionId = mealPlanDao.insertOption(
+                        MealOptionEntity(
+                            mealSlotId = slotId,
+                            name = option.name.trim(),
+                            orderIndex = optIdx,
+                            occurrencesPerWeek = option.occurrencesPerWeek,
+                            prepTimeMinutes = option.prepTimeMinutes,
+                            practicalityLevel = option.practicalityLevel,
+                            yieldServings = option.yieldServings,
+                            notes = option.notes.trim()
+                        )
+                    )
+                    val entities = validItems.mapIndexed { itemIdx, item ->
+                        val foodId = when (val action = item.action) {
+                            is MealPlanImportItemAction.UseLocalFood -> action.food.id
+                            is MealPlanImportItemAction.CreateNewFood -> {
+                                val pair = action.foodDto.name.trim().normalizePtBrUniqueKey() to
+                                    (action.foodDto.variant ?: "").trim().normalizePtBrUniqueKey()
+                                createdFoodIdByPair[pair]
+                                    ?: throw IllegalStateException("Alimento recém-criado não encontrado.")
+                            }
+                            MealPlanImportItemAction.PendingResolution,
+                            MealPlanImportItemAction.IgnoreItem ->
+                                error("Estado de item inválido durante gravação.")
+                        }
+                        MealOptionItemEntity(
+                            mealOptionId = optionId,
+                            foodItemId = foodId,
+                            orderIndex = itemIdx,
+                            quantity = item.quantity,
+                            unit = item.unit,
+                            prepState = item.prepState
+                        )
+                    }
+                    mealPlanDao.insertOptionItems(entities)
+                }
+            }
+
+            planId
+        }
+    }
+
+    private fun generateUniqueFoodStableKey(
+        name: String,
+        variant: String,
+        existingKeys: Set<String>
+    ): String {
+        val baseRaw = if (variant.isBlank()) name else "$name $variant"
+        val baseSlug = baseRaw.normalizePtBrUniqueKey()
+            .replace(Regex("[^a-z0-9]+"), "_")
+            .trim('_')
+            .ifBlank { "alimento" }
+        if (baseSlug !in existingKeys) return baseSlug
+        var suffix = 2
+        while ("${baseSlug}_$suffix" in existingKeys) {
+            suffix++
+        }
+        return "${baseSlug}_$suffix"
     }
 }

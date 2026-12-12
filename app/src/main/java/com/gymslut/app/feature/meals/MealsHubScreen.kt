@@ -18,6 +18,7 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.FileUpload
 import androidx.compose.material.icons.outlined.RestaurantMenu
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
@@ -47,11 +48,14 @@ import com.gymslut.app.core.designsystem.components.GymSlutCard
 import com.gymslut.app.core.designsystem.components.GymSlutConfirmDialog
 import com.gymslut.app.core.designsystem.components.GymSlutDialog
 import com.gymslut.app.core.designsystem.components.GymSlutFab
+import com.gymslut.app.core.designsystem.components.GymSlutSecondaryButton
 import com.gymslut.app.core.designsystem.components.GymSlutStatusBadge
 import com.gymslut.app.core.designsystem.components.GymSlutTextButton
 import com.gymslut.app.core.designsystem.components.GymSlutTextField
 import com.gymslut.app.core.designsystem.components.gymSlutSegmentedButtonColors
+import com.gymslut.app.data.local.entity.FoodItemEntity
 import com.gymslut.app.data.local.entity.MealPlanEntity
+import com.gymslut.app.data.model.MealPlanTransferFoodDto
 
 enum class MealsHubTab(val labelPtBr: String) {
     PLANS("Planos"),
@@ -101,7 +105,21 @@ fun MealsHubScreen(
                 onConsumeBanner = mealPlansViewModel::consumeBannerMessage,
                 onSavePlan = mealPlansViewModel::savePlan,
                 onActivatePlan = mealPlansViewModel::activatePlan,
-                onDeletePlan = mealPlansViewModel::deletePlan
+                onDeletePlan = mealPlansViewModel::deletePlan,
+                onAnalyzeImportJson = mealPlansViewModel::analyzeImportJson,
+                onUpdateImportPlanName = mealPlansViewModel::updateImportPlanName,
+                onLinkImportFood = mealPlansViewModel::linkImportItemToLocalFood,
+                onCreateImportFood = mealPlansViewModel::createImportItemNewFood,
+                onIgnoreImportItem = mealPlansViewModel::ignoreImportItem,
+                onToggleActivateOnImport = mealPlansViewModel::toggleActivateOnImport,
+                onBackToImportInput = mealPlansViewModel::clearImportPreview,
+                onConfirmImport = { onSuccess ->
+                    mealPlansViewModel.confirmImport { importedPlanId ->
+                        onSuccess()
+                        onOpenMealPlan(importedPlanId)
+                    }
+                },
+                onClearImportState = mealPlansViewModel::clearImportState
             )
             MealsHubTab.SHOPPING -> ShoppingListScreen(viewModel = shoppingListViewModel)
             MealsHubTab.BUDGET -> MealBudgetScreen(
@@ -121,12 +139,22 @@ internal fun MealPlansListContent(
     onConsumeBanner: () -> Unit,
     onSavePlan: (MealPlanEntity?, String, String, Boolean, (Long?) -> Unit) -> Unit,
     onActivatePlan: (Long) -> Unit,
-    onDeletePlan: (MealPlanEntity) -> Unit
+    onDeletePlan: (MealPlanEntity) -> Unit,
+    onAnalyzeImportJson: (String) -> Unit = {},
+    onUpdateImportPlanName: (String) -> Unit = {},
+    onLinkImportFood: (String, FoodItemEntity) -> Unit = { _, _ -> },
+    onCreateImportFood: (String, MealPlanTransferFoodDto) -> Unit = { _, _ -> },
+    onIgnoreImportItem: (String) -> Unit = {},
+    onToggleActivateOnImport: (Boolean) -> Unit = {},
+    onBackToImportInput: () -> Unit = {},
+    onConfirmImport: (() -> Unit) -> Unit = {},
+    onClearImportState: () -> Unit = {}
 ) {
     val spacing = GymSlutTheme.spacing
     val snackbarHostState = remember { SnackbarHostState() }
     var editingPlan by remember { mutableStateOf<MealPlanEntity?>(null) }
     var showEditor by remember { mutableStateOf(false) }
+    var showImportDialog by remember { mutableStateOf(false) }
     var pendingDeletePlan by remember { mutableStateOf<MealPlanEntity?>(null) }
 
     LaunchedEffect(state.bannerMessage) {
@@ -176,6 +204,16 @@ internal fun MealPlansListContent(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    Spacer(modifier = Modifier.height(spacing.sm))
+                    GymSlutSecondaryButton(
+                        onClick = {
+                            onClearImportState()
+                            showImportDialog = true
+                        }
+                    ) {
+                        Icon(Icons.Outlined.FileUpload, contentDescription = null)
+                        Text(" Importar JSON")
+                    }
                 }
             }
         } else {
@@ -187,6 +225,22 @@ internal fun MealPlansListContent(
                 verticalArrangement = Arrangement.spacedBy(spacing.sm),
                 contentPadding = PaddingValues(bottom = spacing.xxl * 2)
             ) {
+                item(key = "import_header") {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End
+                    ) {
+                        GymSlutSecondaryButton(
+                            onClick = {
+                                onClearImportState()
+                                showImportDialog = true
+                            }
+                        ) {
+                            Icon(Icons.Outlined.FileUpload, contentDescription = null)
+                            Text(" Importar JSON")
+                        }
+                    }
+                }
                 items(state.plans, key = { it.id }) { plan ->
                     GymSlutCard(
                         modifier = Modifier
@@ -265,6 +319,32 @@ internal fun MealPlansListContent(
                         onOpenMealPlan(savedId)
                     }
                 }
+            }
+        )
+    }
+
+    if (showImportDialog) {
+        MealPlanImportDialog(
+            importPreview = state.importPreview,
+            activateOnImport = state.activateOnImport,
+            importError = state.importError,
+            isImporting = state.isImporting,
+            localFoods = state.localFoods,
+            onAnalyzeJson = onAnalyzeImportJson,
+            onUpdatePlanName = onUpdateImportPlanName,
+            onLinkLocalFood = onLinkImportFood,
+            onCreateNewFood = onCreateImportFood,
+            onIgnoreItem = onIgnoreImportItem,
+            onToggleActivateOnImport = onToggleActivateOnImport,
+            onBackToInput = onBackToImportInput,
+            onConfirmImport = {
+                onConfirmImport {
+                    showImportDialog = false
+                }
+            },
+            onDismiss = {
+                showImportDialog = false
+                onClearImportState()
             }
         )
     }

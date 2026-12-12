@@ -456,5 +456,10 @@ class MealPlanUiAndViewModelTest {
         ) = nextId++
 
         override suspend fun deleteOption(optionId: Long) = Unit
+        override suspend fun importMealPlanTransactional(
+            preview: com.gymslut.app.data.repository.MealPlanImportPreview,
+            activate: Boolean,
+            createdAtEpochMs: Long
+        ): Long = 0L
     }
 }

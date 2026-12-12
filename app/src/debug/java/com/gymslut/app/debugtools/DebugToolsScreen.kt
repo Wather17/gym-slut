@@ -94,6 +94,14 @@ fun DebugToolsScreen(
         onAddTestFoodVariants = viewModel::addTestFoodVariants,
         onLoadDemoMealPlan = viewModel::loadDemoMealPlan,
         onPopulateSampleFoodPrices = viewModel::populateSampleFoodPrices,
+        onCopyValidMealPlanJson = {
+            clipboardManager.setText(AnnotatedString(viewModel.buildSampleValidMealPlanJson()))
+            viewModel.reportSampleMealPlanJsonCopied(valid = true)
+        },
+        onCopyInvalidMealPlanJson = {
+            clipboardManager.setText(AnnotatedString(viewModel.buildSampleInvalidMealPlanJson()))
+            viewModel.reportSampleMealPlanJsonCopied(valid = false)
+        },
         onGenerateMockCatalogPhotos = viewModel::generateMockCatalogPhotos,
         onApplyTestYouTubeLinks = viewModel::applyTestYouTubeLinks,
         onClearLocalMediaOnly = viewModel::clearLocalMediaOnly,
@@ -134,6 +142,8 @@ internal fun DebugToolsScreenContent(
     onAddTestFoodVariants: () -> Unit = {},
     onLoadDemoMealPlan: () -> Unit = {},
     onPopulateSampleFoodPrices: () -> Unit = {},
+    onCopyValidMealPlanJson: () -> Unit = {},
+    onCopyInvalidMealPlanJson: () -> Unit = {},
     onGenerateMockCatalogPhotos: () -> Unit = {},
     onApplyTestYouTubeLinks: () -> Unit = {},
     onClearLocalMediaOnly: () -> Unit = {},
@@ -573,6 +583,20 @@ internal fun DebugToolsScreenContent(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text("Preencher preços de exemplo")
+                    }
+                    GymSlutSecondaryButton(
+                        onClick = onCopyValidMealPlanJson,
+                        enabled = !state.isBusy,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Copiar JSON válido de plano alimentar")
+                    }
+                    GymSlutSecondaryButton(
+                        onClick = onCopyInvalidMealPlanJson,
+                        enabled = !state.isBusy,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Copiar JSON inválido de plano alimentar")
                     }
                 }
             }

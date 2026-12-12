@@ -114,6 +114,11 @@ class ShoppingListUiAndViewModelTest {
             override suspend fun replaceOptionItem(optionId: Long, itemOrderIndex: Int, newFoodId: Long, newQuantity: Double, newUnit: FoodUnit, newPrepState: FoodPrepState) = Unit
             override suspend fun duplicateOptionWithReplacedItem(sourceOptionId: Long, itemOrderIndex: Int, newFoodId: Long, newQuantity: Double, newUnit: FoodUnit, newPrepState: FoodPrepState, newName: String?) = 12L
             override suspend fun deleteOption(optionId: Long) = Unit
+            override suspend fun importMealPlanTransactional(
+                preview: com.gymslut.app.data.repository.MealPlanImportPreview,
+                activate: Boolean,
+                createdAtEpochMs: Long
+            ): Long = 0L
         }
         val shopRepo = FakeShoppingRepo()
         val vm = ShoppingListViewModel(planRepo, foodRepo, shopRepo)
