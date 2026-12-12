@@ -3,6 +3,7 @@ package com.gymslut.app.debugtools
 import com.gymslut.app.core.debug.NoOpDebugToolsEntry
 import com.gymslut.app.core.notification.RestAlertNotifier
 import com.gymslut.app.core.notification.RestTimerServiceController
+import com.gymslut.app.core.notification.WorkoutNotificationMode
 import com.gymslut.app.core.preferences.PreferencesRepository
 import com.gymslut.app.core.preferences.ThemeMode
 import com.gymslut.app.core.preferences.WorkoutPreferences
@@ -103,6 +104,7 @@ class DebugDiagnosticsTest {
         val snapshot = repository.loadSnapshot()
         assertEquals(ThemeMode.LIGHT, snapshot.themeMode)
         assertFalse(snapshot.workoutPreferences.keepScreenOn)
+        assertEquals(WorkoutNotificationMode.INACTIVE, snapshot.workoutNotification.mode)
         assertEquals(1, snapshot.tableCounts.equipment)
         assertEquals(1, snapshot.tableCounts.exercises)
         assertEquals(1, snapshot.tableCounts.trainingPlans)
@@ -121,6 +123,8 @@ class DebugDiagnosticsTest {
         assertTrue(report.contains("body_weights=1"))
         assertTrue(report.contains("waist_measurements=1"))
         assertTrue(report.contains("Timer: active=false"))
+        assertTrue(report.contains("workoutNotificationControl=true"))
+        assertTrue(report.contains("Notificação de treino: mode=INACTIVE"))
     }
 
     @Test

@@ -49,7 +49,11 @@ Durante o **Treino Ativo**:
    - **Peso Corporal:** apenas repetições (`REPS`), mantendo o volume em `kg` do histórico limpo.
    - **Tempo (Isometria):** tempo em segundos (`TEMPO (s)`).
    - **Cardio (Tempo + km):** duração em minutos (`MIN`) e distância opcional (`KM`), sem disparar timer de descanso quando o descanso for `0s`.
-3. **Timer de descanso:** inicia automaticamente ao concluir uma série, com botões rápidos de `-15s`, `+15s`, **Pausar/Retomar** e **Pular**, além de vibração e notificação ao zerar.
+3. **Timer e controles na notificação:** o timer de descanso inicia automaticamente ao concluir uma série, com `-15s`, `+15s`, **Pausar/Retomar** e **Pular** na tela. A notificação contínua reúne o descanso e os controles da série atual.
+   - Use **Configurações → Treino e descanso → Controle na barra de notificações** para habilitar ou desabilitar os controles fora do app (ligado por padrão). Ao abrir o treino ativo com a opção ligada, o Android pode pedir permissão para notificações.
+   - Toque em **Concluir** para registrar a série atual. Em **Editar**, envie carga e repetições (`80x10`, `80,5 x 10` ou apenas `12`), repetições (`12`), duração (`45s`, `1m30s` ou `1:30`) ou cardio (`20`, `20 3,5` ou `3,5km`). Uma resposta válida atualiza os valores, conclui a série e inicia o descanso conforme suas preferências.
+   - **Próx. exerc.** aparece quando mais de um exercício ainda tem séries pendentes. Durante o descanso, a mesma notificação mostra o cronômetro e as ações `+15s` e `Pular`; ao concluir todas as séries, ela oferece um atalho para revisar o treino no app.
+   - A tela de bloqueio segue as configurações de privacidade do Android e do fabricante do aparelho; o sistema ainda pode exigir desbloqueio para executar uma ação.
 4. **Séries extras:** adicione ou remova séries sob demanda durante a execução.
 5. **Substituir ou excluir exercício na hora (aparelho ocupado):** toque no menu (`⋮`) do card do exercício para:
    - **Substituir exercício:** abre o seletor do catálogo com busca por texto e filtro muscular mantendo as séries alvo e o tempo de descanso originais, pré-sugerindo a última carga do exercício substituto.
@@ -78,6 +82,7 @@ Na aba **Histórico**:
 Na aba **Configurações**:
 
 - **Tema:** escolha entre **Escuro** (padrão), **Claro** ou **Seguir o sistema**.
+- **Controle na barra de notificações:** habilite os controles de série durante o treino ou desligue-os. O timer de descanso continua funcionando mesmo com essa opção desligada.
 - **Exportar backup (.zip):** gera um pacote `.zip` completo com catálogo, planos, cronograma, histórico, pesagens, medidas de cintura e fotos customizadas — ideal antes de trocar de celular.
 - **Restaurar backup (.zip ou .json):** importa um arquivo `.zip` ou `.json` legado (`v1`..`v6`) exportado anteriormente, exibindo um resumo antes de aplicar a restauração de forma atômica.
 

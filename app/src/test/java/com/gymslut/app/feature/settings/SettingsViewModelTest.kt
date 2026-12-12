@@ -68,13 +68,15 @@ class SettingsViewModelTest {
         viewModel.setHapticFeedbackEnabled(false)
         viewModel.setAutoStartRestTimer(false)
         viewModel.setRestTimerVibrationEnabled(false)
+        viewModel.setWorkoutNotificationControlEnabled(false)
         advanceUntilIdle()
         assertEquals(
             WorkoutPreferences(
                 keepScreenOn = false,
                 hapticFeedbackEnabled = false,
                 autoStartRestTimer = false,
-                restTimerVibrationEnabled = false
+                restTimerVibrationEnabled = false,
+                workoutNotificationControlEnabled = false
             ),
             viewModel.uiState.value.workoutPreferences
         )
@@ -169,6 +171,10 @@ class SettingsViewModelTest {
 
         override suspend fun setRestTimerVibrationEnabled(enabled: Boolean) {
             workoutFlow.value = workoutFlow.value.copy(restTimerVibrationEnabled = enabled)
+        }
+
+        override suspend fun setWorkoutNotificationControlEnabled(enabled: Boolean) {
+            workoutFlow.value = workoutFlow.value.copy(workoutNotificationControlEnabled = enabled)
         }
     }
 

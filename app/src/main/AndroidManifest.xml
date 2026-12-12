@@ -41,7 +41,7 @@
             android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Workout rest countdown timer" />
+                android:value="Active workout session controls and rest countdown timer" />
         </service>
 
         <provider

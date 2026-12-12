@@ -130,8 +130,8 @@ fun ActiveWorkoutScreen(
         contract = ActivityResultContracts.RequestPermission()
     ) { }
 
-    LaunchedEffect(timerState.isActive) {
-        if (timerState.isActive && !askedNotificationPermission &&
+    LaunchedEffect(state.workoutPreferences.workoutNotificationControlEnabled) {
+        if (state.workoutPreferences.workoutNotificationControlEnabled && !askedNotificationPermission &&
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
         ) {
             askedNotificationPermission = true

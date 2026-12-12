@@ -113,6 +113,7 @@ fun SettingsScreen(
         onSetHapticFeedbackEnabled = viewModel::setHapticFeedbackEnabled,
         onSetAutoStartRestTimer = viewModel::setAutoStartRestTimer,
         onSetRestTimerVibrationEnabled = viewModel::setRestTimerVibrationEnabled,
+        onSetWorkoutNotificationControlEnabled = viewModel::setWorkoutNotificationControlEnabled,
         onExportBackupClick = {
             val fileName = "gym-slut-backup-${LocalDate.now()}.zip"
             createDocumentLauncher.launch(fileName)
@@ -150,6 +151,7 @@ internal fun SettingsScreenContent(
     onSetHapticFeedbackEnabled: (Boolean) -> Unit,
     onSetAutoStartRestTimer: (Boolean) -> Unit,
     onSetRestTimerVibrationEnabled: (Boolean) -> Unit,
+    onSetWorkoutNotificationControlEnabled: (Boolean) -> Unit = {},
     onExportBackupClick: () -> Unit,
     onRestoreBackupClick: () -> Unit,
     onConfirmRestore: () -> Unit,
@@ -276,6 +278,16 @@ internal fun SettingsScreenContent(
                         subtitle = "Avisa com vibração quando o tempo zerar",
                         checked = state.workoutPreferences.restTimerVibrationEnabled,
                         onCheckedChange = onSetRestTimerVibrationEnabled
+                    )
+                    HorizontalDivider(
+                        thickness = spacing.hairline,
+                        color = MaterialTheme.colorScheme.outlineVariant
+                    )
+                    PreferenceSwitchRow(
+                        title = "Controle na barra de notificações",
+                        subtitle = "Registrar séries, carga e repetições sem abrir o app",
+                        checked = state.workoutPreferences.workoutNotificationControlEnabled,
+                        onCheckedChange = onSetWorkoutNotificationControlEnabled
                     )
                 }
             }

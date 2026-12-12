@@ -197,6 +197,12 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    fun setWorkoutNotificationControlEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            preferencesRepository.setWorkoutNotificationControlEnabled(enabled)
+        }
+    }
+
     fun openCloudConfigDialog() {
         cloudTransientState.update {
             it.copy(

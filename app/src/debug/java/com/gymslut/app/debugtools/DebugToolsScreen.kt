@@ -80,6 +80,10 @@ fun DebugToolsScreen(
         onStartTestTimer5s = viewModel::startTestTimer5s,
         onTriggerAlertNow = viewModel::triggerAlertNow,
         onCancelActiveTimer = viewModel::cancelActiveTimer,
+        onSimulateNotificationCompleteSet = viewModel::simulateNotificationCompleteSet,
+        onSimulateNotificationNextExercise = viewModel::simulateNotificationNextExercise,
+        onNotificationQuickReplyChange = viewModel::updateNotificationQuickReplyInput,
+        onSimulateNotificationQuickReply = viewModel::simulateNotificationQuickReply,
         onInsertQuickWeight = viewModel::insertQuickWeight,
         onLoadEightDayWeightScenario = viewModel::loadEightDayWeightScenario,
         onClearSimulatedWeights = viewModel::clearSimulatedWeights,
@@ -116,6 +120,10 @@ internal fun DebugToolsScreenContent(
     onStartTestTimer5s: () -> Unit,
     onTriggerAlertNow: () -> Unit,
     onCancelActiveTimer: () -> Unit,
+    onSimulateNotificationCompleteSet: () -> Unit = {},
+    onSimulateNotificationNextExercise: () -> Unit = {},
+    onNotificationQuickReplyChange: (String) -> Unit = {},
+    onSimulateNotificationQuickReply: () -> Unit = {},
     onInsertQuickWeight: (String) -> Unit,
     onLoadEightDayWeightScenario: () -> Unit,
     onClearSimulatedWeights: () -> Unit,
@@ -307,6 +315,50 @@ internal fun DebugToolsScreenContent(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    val notificationState = state.workoutNotificationState
+                    val focusedSet = notificationState as? com.gymslut.app.core.notification.WorkoutNotificationRenderState.PendingSet
+                    val pendingExerciseCount = focusedSet?.pendingExerciseOrderIndexes?.size ?: 0
+                    Text(
+                        text = when (notificationState) {
+                            com.gymslut.app.core.notification.WorkoutNotificationRenderState.Inactive ->
+                                "Notificação de treino: inativa. Use o preset IN_PROGRESS_SESSION para testar."
+                            is com.gymslut.app.core.notification.WorkoutNotificationRenderState.PendingSet ->
+                                "Notificação ${notificationState.mode}: ${notificationState.set.exerciseNameSnapshot} • série ${notificationState.set.setNumber}/${notificationState.exerciseSetCount} • ${notificationState.completedSetsCount}/${notificationState.totalSetsCount} concluídas."
+                            is com.gymslut.app.core.notification.WorkoutNotificationRenderState.RestTimer ->
+                                "Notificação ${notificationState.mode}: descanso ${notificationState.timer.remainingSeconds}s${notificationState.nextSetSummary?.let { " • Próxima: $it" }.orEmpty()}"
+                            is com.gymslut.app.core.notification.WorkoutNotificationRenderState.AllSetsCompleted ->
+                                "Notificação ${notificationState.mode}: ${notificationState.workoutName} concluído."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    GymSlutSecondaryButton(
+                        onClick = onSimulateNotificationCompleteSet,
+                        enabled = focusedSet != null,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Concluir série (notificação)")
+                    }
+                    GymSlutSecondaryButton(
+                        onClick = onSimulateNotificationNextExercise,
+                        enabled = pendingExerciseCount > 1,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Próx. exercício (notificação)")
+                    }
+                    GymSlutTextField(
+                        value = state.notificationQuickReplyInput,
+                        onValueChange = onNotificationQuickReplyChange,
+                        label = { Text("Simular Resposta Rápida") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    GymSlutSecondaryButton(
+                        onClick = onSimulateNotificationQuickReply,
+                        enabled = focusedSet != null && state.notificationQuickReplyInput.isNotBlank(),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Aplicar e concluir série")
+                    }
                     FlowRow(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(spacing.xs),

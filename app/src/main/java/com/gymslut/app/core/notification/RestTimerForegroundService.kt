@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.app.RemoteInput
 import androidx.core.app.ServiceCompat
 import com.gymslut.app.MainActivity
 import com.gymslut.app.R
@@ -27,72 +28,218 @@ import kotlinx.coroutines.launch
 import java.util.Locale
 import javax.inject.Inject
 
-/**
- * Construtor da notificação contínua do timer de descanso (canal silencioso IMPORTANCE_LOW).
- */
+object WorkoutNotificationIntentContract {
+    const val EXTRA_OPEN_ACTIVE_WORKOUT_SESSION_ID = "com.gymslut.app.extra.ACTIVE_WORKOUT_SESSION_ID"
+    const val EXTRA_SESSION_ID = "com.gymslut.app.extra.NOTIFICATION_SESSION_ID"
+    const val EXTRA_SET_ID = "com.gymslut.app.extra.NOTIFICATION_SET_ID"
+    const val EXTRA_QUICK_REPLY = "com.gymslut.app.extra.NOTIFICATION_QUICK_REPLY"
+}
+
+/** Constrói a notificação persistente unificada do treino e do descanso. */
 object RestTimerOngoingNotificationBuilder {
 
-    const val ONGOING_CHANNEL_ID = "rest_timer_ongoing_channel"
+    const val ONGOING_CHANNEL_ID = "active_workout_ongoing_channel"
     const val ONGOING_NOTIFICATION_ID = 7002
     const val ACTION_ADD_15S = "com.gymslut.app.action.REST_TIMER_ADD_15S"
     const val ACTION_SKIP = "com.gymslut.app.action.REST_TIMER_SKIP"
+    const val ACTION_COMPLETE_SET = "com.gymslut.app.action.WORKOUT_COMPLETE_SET"
+    const val ACTION_QUICK_REPLY = "com.gymslut.app.action.WORKOUT_QUICK_REPLY"
+    const val ACTION_NEXT_EXERCISE = "com.gymslut.app.action.WORKOUT_NEXT_EXERCISE"
 
     fun ensureChannel(context: Context) {
-        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
-            ?: return
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
         if (manager.getNotificationChannel(ONGOING_CHANNEL_ID) == null) {
             val channel = NotificationChannel(
                 ONGOING_CHANNEL_ID,
-                context.getString(R.string.rest_ongoing_channel_name),
+                context.getString(R.string.workout_ongoing_channel_name),
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
                 setShowBadge(false)
+                lockscreenVisibility = Notification.VISIBILITY_PUBLIC
             }
             manager.createNotificationChannel(channel)
         }
     }
 
-    fun build(context: Context, state: RestTimerState): Notification {
+    fun build(context: Context, state: WorkoutNotificationRenderState): Notification {
         ensureChannel(context)
-
-        val openAppIntent = Intent(context, MainActivity::class.java).apply {
+        val sessionId = when (state) {
+            is WorkoutNotificationRenderState.PendingSet -> state.sessionId
+            is WorkoutNotificationRenderState.AllSetsCompleted -> state.sessionId
+            is WorkoutNotificationRenderState.RestTimer -> state.sessionId
+            WorkoutNotificationRenderState.Inactive -> null
+        }
+        val openIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            sessionId?.let {
+                putExtra(WorkoutNotificationIntentContract.EXTRA_OPEN_ACTIVE_WORKOUT_SESSION_ID, it)
+            }
         }
         val contentIntent = PendingIntent.getActivity(
             context,
             ONGOING_NOTIFICATION_ID,
-            openAppIntent,
+            openIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-
-        val add15Intent = PendingIntent.getService(
-            context,
-            ONGOING_NOTIFICATION_ID + 1,
-            Intent(context, RestTimerForegroundService::class.java).setAction(ACTION_ADD_15S),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-
-        val skipIntent = PendingIntent.getService(
-            context,
-            ONGOING_NOTIFICATION_ID + 2,
-            Intent(context, RestTimerForegroundService::class.java).setAction(ACTION_SKIP),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-
-        val timeText = formatCountdown(state.remainingSeconds)
-        val statusPrefix = if (state.isPaused) "Descanso pausado" else "Descanso"
-
-        return NotificationCompat.Builder(context, ONGOING_CHANNEL_ID)
+        val builder = NotificationCompat.Builder(context, ONGOING_CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-            .setContentTitle("$statusPrefix • $timeText")
-            .setContentText(state.exerciseName)
             .setContentIntent(contentIntent)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setCategory(NotificationCompat.CATEGORY_WORKOUT)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setSilent(true)
+            .setShowWhen(false)
             .setPriority(NotificationCompat.PRIORITY_LOW)
-            .addAction(0, "+15s", add15Intent)
-            .addAction(0, "Pular", skipIntent)
+
+        when (state) {
+            WorkoutNotificationRenderState.Inactive -> builder
+                .setContentTitle(context.getString(R.string.app_name))
+                .setContentText("")
+
+            is WorkoutNotificationRenderState.RestTimer -> {
+                val prefix = if (state.timer.isPaused) "Descanso pausado" else "Descanso"
+                val body = buildString {
+                    append(state.timer.exerciseName)
+                    if (state.nextSetSummary != null && state.nextSetNumber != null && state.exerciseSetCount != null) {
+                        append(" • Próx: Série ${state.nextSetNumber}/${state.exerciseSetCount} (${state.nextSetSummary})")
+                    }
+                    if (state.completedSetsCount != null && state.totalSetsCount != null) {
+                        append(" • ${state.completedSetsCount}/${state.totalSetsCount} séries")
+                    }
+                }
+                builder.setContentTitle("$prefix • ${formatCountdown(state.timer.remainingSeconds)}")
+                    .setContentText(body)
+                    .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+                    .addAction(
+                        action(
+                            context = context,
+                            title = "+15s",
+                            action = ACTION_ADD_15S,
+                            requestCode = ONGOING_NOTIFICATION_ID + 1,
+                            sessionId = state.sessionId
+                        )
+                    )
+                    .addAction(
+                        action(
+                            context = context,
+                            title = "Pular",
+                            action = ACTION_SKIP,
+                            requestCode = ONGOING_NOTIFICATION_ID + 2,
+                            sessionId = state.sessionId
+                        )
+                    )
+            }
+
+            is WorkoutNotificationRenderState.PendingSet -> {
+                val progress = "${state.completedSetsCount}/${state.totalSetsCount} séries"
+                val body = "${state.metricsSummary} • $progress"
+                val expandedBody = state.lastInputError?.let { "$body\n$it" } ?: body
+                builder.setContentTitle(
+                    "${state.set.exerciseNameSnapshot} • Série ${state.set.setNumber}/${state.exerciseSetCount}"
+                )
+                    .setContentText(expandedBody)
+                    .setStyle(NotificationCompat.BigTextStyle().bigText(expandedBody))
+                    .addAction(
+                        action(
+                            context = context,
+                            title = "Concluir",
+                            action = ACTION_COMPLETE_SET,
+                            requestCode = ONGOING_NOTIFICATION_ID + 3,
+                            sessionId = state.sessionId,
+                            setId = state.set.id
+                        )
+                    )
+                    .addAction(quickReplyAction(context, state))
+
+                if (state.pendingExerciseOrderIndexes.size > 1) {
+                    builder.addAction(
+                        action(
+                            context = context,
+                            title = "Próx. exerc.",
+                            action = ACTION_NEXT_EXERCISE,
+                            requestCode = ONGOING_NOTIFICATION_ID + 5,
+                            sessionId = state.sessionId
+                        )
+                    )
+                }
+            }
+
+            is WorkoutNotificationRenderState.AllSetsCompleted -> {
+                val body = "Todas as ${state.totalSetsCount} séries concluídas. Toque para revisar e finalizar."
+                builder.setContentTitle("${state.workoutName} • Concluído")
+                    .setContentText(body)
+                    .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            }
+        }
+        return builder.build()
+    }
+
+    fun build(context: Context, state: RestTimerState): Notification = build(
+        context,
+        WorkoutNotificationRenderState.RestTimer(
+            timer = state,
+            sessionId = state.ownerSessionId,
+            nextSetId = null,
+            nextSetNumber = null,
+            exerciseSetCount = null,
+            nextSetSummary = null,
+            completedSetsCount = null,
+            totalSetsCount = null
+        )
+    )
+
+    private fun action(
+        context: Context,
+        title: String,
+        action: String,
+        requestCode: Int,
+        sessionId: Long?,
+        setId: Long? = null
+    ): NotificationCompat.Action {
+        val intent = Intent(context, RestTimerForegroundService::class.java).setAction(action).apply {
+            sessionId?.let { putExtra(WorkoutNotificationIntentContract.EXTRA_SESSION_ID, it) }
+            setId?.let { putExtra(WorkoutNotificationIntentContract.EXTRA_SET_ID, it) }
+        }
+        val pendingIntent = PendingIntent.getService(
+            context,
+            requestCode,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        return NotificationCompat.Action.Builder(0, title, pendingIntent)
+            .setAuthenticationRequired(false)
+            .build()
+    }
+
+    private fun quickReplyAction(
+        context: Context,
+        state: WorkoutNotificationRenderState.PendingSet
+    ): NotificationCompat.Action {
+        val label = when (state.set.trackingTypeSnapshot) {
+            com.gymslut.app.data.local.entity.ExerciseTrackingType.WEIGHT_REPS -> "Carga x reps (ex: 80x10 ou 12)"
+            com.gymslut.app.data.local.entity.ExerciseTrackingType.BODYWEIGHT_REPS -> "Repetições (ex: 12)"
+            com.gymslut.app.data.local.entity.ExerciseTrackingType.DURATION -> "Duração (ex: 45s ou 1m30s)"
+            com.gymslut.app.data.local.entity.ExerciseTrackingType.CARDIO_TIME_DISTANCE -> "Min e km (ex: 20 ou 20 3,5)"
+        }
+        val remoteInput = RemoteInput.Builder(WorkoutNotificationIntentContract.EXTRA_QUICK_REPLY)
+            .setLabel(label)
+            .setAllowFreeFormInput(true)
+            .build()
+        val intent = Intent(context, RestTimerForegroundService::class.java)
+            .setAction(ACTION_QUICK_REPLY)
+            .putExtra(WorkoutNotificationIntentContract.EXTRA_SESSION_ID, state.sessionId)
+            .putExtra(WorkoutNotificationIntentContract.EXTRA_SET_ID, state.set.id)
+        val pendingIntent = PendingIntent.getService(
+            context,
+            ONGOING_NOTIFICATION_ID + 4,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
+        )
+        return NotificationCompat.Action.Builder(0, "Editar", pendingIntent)
+            .addRemoteInput(remoteInput)
+            .setAllowGeneratedReplies(false)
+            .setAuthenticationRequired(false)
             .build()
     }
 
@@ -104,15 +251,12 @@ object RestTimerOngoingNotificationBuilder {
     }
 }
 
-/**
- * Serviço em primeiro plano que mantém o timer de descanso ativo com notificação contínua
- * mesmo com a tela bloqueada ou em outra aba do aplicativo.
- */
+/** Serviço contínuo para o treino ativo e o timer de descanso. */
 @AndroidEntryPoint
 class RestTimerForegroundService : Service() {
 
-    @Inject
-    lateinit var sessionManager: RestTimerSessionManager
+    @Inject lateinit var sessionManager: RestTimerSessionManager
+    @Inject lateinit var notificationController: ActiveWorkoutNotificationController
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var observeJob: Job? = null
@@ -120,63 +264,112 @@ class RestTimerForegroundService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    override fun onCreate() {
+        super.onCreate()
+        if (this::notificationController.isInitialized) notificationController.start()
+    }
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        when (intent?.action) {
-            RestTimerOngoingNotificationBuilder.ACTION_ADD_15S -> sessionManager.addSeconds(15)
-            RestTimerOngoingNotificationBuilder.ACTION_SKIP -> {
-                val stateBeforeSkip = sessionManager.state.value
-                sessionManager.skip()
-                if (!isInForeground) {
-                    enterForeground(stateBeforeSkip)
-                }
+        handleAction(intent)
+        if (this::notificationController.isInitialized) notificationController.start()
+        val state = currentRenderState()
+        if (state is WorkoutNotificationRenderState.Inactive) {
+            if (sessionManager.state.value.isActive) {
+                enterForeground(RestTimerOngoingNotificationBuilder.build(this, sessionManager.state.value))
+            } else {
                 stopForegroundSafely()
                 return START_NOT_STICKY
             }
-        }
-
-        val currentState = sessionManager.state.value
-        if (!currentState.isActive) {
-            if (!isInForeground) {
-                enterForeground(currentState)
-            }
-            stopForegroundSafely()
-            return START_NOT_STICKY
-        }
-
-        if (!enterForeground(currentState)) {
+        } else if (!enterForeground(RestTimerOngoingNotificationBuilder.build(this, state))) {
             stopSelf()
             return START_NOT_STICKY
         }
 
-        if (observeJob?.isActive != true) {
+        if (observeJob?.isActive != true && this::notificationController.isInitialized) {
             observeJob = serviceScope.launch {
-                sessionManager.state.collect { state ->
-                    if (!state.isActive) {
+                notificationController.awaitInitialState()
+                notificationController.renderState.collect { updatedState ->
+                    if (updatedState is WorkoutNotificationRenderState.Inactive) {
                         stopForegroundSafely()
                     } else {
-                        val updated = RestTimerOngoingNotificationBuilder.build(
-                            this@RestTimerForegroundService,
-                            state
-                        )
-                        try {
-                            NotificationManagerCompat.from(this@RestTimerForegroundService)
-                                .notify(
-                                    RestTimerOngoingNotificationBuilder.ONGOING_NOTIFICATION_ID,
-                                    updated
-                                )
-                        } catch (_: SecurityException) {
-                            // Notificações podem estar negadas pelo usuário no Android 13+
-                        }
+                        publish(updatedState)
+                    }
+                }
+            }
+        } else if (observeJob?.isActive != true) {
+            observeJob = serviceScope.launch {
+                sessionManager.state.collect { timerState ->
+                    if (!timerState.isActive) stopForegroundSafely()
+                    else publish(RestTimerOngoingNotificationBuilder.build(this@RestTimerForegroundService, timerState))
+                }
+            }
+        }
+        return START_STICKY
+    }
+
+    private fun handleAction(intent: Intent?) {
+        val action = intent?.action ?: return
+        val sessionId = intent.getLongExtra(WorkoutNotificationIntentContract.EXTRA_SESSION_ID, -1L)
+        val setId = intent.getLongExtra(WorkoutNotificationIntentContract.EXTRA_SET_ID, -1L)
+        when (action) {
+            RestTimerOngoingNotificationBuilder.ACTION_ADD_15S -> sessionManager.addSeconds(15)
+            RestTimerOngoingNotificationBuilder.ACTION_SKIP -> sessionManager.skip()
+            RestTimerOngoingNotificationBuilder.ACTION_COMPLETE_SET -> serviceScope.launch {
+                if (sessionId >= 0L && setId >= 0L) notificationController.completeFocusedSet(sessionId, setId)
+            }
+            RestTimerOngoingNotificationBuilder.ACTION_NEXT_EXERCISE -> serviceScope.launch {
+                if (sessionId >= 0L) notificationController.nextExercise(sessionId)
+            }
+            RestTimerOngoingNotificationBuilder.ACTION_QUICK_REPLY -> {
+                val reply = RemoteInput.getResultsFromIntent(intent)
+                    ?.getCharSequence(WorkoutNotificationIntentContract.EXTRA_QUICK_REPLY)
+                    ?.toString()
+                serviceScope.launch {
+                    if (sessionId >= 0L && setId >= 0L) {
+                        notificationController.submitQuickReply(sessionId, setId, reply)
                     }
                 }
             }
         }
-
-        return START_NOT_STICKY
     }
 
-    private fun enterForeground(state: RestTimerState): Boolean {
-        val notification = RestTimerOngoingNotificationBuilder.build(this, state)
+    private fun publish(state: WorkoutNotificationRenderState) {
+        publish(RestTimerOngoingNotificationBuilder.build(this, state))
+    }
+
+    private fun publish(notification: Notification) {
+        try {
+            NotificationManagerCompat.from(this).notify(
+                RestTimerOngoingNotificationBuilder.ONGOING_NOTIFICATION_ID,
+                notification
+            )
+        } catch (_: SecurityException) {
+            // Android 13+ pode manter a permissão de notificações desativada.
+        }
+    }
+
+    private fun currentRenderState(): WorkoutNotificationRenderState =
+        if (this::notificationController.isInitialized) {
+            notificationController.renderState.value
+        } else {
+            val timer = sessionManager.state.value
+            if (timer.isActive) {
+                WorkoutNotificationRenderState.RestTimer(
+                    timer = timer,
+                    sessionId = timer.ownerSessionId,
+                    nextSetId = null,
+                    nextSetNumber = null,
+                    exerciseSetCount = null,
+                    nextSetSummary = null,
+                    completedSetsCount = null,
+                    totalSetsCount = null
+                )
+            } else {
+                WorkoutNotificationRenderState.Inactive
+            }
+        }
+
+    private fun enterForeground(notification: Notification): Boolean {
         val serviceType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
         } else {
@@ -200,9 +393,7 @@ class RestTimerForegroundService : Service() {
 
     private fun stopForegroundSafely() {
         if (isInForeground) {
-            runCatching {
-                ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
-            }
+            runCatching { ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE) }
             isInForeground = false
         }
         stopSelf()

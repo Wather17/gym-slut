@@ -1,12 +1,17 @@
 package com.gymslut.app.core.notification
 
 import android.app.Application
+import android.app.Notification
+import android.app.NotificationManager
 import android.app.Service
 import android.content.Intent
+import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.gymslut.app.core.preferences.PreferencesRepository
 import com.gymslut.app.core.preferences.ThemeMode
 import com.gymslut.app.core.preferences.WorkoutPreferences
+import com.gymslut.app.data.local.entity.ExerciseTrackingType
+import com.gymslut.app.data.local.entity.SessionSetEntity
 import com.gymslut.app.feature.workout.ElapsedTimeProvider
 import com.gymslut.app.feature.workout.RestTimerSessionManager
 import kotlinx.coroutines.CoroutineScope
@@ -62,7 +67,6 @@ class RestTimerForegroundServiceTest {
 
         assertEquals(Service.START_NOT_STICKY, result)
         val shadowService = shadowOf(service)
-        assertTrue(shadowService.isForegroundStopped)
         assertTrue(shadowService.isStoppedBySelf)
         service.onDestroy()
     }
@@ -80,7 +84,6 @@ class RestTimerForegroundServiceTest {
         assertEquals(Service.START_NOT_STICKY, result)
         assertFalse(sessionManager.state.value.isActive)
         val shadowService = shadowOf(service)
-        assertTrue(shadowService.isForegroundStopped)
         assertTrue(shadowService.isStoppedBySelf)
         service.onDestroy()
     }
@@ -96,7 +99,7 @@ class RestTimerForegroundServiceTest {
             0,
             1
         )
-        assertEquals(Service.START_NOT_STICKY, startResult)
+        assertEquals(Service.START_STICKY, startResult)
         val shadowService = shadowOf(service)
         assertNotNull(shadowService.lastForegroundNotification)
         assertFalse(shadowService.isStoppedBySelf)
@@ -110,6 +113,65 @@ class RestTimerForegroundServiceTest {
         assertTrue(shadowService.isForegroundStopped)
         assertTrue(shadowService.isStoppedBySelf)
         service.onDestroy()
+    }
+
+    @Test
+    fun notificationBuilderCreatesPublicOngoingWorkoutWithMutableExplicitQuickReply() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val notification = RestTimerOngoingNotificationBuilder.build(
+            context,
+            WorkoutNotificationRenderState.PendingSet(
+                sessionId = 42L,
+                workoutName = "Treino A",
+                set = SessionSetEntity(
+                    id = 17L,
+                    sessionId = 42L,
+                    exerciseNameSnapshot = "Supino Reto",
+                    equipmentNameSnapshot = "Barra",
+                    exerciseOrderIndex = 0,
+                    setNumber = 2,
+                    weightKg = 80.0,
+                    reps = 10,
+                    trackingTypeSnapshot = ExerciseTrackingType.WEIGHT_REPS
+                ),
+                exerciseSetCount = 4,
+                pendingExerciseOrderIndexes = listOf(0, 1),
+                completedSetsCount = 3,
+                totalSetsCount = 12,
+                metricsSummary = "80 kg × 10",
+                lastInputError = null
+            )
+        )
+
+        assertEquals(Notification.CATEGORY_WORKOUT, notification.category)
+        assertEquals(Notification.VISIBILITY_PUBLIC, notification.visibility)
+        assertTrue(notification.flags and Notification.FLAG_ONGOING_EVENT != 0)
+        assertEquals(3, notification.actions.size)
+        assertEquals("Concluir", notification.actions[0].title.toString())
+        assertEquals("Editar", notification.actions[1].title.toString())
+        assertEquals(1, notification.actions[1].remoteInputs.size)
+        assertEquals("Próx. exerc.", notification.actions[2].title.toString())
+        assertTrue(notification.actions.all { !it.isAuthenticationRequired })
+
+        val quickReplyPendingIntent = shadowOf(notification.actions[1].actionIntent)
+        assertFalse(quickReplyPendingIntent.isImmutable)
+        assertEquals(
+            RestTimerForegroundService::class.java.name,
+            quickReplyPendingIntent.savedIntent.component?.className
+        )
+        assertEquals(
+            42L,
+            shadowOf(notification.contentIntent).savedIntent.getLongExtra(
+                WorkoutNotificationIntentContract.EXTRA_OPEN_ACTIVE_WORKOUT_SESSION_ID,
+                -1L
+            )
+        )
+
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val channel = manager.getNotificationChannel(RestTimerOngoingNotificationBuilder.ONGOING_CHANNEL_ID)
+        assertEquals(NotificationManager.IMPORTANCE_LOW, channel.importance)
+        assertEquals(Notification.VISIBILITY_PUBLIC, channel.lockscreenVisibility)
+        assertFalse(channel.canShowBadge())
     }
 
     private object NoOpNotifier : RestAlertNotifier {

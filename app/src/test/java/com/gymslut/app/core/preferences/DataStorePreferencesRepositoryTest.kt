@@ -42,12 +42,14 @@ class DataStorePreferencesRepositoryTest {
         repo.setHapticFeedbackEnabled(false)
         repo.setAutoStartRestTimer(false)
         repo.setRestTimerVibrationEnabled(false)
+        repo.setWorkoutNotificationControlEnabled(false)
         assertEquals(
             WorkoutPreferences(
                 keepScreenOn = false,
                 hapticFeedbackEnabled = false,
                 autoStartRestTimer = false,
-                restTimerVibrationEnabled = false
+                restTimerVibrationEnabled = false,
+                workoutNotificationControlEnabled = false
             ),
             repo.workoutPreferences.first()
         )
@@ -56,10 +58,12 @@ class DataStorePreferencesRepositoryTest {
         repo.setHapticFeedbackEnabled(true)
         repo.setAutoStartRestTimer(true)
         repo.setRestTimerVibrationEnabled(true)
+        repo.setWorkoutNotificationControlEnabled(true)
         assertEquals(WorkoutPreferences(), repo.workoutPreferences.first())
 
         repo.setThemeMode(ThemeMode.LIGHT)
         repo.setKeepScreenOn(false)
+        repo.setWorkoutNotificationControlEnabled(false)
         repo.resetToDefaults()
         assertEquals(ThemeMode.DARK, repo.themeMode.first())
         assertEquals(WorkoutPreferences(), repo.workoutPreferences.first())

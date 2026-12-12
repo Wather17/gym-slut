@@ -1,10 +1,18 @@
 package com.gymslut.app.debugtools
 
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.core.content.ContextCompat
 import com.gymslut.app.BuildConfig
 import com.gymslut.app.core.cloud.CloudBackupPreferencesStore
 import com.gymslut.app.core.cloud.R2CredentialsStore
 import com.gymslut.app.core.media.CatalogMediaStorage
 import com.gymslut.app.core.media.NoOpCatalogMediaStorage
+import com.gymslut.app.core.notification.ActiveWorkoutNotificationController
+import com.gymslut.app.core.notification.WorkoutNotificationMode
+import com.gymslut.app.core.notification.WorkoutNotificationRenderState
 import com.gymslut.app.core.preferences.PreferencesRepository
 import com.gymslut.app.core.preferences.ThemeMode
 import com.gymslut.app.core.preferences.WorkoutPreferences
@@ -13,6 +21,7 @@ import com.gymslut.app.data.model.BackupPayload
 import com.gymslut.app.feature.settings.formatEpochTimestamp
 import com.gymslut.app.feature.workout.RestTimerSessionManager
 import com.gymslut.app.feature.workout.RestTimerState
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -61,6 +70,15 @@ data class DebugCloudDiagnostics(
     val fakeSnapshotCount: Int? = null
 )
 
+data class DebugWorkoutNotificationDiagnostics(
+    val permissionGranted: Boolean = true,
+    val mode: WorkoutNotificationMode = WorkoutNotificationMode.INACTIVE,
+    val sessionId: Long? = null,
+    val exerciseName: String? = null,
+    val exerciseOrderIndex: Int? = null,
+    val setNumber: Int? = null
+)
+
 data class DebugDiagnosticsSnapshot(
     val applicationId: String = BuildConfig.APPLICATION_ID,
     val versionName: String = BuildConfig.VERSION_NAME,
@@ -70,6 +88,7 @@ data class DebugDiagnosticsSnapshot(
     val themeMode: ThemeMode = ThemeMode.DEFAULT,
     val workoutPreferences: WorkoutPreferences = WorkoutPreferences(),
     val timerState: RestTimerState = RestTimerState(),
+    val workoutNotification: DebugWorkoutNotificationDiagnostics = DebugWorkoutNotificationDiagnostics(),
     val tableCounts: DebugTableCounts = DebugTableCounts(),
     val media: DebugMediaDiagnostics = DebugMediaDiagnostics(),
     val cloud: DebugCloudDiagnostics = DebugCloudDiagnostics()
@@ -83,7 +102,15 @@ data class DebugDiagnosticsSnapshot(
             "Preferências: keepScreenOn=${workoutPreferences.keepScreenOn}, " +
                 "haptic=${workoutPreferences.hapticFeedbackEnabled}, " +
                 "autoStartTimer=${workoutPreferences.autoStartRestTimer}, " +
-                "timerVibration=${workoutPreferences.restTimerVibrationEnabled}"
+                "timerVibration=${workoutPreferences.restTimerVibrationEnabled}, " +
+                "workoutNotificationControl=${workoutPreferences.workoutNotificationControlEnabled}"
+        )
+        appendLine(
+            "Notificação de treino: mode=${workoutNotification.mode}, " +
+                "permission=${workoutNotification.permissionGranted}, " +
+                "session=${workoutNotification.sessionId ?: "-"}, " +
+                "exercise=${workoutNotification.exerciseName ?: "-"}, " +
+                "set=${workoutNotification.setNumber ?: "-"}"
         )
         appendLine(
             "Timer: active=${timerState.isActive}, paused=${timerState.isPaused}, " +
@@ -131,7 +158,9 @@ class DebugDiagnosticsRepository internal constructor(
     private val cloudPreferencesStore: CloudBackupPreferencesStore? = null,
     private val cloudOverrideStore: DebugCloudBackupOverrideStore? = null,
     private val debugCloudClient: DebugCloudBackupClient? = null,
-    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val context: Context? = null,
+    private val notificationController: ActiveWorkoutNotificationController? = null
 ) : DebugDiagnosticsProvider {
 
     @Inject
@@ -143,7 +172,9 @@ class DebugDiagnosticsRepository internal constructor(
         r2CredentialsStore: R2CredentialsStore?,
         cloudPreferencesStore: CloudBackupPreferencesStore?,
         cloudOverrideStore: DebugCloudBackupOverrideStore?,
-        debugCloudClient: DebugCloudBackupClient?
+        debugCloudClient: DebugCloudBackupClient?,
+        @ApplicationContext context: Context,
+        notificationController: ActiveWorkoutNotificationController
     ) : this(
         backupDao = backupDao,
         preferencesRepository = preferencesRepository,
@@ -153,7 +184,9 @@ class DebugDiagnosticsRepository internal constructor(
         cloudPreferencesStore = cloudPreferencesStore,
         cloudOverrideStore = cloudOverrideStore,
         debugCloudClient = debugCloudClient,
-        ioDispatcher = Dispatchers.IO
+        ioDispatcher = Dispatchers.IO,
+        context = context,
+        notificationController = notificationController
     )
 
     override suspend fun loadSnapshot(): DebugDiagnosticsSnapshot {
@@ -161,6 +194,8 @@ class DebugDiagnosticsRepository internal constructor(
         val theme = preferencesRepository.themeMode.first()
         val prefs = preferencesRepository.workoutPreferences.first()
         val timer = restTimerSessionManager.state.value
+        val notificationState = notificationController?.renderState?.value
+            ?: WorkoutNotificationRenderState.Inactive
         val (diskPaths, stats, r2Config) = withContext(ioDispatcher) {
             Triple(
                 mediaStorage.listRelativePaths(),
@@ -186,6 +221,7 @@ class DebugDiagnosticsRepository internal constructor(
             themeMode = theme,
             workoutPreferences = prefs,
             timerState = timer,
+            workoutNotification = notificationDiagnostics(notificationState),
             tableCounts = DebugTableCounts(
                 equipment = db.equipment.size,
                 exercises = db.exercises.size,
@@ -220,5 +256,38 @@ class DebugDiagnosticsRepository internal constructor(
                 fakeSnapshotCount = fakeCount
             )
         )
+    }
+
+    private fun notificationDiagnostics(state: WorkoutNotificationRenderState): DebugWorkoutNotificationDiagnostics {
+        val permissionGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || context?.let {
+            ContextCompat.checkSelfPermission(it, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        } == true
+        return when (state) {
+            WorkoutNotificationRenderState.Inactive -> DebugWorkoutNotificationDiagnostics(
+                permissionGranted = permissionGranted
+            )
+            is WorkoutNotificationRenderState.RestTimer -> DebugWorkoutNotificationDiagnostics(
+                permissionGranted = permissionGranted,
+                mode = state.mode,
+                sessionId = state.sessionId,
+                exerciseName = state.timer.exerciseName,
+                exerciseOrderIndex = state.timer.ownerExerciseOrderIndex,
+                setNumber = state.nextSetNumber
+            )
+            is WorkoutNotificationRenderState.PendingSet -> DebugWorkoutNotificationDiagnostics(
+                permissionGranted = permissionGranted,
+                mode = state.mode,
+                sessionId = state.sessionId,
+                exerciseName = state.set.exerciseNameSnapshot,
+                exerciseOrderIndex = state.set.exerciseOrderIndex,
+                setNumber = state.set.setNumber
+            )
+            is WorkoutNotificationRenderState.AllSetsCompleted -> DebugWorkoutNotificationDiagnostics(
+                permissionGranted = permissionGranted,
+                mode = state.mode,
+                sessionId = state.sessionId,
+                exerciseName = state.workoutName
+            )
+        }
     }
 }
