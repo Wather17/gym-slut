@@ -67,6 +67,25 @@ interface MealPlanRepository {
     suspend fun updateOptionOccurrences(optionId: Long, occurrencesPerWeek: Int)
     suspend fun swapOptionOccurrences(fromOptionId: Long, toOptionId: Long, count: Int = 1)
     suspend fun duplicateOptionToSlot(sourceOptionId: Long, targetSlotId: Long, newName: String? = null): Long
+    suspend fun replaceOptionItem(
+        optionId: Long,
+        itemOrderIndex: Int,
+        newFoodId: Long,
+        newQuantity: Double,
+        newUnit: FoodUnit,
+        newPrepState: FoodPrepState
+    )
+
+    suspend fun duplicateOptionWithReplacedItem(
+        sourceOptionId: Long,
+        itemOrderIndex: Int,
+        newFoodId: Long,
+        newQuantity: Double,
+        newUnit: FoodUnit,
+        newPrepState: FoodPrepState,
+        newName: String? = null
+    ): Long
+
     suspend fun deleteOption(optionId: Long)
 }
 
@@ -338,6 +357,87 @@ class RoomMealPlanRepository @Inject constructor(
     override suspend fun deleteOption(optionId: Long) {
         transactionRunner.runInTransaction {
             mealPlanDao.deleteOptionById(optionId)
+        }
+    }
+
+    override suspend fun replaceOptionItem(
+        optionId: Long,
+        itemOrderIndex: Int,
+        newFoodId: Long,
+        newQuantity: Double,
+        newUnit: FoodUnit,
+        newPrepState: FoodPrepState
+    ) {
+        require(newQuantity.isFinite() && newQuantity > 0.0) {
+            "A quantidade do substituto deve ser maior que zero."
+        }
+        transactionRunner.runInTransaction {
+            mealPlanDao.getOptionById(optionId)
+                ?: throw IllegalArgumentException("Combinação não encontrada.")
+            foodDao.getById(newFoodId)
+                ?: throw IllegalArgumentException("Alimento substituto não encontrado.")
+            val currentItems = mealPlanDao.getItemsForOption(optionId)
+            val updated = currentItems.map { item ->
+                if (item.orderIndex == itemOrderIndex) {
+                    item.copy(
+                        foodItemId = newFoodId,
+                        quantity = newQuantity,
+                        unit = newUnit,
+                        prepState = newPrepState
+                    )
+                } else {
+                    item
+                }
+            }
+            mealPlanDao.replaceOptionItems(optionId, updated)
+        }
+    }
+
+    override suspend fun duplicateOptionWithReplacedItem(
+        sourceOptionId: Long,
+        itemOrderIndex: Int,
+        newFoodId: Long,
+        newQuantity: Double,
+        newUnit: FoodUnit,
+        newPrepState: FoodPrepState,
+        newName: String?
+    ): Long {
+        require(newQuantity.isFinite() && newQuantity > 0.0) {
+            "A quantidade do substituto deve ser maior que zero."
+        }
+        return transactionRunner.runInTransaction {
+            val source = mealPlanDao.getOptionById(sourceOptionId)
+                ?: throw IllegalArgumentException("Combinação de origem não encontrada.")
+            foodDao.getById(newFoodId)
+                ?: throw IllegalArgumentException("Alimento substituto não encontrado.")
+            val sourceItems = mealPlanDao.getItemsForOption(sourceOptionId)
+            val nextOrder = (mealPlanDao.getOptionsForSlot(source.mealSlotId).maxOfOrNull { it.orderIndex } ?: -1) + 1
+            val finalName = newName?.trim()?.takeIf { it.isNotEmpty() } ?: "${source.name} (variação)"
+            val newOptionId = mealPlanDao.insertOption(
+                source.copy(
+                    id = 0L,
+                    name = finalName,
+                    orderIndex = nextOrder,
+                    occurrencesPerWeek = 0
+                )
+            )
+            val newItems = sourceItems.map { item ->
+                val base = item.copy(id = 0L, mealOptionId = newOptionId)
+                if (item.orderIndex == itemOrderIndex) {
+                    base.copy(
+                        foodItemId = newFoodId,
+                        quantity = newQuantity,
+                        unit = newUnit,
+                        prepState = newPrepState
+                    )
+                } else {
+                    base
+                }
+            }
+            if (newItems.isNotEmpty()) {
+                mealPlanDao.insertOptionItems(newItems)
+            }
+            newOptionId
         }
     }
 }

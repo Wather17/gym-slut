@@ -133,5 +133,24 @@ class MealPlanRepositoryTest {
                 items = listOf(MealOptionItemDraft(bananaId, 1.0, FoodUnit.UNIT, FoodPrepState.RAW))
             )
         }.exceptionOrNull() is IllegalArgumentException)
+
+        // Substituição in-place e duplicação como nova alternativa
+        val beefId = db.foodDao().insert(FoodSeedData.defaultFoods.first { it.stableKey == "carne_bovina" })
+        val variationId = mealPlanRepo.duplicateOptionWithReplacedItem(
+            sourceOptionId = optA,
+            itemOrderIndex = 1,
+            newFoodId = beefId,
+            newQuantity = 160.0,
+            newUnit = FoodUnit.GRAM,
+            newPrepState = FoodPrepState.PREPARED
+        )
+        val variation = mealPlanRepo.getOptionById(variationId)!!
+        assertEquals(0, variation.occurrencesPerWeek)
+        assertEquals("Opção A (variação)", variation.name)
+        assertEquals(beefId, mealPlanRepo.getItemsForOption(variationId)[1].foodItemId)
+        assertEquals(chickenId, mealPlanRepo.getItemsForOption(optA)[1].foodItemId)
+
+        mealPlanRepo.replaceOptionItem(optA, 1, beefId, 160.0, FoodUnit.GRAM, FoodPrepState.PREPARED)
+        assertEquals(beefId, mealPlanRepo.getItemsForOption(optA)[1].foodItemId)
     }
 }

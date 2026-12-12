@@ -46,10 +46,12 @@ data class MealOptionEditorUiState(
     val notes: String = "",
     val items: List<MealOptionEditorItemUi> = emptyList(),
     val previewNutrition: MealOptionNutrition? = null,
+    val allFoods: List<FoodItemEntity> = emptyList(),
     val catalogFoods: List<FoodItemEntity> = emptyList(),
     val pickerSearch: String = "",
     val pickerCategory: FoodCategory? = null,
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
+    val bannerMessage: String? = null
 )
 
 @HiltViewModel
@@ -88,6 +90,7 @@ class MealOptionEditorViewModel @Inject constructor(
     private val pickerSearch = MutableStateFlow("")
     private val pickerCategory = MutableStateFlow<FoodCategory?>(null)
     private val errorMessage = MutableStateFlow<String?>(null)
+    private val bannerMessage = MutableStateFlow<String?>(null)
 
     init {
         viewModelScope.launch {
@@ -126,8 +129,8 @@ class MealOptionEditorViewModel @Inject constructor(
         foodRepository.observeAllFoods(),
         pickerSearch,
         pickerCategory,
-        errorMessage
-    ) { form, allFoods, search, category, err ->
+        combine(errorMessage, bannerMessage) { err, banner -> err to banner }
+    ) { form, allFoods, search, category, (err, banner) ->
         val foodsById = allFoods.associateBy { it.id }
         val itemUiList = form.items.mapNotNull { draft ->
             val food = foodsById[draft.foodId] ?: return@mapNotNull null
@@ -174,10 +177,12 @@ class MealOptionEditorViewModel @Inject constructor(
             notes = form.notes,
             items = itemUiList,
             previewNutrition = preview,
+            allFoods = allFoods,
             catalogFoods = filteredCatalog,
             pickerSearch = search,
             pickerCategory = category,
-            errorMessage = err
+            errorMessage = err,
+            bannerMessage = banner
         )
     }.stateIn(
         scope = viewModelScope,
@@ -231,6 +236,62 @@ class MealOptionEditorViewModel @Inject constructor(
         formState.value = formState.value.copy(
             items = formState.value.items.filterNot { it.localId == localId }
         )
+    }
+
+    fun consumeBannerMessage() {
+        bannerMessage.value = null
+    }
+
+    fun applySubstituteInPlace(
+        localId: Long,
+        candidate: FoodItemEntity,
+        quantity: Double,
+        unit: FoodUnit,
+        prepState: FoodPrepState
+    ) {
+        formState.value = formState.value.copy(
+            items = formState.value.items.map { item ->
+                if (item.localId == localId) {
+                    item.copy(
+                        foodId = candidate.id,
+                        quantityText = formatEditNumber(quantity),
+                        unit = unit,
+                        prepState = prepState
+                    )
+                } else {
+                    item
+                }
+            }
+        )
+        bannerMessage.value = "Ingrediente substituído por ${candidate.name}."
+    }
+
+    fun saveSubstituteAsVariation(
+        localId: Long,
+        candidate: FoodItemEntity,
+        quantity: Double,
+        unit: FoodUnit,
+        prepState: FoodPrepState
+    ) {
+        val optId = editingOptionId ?: return
+        val index = formState.value.items.indexOfFirst { it.localId == localId }
+        if (index < 0) return
+        viewModelScope.launch {
+            runCatching {
+                mealPlanRepository.duplicateOptionWithReplacedItem(
+                    sourceOptionId = optId,
+                    itemOrderIndex = index,
+                    newFoodId = candidate.id,
+                    newQuantity = quantity,
+                    newUnit = unit,
+                    newPrepState = prepState
+                )
+            }.onSuccess {
+                bannerMessage.value = "Nova alternativa salva com ${candidate.name} (0×/sem)."
+            }.onFailure { err ->
+                errorMessage.value = err.message ?: "Não foi possível salvar variação."
+            }
+        }
     }
 
     fun save(onSaved: () -> Unit) {

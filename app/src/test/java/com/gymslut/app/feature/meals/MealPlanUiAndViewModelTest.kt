@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.lifecycle.SavedStateHandle
 import com.gymslut.app.core.designsystem.GymSlutTheme
@@ -147,7 +148,11 @@ class MealPlanUiAndViewModelTest {
         editExistingVm.updateItemQuantity(localId, "150")
         editExistingVm.updateItemUnit(localId, FoodUnit.GRAM)
         editExistingVm.updateItemPrepState(localId, FoodPrepState.PREPARED)
+        val beef = foodRepo.getAllFoods().first { it.stableKey == "carne_bovina" }
+        editExistingVm.applySubstituteInPlace(localId, beef, 150.0, FoodUnit.GRAM, FoodPrepState.PREPARED)
+        editExistingVm.saveSubstituteAsVariation(localId, beef, 150.0, FoodUnit.GRAM, FoodPrepState.PREPARED)
         editExistingVm.removeItem(localId)
+        editExistingVm.consumeBannerMessage()
         advanceUntilIdle()
 
         plansJob.cancel()
@@ -316,6 +321,41 @@ class MealPlanUiAndViewModelTest {
         composeRule.onNodeWithText("Nenhum plano alimentar criado.").assertIsDisplayed()
     }
 
+    @Test
+    fun ingredientSubstituteSheet_filtersByCategoryAndAppliesSubstitution() {
+        val chicken = FoodSeedData.defaultFoods.first { it.stableKey == "frango" }.copy(id = 1L)
+        val beef = FoodSeedData.defaultFoods.first { it.stableKey == "carne_bovina" }.copy(id = 2L)
+        val coffee = FoodSeedData.defaultFoods.first { it.stableKey == "cafe" }.copy(id = 3L)
+        var appliedCandidate: FoodItemEntity? = null
+
+        composeRule.setContent {
+            GymSlutTheme(themeMode = ThemeMode.LIGHT) {
+                IngredientSubstituteSheet(
+                    sourceItem = MealOptionEditorItemUi(
+                        localId = 1L,
+                        food = chicken,
+                        quantityText = "100",
+                        unit = FoodUnit.GRAM,
+                        prepState = FoodPrepState.RAW,
+                        nutritionResult = null
+                    ),
+                    sourceQuantity = 100.0,
+                    allFoods = listOf(chicken, beef, coffee),
+                    canSaveAsVariation = true,
+                    onDismiss = {},
+                    onApplyInPlace = { candidate, _, _, _ -> appliedCandidate = candidate },
+                    onSaveAsVariation = { _, _, _, _ -> }
+                )
+            }
+        }
+
+        // Por padrão mostra mesma categoria (Carne bovina visível, Café oculto)
+        composeRule.onNodeWithText("Carne bovina").assertIsDisplayed()
+        composeRule.onNodeWithText("Carne bovina").performClick()
+        composeRule.onNodeWithText("Aplicar nesta combinação").performScrollTo().performClick()
+        assertEquals("Carne bovina", appliedCandidate?.name)
+    }
+
     private class InMemoryFoodRepo : FoodRepository {
         private val items = MutableStateFlow(
             FoodSeedData.defaultFoods.mapIndexed { idx, f -> f.copy(id = idx + 1L) }
@@ -389,6 +429,25 @@ class MealPlanUiAndViewModelTest {
 
         override suspend fun swapOptionOccurrences(fromOptionId: Long, toOptionId: Long, count: Int) = Unit
         override suspend fun duplicateOptionToSlot(sourceOptionId: Long, targetSlotId: Long, newName: String?) = nextId++
+        override suspend fun replaceOptionItem(
+            optionId: Long,
+            itemOrderIndex: Int,
+            newFoodId: Long,
+            newQuantity: Double,
+            newUnit: FoodUnit,
+            newPrepState: FoodPrepState
+        ) = Unit
+
+        override suspend fun duplicateOptionWithReplacedItem(
+            sourceOptionId: Long,
+            itemOrderIndex: Int,
+            newFoodId: Long,
+            newQuantity: Double,
+            newUnit: FoodUnit,
+            newPrepState: FoodPrepState,
+            newName: String?
+        ) = nextId++
+
         override suspend fun deleteOption(optionId: Long) = Unit
     }
 }
