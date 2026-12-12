@@ -7,15 +7,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import com.gymslut.app.core.designsystem.GymSlutTheme
 import com.gymslut.app.core.preferences.ThemeMode
 import com.gymslut.app.data.local.entity.EquipmentCategory
 import com.gymslut.app.data.local.entity.ExerciseEntity
+import com.gymslut.app.data.local.entity.ExerciseTrackingType
 import com.gymslut.app.data.local.entity.MuscleGroup
 import com.gymslut.app.data.local.entity.SessionSetEntity
 import com.gymslut.app.data.local.entity.WorkoutSessionEntity
@@ -208,6 +212,81 @@ class ActiveWorkoutScreenTest {
         composeRule.onNodeWithText("Excluir").performClick()
 
         assertEquals(listOf(1 to false), capturedRemovals)
+    }
+
+    @Test
+    fun addExerciseFlow_validatesInputsAndConfirmsWithDefaultsByTrackingType() {
+        val capturedAdds = mutableListOf<List<Any>>()
+        var resetFiltersCalled = 0
+        val cardioCatalog = listOf(
+            ExerciseWithEquipment(
+                ExerciseEntity(
+                    id = 30L,
+                    name = "Corrida Esteira",
+                    primaryMuscle = MuscleGroup.FULL_BODY,
+                    equipmentId = 4L,
+                    trackingType = ExerciseTrackingType.CARDIO_TIME_DISTANCE
+                ),
+                "Esteira",
+                EquipmentCategory.MACHINE
+            )
+        ) + sampleCatalog
+        val state = ActiveWorkoutUiState(
+            session = WorkoutSessionEntity(
+                id = 1L,
+                workoutTemplateId = 10L,
+                workoutNameSnapshot = "Treino A",
+                startedAtEpochMs = 1_000L
+            ),
+            exerciseGroups = listOf(
+                sampleGroup(orderIndex = 0, name = "Supino Reto", existsInTemplate = true)
+            ),
+            catalogExercises = cardioCatalog
+        )
+
+        composeRule.setContent {
+            GymSlutTheme(themeMode = ThemeMode.LIGHT) {
+                ActiveWorkoutScreenContent(
+                    state = state,
+                    timerState = RestTimerState(),
+                    onWeightChange = { _, _ -> },
+                    onRepsChange = { _, _ -> },
+                    onToggleCompleted = { _, _ -> },
+                    onAddExtraSet = {},
+                    onRemoveSet = {},
+                    onResetPickerFilters = { resetFiltersCalled++ },
+                    onAddExercise = { exerciseId, targetSets, restSeconds, alsoUpdateTemplate ->
+                        capturedAdds += listOf(exerciseId, targetSets, restSeconds, alsoUpdateTemplate)
+                    },
+                    onSubtractTimer15s = {},
+                    onAddTimer15s = {},
+                    onToggleTimerPause = {},
+                    onSkipTimer = {},
+                    onConfirmFinish = {},
+                    onConfirmDiscard = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("+ Adicionar exercício").performClick()
+        assertEquals(1, resetFiltersCalled)
+        composeRule.onNodeWithText("Corrida Esteira").performClick()
+
+        // CARDIO_TIME_DISTANCE pré-preenche 1 série e 0s descanso
+        composeRule.onNodeWithText("Corrida Esteira").assertIsDisplayed()
+        composeRule.onNodeWithText("Também atualizar a ficha original").assertIsDisplayed()
+
+        // Valor inválido em Séries desabilita o botão Adicionar
+        val setsField = composeRule.onNode(hasText("Séries") and hasSetTextAction())
+        setsField.performTextReplacement("0")
+        composeRule.onNodeWithText("Informe de 1 a 20 séries.").assertIsDisplayed()
+        composeRule.onNodeWithText("Adicionar").assertIsNotEnabled()
+
+        setsField.performTextReplacement("2")
+        composeRule.onNodeWithText("Também atualizar a ficha original").performClick()
+        composeRule.onNodeWithText("Adicionar").assertIsEnabled().performClick()
+
+        assertEquals(listOf(listOf<Any>(30L, 2, 0, true)), capturedAdds)
     }
 
     private companion object {

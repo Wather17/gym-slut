@@ -903,4 +903,113 @@ class GymSlutDatabaseTest {
         )
         assertTrue(durationHistory.isEmpty())
     }
+
+    @Test
+    fun addSessionExercise_handlesTrackingTypesHistoryTemplatesAndValidation() = runTest {
+        val txRunner = com.gymslut.app.data.local.RoomDatabaseTransactionRunner(db)
+        val fullCatalogRepo = RoomCatalogRepository(
+            equipmentDao = db.equipmentDao(),
+            exerciseDao = db.exerciseDao(),
+            planDao = db.planDao(),
+            transactionRunner = txRunner
+        )
+        val fullSessionRepo = RoomSessionRepository(db.sessionDao(), db.planDao(), txRunner)
+
+        val eqId = fullCatalogRepo.createEquipment("Geral", EquipmentCategory.BODYWEIGHT)
+        val benchId = fullCatalogRepo.createExercise(
+            "Supino",
+            MuscleGroup.CHEST,
+            null,
+            eqId,
+            trackingType = com.gymslut.app.data.local.entity.ExerciseTrackingType.WEIGHT_REPS
+        )
+        val plankId = fullCatalogRepo.createExercise(
+            "Prancha",
+            MuscleGroup.CORE,
+            null,
+            eqId,
+            trackingType = com.gymslut.app.data.local.entity.ExerciseTrackingType.DURATION
+        )
+        val runId = fullCatalogRepo.createExercise(
+            "Corrida",
+            MuscleGroup.FULL_BODY,
+            null,
+            eqId,
+            trackingType = com.gymslut.app.data.local.entity.ExerciseTrackingType.CARDIO_TIME_DISTANCE
+        )
+        val planId = planRepo.createPlan("Plano Add")
+        planRepo.setActivePlan(planId)
+        val templateId = planRepo.createWorkoutTemplate(planId, "Treino A")
+        planRepo.addExerciseToWorkout(templateId, benchId, targetSets = 1, targetReps = 10, restSeconds = 60)
+
+        // Sessão prévia para gerar histórico de carga no Supino
+        val prevSession = fullSessionRepo.startWorkoutSession(templateId, startedAtEpochMs = 1_000L)
+        val prevSet = db.sessionDao().getSetsForSession(prevSession).first()
+        fullSessionRepo.updateSetWeight(prevSet.id, 75.0)
+        fullSessionRepo.updateSetReps(prevSet.id, 8)
+        fullSessionRepo.updateSetCompleted(prevSet.id, true, 1_500L)
+        fullSessionRepo.finishSession(prevSession, finishedAtEpochMs = 2_000L)
+
+        // Nova sessão ativa
+        val activeSession = fullSessionRepo.startWorkoutSession(templateId, startedAtEpochMs = 3_000L)
+
+        // 1. Adicionar exercício repetido (Supino) somente na sessão: aplica histórico e preserva ficha
+        fullSessionRepo.addSessionExercise(
+            sessionId = activeSession,
+            exerciseId = benchId,
+            targetSets = 2,
+            restSeconds = 90,
+            alsoUpdateTemplate = false
+        )
+        val afterRepeat = db.sessionDao().getSetsForSession(activeSession)
+        val repeatedSets = afterRepeat.filter { it.exerciseOrderIndex == 1 }
+        assertEquals(2, repeatedSets.size)
+        assertEquals(75.0, repeatedSets[0].weightKg, 0.001)
+        assertEquals(8, repeatedSets[0].reps)
+        assertEquals(90, repeatedSets[0].restSeconds)
+        assertEquals(1, db.planDao().getWorkoutExercises(templateId).size)
+
+        // 2. Adicionar Prancha (DURATION) atualizando a ficha original
+        fullSessionRepo.addSessionExercise(
+            sessionId = activeSession,
+            exerciseId = plankId,
+            targetSets = 3,
+            restSeconds = 45,
+            alsoUpdateTemplate = true
+        )
+        val plankSets = db.sessionDao().getSetsForSession(activeSession).filter { it.exerciseOrderIndex == 2 }
+        assertEquals(3, plankSets.size)
+        assertEquals(1, plankSets[0].reps)
+        assertEquals(45, plankSets[0].durationSeconds)
+        val templateExercises = db.planDao().getWorkoutExercises(templateId)
+        assertEquals(2, templateExercises.size)
+        assertEquals(plankId, templateExercises[1].exerciseId)
+        assertEquals(3, templateExercises[1].targetSets)
+        assertEquals(45, templateExercises[1].targetDurationSeconds)
+
+        // 3. Excluir ficha original após início da sessão e adicionar Corrida (CARDIO_TIME_DISTANCE) com alsoUpdateTemplate = true
+        db.planDao().deleteTemplateById(templateId)
+        fullSessionRepo.addSessionExercise(
+            sessionId = activeSession,
+            exerciseId = runId,
+            targetSets = 1,
+            restSeconds = 0,
+            alsoUpdateTemplate = true
+        )
+        val cardioSets = db.sessionDao().getSetsForSession(activeSession).filter { it.exerciseOrderIndex == 3 }
+        assertEquals(1, cardioSets.size)
+        assertEquals(1200, cardioSets[0].durationSeconds)
+        assertEquals(0, cardioSets[0].restSeconds)
+
+        // 4. Validações de parâmetros inválidos
+        assertTrue(runCatching {
+            fullSessionRepo.addSessionExercise(activeSession, benchId, targetSets = 0, restSeconds = 60, alsoUpdateTemplate = false)
+        }.exceptionOrNull() is IllegalArgumentException)
+        assertTrue(runCatching {
+            fullSessionRepo.addSessionExercise(activeSession, benchId, targetSets = 21, restSeconds = 60, alsoUpdateTemplate = false)
+        }.exceptionOrNull() is IllegalArgumentException)
+        assertTrue(runCatching {
+            fullSessionRepo.addSessionExercise(activeSession, benchId, targetSets = 3, restSeconds = 601, alsoUpdateTemplate = false)
+        }.exceptionOrNull() is IllegalArgumentException)
+    }
 }

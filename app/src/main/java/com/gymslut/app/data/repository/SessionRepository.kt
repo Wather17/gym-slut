@@ -52,6 +52,14 @@ interface SessionRepository {
         alsoUpdateTemplate: Boolean
     )
 
+    suspend fun addSessionExercise(
+        sessionId: Long,
+        exerciseId: Long,
+        targetSets: Int,
+        restSeconds: Int,
+        alsoUpdateTemplate: Boolean
+    )
+
     suspend fun finishSession(sessionId: Long, finishedAtEpochMs: Long = System.currentTimeMillis())
     suspend fun discardSession(sessionId: Long)
 
@@ -395,6 +403,90 @@ class RoomSessionRepository @Inject constructor(
 
     override suspend fun discardSession(sessionId: Long) {
         sessionDao.deleteSessionById(sessionId)
+    }
+
+    override suspend fun addSessionExercise(
+        sessionId: Long,
+        exerciseId: Long,
+        targetSets: Int,
+        restSeconds: Int,
+        alsoUpdateTemplate: Boolean
+    ) {
+        require(targetSets in 1..20) {
+            "Quantidade de séries deve estar entre 1 e 20."
+        }
+        require(restSeconds in 0..600) {
+            "Descanso deve estar entre 0 e 600 segundos."
+        }
+        transactionRunner.runInTransaction {
+            val session = sessionDao.getSessionById(sessionId)
+                ?: throw IllegalArgumentException("Sessão não encontrada.")
+            check(session.finishedAtEpochMs == null) {
+                "Sessão já finalizada."
+            }
+            val exerciseInfo = sessionDao.getExerciseSnapshotInfo(exerciseId)
+                ?: throw IllegalArgumentException("Exercício não encontrado no catálogo.")
+
+            val existingSets = sessionDao.getSetsForSession(sessionId)
+            val nextOrderIndex = (existingSets.maxOfOrNull { it.exerciseOrderIndex } ?: -1) + 1
+
+            val previousSets = sessionDao.getLatestCompletedSetsForExercise(
+                exerciseId,
+                exerciseInfo.trackingType
+            )
+            val fallbackLastSet = previousSets.lastOrNull()
+            val fallbackDurationSeconds = when (exerciseInfo.trackingType) {
+                ExerciseTrackingType.DURATION -> WorkoutPrescriptionSanitizer.DEFAULT_DURATION_SECONDS
+                ExerciseTrackingType.CARDIO_TIME_DISTANCE ->
+                    WorkoutPrescriptionSanitizer.DEFAULT_CARDIO_DURATION_SECONDS
+                else -> null
+            }
+
+            val setsToInsert = (1..targetSets).map { setNumber ->
+                val suggested = previousSets.firstOrNull { it.setNumber == setNumber } ?: fallbackLastSet
+                buildSuggestedSet(
+                    sessionId = sessionId,
+                    exerciseId = exerciseInfo.exerciseId,
+                    exerciseName = exerciseInfo.exerciseName,
+                    equipmentName = exerciseInfo.equipmentName,
+                    exerciseOrderIndex = nextOrderIndex,
+                    setNumber = setNumber,
+                    trackingType = exerciseInfo.trackingType,
+                    suggested = suggested,
+                    fallbackReps = WorkoutPrescriptionSanitizer.DEFAULT_REPS,
+                    fallbackDurationSeconds = fallbackDurationSeconds,
+                    fallbackDistanceKm = null,
+                    restSeconds = restSeconds
+                )
+            }
+            sessionDao.insertSets(setsToInsert)
+
+            if (alsoUpdateTemplate) {
+                val templateId = session.workoutTemplateId
+                if (templateId != null && planDao.getTemplateById(templateId) != null) {
+                    val nextTemplateOrderIndex =
+                        (planDao.getWorkoutExercises(templateId).maxOfOrNull { it.orderIndex } ?: -1) + 1
+                    val templateReps = when (exerciseInfo.trackingType) {
+                        ExerciseTrackingType.DURATION,
+                        ExerciseTrackingType.CARDIO_TIME_DISTANCE -> 1
+                        ExerciseTrackingType.WEIGHT_REPS,
+                        ExerciseTrackingType.BODYWEIGHT_REPS -> WorkoutPrescriptionSanitizer.DEFAULT_REPS
+                    }
+                    planDao.insertWorkoutExercise(
+                        WorkoutExerciseEntity(
+                            workoutTemplateId = templateId,
+                            exerciseId = exerciseId,
+                            orderIndex = nextTemplateOrderIndex,
+                            targetSets = targetSets,
+                            targetReps = templateReps,
+                            restSeconds = restSeconds,
+                            targetDurationSeconds = fallbackDurationSeconds,
+                            targetDistanceKm = null
+                        )
+                    )
+                }
+            }
+        }
     }
 
     private fun buildSuggestedSet(

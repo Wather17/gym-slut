@@ -82,13 +82,16 @@ import com.gymslut.app.core.designsystem.components.GymSlutConfirmDialog
 import com.gymslut.app.core.designsystem.components.GymSlutDestructiveButton
 import com.gymslut.app.core.designsystem.components.GymSlutDialog
 import com.gymslut.app.core.designsystem.components.GymSlutPrimaryButton
+import com.gymslut.app.core.designsystem.components.GymSlutSecondaryButton
 import com.gymslut.app.core.designsystem.components.GymSlutTextButton
+import com.gymslut.app.core.designsystem.components.GymSlutTextField
 import com.gymslut.app.core.media.YouTubeLinkHelper
 import com.gymslut.app.core.workout.ExerciseMetricsFormatter
 import com.gymslut.app.data.local.entity.ExerciseTrackingType
 import com.gymslut.app.data.local.entity.MuscleGroup
 import com.gymslut.app.data.local.entity.SessionSetEntity
 import com.gymslut.app.data.model.ExerciseWithEquipment
+import com.gymslut.app.data.repository.WorkoutPrescriptionSanitizer
 import com.gymslut.app.feature.catalog.ExerciseCatalogPickerDialog
 import com.gymslut.app.feature.catalog.ExerciseReferenceSheet
 import com.gymslut.app.feature.catalog.ExerciseReferenceUiData
@@ -166,6 +169,7 @@ fun ActiveWorkoutScreen(
         onResetPickerFilters = viewModel::resetPickerFilters,
         onReplaceExercise = viewModel::replaceExercise,
         onRemoveExercise = viewModel::removeExercise,
+        onAddExercise = viewModel::addExercise,
         onSubtractTimer15s = { viewModel.addTimerSeconds(-15) },
         onAddTimer15s = { viewModel.addTimerSeconds(15) },
         onToggleTimerPause = viewModel::toggleTimerPause,
@@ -207,6 +211,7 @@ internal fun ActiveWorkoutScreenContent(
     onResetPickerFilters: () -> Unit = {},
     onReplaceExercise: (ActiveExerciseGroup, Long, Boolean) -> Unit = { _, _, _ -> },
     onRemoveExercise: (ActiveExerciseGroup, Boolean) -> Unit = { _, _ -> },
+    onAddExercise: (Long, Int, Int, Boolean) -> Unit = { _, _, _, _ -> },
     onSubtractTimer15s: () -> Unit,
     onAddTimer15s: () -> Unit,
     onToggleTimerPause: () -> Unit,
@@ -226,6 +231,8 @@ internal fun ActiveWorkoutScreenContent(
     var replacingGroup by remember { mutableStateOf<ActiveExerciseGroup?>(null) }
     var pendingReplace by remember { mutableStateOf<Pair<ActiveExerciseGroup, ExerciseWithEquipment>?>(null) }
     var pendingDeleteGroup by remember { mutableStateOf<ActiveExerciseGroup?>(null) }
+    var showAddExercisePicker by remember { mutableStateOf(false) }
+    var pendingAddExercise by remember { mutableStateOf<ExerciseWithEquipment?>(null) }
     var inspectingReference by remember { mutableStateOf<ExerciseReferenceUiData?>(null) }
 
     val session = state.session
@@ -329,6 +336,18 @@ internal fun ActiveWorkoutScreenContent(
             }
 
             item {
+                GymSlutSecondaryButton(
+                    onClick = {
+                        onResetPickerFilters()
+                        showAddExercisePicker = true
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("+ Adicionar exercício")
+                }
+            }
+
+            item {
                 Spacer(modifier = Modifier.height(spacing.xs))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -381,6 +400,35 @@ internal fun ActiveWorkoutScreenContent(
             onConfirm = {
                 showDiscardDialog = false
                 onConfirmDiscard()
+            }
+        )
+    }
+
+    if (showAddExercisePicker) {
+        ExerciseCatalogPickerDialog(
+            title = "Adicionar exercício",
+            exercises = state.catalogExercises,
+            searchQuery = state.pickerSearchQuery,
+            selectedMuscle = state.pickerMuscleFilter,
+            onSearchChange = onUpdatePickerSearch,
+            onSelectMuscle = onSelectPickerMuscle,
+            onPickExercise = { chosen ->
+                showAddExercisePicker = false
+                pendingAddExercise = chosen
+            },
+            onDismiss = { showAddExercisePicker = false },
+            onInspectExercise = { chosen -> inspectingReference = chosen.toReferenceUiData() }
+        )
+    }
+
+    pendingAddExercise?.let { chosen ->
+        AddSessionExerciseConfirmDialog(
+            exerciseWithEquipment = chosen,
+            showUpdateTemplateOption = session.workoutTemplateId != null,
+            onDismiss = { pendingAddExercise = null },
+            onConfirm = { targetSets, restSeconds, alsoUpdateTemplate ->
+                pendingAddExercise = null
+                onAddExercise(chosen.exercise.id, targetSets, restSeconds, alsoUpdateTemplate)
             }
         )
     }
@@ -511,6 +559,111 @@ private fun ExerciseActionConfirmDialog(
                 destructive = isDestructive
             ) {
                 Text(confirmLabel)
+            }
+        },
+        dismissButton = {
+            GymSlutTextButton(onClick = onDismiss) {
+                Text("Cancelar", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    )
+}
+
+@Composable
+private fun AddSessionExerciseConfirmDialog(
+    exerciseWithEquipment: ExerciseWithEquipment,
+    showUpdateTemplateOption: Boolean,
+    onDismiss: () -> Unit,
+    onConfirm: (targetSets: Int, restSeconds: Int, alsoUpdateTemplate: Boolean) -> Unit
+) {
+    val spacing = GymSlutTheme.spacing
+    val exercise = exerciseWithEquipment.exercise
+    val defaultSets = when (exercise.trackingType) {
+        ExerciseTrackingType.CARDIO_TIME_DISTANCE -> 1
+        ExerciseTrackingType.WEIGHT_REPS,
+        ExerciseTrackingType.BODYWEIGHT_REPS,
+        ExerciseTrackingType.DURATION -> 3
+    }
+    val defaultRestSeconds = when (exercise.trackingType) {
+        ExerciseTrackingType.WEIGHT_REPS,
+        ExerciseTrackingType.BODYWEIGHT_REPS -> WorkoutPrescriptionSanitizer.DEFAULT_WEIGHT_REST_SECONDS
+        ExerciseTrackingType.DURATION -> WorkoutPrescriptionSanitizer.DEFAULT_DURATION_SECONDS
+        ExerciseTrackingType.CARDIO_TIME_DISTANCE -> 0
+    }
+
+    var setsText by remember(exercise.id) { mutableStateOf(defaultSets.toString()) }
+    var restSecondsText by remember(exercise.id) { mutableStateOf(defaultRestSeconds.toString()) }
+    var alsoUpdateTemplate by remember(exercise.id) { mutableStateOf(false) }
+
+    val parsedSets = setsText.trim().toIntOrNull()?.takeIf { it in 1..20 }
+    val parsedRestSeconds = restSecondsText.trim().toIntOrNull()?.takeIf { it in 0..600 }
+    val setsError = if (parsedSets == null) "Informe de 1 a 20 séries." else null
+    val restError = if (parsedRestSeconds == null) "Informe de 0 a 600 segundos." else null
+    val isValid = parsedSets != null && parsedRestSeconds != null
+
+    GymSlutDialog(
+        onDismissRequest = onDismiss,
+        title = "Adicionar exercício",
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                Text(
+                    text = exercise.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = "${exerciseWithEquipment.equipmentName} • ${exercise.trackingType.labelPtBr}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                GymSlutTextField(
+                    value = setsText,
+                    onValueChange = { setsText = it },
+                    label = { Text("Séries") },
+                    errorText = setsError,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                GymSlutTextField(
+                    value = restSecondsText,
+                    onValueChange = { restSecondsText = it },
+                    label = { Text("Descanso (s)") },
+                    errorText = restError,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (showUpdateTemplateOption) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = spacing.minTouchTarget)
+                            .clickable { alsoUpdateTemplate = !alsoUpdateTemplate },
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(spacing.xs)
+                    ) {
+                        Checkbox(
+                            checked = alsoUpdateTemplate,
+                            onCheckedChange = { alsoUpdateTemplate = it }
+                        )
+                        Text(
+                            text = "Também atualizar a ficha original",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            GymSlutTextButton(
+                onClick = {
+                    if (parsedSets != null && parsedRestSeconds != null) {
+                        onConfirm(parsedSets, parsedRestSeconds, alsoUpdateTemplate)
+                    }
+                },
+                enabled = isValid
+            ) {
+                Text("Adicionar")
             }
         },
         dismissButton = {
