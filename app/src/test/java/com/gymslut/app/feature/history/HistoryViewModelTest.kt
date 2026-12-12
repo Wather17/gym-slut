@@ -334,6 +334,13 @@ class HistoryViewModelTest {
             exerciseOrderIndex: Int,
             alsoUpdateTemplate: Boolean
         ) = Unit
+        override suspend fun addSessionExercise(
+            sessionId: Long,
+            exerciseId: Long,
+            targetSets: Int,
+            restSeconds: Int,
+            alsoUpdateTemplate: Boolean
+        ) = Unit
         override suspend fun finishSession(sessionId: Long, finishedAtEpochMs: Long) = Unit
         override suspend fun discardSession(sessionId: Long) {
             sessionsFlow.value = sessionsFlow.value.filterNot { it.session.id == sessionId }

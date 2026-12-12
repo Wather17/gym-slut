@@ -622,6 +622,45 @@ class ActiveWorkoutViewModelTest {
         job.cancel()
     }
 
+    @Test
+    fun addExercise_appendsGroupAndRespectsClosingGuard() = runTest(testDispatcher) {
+        val timerManager = RestTimerSessionManager(
+            ElapsedTimeProvider { nowMs },
+            prefsRepo,
+            notifier,
+            serviceController,
+            backgroundScope
+        )
+        val vm = ActiveWorkoutViewModel(
+            SavedStateHandle(mapOf("sessionId" to 1L)),
+            sessionRepo,
+            planRepo,
+            catalogRepo,
+            prefsRepo,
+            timerManager
+        )
+        val job = launch { vm.uiState.collect() }
+        advanceUntilIdle()
+
+        assertEquals(1, vm.uiState.value.exerciseGroups.size)
+
+        vm.addExercise(exerciseId = 99L, targetSets = 3, restSeconds = 60, alsoUpdateTemplate = true)
+        advanceUntilIdle()
+
+        assertEquals(1, sessionRepo.addExerciseCalls)
+        assertEquals(2, vm.uiState.value.exerciseGroups.size)
+        assertEquals(3, vm.uiState.value.exerciseGroups[1].sets.size)
+        assertEquals(listOf(Triple(10L, 99L, 3 to 60)), sessionRepo.templateAdditions)
+
+        // Enquanto finishWorkout está em andamento, novas adições são ignoradas
+        vm.finishWorkout {}
+        vm.addExercise(exerciseId = 100L, targetSets = 2, restSeconds = 45, alsoUpdateTemplate = false)
+        advanceUntilIdle()
+        assertEquals(1, sessionRepo.addExerciseCalls)
+
+        job.cancel()
+    }
+
     private class FakeRestServiceController : RestTimerServiceController {
         var starts = 0
         var stops = 0
@@ -786,6 +825,43 @@ class ActiveWorkoutViewModelTest {
             if (alsoUpdateTemplate) {
                 sessionFlow.value?.workoutTemplateId?.let { templateId ->
                     templateRemovals += templateId to oldExerciseId
+                }
+            }
+        }
+
+        var addExerciseCalls = 0
+        val templateAdditions = mutableListOf<Triple<Long, Long, Pair<Int, Int>>>()
+
+        override suspend fun addSessionExercise(
+            sessionId: Long,
+            exerciseId: Long,
+            targetSets: Int,
+            restSeconds: Int,
+            alsoUpdateTemplate: Boolean
+        ) {
+            addExerciseCalls++
+            val nextOrder = (setsFlow.value.maxOfOrNull { it.exerciseOrderIndex } ?: -1) + 1
+            val nextIdBase = (setsFlow.value.maxOfOrNull { it.id } ?: 0L) + 1L
+            val newSets = (1..targetSets).map { setNumber ->
+                SessionSetEntity(
+                    id = nextIdBase + setNumber - 1,
+                    sessionId = sessionId,
+                    exerciseId = exerciseId,
+                    exerciseNameSnapshot = "Exercicio $exerciseId",
+                    equipmentNameSnapshot = "Equipamento",
+                    exerciseOrderIndex = nextOrder,
+                    setNumber = setNumber,
+                    weightKg = 0.0,
+                    reps = 10,
+                    completed = false,
+                    completedAtEpochMs = null,
+                    restSeconds = restSeconds
+                )
+            }
+            setsFlow.value = setsFlow.value + newSets
+            if (alsoUpdateTemplate) {
+                sessionFlow.value?.workoutTemplateId?.let { templateId ->
+                    templateAdditions += Triple(templateId, exerciseId, targetSets to restSeconds)
                 }
             }
         }

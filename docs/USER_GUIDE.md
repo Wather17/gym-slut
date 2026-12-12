@@ -51,10 +51,11 @@ Durante o **Treino Ativo**:
    - **Cardio (Tempo + km):** duração em minutos (`MIN`) e distância opcional (`KM`), sem disparar timer de descanso quando o descanso for `0s`.
 3. **Timer de descanso:** inicia automaticamente ao concluir uma série, com botões rápidos de `-15s`, `+15s`, **Pausar/Retomar** e **Pular**, além de vibração e notificação ao zerar.
 4. **Séries extras:** adicione ou remova séries sob demanda durante a execução.
-5. **Substituir ou excluir exercício na hora (aparelho ocupado):** toque no menu (`⋮`) do card do exercício para:
-   - **Substituir exercício:** abre o seletor do catálogo com busca por texto e filtro muscular mantendo as séries alvo e o tempo de descanso originais, pré-sugerindo a última carga do exercício substituto.
-   - **Excluir exercício:** remove o exercício desta sessão (bloqueado com aviso quando restar apenas 1 exercício, orientando a usar **Descartar**).
-   - Caso haja séries já concluídas no card substituído/excluído, o app exibe alerta antes de confirmar; se o exercício existir na ficha original, você também pode marcar opcionalmente **Também atualizar a ficha original** (desmarcado por padrão).
+5. **Substituir, excluir ou adicionar exercício na hora:**
+   - **Substituir exercício:** no menu (`⋮`) do card, abre o seletor do catálogo com busca por texto e filtro muscular mantendo as séries alvo e o tempo de descanso originais, pré-sugerindo a última carga do exercício substituto.
+   - **Excluir exercício:** no menu (`⋮`) do card, remove o exercício desta sessão (bloqueado com aviso quando restar apenas 1 exercício, orientando a usar **Descartar**).
+   - **+ Adicionar exercício:** ao final da lista de exercícios, abre o seletor do catálogo e permite configurar séries (`1..20`) e descanso (`0..600s`) pré-preenchidos pelo tipo do exercício, anexando o exercício ao final da sessão (e opcionalmente à ficha original quando vinculada).
+   - Caso haja séries já concluídas no card substituído/excluído, o app exibe alerta antes de confirmar; quando aplicável à ficha original, você pode marcar opcionalmente **Também atualizar a ficha original** (desmarcado por padrão).
 6. Ao terminar, toque em **Finalizar treino** para salvar no histórico (ou **Descartar** se abriu por engano).
 
 ---
