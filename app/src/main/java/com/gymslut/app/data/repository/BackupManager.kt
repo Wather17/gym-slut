@@ -7,6 +7,7 @@ import com.gymslut.app.core.media.CatalogMediaPaths
 import com.gymslut.app.core.media.CatalogMediaStorage
 import com.gymslut.app.core.media.NoOpCatalogMediaStorage
 import com.gymslut.app.core.media.YouTubeLinkHelper
+import com.gymslut.app.data.local.FoodSeedData
 import com.gymslut.app.data.local.dao.BackupDao
 import com.gymslut.app.data.model.BackupPayload
 import com.gymslut.app.data.model.toBackupDto
@@ -381,6 +382,18 @@ class RoomBackupRepository @Inject constructor(
                     }
                 }
 
+                // Backups created before the Dieta catalog existed (schema <= 6)
+                // have no foodItems field. Re-seed only that legacy format;
+                // an empty catalog in a current backup is an intentional snapshot.
+                val restoredFoodItems = if (
+                    payload.schemaVersion < FOOD_CATALOG_BACKUP_SCHEMA_VERSION &&
+                    payload.foodItems.isEmpty()
+                ) {
+                    FoodSeedData.defaultFoods
+                } else {
+                    payload.foodItems.map { it.toEntity() }
+                }
+
                 backupDao.replaceAllData(
                     equipment = payload.equipment.map { it.toEntity() },
                     exercises = payload.exercises.map { it.toEntity() },
@@ -392,7 +405,7 @@ class RoomBackupRepository @Inject constructor(
                     sessionSets = payload.sessionSets.map { it.toEntity() },
                     bodyWeights = payload.bodyWeights.map { it.toEntity() },
                     waistMeasurements = payload.waistMeasurements.map { it.toEntity() },
-                    foodItems = payload.foodItems.map { it.toEntity() },
+                    foodItems = restoredFoodItems,
                     mealPlans = payload.mealPlans.map { it.toEntity() },
                     mealSlots = payload.mealSlots.map { it.toEntity() },
                     mealOptions = payload.mealOptions.map { it.toEntity() },
@@ -769,6 +782,7 @@ class RoomBackupRepository @Inject constructor(
     }
 
     companion object {
+        private const val FOOD_CATALOG_BACKUP_SCHEMA_VERSION = 7
         private const val BACKUP_JSON_ENTRY = "backup.json"
         private const val MEDIA_ENTRY_PREFIX = "media/"
         private const val IO_BUFFER_SIZE = 8192
