@@ -152,10 +152,11 @@ class MealBudgetViewModelTest {
         assertEquals("R$ 56,00", BrlCurrencyFormatter.formatBrl(updatedProj.monthlyTotalBrl))
 
         var openedFoods = 0
+        val snapshotState = vm.uiState.value
         composeRule.setContent {
             GymSlutTheme(themeMode = ThemeMode.LIGHT) {
                 MealBudgetScreenContent(
-                    state = vm.uiState.value,
+                    state = snapshotState,
                     onMonthlyDaysChange = vm::updateMonthlyDaysInput,
                     onSelectDaysPreset = vm::selectMonthlyDaysPreset,
                     onOpenFoodsTab = { openedFoods++ }
