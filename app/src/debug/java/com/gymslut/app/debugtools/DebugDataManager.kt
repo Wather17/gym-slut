@@ -7,7 +7,13 @@ import com.gymslut.app.core.media.CatalogMediaStorage
 import com.gymslut.app.core.media.NoOpCatalogMediaStorage
 import com.gymslut.app.core.preferences.PreferencesRepository
 import com.gymslut.app.core.time.CurrentDateProvider
+import com.gymslut.app.data.local.FoodSeedData
 import com.gymslut.app.data.local.dao.BackupDao
+import com.gymslut.app.data.local.entity.FoodCategory
+import com.gymslut.app.data.local.entity.FoodItemEntity
+import com.gymslut.app.data.local.entity.FoodPrepState
+import com.gymslut.app.data.local.entity.FoodUnit
+import com.gymslut.app.data.model.normalizePtBrUniqueKey
 import com.gymslut.app.feature.workout.RestTimerSessionManager
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -108,5 +114,68 @@ class DebugDataManager internal constructor(
         applyPreset(DebugMockPreset.EMPTY_FRESH)
         preferencesRepository.resetToDefaults()
         debugCloudBackupClient?.clearFakeBucket()
+    }
+
+    suspend fun restoreDefaultFoods(): Int = withContext(ioDispatcher) {
+        val existing = backupDao.getAllFoodItems()
+        val existingKeys = existing.map { it.stableKey }.toSet()
+        val existingPairs = existing.map {
+            it.name.normalizePtBrUniqueKey() to it.variant.normalizePtBrUniqueKey()
+        }.toSet()
+        val missing = FoodSeedData.defaultFoods.filter { food ->
+            val pair = food.name.normalizePtBrUniqueKey() to food.variant.normalizePtBrUniqueKey()
+            food.stableKey !in existingKeys && pair !in existingPairs
+        }
+        if (missing.isNotEmpty()) {
+            backupDao.insertFoodItems(missing)
+        }
+        missing.size
+    }
+
+    suspend fun addTestFoodVariants(): Int = withContext(ioDispatcher) {
+        val existing = backupDao.getAllFoodItems()
+        val existingKeys = existing.map { it.stableKey }.toSet()
+        val existingPairs = existing.map {
+            it.name.normalizePtBrUniqueKey() to it.variant.normalizePtBrUniqueKey()
+        }.toSet()
+        val candidates = listOf(
+            FoodItemEntity(
+                stableKey = "arroz_integral_debug",
+                name = "Arroz",
+                variant = "Integral",
+                category = FoodCategory.CARB,
+                referenceQuantity = 100.0,
+                referenceUnit = FoodUnit.GRAM,
+                referencePrepState = FoodPrepState.RAW,
+                kcal = 360.0,
+                proteinGrams = 7.3,
+                carbsGrams = 77.5,
+                fatGrams = 1.9,
+                preparedPerRawFactor = 2.6,
+                notes = "Variante de teste Debug"
+            ),
+            FoodItemEntity(
+                stableKey = "arroz_parboilizado_debug",
+                name = "Arroz",
+                variant = "Parboilizado",
+                category = FoodCategory.CARB,
+                referenceQuantity = 100.0,
+                referenceUnit = FoodUnit.GRAM,
+                referencePrepState = FoodPrepState.RAW,
+                kcal = 355.0,
+                proteinGrams = 7.0,
+                carbsGrams = 78.0,
+                fatGrams = 0.4,
+                preparedPerRawFactor = 2.5,
+                notes = "Variante de teste Debug"
+            )
+        ).filter { food ->
+            val pair = food.name.normalizePtBrUniqueKey() to food.variant.normalizePtBrUniqueKey()
+            food.stableKey !in existingKeys && pair !in existingPairs
+        }
+        if (candidates.isNotEmpty()) {
+            backupDao.insertFoodItems(candidates)
+        }
+        candidates.size
     }
 }

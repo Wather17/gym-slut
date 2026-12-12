@@ -37,7 +37,9 @@ class CatalogSeedCoordinator(
     private var activeSeedJob: Job? = null
 
     fun triggerSeedIfNeeded() {
-        if (prefs.getInt(KEY_CATALOG_SEED_VERSION, 0) >= CatalogSeedData.SEED_VERSION) return
+        val catalogDone = prefs.getInt(KEY_CATALOG_SEED_VERSION, 0) >= CatalogSeedData.SEED_VERSION
+        val foodDone = prefs.getInt(KEY_FOOD_SEED_VERSION, 0) >= FoodSeedData.SEED_VERSION
+        if (catalogDone && foodDone) return
         if (activeSeedJob?.isActive == true) return
         activeSeedJob = scope.launch {
             runCatching { ensureSeeded() }.onFailure { error ->
@@ -48,19 +50,38 @@ class CatalogSeedCoordinator(
 
     suspend fun ensureSeeded() {
         seedMutex.withLock {
-            val appliedVersion = prefs.getInt(KEY_CATALOG_SEED_VERSION, 0)
-            if (appliedVersion >= CatalogSeedData.SEED_VERSION) return@withLock
+            val appliedCatalogVersion = prefs.getInt(KEY_CATALOG_SEED_VERSION, 0)
+            val appliedFoodVersion = prefs.getInt(KEY_FOOD_SEED_VERSION, 0)
+            if (
+                appliedCatalogVersion >= CatalogSeedData.SEED_VERSION &&
+                appliedFoodVersion >= FoodSeedData.SEED_VERSION
+            ) {
+                return@withLock
+            }
             withContext(Dispatchers.IO) {
                 val database = databaseProvider()
-                CatalogSeedData.seedIfNeeded(
-                    equipmentDao = database.equipmentDao(),
-                    exerciseDao = database.exerciseDao(),
-                    fromVersion = appliedVersion,
-                    transactionRunner = RoomDatabaseTransactionRunner(database)
-                )
-                prefs.edit()
-                    .putInt(KEY_CATALOG_SEED_VERSION, CatalogSeedData.SEED_VERSION)
-                    .commit()
+                val txRunner = RoomDatabaseTransactionRunner(database)
+                if (appliedCatalogVersion < CatalogSeedData.SEED_VERSION) {
+                    CatalogSeedData.seedIfNeeded(
+                        equipmentDao = database.equipmentDao(),
+                        exerciseDao = database.exerciseDao(),
+                        fromVersion = appliedCatalogVersion,
+                        transactionRunner = txRunner
+                    )
+                    prefs.edit()
+                        .putInt(KEY_CATALOG_SEED_VERSION, CatalogSeedData.SEED_VERSION)
+                        .commit()
+                }
+                if (appliedFoodVersion < FoodSeedData.SEED_VERSION) {
+                    FoodSeedData.seedIfNeeded(
+                        foodDao = database.foodDao(),
+                        fromVersion = appliedFoodVersion,
+                        transactionRunner = txRunner
+                    )
+                    prefs.edit()
+                        .putInt(KEY_FOOD_SEED_VERSION, FoodSeedData.SEED_VERSION)
+                        .commit()
+                }
             }
         }
     }
@@ -68,5 +89,6 @@ class CatalogSeedCoordinator(
     companion object {
         const val SEED_PREFS_NAME = "gym_slut_seed_prefs"
         const val KEY_CATALOG_SEED_VERSION = "catalog_seed_version"
+        const val KEY_FOOD_SEED_VERSION = "food_seed_version"
     }
 }

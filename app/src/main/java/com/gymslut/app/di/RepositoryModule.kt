@@ -13,10 +13,12 @@ import com.gymslut.app.feature.workout.SystemElapsedTimeProvider
 import com.gymslut.app.data.repository.BackupRepository
 import com.gymslut.app.data.repository.BodyWeightRepository
 import com.gymslut.app.data.repository.CatalogRepository
+import com.gymslut.app.data.repository.FoodRepository
 import com.gymslut.app.data.repository.PlanRepository
 import com.gymslut.app.data.repository.RoomBackupRepository
 import com.gymslut.app.data.repository.RoomBodyWeightRepository
 import com.gymslut.app.data.repository.RoomCatalogRepository
+import com.gymslut.app.data.repository.RoomFoodRepository
 import com.gymslut.app.data.repository.RoomPlanRepository
 import com.gymslut.app.data.repository.RoomSessionRepository
 import com.gymslut.app.data.repository.RoomWaistMeasurementRepository
@@ -61,6 +63,12 @@ abstract class RepositoryModule {
     abstract fun bindCatalogRepository(
         impl: RoomCatalogRepository
     ): CatalogRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindFoodRepository(
+        impl: RoomFoodRepository
+    ): FoodRepository
 
     @Binds
     @Singleton

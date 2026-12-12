@@ -9,6 +9,7 @@ import com.gymslut.app.data.local.dao.BackupDao
 import com.gymslut.app.data.local.dao.BodyWeightDao
 import com.gymslut.app.data.local.dao.EquipmentDao
 import com.gymslut.app.data.local.dao.ExerciseDao
+import com.gymslut.app.data.local.dao.FoodDao
 import com.gymslut.app.data.local.dao.PlanDao
 import com.gymslut.app.data.local.dao.ScheduleDao
 import com.gymslut.app.data.local.dao.SessionDao
@@ -16,6 +17,7 @@ import com.gymslut.app.data.local.dao.WaistMeasurementDao
 import com.gymslut.app.data.local.entity.BodyWeightEntity
 import com.gymslut.app.data.local.entity.EquipmentEntity
 import com.gymslut.app.data.local.entity.ExerciseEntity
+import com.gymslut.app.data.local.entity.FoodItemEntity
 import com.gymslut.app.data.local.entity.SessionSetEntity
 import com.gymslut.app.data.local.entity.TrainingPlanEntity
 import com.gymslut.app.data.local.entity.WaistMeasurementEntity
@@ -38,9 +40,10 @@ import com.gymslut.app.data.local.entity.WorkoutTemplateEntity
         WorkoutSessionEntity::class,
         SessionSetEntity::class,
         BodyWeightEntity::class,
-        WaistMeasurementEntity::class
+        WaistMeasurementEntity::class,
+        FoodItemEntity::class
     ],
-    version = 7,
+    version = 8,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -52,6 +55,7 @@ abstract class GymSlutDatabase : RoomDatabase() {
     abstract fun sessionDao(): SessionDao
     abstract fun bodyWeightDao(): BodyWeightDao
     abstract fun waistMeasurementDao(): WaistMeasurementDao
+    abstract fun foodDao(): FoodDao
     abstract fun backupDao(): BackupDao
 
     companion object {
@@ -118,6 +122,36 @@ abstract class GymSlutDatabase : RoomDatabase() {
                 db.execSQL("ALTER TABLE `session_sets` ADD COLUMN `trackingTypeSnapshot` TEXT NOT NULL DEFAULT 'WEIGHT_REPS'")
                 db.execSQL("ALTER TABLE `session_sets` ADD COLUMN `durationSeconds` INTEGER DEFAULT NULL")
                 db.execSQL("ALTER TABLE `session_sets` ADD COLUMN `distanceKm` REAL DEFAULT NULL")
+            }
+        }
+
+        val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `food_items` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `stableKey` TEXT NOT NULL,
+                        `name` TEXT NOT NULL,
+                        `variant` TEXT NOT NULL,
+                        `category` TEXT NOT NULL,
+                        `referenceQuantity` REAL NOT NULL,
+                        `referenceUnit` TEXT NOT NULL,
+                        `referencePrepState` TEXT NOT NULL,
+                        `kcal` REAL NOT NULL,
+                        `proteinGrams` REAL NOT NULL,
+                        `carbsGrams` REAL NOT NULL,
+                        `fatGrams` REAL NOT NULL,
+                        `gramsPerUnit` REAL DEFAULT NULL,
+                        `gramsPerMl` REAL DEFAULT NULL,
+                        `preparedPerRawFactor` REAL DEFAULT NULL,
+                        `notes` TEXT NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS `index_food_items_stableKey` ON `food_items` (`stableKey`)"
+                )
             }
         }
     }

@@ -281,6 +281,18 @@ class DebugToolsViewModel internal constructor(
         }
     }
 
+    fun restoreDefaultFoods() {
+        runDataAction(successMessage = "Alimentos base (24 itens) restaurados sem duplicar existentes.") {
+            debugDataManager.restoreDefaultFoods()
+        }
+    }
+
+    fun addTestFoodVariants() {
+        runDataAction(successMessage = "Variantes de teste adicionadas (Arroz Integral/Parboilizado).") {
+            debugDataManager.addTestFoodVariants()
+        }
+    }
+
     fun insertQuickWeight(rawWeightInput: String) {
         when (val parsed = BodyWeightFormatters.parseWeightKgInput(rawWeightInput)) {
             is BodyWeightInputResult.Invalid -> {

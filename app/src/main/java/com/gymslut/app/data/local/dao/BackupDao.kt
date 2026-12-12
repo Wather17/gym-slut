@@ -8,6 +8,7 @@ import androidx.room.Transaction
 import com.gymslut.app.data.local.entity.BodyWeightEntity
 import com.gymslut.app.data.local.entity.EquipmentEntity
 import com.gymslut.app.data.local.entity.ExerciseEntity
+import com.gymslut.app.data.local.entity.FoodItemEntity
 import com.gymslut.app.data.local.entity.SessionSetEntity
 import com.gymslut.app.data.local.entity.TrainingPlanEntity
 import com.gymslut.app.data.local.entity.WaistMeasurementEntity
@@ -26,7 +27,8 @@ data class DatabaseBackupSnapshot(
     val sessions: List<WorkoutSessionEntity>,
     val sessionSets: List<SessionSetEntity>,
     val bodyWeights: List<BodyWeightEntity> = emptyList(),
-    val waistMeasurements: List<WaistMeasurementEntity> = emptyList()
+    val waistMeasurements: List<WaistMeasurementEntity> = emptyList(),
+    val foodItems: List<FoodItemEntity> = emptyList()
 )
 
 @Dao
@@ -43,7 +45,8 @@ interface BackupDao {
         sessions = getAllSessions(),
         sessionSets = getAllSessionSets(),
         bodyWeights = getAllBodyWeights(),
-        waistMeasurements = getAllWaistMeasurements()
+        waistMeasurements = getAllWaistMeasurements(),
+        foodItems = getAllFoodItems()
     )
 
     @Query("SELECT * FROM equipment ORDER BY id ASC")
@@ -75,6 +78,12 @@ interface BackupDao {
 
     @Query("SELECT * FROM waist_measurements ORDER BY id ASC")
     suspend fun getAllWaistMeasurements(): List<WaistMeasurementEntity>
+
+    @Query("SELECT * FROM food_items ORDER BY id ASC")
+    suspend fun getAllFoodItems(): List<FoodItemEntity>
+
+    @Query("DELETE FROM food_items")
+    suspend fun clearFoodItems()
 
     @Query("DELETE FROM waist_measurements")
     suspend fun clearWaistMeasurements()
@@ -142,6 +151,9 @@ interface BackupDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertWaistMeasurements(items: List<WaistMeasurementEntity>)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertFoodItems(items: List<FoodItemEntity>)
+
     @Transaction
     suspend fun replaceAllData(
         equipment: List<EquipmentEntity>,
@@ -153,8 +165,10 @@ interface BackupDao {
         sessions: List<WorkoutSessionEntity>,
         sessionSets: List<SessionSetEntity>,
         bodyWeights: List<BodyWeightEntity> = emptyList(),
-        waistMeasurements: List<WaistMeasurementEntity> = emptyList()
+        waistMeasurements: List<WaistMeasurementEntity> = emptyList(),
+        foodItems: List<FoodItemEntity> = emptyList()
     ) {
+        clearFoodItems()
         clearWaistMeasurements()
         clearBodyWeights()
         clearSessionSets()
@@ -176,5 +190,6 @@ interface BackupDao {
         insertSessionSets(sessionSets)
         insertBodyWeights(bodyWeights)
         insertWaistMeasurements(waistMeasurements)
+        insertFoodItems(foodItems)
     }
 }

@@ -5,6 +5,10 @@ import com.gymslut.app.data.local.entity.EquipmentCategory
 import com.gymslut.app.data.local.entity.EquipmentEntity
 import com.gymslut.app.data.local.entity.ExerciseEntity
 import com.gymslut.app.data.local.entity.ExerciseTrackingType
+import com.gymslut.app.data.local.entity.FoodCategory
+import com.gymslut.app.data.local.entity.FoodItemEntity
+import com.gymslut.app.data.local.entity.FoodPrepState
+import com.gymslut.app.data.local.entity.FoodUnit
 import com.gymslut.app.data.local.entity.MuscleGroup
 import com.gymslut.app.data.local.entity.SessionSetEntity
 import com.gymslut.app.data.local.entity.TrainingPlanEntity
@@ -28,10 +32,11 @@ data class BackupPayload(
     val workoutSessions: List<WorkoutSessionBackupDto> = emptyList(),
     val sessionSets: List<SessionSetBackupDto> = emptyList(),
     val bodyWeights: List<BodyWeightBackupDto> = emptyList(),
-    val waistMeasurements: List<WaistMeasurementBackupDto> = emptyList()
+    val waistMeasurements: List<WaistMeasurementBackupDto> = emptyList(),
+    val foodItems: List<FoodItemBackupDto> = emptyList()
 ) {
     companion object {
-        const val CURRENT_SCHEMA_VERSION = 6
+        const val CURRENT_SCHEMA_VERSION = 7
     }
 }
 
@@ -190,3 +195,61 @@ fun BodyWeightBackupDto.toEntity() = BodyWeightEntity(id, weightKg, measuredAtEp
 
 fun WaistMeasurementEntity.toBackupDto() = WaistMeasurementBackupDto(id, circumferenceCm, measuredAtEpochMs)
 fun WaistMeasurementBackupDto.toEntity() = WaistMeasurementEntity(id, circumferenceCm, measuredAtEpochMs)
+
+@Serializable
+data class FoodItemBackupDto(
+    val id: Long,
+    val stableKey: String,
+    val name: String,
+    val variant: String = "",
+    val category: FoodCategory = FoodCategory.OTHER,
+    val referenceQuantity: Double,
+    val referenceUnit: FoodUnit = FoodUnit.GRAM,
+    val referencePrepState: FoodPrepState = FoodPrepState.RAW,
+    val kcal: Double,
+    val proteinGrams: Double,
+    val carbsGrams: Double,
+    val fatGrams: Double,
+    val gramsPerUnit: Double? = null,
+    val gramsPerMl: Double? = null,
+    val preparedPerRawFactor: Double? = null,
+    val notes: String = ""
+)
+
+fun FoodItemEntity.toBackupDto() = FoodItemBackupDto(
+    id = id,
+    stableKey = stableKey,
+    name = name,
+    variant = variant,
+    category = category,
+    referenceQuantity = referenceQuantity,
+    referenceUnit = referenceUnit,
+    referencePrepState = referencePrepState,
+    kcal = kcal,
+    proteinGrams = proteinGrams,
+    carbsGrams = carbsGrams,
+    fatGrams = fatGrams,
+    gramsPerUnit = gramsPerUnit,
+    gramsPerMl = gramsPerMl,
+    preparedPerRawFactor = preparedPerRawFactor,
+    notes = notes
+)
+
+fun FoodItemBackupDto.toEntity() = FoodItemEntity(
+    id = id,
+    stableKey = stableKey,
+    name = name,
+    variant = variant,
+    category = category,
+    referenceQuantity = referenceQuantity,
+    referenceUnit = referenceUnit,
+    referencePrepState = referencePrepState,
+    kcal = kcal,
+    proteinGrams = proteinGrams,
+    carbsGrams = carbsGrams,
+    fatGrams = fatGrams,
+    gramsPerUnit = gramsPerUnit,
+    gramsPerMl = gramsPerMl,
+    preparedPerRawFactor = preparedPerRawFactor,
+    notes = notes
+)
