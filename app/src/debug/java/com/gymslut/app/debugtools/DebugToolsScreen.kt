@@ -90,6 +90,8 @@ fun DebugToolsScreen(
         onClearHistoryOnly = viewModel::clearHistoryOnly,
         onResetPreferences = viewModel::resetPreferences,
         onFactoryReset = viewModel::factoryReset,
+        onRestoreDefaultFoods = viewModel::restoreDefaultFoods,
+        onAddTestFoodVariants = viewModel::addTestFoodVariants,
         onGenerateMockCatalogPhotos = viewModel::generateMockCatalogPhotos,
         onApplyTestYouTubeLinks = viewModel::applyTestYouTubeLinks,
         onClearLocalMediaOnly = viewModel::clearLocalMediaOnly,
@@ -126,6 +128,8 @@ internal fun DebugToolsScreenContent(
     onClearHistoryOnly: () -> Unit,
     onResetPreferences: () -> Unit,
     onFactoryReset: () -> Unit,
+    onRestoreDefaultFoods: () -> Unit = {},
+    onAddTestFoodVariants: () -> Unit = {},
     onGenerateMockCatalogPhotos: () -> Unit = {},
     onApplyTestYouTubeLinks: () -> Unit = {},
     onClearLocalMediaOnly: () -> Unit = {},
@@ -538,6 +542,20 @@ internal fun DebugToolsScreenContent(
                     ) {
                         Text("Reset completo de fábrica")
                     }
+                    GymSlutSecondaryButton(
+                        onClick = onRestoreDefaultFoods,
+                        enabled = !state.isBusy,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Restaurar alimentos base (24 itens)")
+                    }
+                    GymSlutSecondaryButton(
+                        onClick = onAddTestFoodVariants,
+                        enabled = !state.isBusy,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Adicionar variantes de teste")
+                    }
                 }
             }
 
@@ -713,6 +731,7 @@ internal fun DebugToolsScreenContent(
                     TableCountPairRow("Sessões", counts.workoutSessions, "Séries", counts.sessionSets)
                     TableCountPairRow("Pesagens", counts.bodyWeights, "Simuladas", state.simulatedWeightState.trackedIds.size)
                     TableCountPairRow("Cintura", counts.waistMeasurements, "Simul. cintura", state.simulatedWaistState.trackedIds.size)
+                    KeyValueMonoRow("Alimentos (food_items)", counts.foodItems.toString())
                     TableCountPairRow("Fotos aparelhos", diag.media.equipmentWithCustomPhoto, "Fotos exercícios", diag.media.exercisesWithCustomPhoto)
                     TableCountPairRow("Links YouTube", diag.media.exercisesWithYouTubeUrl, "Órfãos disco", diag.media.orphanFileCount)
                     KeyValueMonoRow("Disco mídia (${diag.media.diskFileCount} arq.)", diag.media.formattedDiskSize)

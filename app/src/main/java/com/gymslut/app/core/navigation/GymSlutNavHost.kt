@@ -31,6 +31,7 @@ import com.gymslut.app.feature.catalog.CatalogScreen
 import com.gymslut.app.feature.history.ExerciseHistoryScreen
 import com.gymslut.app.feature.history.HistoryScreen
 import com.gymslut.app.feature.history.SessionDetailScreen
+import com.gymslut.app.feature.meals.FoodCatalogScreen
 import com.gymslut.app.feature.plans.PlanDetailScreen
 import com.gymslut.app.feature.plans.PlansScreen
 import com.gymslut.app.feature.plans.WorkoutEditorScreen
@@ -56,6 +57,7 @@ fun GymSlutAppShell(
         AppDestination.Today.route -> stringResource(R.string.nav_today)
         AppDestination.Plans.route -> stringResource(R.string.nav_plans)
         AppDestination.Catalog.route -> stringResource(R.string.nav_catalog)
+        AppDestination.Meals.route -> stringResource(R.string.nav_meals)
         AppDestination.History.route -> stringResource(R.string.nav_history)
         AppDestination.Settings.route -> stringResource(R.string.nav_settings)
         AppDestination.PlanDetail.route -> stringResource(R.string.nav_plan_detail)
@@ -203,6 +205,9 @@ fun GymSlutAppShell(
             }
             composable(AppDestination.Catalog.route) {
                 CatalogScreen()
+            }
+            composable(AppDestination.Meals.route) {
+                FoodCatalogScreen()
             }
             composable(AppDestination.History.route) {
                 HistoryScreen(

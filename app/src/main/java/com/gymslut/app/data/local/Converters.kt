@@ -3,6 +3,9 @@ package com.gymslut.app.data.local
 import androidx.room.TypeConverter
 import com.gymslut.app.data.local.entity.EquipmentCategory
 import com.gymslut.app.data.local.entity.ExerciseTrackingType
+import com.gymslut.app.data.local.entity.FoodCategory
+import com.gymslut.app.data.local.entity.FoodPrepState
+import com.gymslut.app.data.local.entity.FoodUnit
 import com.gymslut.app.data.local.entity.MuscleGroup
 
 /**
@@ -34,4 +37,31 @@ class Converters {
         raw?.let { name ->
             runCatching { ExerciseTrackingType.valueOf(name) }.getOrNull()
         } ?: ExerciseTrackingType.WEIGHT_REPS
+
+    @TypeConverter
+    fun fromFoodUnit(value: FoodUnit): String = value.name
+
+    @TypeConverter
+    fun toFoodUnit(raw: String?): FoodUnit =
+        raw?.let { name ->
+            runCatching { FoodUnit.valueOf(name) }.getOrNull()
+        } ?: FoodUnit.GRAM
+
+    @TypeConverter
+    fun fromFoodPrepState(value: FoodPrepState): String = value.name
+
+    @TypeConverter
+    fun toFoodPrepState(raw: String?): FoodPrepState =
+        raw?.let { name ->
+            runCatching { FoodPrepState.valueOf(name) }.getOrNull()
+        } ?: FoodPrepState.RAW
+
+    @TypeConverter
+    fun fromFoodCategory(value: FoodCategory): String = value.name
+
+    @TypeConverter
+    fun toFoodCategory(raw: String?): FoodCategory =
+        raw?.let { name ->
+            runCatching { FoodCategory.valueOf(name) }.getOrNull()
+        } ?: FoodCategory.OTHER
 }

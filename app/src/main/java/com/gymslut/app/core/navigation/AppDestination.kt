@@ -6,6 +6,7 @@ import androidx.compose.material.icons.automirrored.outlined.ListAlt
 import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.RestaurantMenu
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.gymslut.app.R
 import com.gymslut.app.feature.bodyweight.BodyMeasurementTab
@@ -17,6 +18,7 @@ sealed class AppDestination(val route: String) {
     data object Today : AppDestination("today")
     data object Plans : AppDestination("plans")
     data object Catalog : AppDestination("catalog")
+    data object Meals : AppDestination("meals")
     data object History : AppDestination("history")
     data object Settings : AppDestination("settings")
     data object PlanDetail : AppDestination("plan_detail/{planId}") {
@@ -66,6 +68,11 @@ val BottomNavTabs: List<BottomNavTab> = listOf(
         destination = AppDestination.Catalog,
         labelRes = R.string.nav_catalog,
         icon = Icons.Outlined.FitnessCenter
+    ),
+    BottomNavTab(
+        destination = AppDestination.Meals,
+        labelRes = R.string.nav_meals,
+        icon = Icons.Outlined.RestaurantMenu
     ),
     BottomNavTab(
         destination = AppDestination.History,

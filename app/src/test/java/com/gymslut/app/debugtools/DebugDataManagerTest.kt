@@ -446,6 +446,7 @@ class DebugDataManagerTest {
         private var sets = emptyList<SessionSetEntity>()
         private var bodyWeights = emptyList<BodyWeightEntity>()
         private var waistMeasurements = emptyList<WaistMeasurementEntity>()
+        private var foodItems = emptyList<com.gymslut.app.data.local.entity.FoodItemEntity>()
 
         override suspend fun getAllEquipment() = equipment
         override suspend fun getAllExercises() = exercises
@@ -457,6 +458,8 @@ class DebugDataManagerTest {
         override suspend fun getAllSessionSets() = sets
         override suspend fun getAllBodyWeights() = bodyWeights
         override suspend fun getAllWaistMeasurements() = waistMeasurements
+        override suspend fun getAllFoodItems() = foodItems
+        override suspend fun clearFoodItems() { foodItems = emptyList() }
         override suspend fun clearWaistMeasurements() { waistMeasurements = emptyList() }
         override suspend fun clearBodyWeights() { bodyWeights = emptyList() }
         override suspend fun clearSessionSets() { sets = emptyList() }
@@ -477,6 +480,7 @@ class DebugDataManagerTest {
         override suspend fun insertSessionSets(items: List<SessionSetEntity>) { sets = items }
         override suspend fun insertBodyWeights(items: List<BodyWeightEntity>) { bodyWeights = items }
         override suspend fun insertWaistMeasurements(items: List<WaistMeasurementEntity>) { waistMeasurements = items }
+        override suspend fun insertFoodItems(items: List<com.gymslut.app.data.local.entity.FoodItemEntity>) { foodItems = items }
     }
 
     private class NoOpBodyWeightRepository : BodyWeightRepository {

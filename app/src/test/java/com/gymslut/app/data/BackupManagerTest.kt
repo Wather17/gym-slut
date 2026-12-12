@@ -90,7 +90,7 @@ class BackupManagerTest {
         waistRepo.addMeasurement(circumferenceCm = 93.2, measuredAtEpochMs = 4_000L)
 
         val exportedJson = backupRepo.exportToJson(exportedAtEpochMs = 5_000L)
-        assertTrue(exportedJson.contains("\"schemaVersion\": 6"))
+        assertTrue(exportedJson.contains("\"schemaVersion\": 7"))
         assertTrue(exportedJson.contains("\"bodyWeights\""))
         assertTrue(exportedJson.contains("\"waistMeasurements\""))
         assertTrue(exportedJson.contains("\"restSeconds\": 90"))
@@ -563,7 +563,8 @@ class BackupManagerTest {
                 sessions: List<com.gymslut.app.data.local.entity.WorkoutSessionEntity>,
                 sessionSets: List<com.gymslut.app.data.local.entity.SessionSetEntity>,
                 bodyWeights: List<com.gymslut.app.data.local.entity.BodyWeightEntity>,
-                waistMeasurements: List<com.gymslut.app.data.local.entity.WaistMeasurementEntity>
+                waistMeasurements: List<com.gymslut.app.data.local.entity.WaistMeasurementEntity>,
+                foodItems: List<com.gymslut.app.data.local.entity.FoodItemEntity>
             ) {
                 throw IllegalStateException("Simulated DB failure")
             }
@@ -585,5 +586,43 @@ class BackupManagerTest {
         assertFalse(stagingDir.exists())
         assertNotNull(mediaStorage.resolveFile(existingPath))
         assertEquals(1, mediaStorage.inspectStats().fileCount)
+    }
+
+    @Test
+    fun backupExportAndRestore_preservesFoodItemsAndAcceptsLegacyV6Payload() = runTest {
+        db.foodDao().insert(
+            com.gymslut.app.data.local.entity.FoodItemEntity(
+                stableKey = "arroz_backup",
+                name = "Arroz",
+                variant = "Integral",
+                category = com.gymslut.app.data.local.entity.FoodCategory.CARB,
+                referenceQuantity = 100.0,
+                referenceUnit = com.gymslut.app.data.local.entity.FoodUnit.GRAM,
+                referencePrepState = com.gymslut.app.data.local.entity.FoodPrepState.RAW,
+                kcal = 360.0,
+                proteinGrams = 7.3,
+                carbsGrams = 77.5,
+                fatGrams = 1.9,
+                preparedPerRawFactor = 2.6
+            )
+        )
+
+        val exportedJson = backupRepo.exportToJson(123_456L)
+        db.backupDao().clearFoodItems()
+        assertEquals(0, db.foodDao().countAll())
+
+        val prepared = backupRepo.prepareRestore(ByteArrayInputStream(exportedJson.toByteArray(Charsets.UTF_8)))
+        backupRepo.confirmRestore(prepared)
+
+        val restoredFoods = db.foodDao().getAll()
+        assertEquals(1, restoredFoods.size)
+        assertEquals("arroz_backup", restoredFoods[0].stableKey)
+        assertEquals(2.6, restoredFoods[0].preparedPerRawFactor!!, 0.001)
+
+        // Backup legado v6 sem foodItems restaura sem erro com lista vazia
+        val legacyV6 = """{"schemaVersion":6,"exportedAtEpochMs":1000}"""
+        val preparedV6 = backupRepo.prepareRestore(ByteArrayInputStream(legacyV6.toByteArray(Charsets.UTF_8)))
+        backupRepo.confirmRestore(preparedV6)
+        assertEquals(0, db.foodDao().countAll())
     }
 }

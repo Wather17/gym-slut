@@ -335,6 +335,8 @@ class DebugDiagnosticsTest {
         override suspend fun getAllSessionSets() = sets
         override suspend fun getAllBodyWeights() = bodyWeights
         override suspend fun getAllWaistMeasurements() = waistMeasurements
+        override suspend fun getAllFoodItems() = emptyList<com.gymslut.app.data.local.entity.FoodItemEntity>()
+        override suspend fun clearFoodItems() = Unit
         override suspend fun clearWaistMeasurements() = Unit
         override suspend fun clearBodyWeights() = Unit
         override suspend fun clearSessionSets() = Unit
@@ -355,6 +357,7 @@ class DebugDiagnosticsTest {
         override suspend fun insertSessionSets(items: List<SessionSetEntity>) = Unit
         override suspend fun insertBodyWeights(items: List<BodyWeightEntity>) = Unit
         override suspend fun insertWaistMeasurements(items: List<WaistMeasurementEntity>) = Unit
+        override suspend fun insertFoodItems(items: List<com.gymslut.app.data.local.entity.FoodItemEntity>) = Unit
     }
 
     private class StubBodyWeightRepository : BodyWeightRepository {

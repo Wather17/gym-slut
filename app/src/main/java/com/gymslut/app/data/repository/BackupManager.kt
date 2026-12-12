@@ -105,7 +105,8 @@ class RoomBackupRepository @Inject constructor(
                 workoutSessions = snapshot.sessions.map { it.toBackupDto() },
                 sessionSets = snapshot.sessionSets.map { it.toBackupDto() },
                 bodyWeights = snapshot.bodyWeights.map { it.toBackupDto() },
-                waistMeasurements = snapshot.waistMeasurements.map { it.toBackupDto() }
+                waistMeasurements = snapshot.waistMeasurements.map { it.toBackupDto() },
+                foodItems = snapshot.foodItems.map { it.toBackupDto() }
             )
             json.encodeToString(BackupPayload.serializer(), payload)
         }
@@ -146,7 +147,8 @@ class RoomBackupRepository @Inject constructor(
                 workoutSessions = snapshot.sessions.map { it.toBackupDto() },
                 sessionSets = snapshot.sessionSets.map { it.toBackupDto() },
                 bodyWeights = snapshot.bodyWeights.map { it.toBackupDto() },
-                waistMeasurements = snapshot.waistMeasurements.map { it.toBackupDto() }
+                waistMeasurements = snapshot.waistMeasurements.map { it.toBackupDto() },
+                foodItems = snapshot.foodItems.map { it.toBackupDto() }
             )
             val jsonBytes = json.encodeToString(BackupPayload.serializer(), payload).toByteArray(Charsets.UTF_8)
 
@@ -373,7 +375,8 @@ class RoomBackupRepository @Inject constructor(
                     sessions = payload.workoutSessions.map { it.toEntity() },
                     sessionSets = payload.sessionSets.map { it.toEntity() },
                     bodyWeights = payload.bodyWeights.map { it.toEntity() },
-                    waistMeasurements = payload.waistMeasurements.map { it.toEntity() }
+                    waistMeasurements = payload.waistMeasurements.map { it.toEntity() },
+                    foodItems = payload.foodItems.map { it.toEntity() }
                 )
 
                 backupOldMediaDir?.deleteRecursively()
