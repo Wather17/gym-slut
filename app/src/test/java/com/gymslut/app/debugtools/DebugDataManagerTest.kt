@@ -420,6 +420,48 @@ class DebugDataManagerTest {
         assertTrue(viewModel.uiState.value.feedbackMessage!!.contains("erro ao ler diagnostico"))
     }
 
+    @Test
+    fun mealDebugActions_restoreFoodsVariantsAndDemoPlan() = runTest(testDispatcher) {
+        val dao = InMemoryBackupDao()
+        val prefs = InMemoryPreferencesRepository()
+        val notifier = object : RestAlertNotifier {
+            override fun notifyRestFinished(exerciseName: String, vibrate: Boolean) = Unit
+            override fun cancelNotification() = Unit
+        }
+        val timerManager = RestTimerSessionManager(
+            elapsedTimeProvider = ElapsedTimeProvider { 0L },
+            preferencesRepository = prefs,
+            restAlertNotifier = notifier,
+            serviceController = object : RestTimerServiceController {
+                override fun start() = Unit
+                override fun stop() = Unit
+            },
+            scope = backgroundScope
+        )
+        val dateProvider = CurrentDateProvider { LocalDate.of(2026, 11, 29) }
+        val manager = DebugDataManager(
+            backupDao = dao,
+            preferencesRepository = prefs,
+            currentDateProvider = dateProvider,
+            restTimerSessionManager = timerManager,
+            datasetGenerator = DebugMockDatasetGenerator(),
+            simulatedWeightStore = DebugSimulatedWeightStore.inMemory(),
+            simulatedWaistStore = DebugSimulatedWaistStore.inMemory(),
+            ioDispatcher = testDispatcher
+        )
+
+        assertEquals(24, manager.restoreDefaultFoods())
+        assertEquals(0, manager.restoreDefaultFoods())
+        assertEquals(2, manager.addTestFoodVariants())
+        assertEquals(26, dao.getAllFoodItems().size)
+
+        val planId = manager.loadDemoMealPlan()
+        assertTrue(planId > 0L)
+        assertEquals(1, dao.getAllMealPlans().size)
+        assertEquals(5, dao.getAllMealSlots().size)
+        assertTrue(dao.getAllMealOptions().size >= 8)
+    }
+
     private class InMemoryPreferencesRepository(
         initialTheme: ThemeMode = ThemeMode.DARK,
         initialWorkout: WorkoutPreferences = WorkoutPreferences()
@@ -447,6 +489,10 @@ class DebugDataManagerTest {
         private var bodyWeights = emptyList<BodyWeightEntity>()
         private var waistMeasurements = emptyList<WaistMeasurementEntity>()
         private var foodItems = emptyList<com.gymslut.app.data.local.entity.FoodItemEntity>()
+        private var mealPlans = emptyList<com.gymslut.app.data.local.entity.MealPlanEntity>()
+        private var mealSlots = emptyList<com.gymslut.app.data.local.entity.MealSlotEntity>()
+        private var mealOptions = emptyList<com.gymslut.app.data.local.entity.MealOptionEntity>()
+        private var mealOptionItems = emptyList<com.gymslut.app.data.local.entity.MealOptionItemEntity>()
 
         override suspend fun getAllEquipment() = equipment
         override suspend fun getAllExercises() = exercises
@@ -459,6 +505,14 @@ class DebugDataManagerTest {
         override suspend fun getAllBodyWeights() = bodyWeights
         override suspend fun getAllWaistMeasurements() = waistMeasurements
         override suspend fun getAllFoodItems() = foodItems
+        override suspend fun getAllMealPlans() = mealPlans
+        override suspend fun getAllMealSlots() = mealSlots
+        override suspend fun getAllMealOptions() = mealOptions
+        override suspend fun getAllMealOptionItems() = mealOptionItems
+        override suspend fun clearMealOptionItems() { mealOptionItems = emptyList() }
+        override suspend fun clearMealOptions() { mealOptions = emptyList() }
+        override suspend fun clearMealSlots() { mealSlots = emptyList() }
+        override suspend fun clearMealPlans() { mealPlans = emptyList() }
         override suspend fun clearFoodItems() { foodItems = emptyList() }
         override suspend fun clearWaistMeasurements() { waistMeasurements = emptyList() }
         override suspend fun clearBodyWeights() { bodyWeights = emptyList() }
@@ -480,7 +534,15 @@ class DebugDataManagerTest {
         override suspend fun insertSessionSets(items: List<SessionSetEntity>) { sets = items }
         override suspend fun insertBodyWeights(items: List<BodyWeightEntity>) { bodyWeights = items }
         override suspend fun insertWaistMeasurements(items: List<WaistMeasurementEntity>) { waistMeasurements = items }
-        override suspend fun insertFoodItems(items: List<com.gymslut.app.data.local.entity.FoodItemEntity>) { foodItems = items }
+        override suspend fun insertFoodItems(items: List<com.gymslut.app.data.local.entity.FoodItemEntity>) {
+            var nextId = (foodItems.maxOfOrNull { it.id } ?: 0L) + 1L
+            val withIds = items.map { if (it.id == 0L) it.copy(id = nextId++) else it }
+            foodItems = foodItems + withIds
+        }
+        override suspend fun insertMealPlans(items: List<com.gymslut.app.data.local.entity.MealPlanEntity>) { mealPlans = items }
+        override suspend fun insertMealSlots(items: List<com.gymslut.app.data.local.entity.MealSlotEntity>) { mealSlots = items }
+        override suspend fun insertMealOptions(items: List<com.gymslut.app.data.local.entity.MealOptionEntity>) { mealOptions = items }
+        override suspend fun insertMealOptionItems(items: List<com.gymslut.app.data.local.entity.MealOptionItemEntity>) { mealOptionItems = items }
     }
 
     private class NoOpBodyWeightRepository : BodyWeightRepository {

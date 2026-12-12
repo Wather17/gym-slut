@@ -151,6 +151,11 @@ class RoomFoodRepository @Inject constructor(
     override suspend fun deleteFood(id: Long) {
         try {
             transactionRunner.runInTransaction {
+                if (foodDao.countMealOptionReferences(id) > 0) {
+                    throw ResourceInUseException(
+                        "Este alimento está sendo usado em planos alimentares e não pode ser excluído."
+                    )
+                }
                 foodDao.deleteById(id)
             }
         } catch (constraint: SQLiteConstraintException) {

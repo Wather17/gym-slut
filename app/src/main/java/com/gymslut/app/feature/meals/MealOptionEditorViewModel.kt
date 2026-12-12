@@ -1,0 +1,312 @@
+package com.gymslut.app.feature.meals
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.gymslut.app.core.meals.FoodNutritionCalculator
+import com.gymslut.app.core.meals.FoodNutritionResult
+import com.gymslut.app.core.meals.MealNutritionCalculator
+import com.gymslut.app.core.meals.MealOptionNutrition
+import com.gymslut.app.data.local.entity.FoodCategory
+import com.gymslut.app.data.local.entity.FoodItemEntity
+import com.gymslut.app.data.local.entity.FoodPrepState
+import com.gymslut.app.data.local.entity.FoodUnit
+import com.gymslut.app.data.local.entity.MealOptionItemEntity
+import com.gymslut.app.data.local.entity.MealPracticality
+import com.gymslut.app.data.repository.FoodRepository
+import com.gymslut.app.data.repository.MealOptionItemDraft
+import com.gymslut.app.data.repository.MealPlanRepository
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import java.util.Locale
+import javax.inject.Inject
+
+data class MealOptionEditorItemUi(
+    val localId: Long,
+    val food: FoodItemEntity,
+    val quantityText: String,
+    val unit: FoodUnit,
+    val prepState: FoodPrepState,
+    val nutritionResult: FoodNutritionResult?
+)
+
+data class MealOptionEditorUiState(
+    val isEditing: Boolean = false,
+    val slotLabel: String = "",
+    val name: String = "",
+    val occurrencesText: String = "0",
+    val prepTimeText: String = "",
+    val practicality: MealPracticality? = null,
+    val yieldServingsText: String = "",
+    val notes: String = "",
+    val items: List<MealOptionEditorItemUi> = emptyList(),
+    val previewNutrition: MealOptionNutrition? = null,
+    val catalogFoods: List<FoodItemEntity> = emptyList(),
+    val pickerSearch: String = "",
+    val pickerCategory: FoodCategory? = null,
+    val errorMessage: String? = null
+)
+
+@HiltViewModel
+class MealOptionEditorViewModel @Inject constructor(
+    savedStateHandle: SavedStateHandle,
+    private val mealPlanRepository: MealPlanRepository,
+    foodRepository: FoodRepository
+) : ViewModel() {
+
+    private val mealSlotId: Long = checkNotNull(savedStateHandle["mealSlotId"])
+    private val rawOptionId: Long = savedStateHandle["optionId"] ?: -1L
+    private val editingOptionId: Long? = rawOptionId.takeIf { it > 0L }
+
+    private var nextLocalId = 1L
+
+    private data class DraftForm(
+        val slotLabel: String = "",
+        val name: String = "",
+        val occurrencesText: String = "0",
+        val prepTimeText: String = "",
+        val practicality: MealPracticality? = null,
+        val yieldServingsText: String = "",
+        val notes: String = "",
+        val items: List<DraftItem> = emptyList()
+    )
+
+    private data class DraftItem(
+        val localId: Long,
+        val foodId: Long,
+        val quantityText: String,
+        val unit: FoodUnit,
+        val prepState: FoodPrepState
+    )
+
+    private val formState = MutableStateFlow(DraftForm())
+    private val pickerSearch = MutableStateFlow("")
+    private val pickerCategory = MutableStateFlow<FoodCategory?>(null)
+    private val errorMessage = MutableStateFlow<String?>(null)
+
+    init {
+        viewModelScope.launch {
+            val slot = mealPlanRepository.getSlotById(mealSlotId)
+            if (editingOptionId != null) {
+                val opt = mealPlanRepository.getOptionById(editingOptionId)
+                val items = mealPlanRepository.getItemsForOption(editingOptionId)
+                if (opt != null) {
+                    formState.value = DraftForm(
+                        slotLabel = slot?.label ?: "",
+                        name = opt.name,
+                        occurrencesText = opt.occurrencesPerWeek.toString(),
+                        prepTimeText = opt.prepTimeMinutes?.toString() ?: "",
+                        practicality = opt.practicalityLevel,
+                        yieldServingsText = opt.yieldServings?.let(::formatEditNumber) ?: "",
+                        notes = opt.notes,
+                        items = items.map { item ->
+                            DraftItem(
+                                localId = nextLocalId++,
+                                foodId = item.foodItemId,
+                                quantityText = formatEditNumber(item.quantity),
+                                unit = item.unit,
+                                prepState = item.prepState
+                            )
+                        }
+                    )
+                    return@launch
+                }
+            }
+            formState.value = formState.value.copy(slotLabel = slot?.label ?: "")
+        }
+    }
+
+    val uiState: StateFlow<MealOptionEditorUiState> = combine(
+        formState,
+        foodRepository.observeAllFoods(),
+        pickerSearch,
+        pickerCategory,
+        errorMessage
+    ) { form, allFoods, search, category, err ->
+        val foodsById = allFoods.associateBy { it.id }
+        val itemUiList = form.items.mapNotNull { draft ->
+            val food = foodsById[draft.foodId] ?: return@mapNotNull null
+            val qty = FoodCatalogViewModel.parseDecimal(draft.quantityText)?.takeIf { it > 0.0 }
+            val result = qty?.let {
+                FoodNutritionCalculator.calculateForPortion(food, it, draft.unit, draft.prepState)
+            }
+            MealOptionEditorItemUi(
+                localId = draft.localId,
+                food = food,
+                quantityText = draft.quantityText,
+                unit = draft.unit,
+                prepState = draft.prepState,
+                nutritionResult = result
+            )
+        }
+        val validPairs = itemUiList.mapNotNull { ui ->
+            val qty = FoodCatalogViewModel.parseDecimal(ui.quantityText)?.takeIf { it > 0.0 } ?: return@mapNotNull null
+            MealOptionItemEntity(
+                mealOptionId = 0L,
+                foodItemId = ui.food.id,
+                orderIndex = 0,
+                quantity = qty,
+                unit = ui.unit,
+                prepState = ui.prepState
+            ) to ui.food
+        }
+        val preview = if (validPairs.isNotEmpty()) MealNutritionCalculator.calculateOption(validPairs) else null
+
+        val cleanSearch = search.trim().lowercase()
+        val filteredCatalog = allFoods.filter { food ->
+            (category == null || food.category == category) &&
+                (cleanSearch.isEmpty() || food.name.lowercase().contains(cleanSearch) || food.variant.lowercase().contains(cleanSearch))
+        }
+
+        MealOptionEditorUiState(
+            isEditing = editingOptionId != null,
+            slotLabel = form.slotLabel,
+            name = form.name,
+            occurrencesText = form.occurrencesText,
+            prepTimeText = form.prepTimeText,
+            practicality = form.practicality,
+            yieldServingsText = form.yieldServingsText,
+            notes = form.notes,
+            items = itemUiList,
+            previewNutrition = preview,
+            catalogFoods = filteredCatalog,
+            pickerSearch = search,
+            pickerCategory = category,
+            errorMessage = err
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = MealOptionEditorUiState(isEditing = editingOptionId != null)
+    )
+
+    fun updateName(value: String) { formState.value = formState.value.copy(name = value) }
+    fun updateOccurrences(value: String) { formState.value = formState.value.copy(occurrencesText = value) }
+    fun updatePrepTime(value: String) { formState.value = formState.value.copy(prepTimeText = value) }
+    fun updatePracticality(value: MealPracticality?) { formState.value = formState.value.copy(practicality = value) }
+    fun updateYieldServings(value: String) { formState.value = formState.value.copy(yieldServingsText = value) }
+    fun updateNotes(value: String) { formState.value = formState.value.copy(notes = value) }
+    fun updatePickerSearch(value: String) { pickerSearch.value = value }
+    fun selectPickerCategory(value: FoodCategory?) { pickerCategory.value = value }
+    fun resetPickerFilters() {
+        pickerSearch.value = ""
+        pickerCategory.value = null
+    }
+
+    fun addFoodItem(food: FoodItemEntity) {
+        val newItem = DraftItem(
+            localId = nextLocalId++,
+            foodId = food.id,
+            quantityText = formatEditNumber(food.referenceQuantity),
+            unit = food.referenceUnit,
+            prepState = food.referencePrepState
+        )
+        formState.value = formState.value.copy(items = formState.value.items + newItem)
+    }
+
+    fun updateItemQuantity(localId: Long, quantityText: String) {
+        formState.value = formState.value.copy(
+            items = formState.value.items.map { if (it.localId == localId) it.copy(quantityText = quantityText) else it }
+        )
+    }
+
+    fun updateItemUnit(localId: Long, unit: FoodUnit) {
+        formState.value = formState.value.copy(
+            items = formState.value.items.map { if (it.localId == localId) it.copy(unit = unit) else it }
+        )
+    }
+
+    fun updateItemPrepState(localId: Long, prepState: FoodPrepState) {
+        formState.value = formState.value.copy(
+            items = formState.value.items.map { if (it.localId == localId) it.copy(prepState = prepState) else it }
+        )
+    }
+
+    fun removeItem(localId: Long) {
+        formState.value = formState.value.copy(
+            items = formState.value.items.filterNot { it.localId == localId }
+        )
+    }
+
+    fun save(onSaved: () -> Unit) {
+        val form = formState.value
+        val occ = form.occurrencesText.trim().toIntOrNull()
+        val prepTime = if (form.prepTimeText.trim().isEmpty()) {
+            null
+        } else {
+            form.prepTimeText.trim().toIntOrNull()?.takeIf { it > 0 } ?: run {
+                errorMessage.value = "Tempo de preparo deve ser um inteiro maior que zero."
+                return
+            }
+        }
+        val yieldServings = if (form.yieldServingsText.trim().isEmpty()) {
+            null
+        } else {
+            FoodCatalogViewModel.parseDecimal(form.yieldServingsText)?.takeIf { it > 0.0 } ?: run {
+                errorMessage.value = "Rendimento em porções deve ser maior que zero."
+                return
+            }
+        }
+
+        if (form.name.trim().isEmpty()) {
+            errorMessage.value = "Informe o nome da combinação."
+            return
+        }
+        if (occ == null || occ !in 0..21) {
+            errorMessage.value = "Ocorrências semanais devem estar entre 0 e 21."
+            return
+        }
+        if (form.items.isEmpty()) {
+            errorMessage.value = "Adicione pelo menos um alimento à combinação."
+            return
+        }
+
+        val drafts = mutableListOf<MealOptionItemDraft>()
+        for (item in form.items) {
+            val qty = FoodCatalogViewModel.parseDecimal(item.quantityText)?.takeIf { it > 0.0 } ?: run {
+                errorMessage.value = "Todas as quantidades de ingredientes devem ser maiores que zero."
+                return
+            }
+            drafts += MealOptionItemDraft(
+                foodItemId = item.foodId,
+                quantity = qty,
+                unit = item.unit,
+                prepState = item.prepState
+            )
+        }
+
+        viewModelScope.launch {
+            try {
+                mealPlanRepository.saveOption(
+                    optionId = editingOptionId,
+                    mealSlotId = mealSlotId,
+                    name = form.name,
+                    occurrencesPerWeek = occ,
+                    prepTimeMinutes = prepTime,
+                    practicalityLevel = form.practicality,
+                    yieldServings = yieldServings,
+                    notes = form.notes,
+                    items = drafts
+                )
+                errorMessage.value = null
+                onSaved()
+            } catch (e: IllegalArgumentException) {
+                errorMessage.value = e.message ?: "Dados inválidos."
+            }
+        }
+    }
+
+    private fun formatEditNumber(value: Double): String {
+        val rounded = kotlin.math.round(value * 10.0) / 10.0
+        return if (rounded % 1.0 == 0.0) {
+            rounded.toLong().toString()
+        } else {
+            String.format(Locale.forLanguageTag("pt-BR"), "%.1f", rounded)
+        }
+    }
+}

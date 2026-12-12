@@ -106,7 +106,11 @@ class RoomBackupRepository @Inject constructor(
                 sessionSets = snapshot.sessionSets.map { it.toBackupDto() },
                 bodyWeights = snapshot.bodyWeights.map { it.toBackupDto() },
                 waistMeasurements = snapshot.waistMeasurements.map { it.toBackupDto() },
-                foodItems = snapshot.foodItems.map { it.toBackupDto() }
+                foodItems = snapshot.foodItems.map { it.toBackupDto() },
+                mealPlans = snapshot.mealPlans.map { it.toBackupDto() },
+                mealSlots = snapshot.mealSlots.map { it.toBackupDto() },
+                mealOptions = snapshot.mealOptions.map { it.toBackupDto() },
+                mealOptionItems = snapshot.mealOptionItems.map { it.toBackupDto() }
             )
             json.encodeToString(BackupPayload.serializer(), payload)
         }
@@ -148,7 +152,11 @@ class RoomBackupRepository @Inject constructor(
                 sessionSets = snapshot.sessionSets.map { it.toBackupDto() },
                 bodyWeights = snapshot.bodyWeights.map { it.toBackupDto() },
                 waistMeasurements = snapshot.waistMeasurements.map { it.toBackupDto() },
-                foodItems = snapshot.foodItems.map { it.toBackupDto() }
+                foodItems = snapshot.foodItems.map { it.toBackupDto() },
+                mealPlans = snapshot.mealPlans.map { it.toBackupDto() },
+                mealSlots = snapshot.mealSlots.map { it.toBackupDto() },
+                mealOptions = snapshot.mealOptions.map { it.toBackupDto() },
+                mealOptionItems = snapshot.mealOptionItems.map { it.toBackupDto() }
             )
             val jsonBytes = json.encodeToString(BackupPayload.serializer(), payload).toByteArray(Charsets.UTF_8)
 
@@ -376,7 +384,11 @@ class RoomBackupRepository @Inject constructor(
                     sessionSets = payload.sessionSets.map { it.toEntity() },
                     bodyWeights = payload.bodyWeights.map { it.toEntity() },
                     waistMeasurements = payload.waistMeasurements.map { it.toEntity() },
-                    foodItems = payload.foodItems.map { it.toEntity() }
+                    foodItems = payload.foodItems.map { it.toEntity() },
+                    mealPlans = payload.mealPlans.map { it.toEntity() },
+                    mealSlots = payload.mealSlots.map { it.toEntity() },
+                    mealOptions = payload.mealOptions.map { it.toEntity() },
+                    mealOptionItems = payload.mealOptionItems.map { it.toEntity() }
                 )
 
                 backupOldMediaDir?.deleteRecursively()

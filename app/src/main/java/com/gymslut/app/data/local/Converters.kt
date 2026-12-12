@@ -6,6 +6,8 @@ import com.gymslut.app.data.local.entity.ExerciseTrackingType
 import com.gymslut.app.data.local.entity.FoodCategory
 import com.gymslut.app.data.local.entity.FoodPrepState
 import com.gymslut.app.data.local.entity.FoodUnit
+import com.gymslut.app.data.local.entity.MealPracticality
+import com.gymslut.app.data.local.entity.MealType
 import com.gymslut.app.data.local.entity.MuscleGroup
 
 /**
@@ -64,4 +66,22 @@ class Converters {
         raw?.let { name ->
             runCatching { FoodCategory.valueOf(name) }.getOrNull()
         } ?: FoodCategory.OTHER
+
+    @TypeConverter
+    fun fromMealType(value: MealType): String = value.name
+
+    @TypeConverter
+    fun toMealType(raw: String?): MealType =
+        raw?.let { name ->
+            runCatching { MealType.valueOf(name) }.getOrNull()
+        } ?: MealType.SNACK
+
+    @TypeConverter
+    fun fromMealPracticality(value: MealPracticality?): String? = value?.name
+
+    @TypeConverter
+    fun toMealPracticality(raw: String?): MealPracticality? =
+        raw?.let { name ->
+            runCatching { MealPracticality.valueOf(name) }.getOrNull()
+        }
 }

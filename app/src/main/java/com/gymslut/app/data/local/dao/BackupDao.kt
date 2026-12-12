@@ -9,6 +9,10 @@ import com.gymslut.app.data.local.entity.BodyWeightEntity
 import com.gymslut.app.data.local.entity.EquipmentEntity
 import com.gymslut.app.data.local.entity.ExerciseEntity
 import com.gymslut.app.data.local.entity.FoodItemEntity
+import com.gymslut.app.data.local.entity.MealOptionEntity
+import com.gymslut.app.data.local.entity.MealOptionItemEntity
+import com.gymslut.app.data.local.entity.MealPlanEntity
+import com.gymslut.app.data.local.entity.MealSlotEntity
 import com.gymslut.app.data.local.entity.SessionSetEntity
 import com.gymslut.app.data.local.entity.TrainingPlanEntity
 import com.gymslut.app.data.local.entity.WaistMeasurementEntity
@@ -28,7 +32,11 @@ data class DatabaseBackupSnapshot(
     val sessionSets: List<SessionSetEntity>,
     val bodyWeights: List<BodyWeightEntity> = emptyList(),
     val waistMeasurements: List<WaistMeasurementEntity> = emptyList(),
-    val foodItems: List<FoodItemEntity> = emptyList()
+    val foodItems: List<FoodItemEntity> = emptyList(),
+    val mealPlans: List<MealPlanEntity> = emptyList(),
+    val mealSlots: List<MealSlotEntity> = emptyList(),
+    val mealOptions: List<MealOptionEntity> = emptyList(),
+    val mealOptionItems: List<MealOptionItemEntity> = emptyList()
 )
 
 @Dao
@@ -46,7 +54,11 @@ interface BackupDao {
         sessionSets = getAllSessionSets(),
         bodyWeights = getAllBodyWeights(),
         waistMeasurements = getAllWaistMeasurements(),
-        foodItems = getAllFoodItems()
+        foodItems = getAllFoodItems(),
+        mealPlans = getAllMealPlans(),
+        mealSlots = getAllMealSlots(),
+        mealOptions = getAllMealOptions(),
+        mealOptionItems = getAllMealOptionItems()
     )
 
     @Query("SELECT * FROM equipment ORDER BY id ASC")
@@ -81,6 +93,30 @@ interface BackupDao {
 
     @Query("SELECT * FROM food_items ORDER BY id ASC")
     suspend fun getAllFoodItems(): List<FoodItemEntity>
+
+    @Query("SELECT * FROM meal_plans ORDER BY id ASC")
+    suspend fun getAllMealPlans(): List<MealPlanEntity>
+
+    @Query("SELECT * FROM meal_slots ORDER BY id ASC")
+    suspend fun getAllMealSlots(): List<MealSlotEntity>
+
+    @Query("SELECT * FROM meal_options ORDER BY id ASC")
+    suspend fun getAllMealOptions(): List<MealOptionEntity>
+
+    @Query("SELECT * FROM meal_option_items ORDER BY id ASC")
+    suspend fun getAllMealOptionItems(): List<MealOptionItemEntity>
+
+    @Query("DELETE FROM meal_option_items")
+    suspend fun clearMealOptionItems()
+
+    @Query("DELETE FROM meal_options")
+    suspend fun clearMealOptions()
+
+    @Query("DELETE FROM meal_slots")
+    suspend fun clearMealSlots()
+
+    @Query("DELETE FROM meal_plans")
+    suspend fun clearMealPlans()
 
     @Query("DELETE FROM food_items")
     suspend fun clearFoodItems()
@@ -154,6 +190,18 @@ interface BackupDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertFoodItems(items: List<FoodItemEntity>)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertMealPlans(items: List<MealPlanEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertMealSlots(items: List<MealSlotEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertMealOptions(items: List<MealOptionEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertMealOptionItems(items: List<MealOptionItemEntity>)
+
     @Transaction
     suspend fun replaceAllData(
         equipment: List<EquipmentEntity>,
@@ -166,8 +214,16 @@ interface BackupDao {
         sessionSets: List<SessionSetEntity>,
         bodyWeights: List<BodyWeightEntity> = emptyList(),
         waistMeasurements: List<WaistMeasurementEntity> = emptyList(),
-        foodItems: List<FoodItemEntity> = emptyList()
+        foodItems: List<FoodItemEntity> = emptyList(),
+        mealPlans: List<MealPlanEntity> = emptyList(),
+        mealSlots: List<MealSlotEntity> = emptyList(),
+        mealOptions: List<MealOptionEntity> = emptyList(),
+        mealOptionItems: List<MealOptionItemEntity> = emptyList()
     ) {
+        clearMealOptionItems()
+        clearMealOptions()
+        clearMealSlots()
+        clearMealPlans()
         clearFoodItems()
         clearWaistMeasurements()
         clearBodyWeights()
@@ -191,5 +247,9 @@ interface BackupDao {
         insertBodyWeights(bodyWeights)
         insertWaistMeasurements(waistMeasurements)
         insertFoodItems(foodItems)
+        insertMealPlans(mealPlans)
+        insertMealSlots(mealSlots)
+        insertMealOptions(mealOptions)
+        insertMealOptionItems(mealOptionItems)
     }
 }

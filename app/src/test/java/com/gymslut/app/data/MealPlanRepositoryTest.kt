@@ -1,0 +1,137 @@
+package com.gymslut.app.data
+
+import android.content.Context
+import androidx.room.Room
+import androidx.room.withTransaction
+import androidx.test.core.app.ApplicationProvider
+import com.gymslut.app.data.local.DatabaseTransactionRunner
+import com.gymslut.app.data.local.FoodSeedData
+import com.gymslut.app.data.local.GymSlutDatabase
+import com.gymslut.app.data.local.entity.FoodPrepState
+import com.gymslut.app.data.local.entity.FoodUnit
+import com.gymslut.app.data.local.entity.MealPracticality
+import com.gymslut.app.data.local.entity.MealType
+import com.gymslut.app.data.model.ResourceInUseException
+import com.gymslut.app.data.repository.MealOptionItemDraft
+import com.gymslut.app.data.repository.RoomFoodRepository
+import com.gymslut.app.data.repository.RoomMealPlanRepository
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class MealPlanRepositoryTest {
+
+    private lateinit var db: GymSlutDatabase
+    private lateinit var foodRepo: RoomFoodRepository
+    private lateinit var mealPlanRepo: RoomMealPlanRepository
+
+    @Before
+    fun setup() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        db = Room.inMemoryDatabaseBuilder(context, GymSlutDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        val txRunner = object : DatabaseTransactionRunner {
+            override suspend fun <T> runInTransaction(block: suspend () -> T): T =
+                db.withTransaction { block() }
+        }
+        foodRepo = RoomFoodRepository(db.foodDao(), txRunner)
+        mealPlanRepo = RoomMealPlanRepository(db.mealPlanDao(), db.foodDao(), txRunner)
+    }
+
+    @After
+    fun teardown() {
+        db.close()
+    }
+
+    @Test
+    fun mealPlanLifecycle_swapOccurrences_duplicateToOtherSlot_andFoodDeleteProtection() = runTest {
+        val riceId = db.foodDao().insert(FoodSeedData.defaultFoods.first { it.stableKey == "arroz" })
+        val chickenId = db.foodDao().insert(FoodSeedData.defaultFoods.first { it.stableKey == "frango" })
+        val bananaId = db.foodDao().insert(FoodSeedData.defaultFoods.first { it.stableKey == "banana" })
+
+        val planId = mealPlanRepo.createPlan("Cutting 2400", activate = true)
+        val slots = mealPlanRepo.getSlotsForPlan(planId)
+        assertEquals(4, slots.size)
+        val lunchSlot = slots.first { it.mealType == MealType.LUNCH }
+        val snackSlot = slots.first { it.mealType == MealType.SNACK }
+        val shiftSnackSlotId = mealPlanRepo.addSlot(planId, MealType.SNACK, "Lanche de plantão")
+
+        val optA = mealPlanRepo.saveOption(
+            optionId = null,
+            mealSlotId = lunchSlot.id,
+            name = "Opção A",
+            occurrencesPerWeek = 2,
+            prepTimeMinutes = 25,
+            practicalityLevel = MealPracticality.MODERATE,
+            yieldServings = 2.0,
+            notes = "",
+            items = listOf(
+                MealOptionItemDraft(riceId, 250.0, FoodUnit.GRAM, FoodPrepState.PREPARED),
+                MealOptionItemDraft(chickenId, 150.0, FoodUnit.GRAM, FoodPrepState.PREPARED)
+            )
+        )
+        val optB = mealPlanRepo.saveOption(
+            optionId = null,
+            mealSlotId = lunchSlot.id,
+            name = "Opção B",
+            occurrencesPerWeek = 3,
+            prepTimeMinutes = null,
+            practicalityLevel = null,
+            yieldServings = null,
+            notes = "",
+            items = listOf(MealOptionItemDraft(bananaId, 1.0, FoodUnit.UNIT, FoodPrepState.RAW))
+        )
+
+        // Trocar ocorrência transfere 1x de A -> B sem alterar itens
+        mealPlanRepo.swapOptionOccurrences(optA, optB, count = 1)
+        assertEquals(1, mealPlanRepo.getOptionById(optA)!!.occurrencesPerWeek)
+        assertEquals(4, mealPlanRepo.getOptionById(optB)!!.occurrencesPerWeek)
+        assertEquals(2, mealPlanRepo.getItemsForOption(optA).size)
+        assertEquals(1, mealPlanRepo.getItemsForOption(optB).size)
+
+        // Duplicar combinação de Lanche para Lanche de plantão cria cópia com 0x/sem
+        val snackOpt = mealPlanRepo.saveOption(
+            optionId = null,
+            mealSlotId = snackSlot.id,
+            name = "Banana rápida",
+            occurrencesPerWeek = 5,
+            prepTimeMinutes = 5,
+            practicalityLevel = MealPracticality.QUICK,
+            yieldServings = null,
+            notes = "",
+            items = listOf(MealOptionItemDraft(bananaId, 1.0, FoodUnit.UNIT, FoodPrepState.RAW))
+        )
+        val duplicatedId = mealPlanRepo.duplicateOptionToSlot(snackOpt, shiftSnackSlotId)
+        val duplicated = mealPlanRepo.getOptionById(duplicatedId)!!
+        assertEquals(shiftSnackSlotId, duplicated.mealSlotId)
+        assertEquals(0, duplicated.occurrencesPerWeek)
+        assertEquals(1, mealPlanRepo.getItemsForOption(duplicatedId).size)
+
+        // Excluir alimento em uso lança ResourceInUseException
+        assertTrue(runCatching { foodRepo.deleteFood(riceId) }.exceptionOrNull() is ResourceInUseException)
+
+        // Metadados inválidos rejeitados
+        assertTrue(runCatching {
+            mealPlanRepo.saveOption(
+                optionId = null,
+                mealSlotId = lunchSlot.id,
+                name = "Inválida",
+                occurrencesPerWeek = 1,
+                prepTimeMinutes = 0,
+                practicalityLevel = null,
+                yieldServings = null,
+                notes = "",
+                items = listOf(MealOptionItemDraft(bananaId, 1.0, FoodUnit.UNIT, FoodPrepState.RAW))
+            )
+        }.exceptionOrNull() is IllegalArgumentException)
+    }
+}

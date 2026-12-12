@@ -40,6 +40,13 @@ sealed class AppDestination(val route: String) {
         const val ROUTE_WITH_TAB = "body_weight/{tab}"
         fun createRoute(tab: BodyMeasurementTab): String = "body_weight/${tab.name}"
     }
+    data object MealPlanDetail : AppDestination("meal_plan_detail/{mealPlanId}") {
+        fun createRoute(mealPlanId: Long): String = "meal_plan_detail/$mealPlanId"
+    }
+    data object MealOptionEditor : AppDestination("meal_option_editor/{mealSlotId}/{optionId}") {
+        fun createRoute(mealSlotId: Long, optionId: Long = -1L): String =
+            "meal_option_editor/$mealSlotId/$optionId"
+    }
     data object DebugTools : AppDestination("debug_tools")
     data object DebugUiShowcase : AppDestination("debug_ui_showcase")
 }

@@ -13,6 +13,12 @@ import com.gymslut.app.data.local.entity.FoodCategory
 import com.gymslut.app.data.local.entity.FoodItemEntity
 import com.gymslut.app.data.local.entity.FoodPrepState
 import com.gymslut.app.data.local.entity.FoodUnit
+import com.gymslut.app.data.local.entity.MealOptionEntity
+import com.gymslut.app.data.local.entity.MealOptionItemEntity
+import com.gymslut.app.data.local.entity.MealPlanEntity
+import com.gymslut.app.data.local.entity.MealPracticality
+import com.gymslut.app.data.local.entity.MealSlotEntity
+import com.gymslut.app.data.local.entity.MealType
 import com.gymslut.app.data.model.normalizePtBrUniqueKey
 import com.gymslut.app.feature.workout.RestTimerSessionManager
 import kotlinx.coroutines.CoroutineDispatcher
@@ -177,5 +183,140 @@ class DebugDataManager internal constructor(
             backupDao.insertFoodItems(candidates)
         }
         candidates.size
+    }
+
+    suspend fun loadDemoMealPlan(): Long = withContext(ioDispatcher) {
+        restoreDefaultFoods()
+        val foods = backupDao.getAllFoodItems().associateBy { it.stableKey }
+        fun foodId(key: String): Long = foods.getValue(key).id
+
+        val existingPlans = backupDao.getAllMealPlans()
+        val clearedPlans = existingPlans.map { it.copy(isActive = false) }
+        if (clearedPlans.isNotEmpty()) {
+            backupDao.insertMealPlans(clearedPlans)
+        }
+
+        val nextPlanId = (existingPlans.maxOfOrNull { it.id } ?: 0L) + 1L
+        val existingSlots = backupDao.getAllMealSlots()
+        var nextSlotId = (existingSlots.maxOfOrNull { it.id } ?: 0L) + 1L
+        val existingOptions = backupDao.getAllMealOptions()
+        var nextOptId = (existingOptions.maxOfOrNull { it.id } ?: 0L) + 1L
+        val existingItems = backupDao.getAllMealOptionItems()
+        var nextItemId = (existingItems.maxOfOrNull { it.id } ?: 0L) + 1L
+
+        val plan = MealPlanEntity(
+            id = nextPlanId,
+            name = "Plano Alimentar Demo",
+            isActive = true,
+            notes = "Combinações baseadas no inventário de 24 itens (Buriti, Açaí e Coca-Cola sem frequência)."
+        )
+
+        val slots = mutableListOf<MealSlotEntity>()
+        val options = mutableListOf<MealOptionEntity>()
+        val items = mutableListOf<MealOptionItemEntity>()
+
+        fun addSlot(type: MealType, label: String): Long {
+            val id = nextSlotId++
+            slots += MealSlotEntity(id = id, mealPlanId = nextPlanId, mealType = type, label = label, orderIndex = slots.size)
+            return id
+        }
+
+        fun addOption(
+            slotId: Long,
+            name: String,
+            orderIndex: Int,
+            occ: Int,
+            prepMin: Int? = null,
+            practicality: MealPracticality? = null,
+            yieldServings: Double? = null,
+            ingredients: List<Triple<String, Double, Pair<FoodUnit, FoodPrepState>>>
+        ) {
+            val optId = nextOptId++
+            options += MealOptionEntity(
+                id = optId,
+                mealSlotId = slotId,
+                name = name,
+                orderIndex = orderIndex,
+                occurrencesPerWeek = occ,
+                prepTimeMinutes = prepMin,
+                practicalityLevel = practicality,
+                yieldServings = yieldServings
+            )
+            ingredients.forEachIndexed { idx, (key, qty, unitPrep) ->
+                items += MealOptionItemEntity(
+                    id = nextItemId++,
+                    mealOptionId = optId,
+                    foodItemId = foodId(key),
+                    orderIndex = idx,
+                    quantity = qty,
+                    unit = unitPrep.first,
+                    prepState = unitPrep.second
+                )
+            }
+        }
+
+        val breakfastId = addSlot(MealType.BREAKFAST, "Café da manhã")
+        addOption(breakfastId, "Opção A (Pão + Ovo + Maçã)", 0, 3, 10, MealPracticality.QUICK, null, listOf(
+            Triple("pao_frances", 2.0, FoodUnit.UNIT to FoodPrepState.PREPARED),
+            Triple("ovo", 2.0, FoodUnit.UNIT to FoodPrepState.RAW),
+            Triple("maca", 1.0, FoodUnit.UNIT to FoodPrepState.RAW)
+        ))
+        addOption(breakfastId, "Opção B (Tapioca + Ovo + Mamão)", 1, 2, 12, MealPracticality.QUICK, null, listOf(
+            Triple("tapioca", 70.0, FoodUnit.GRAM to FoodPrepState.RAW),
+            Triple("ovo", 2.0, FoodUnit.UNIT to FoodPrepState.RAW),
+            Triple("mamao", 150.0, FoodUnit.GRAM to FoodPrepState.RAW)
+        ))
+        addOption(breakfastId, "Opção C (Aveia + Leite em pó + Banana + Ovo)", 2, 2, 10, MealPracticality.QUICK, null, listOf(
+            Triple("aveia", 50.0, FoodUnit.GRAM to FoodPrepState.RAW),
+            Triple("leite_em_po", 30.0, FoodUnit.GRAM to FoodPrepState.RAW),
+            Triple("banana", 1.0, FoodUnit.UNIT to FoodPrepState.RAW),
+            Triple("ovo", 2.0, FoodUnit.UNIT to FoodPrepState.RAW)
+        ))
+
+        val lunchId = addSlot(MealType.LUNCH, "Almoço")
+        addOption(lunchId, "Opção A (Arroz + Frango + Couve)", 0, 2, 30, MealPracticality.MODERATE, 2.0, listOf(
+            Triple("arroz", 250.0, FoodUnit.GRAM to FoodPrepState.PREPARED),
+            Triple("frango", 150.0, FoodUnit.GRAM to FoodPrepState.PREPARED),
+            Triple("couve", 80.0, FoodUnit.GRAM to FoodPrepState.RAW)
+        ))
+        addOption(lunchId, "Opção B (Batata + Carne bovina + Cenoura)", 1, 3, 40, MealPracticality.MODERATE, 2.0, listOf(
+            Triple("batata", 200.0, FoodUnit.GRAM to FoodPrepState.RAW),
+            Triple("carne_bovina", 150.0, FoodUnit.GRAM to FoodPrepState.PREPARED),
+            Triple("cenoura", 80.0, FoodUnit.GRAM to FoodPrepState.RAW)
+        ))
+        addOption(lunchId, "Opção C (Macarrão + Sardinha + Salada)", 2, 0, 25, MealPracticality.QUICK, null, listOf(
+            Triple("macarrao", 240.0, FoodUnit.GRAM to FoodPrepState.PREPARED),
+            Triple("sardinha", 120.0, FoodUnit.GRAM to FoodPrepState.PREPARED),
+            Triple("repolho", 50.0, FoodUnit.GRAM to FoodPrepState.RAW),
+            Triple("tomate", 60.0, FoodUnit.GRAM to FoodPrepState.RAW),
+            Triple("alface", 40.0, FoodUnit.GRAM to FoodPrepState.RAW)
+        ))
+
+        val snackId = addSlot(MealType.SNACK, "Lanche")
+        addOption(snackId, "Banana com Aveia", 0, 5, 5, MealPracticality.QUICK, null, listOf(
+            Triple("banana", 1.0, FoodUnit.UNIT to FoodPrepState.RAW),
+            Triple("aveia", 30.0, FoodUnit.GRAM to FoodPrepState.RAW)
+        ))
+
+        val shiftSnackId = addSlot(MealType.SNACK, "Lanche de plantão")
+        addOption(shiftSnackId, "Sanduíche + Café", 0, 2, 10, MealPracticality.QUICK, null, listOf(
+            Triple("pao_de_forma", 2.0, FoodUnit.UNIT to FoodPrepState.PREPARED),
+            Triple("ovo", 2.0, FoodUnit.UNIT to FoodPrepState.RAW),
+            Triple("cafe", 150.0, FoodUnit.MILLILITER to FoodPrepState.PREPARED)
+        ))
+
+        val dinnerId = addSlot(MealType.DINNER, "Jantar")
+        addOption(dinnerId, "Arroz + Frango + Salada", 0, 7, 25, MealPracticality.MODERATE, null, listOf(
+            Triple("arroz", 200.0, FoodUnit.GRAM to FoodPrepState.PREPARED),
+            Triple("frango", 150.0, FoodUnit.GRAM to FoodPrepState.PREPARED),
+            Triple("tomate", 80.0, FoodUnit.GRAM to FoodPrepState.RAW),
+            Triple("alface", 40.0, FoodUnit.GRAM to FoodPrepState.RAW)
+        ))
+
+        backupDao.insertMealPlans(listOf(plan))
+        backupDao.insertMealSlots(slots)
+        backupDao.insertMealOptions(options)
+        backupDao.insertMealOptionItems(items)
+        nextPlanId
     }
 }
