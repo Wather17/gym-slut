@@ -8,6 +8,7 @@ import com.gymslut.app.data.local.entity.ExerciseTrackingType
 import com.gymslut.app.data.local.entity.FoodCategory
 import com.gymslut.app.data.local.entity.FoodItemEntity
 import com.gymslut.app.data.local.entity.FoodPrepState
+import com.gymslut.app.data.local.entity.FoodPriceEntity
 import com.gymslut.app.data.local.entity.FoodUnit
 import com.gymslut.app.data.local.entity.MealOptionEntity
 import com.gymslut.app.data.local.entity.MealOptionItemEntity
@@ -43,10 +44,11 @@ data class BackupPayload(
     val mealPlans: List<MealPlanBackupDto> = emptyList(),
     val mealSlots: List<MealSlotBackupDto> = emptyList(),
     val mealOptions: List<MealOptionBackupDto> = emptyList(),
-    val mealOptionItems: List<MealOptionItemBackupDto> = emptyList()
+    val mealOptionItems: List<MealOptionItemBackupDto> = emptyList(),
+    val foodPrices: List<FoodPriceBackupDto> = emptyList()
 ) {
     companion object {
-        const val CURRENT_SCHEMA_VERSION = 8
+        const val CURRENT_SCHEMA_VERSION = 9
     }
 }
 
@@ -326,4 +328,22 @@ fun MealOptionItemEntity.toBackupDto() = MealOptionItemBackupDto(
 
 fun MealOptionItemBackupDto.toEntity() = MealOptionItemEntity(
     id, mealOptionId, foodItemId, orderIndex, quantity, unit, prepState
+)
+
+@Serializable
+data class FoodPriceBackupDto(
+    val foodItemId: Long,
+    val priceCents: Long,
+    val packageQuantity: Double,
+    val packageUnit: FoodUnit = FoodUnit.GRAM,
+    val packagePrepState: FoodPrepState = FoodPrepState.RAW,
+    val updatedAtEpochMs: Long
+)
+
+fun FoodPriceEntity.toBackupDto() = FoodPriceBackupDto(
+    foodItemId, priceCents, packageQuantity, packageUnit, packagePrepState, updatedAtEpochMs
+)
+
+fun FoodPriceBackupDto.toEntity() = FoodPriceEntity(
+    foodItemId, priceCents, packageQuantity, packageUnit, packagePrepState, updatedAtEpochMs
 )

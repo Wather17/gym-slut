@@ -10,6 +10,7 @@ import com.gymslut.app.data.local.dao.BodyWeightDao
 import com.gymslut.app.data.local.dao.EquipmentDao
 import com.gymslut.app.data.local.dao.ExerciseDao
 import com.gymslut.app.data.local.dao.FoodDao
+import com.gymslut.app.data.local.dao.FoodPriceDao
 import com.gymslut.app.data.local.dao.MealPlanDao
 import com.gymslut.app.data.local.dao.PlanDao
 import com.gymslut.app.data.local.dao.ScheduleDao
@@ -19,6 +20,7 @@ import com.gymslut.app.data.local.entity.BodyWeightEntity
 import com.gymslut.app.data.local.entity.EquipmentEntity
 import com.gymslut.app.data.local.entity.ExerciseEntity
 import com.gymslut.app.data.local.entity.FoodItemEntity
+import com.gymslut.app.data.local.entity.FoodPriceEntity
 import com.gymslut.app.data.local.entity.MealOptionEntity
 import com.gymslut.app.data.local.entity.MealOptionItemEntity
 import com.gymslut.app.data.local.entity.MealPlanEntity
@@ -50,9 +52,10 @@ import com.gymslut.app.data.local.entity.WorkoutTemplateEntity
         MealPlanEntity::class,
         MealSlotEntity::class,
         MealOptionEntity::class,
-        MealOptionItemEntity::class
+        MealOptionItemEntity::class,
+        FoodPriceEntity::class
     ],
-    version = 9,
+    version = 10,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -65,6 +68,7 @@ abstract class GymSlutDatabase : RoomDatabase() {
     abstract fun bodyWeightDao(): BodyWeightDao
     abstract fun waistMeasurementDao(): WaistMeasurementDao
     abstract fun foodDao(): FoodDao
+    abstract fun foodPriceDao(): FoodPriceDao
     abstract fun mealPlanDao(): MealPlanDao
     abstract fun backupDao(): BackupDao
 
@@ -232,6 +236,25 @@ abstract class GymSlutDatabase : RoomDatabase() {
                 )
                 db.execSQL(
                     "CREATE INDEX IF NOT EXISTS `index_meal_option_items_foodItemId` ON `meal_option_items` (`foodItemId`)"
+                )
+            }
+        }
+
+        val MIGRATION_9_10 = object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `food_prices` (
+                        `foodItemId` INTEGER NOT NULL,
+                        `priceCents` INTEGER NOT NULL,
+                        `packageQuantity` REAL NOT NULL,
+                        `packageUnit` TEXT NOT NULL,
+                        `packagePrepState` TEXT NOT NULL,
+                        `updatedAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`foodItemId`),
+                        FOREIGN KEY(`foodItemId`) REFERENCES `food_items`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+                    )
+                    """.trimIndent()
                 )
             }
         }

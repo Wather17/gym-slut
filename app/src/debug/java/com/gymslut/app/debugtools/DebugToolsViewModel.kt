@@ -299,6 +299,12 @@ class DebugToolsViewModel internal constructor(
         }
     }
 
+    fun populateSampleFoodPrices() {
+        runDataAction(successMessage = "Preços de exemplo preenchidos (Batata e Maçã mantidos sem preço).") {
+            debugDataManager.populateSampleFoodPrices()
+        }
+    }
+
     fun insertQuickWeight(rawWeightInput: String) {
         when (val parsed = BodyWeightFormatters.parseWeightKgInput(rawWeightInput)) {
             is BodyWeightInputResult.Invalid -> {

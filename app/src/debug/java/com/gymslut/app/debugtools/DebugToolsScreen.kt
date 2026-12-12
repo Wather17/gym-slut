@@ -93,6 +93,7 @@ fun DebugToolsScreen(
         onRestoreDefaultFoods = viewModel::restoreDefaultFoods,
         onAddTestFoodVariants = viewModel::addTestFoodVariants,
         onLoadDemoMealPlan = viewModel::loadDemoMealPlan,
+        onPopulateSampleFoodPrices = viewModel::populateSampleFoodPrices,
         onGenerateMockCatalogPhotos = viewModel::generateMockCatalogPhotos,
         onApplyTestYouTubeLinks = viewModel::applyTestYouTubeLinks,
         onClearLocalMediaOnly = viewModel::clearLocalMediaOnly,
@@ -132,6 +133,7 @@ internal fun DebugToolsScreenContent(
     onRestoreDefaultFoods: () -> Unit = {},
     onAddTestFoodVariants: () -> Unit = {},
     onLoadDemoMealPlan: () -> Unit = {},
+    onPopulateSampleFoodPrices: () -> Unit = {},
     onGenerateMockCatalogPhotos: () -> Unit = {},
     onApplyTestYouTubeLinks: () -> Unit = {},
     onClearLocalMediaOnly: () -> Unit = {},
@@ -565,6 +567,13 @@ internal fun DebugToolsScreenContent(
                     ) {
                         Text("Carregar plano alimentar demo")
                     }
+                    GymSlutSecondaryButton(
+                        onClick = onPopulateSampleFoodPrices,
+                        enabled = !state.isBusy,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Preencher preços de exemplo")
+                    }
                 }
             }
 
@@ -742,6 +751,7 @@ internal fun DebugToolsScreenContent(
                     TableCountPairRow("Cintura", counts.waistMeasurements, "Simul. cintura", state.simulatedWaistState.trackedIds.size)
                     KeyValueMonoRow("Alimentos (food_items)", counts.foodItems.toString())
                     TableCountPairRow("Planos dieta", counts.mealPlans, "Combinações", counts.mealOptions)
+                    KeyValueMonoRow("Preços (food_prices)", counts.foodPrices.toString())
                     TableCountPairRow("Fotos aparelhos", diag.media.equipmentWithCustomPhoto, "Fotos exercícios", diag.media.exercisesWithCustomPhoto)
                     TableCountPairRow("Links YouTube", diag.media.exercisesWithYouTubeUrl, "Órfãos disco", diag.media.orphanFileCount)
                     KeyValueMonoRow("Disco mídia (${diag.media.diskFileCount} arq.)", diag.media.formattedDiskSize)

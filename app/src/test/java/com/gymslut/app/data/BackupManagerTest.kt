@@ -90,7 +90,7 @@ class BackupManagerTest {
         waistRepo.addMeasurement(circumferenceCm = 93.2, measuredAtEpochMs = 4_000L)
 
         val exportedJson = backupRepo.exportToJson(exportedAtEpochMs = 5_000L)
-        assertTrue(exportedJson.contains("\"schemaVersion\": 8"))
+        assertTrue(exportedJson.contains("\"schemaVersion\": 9"))
         assertTrue(exportedJson.contains("\"bodyWeights\""))
         assertTrue(exportedJson.contains("\"waistMeasurements\""))
         assertTrue(exportedJson.contains("\"restSeconds\": 90"))
@@ -568,7 +568,8 @@ class BackupManagerTest {
                 mealPlans: List<com.gymslut.app.data.local.entity.MealPlanEntity>,
                 mealSlots: List<com.gymslut.app.data.local.entity.MealSlotEntity>,
                 mealOptions: List<com.gymslut.app.data.local.entity.MealOptionEntity>,
-                mealOptionItems: List<com.gymslut.app.data.local.entity.MealOptionItemEntity>
+                mealOptionItems: List<com.gymslut.app.data.local.entity.MealOptionItemEntity>,
+                foodPrices: List<com.gymslut.app.data.local.entity.FoodPriceEntity>
             ) {
                 throw IllegalStateException("Simulated DB failure")
             }
@@ -680,8 +681,18 @@ class BackupManagerTest {
                 )
             )
         )
+        db.foodPriceDao().upsert(
+            com.gymslut.app.data.local.entity.FoodPriceEntity(
+                foodItemId = foodId,
+                priceCents = 2400L,
+                packageQuantity = 30.0,
+                packageUnit = com.gymslut.app.data.local.entity.FoodUnit.UNIT,
+                updatedAtEpochMs = 1_000L
+            )
+        )
 
         val exportedJson = backupRepo.exportToJson(999_000L)
+        db.backupDao().clearFoodPrices()
         db.backupDao().clearMealOptionItems()
         db.backupDao().clearMealOptions()
         db.backupDao().clearMealSlots()
@@ -695,5 +706,6 @@ class BackupManagerTest {
         assertEquals(1, db.mealPlanDao().getSlotsForPlan(planId).size)
         assertEquals(4, db.mealPlanDao().getOptionById(optionId)!!.occurrencesPerWeek)
         assertEquals(1, db.mealPlanDao().getItemsForOption(optionId).size)
+        assertEquals(2400L, db.foodPriceDao().getByFoodId(foodId)!!.priceCents)
     }
 }

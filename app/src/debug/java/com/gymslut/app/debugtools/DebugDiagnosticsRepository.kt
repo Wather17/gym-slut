@@ -33,7 +33,8 @@ data class DebugTableCounts(
     val waistMeasurements: Int = 0,
     val foodItems: Int = 0,
     val mealPlans: Int = 0,
-    val mealOptions: Int = 0
+    val mealOptions: Int = 0,
+    val foodPrices: Int = 0
 )
 
 data class DebugMediaDiagnostics(
@@ -106,6 +107,7 @@ data class DebugDiagnosticsSnapshot(
         appendLine("  food_items=${tableCounts.foodItems}")
         appendLine("  meal_plans=${tableCounts.mealPlans}")
         appendLine("  meal_options=${tableCounts.mealOptions}")
+        appendLine("  food_prices=${tableCounts.foodPrices}")
         appendLine("Mídia & Guia:")
         appendLine("  equipment_photos=${media.equipmentWithCustomPhoto}")
         appendLine("  exercise_photos=${media.exercisesWithCustomPhoto}")
@@ -205,7 +207,8 @@ class DebugDiagnosticsRepository internal constructor(
                 waistMeasurements = db.waistMeasurements.size,
                 foodItems = db.foodItems.size,
                 mealPlans = db.mealPlans.size,
-                mealOptions = db.mealOptions.size
+                mealOptions = db.mealOptions.size,
+                foodPrices = db.foodPrices.size
             ),
             media = DebugMediaDiagnostics(
                 equipmentWithCustomPhoto = db.equipment.count { !it.customImagePath.isNullOrBlank() },

@@ -340,6 +340,8 @@ class DebugDiagnosticsTest {
         override suspend fun getAllMealSlots() = emptyList<com.gymslut.app.data.local.entity.MealSlotEntity>()
         override suspend fun getAllMealOptions() = emptyList<com.gymslut.app.data.local.entity.MealOptionEntity>()
         override suspend fun getAllMealOptionItems() = emptyList<com.gymslut.app.data.local.entity.MealOptionItemEntity>()
+        override suspend fun getAllFoodPrices() = emptyList<com.gymslut.app.data.local.entity.FoodPriceEntity>()
+        override suspend fun clearFoodPrices() = Unit
         override suspend fun clearMealOptionItems() = Unit
         override suspend fun clearMealOptions() = Unit
         override suspend fun clearMealSlots() = Unit
@@ -370,6 +372,7 @@ class DebugDiagnosticsTest {
         override suspend fun insertMealSlots(items: List<com.gymslut.app.data.local.entity.MealSlotEntity>) = Unit
         override suspend fun insertMealOptions(items: List<com.gymslut.app.data.local.entity.MealOptionEntity>) = Unit
         override suspend fun insertMealOptionItems(items: List<com.gymslut.app.data.local.entity.MealOptionItemEntity>) = Unit
+        override suspend fun insertFoodPrices(items: List<com.gymslut.app.data.local.entity.FoodPriceEntity>) = Unit
     }
 
     private class StubBodyWeightRepository : BodyWeightRepository {

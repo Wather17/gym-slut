@@ -5,10 +5,13 @@ import androidx.lifecycle.viewModelScope
 import com.gymslut.app.data.local.entity.FoodCategory
 import com.gymslut.app.data.local.entity.FoodItemEntity
 import com.gymslut.app.data.local.entity.FoodPrepState
+import com.gymslut.app.data.local.entity.FoodPriceEntity
 import com.gymslut.app.data.local.entity.FoodUnit
 import com.gymslut.app.data.model.DuplicateResourceException
 import com.gymslut.app.data.model.ResourceInUseException
+import com.gymslut.app.data.repository.FoodPriceRepository
 import com.gymslut.app.data.repository.FoodRepository
+import com.gymslut.app.core.meals.BrlCurrencyFormatter
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -21,6 +24,7 @@ import javax.inject.Inject
 data class FoodCatalogUiState(
     val allFoods: List<FoodItemEntity> = emptyList(),
     val filteredFoods: List<FoodItemEntity> = emptyList(),
+    val pricesByFoodId: Map<Long, FoodPriceEntity> = emptyMap(),
     val searchQuery: String = "",
     val selectedCategory: FoodCategory? = null,
     val editorError: String? = null,
@@ -29,7 +33,8 @@ data class FoodCatalogUiState(
 
 @HiltViewModel
 class FoodCatalogViewModel @Inject constructor(
-    private val foodRepository: FoodRepository
+    private val foodRepository: FoodRepository,
+    private val foodPriceRepository: FoodPriceRepository
 ) : ViewModel() {
 
     private val searchQuery = MutableStateFlow("")
@@ -38,12 +43,14 @@ class FoodCatalogViewModel @Inject constructor(
     private val bannerMessage = MutableStateFlow<String?>(null)
 
     val uiState: StateFlow<FoodCatalogUiState> = combine(
-        foodRepository.observeAllFoods(),
+        combine(foodRepository.observeAllFoods(), foodPriceRepository.observeAllPrices()) { foods, prices ->
+            foods to prices.associateBy { it.foodItemId }
+        },
         searchQuery,
         selectedCategory,
         editorError,
         bannerMessage
-    ) { foods, query, category, err, banner ->
+    ) { (foods, priceMap), query, category, err, banner ->
         val cleanQuery = query.trim().lowercase()
         val filtered = foods.filter { food ->
             val matchesCategory = category == null || food.category == category
@@ -55,6 +62,7 @@ class FoodCatalogViewModel @Inject constructor(
         FoodCatalogUiState(
             allFoods = foods,
             filteredFoods = filtered,
+            pricesByFoodId = priceMap,
             searchQuery = query,
             selectedCategory = category,
             editorError = err,
@@ -186,6 +194,51 @@ class FoodCatalogViewModel @Inject constructor(
             } catch (e: ResourceInUseException) {
                 bannerMessage.value = e.message ?: "Alimento em uso não pode ser excluído."
             }
+        }
+    }
+
+    fun savePrice(
+        foodItemId: Long,
+        rawPriceBrl: String,
+        rawPackageQuantity: String,
+        packageUnit: FoodUnit,
+        packagePrepState: FoodPrepState,
+        onSaved: () -> Unit
+    ) {
+        val cents = BrlCurrencyFormatter.parseBrlToCents(rawPriceBrl)
+        val pkgQty = parseDecimal(rawPackageQuantity)
+        val validationError = when {
+            cents == null || cents < 0L -> "Informe um preço válido em R$ (ex.: 24,00)."
+            pkgQty == null || pkgQty <= 0.0 -> "A quantidade comercial deve ser maior que zero."
+            else -> null
+        }
+        if (validationError != null) {
+            editorError.value = validationError
+            return
+        }
+        viewModelScope.launch {
+            runCatching {
+                foodPriceRepository.upsertPrice(
+                    foodItemId = foodItemId,
+                    priceCents = cents!!,
+                    packageQuantity = pkgQty!!,
+                    packageUnit = packageUnit,
+                    packagePrepState = packagePrepState
+                )
+            }.onSuccess {
+                editorError.value = null
+                bannerMessage.value = "Preço de referência salvo."
+                onSaved()
+            }.onFailure { err ->
+                editorError.value = err.message ?: "Erro ao salvar preço."
+            }
+        }
+    }
+
+    fun removePrice(foodItemId: Long) {
+        viewModelScope.launch {
+            foodPriceRepository.removePrice(foodItemId)
+            bannerMessage.value = "Preço de referência removido."
         }
     }
 
