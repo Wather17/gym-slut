@@ -46,6 +46,7 @@ import com.gymslut.app.core.designsystem.components.GymSlutSecondaryButton
 import com.gymslut.app.core.designsystem.components.GymSlutStatusBadge
 import com.gymslut.app.core.designsystem.components.GymSlutTextButton
 import com.gymslut.app.core.designsystem.components.GymSlutTextField
+import com.gymslut.app.core.meals.BrlCurrencyFormatter
 import com.gymslut.app.core.meals.FoodNutritionResult
 import com.gymslut.app.data.local.entity.MealOptionEntity
 import com.gymslut.app.data.local.entity.MealSlotEntity
@@ -241,6 +242,19 @@ internal fun MealPlanDetailScreenContent(
                                         style = numeric.metricSmall,
                                         color = if (nut.isComplete) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error
                                     )
+
+                                    optionUi.budget?.let { budget ->
+                                        val costLabel = if (budget.isPartial) {
+                                            "Custo parcial: ${BrlCurrencyFormatter.formatBrl(budget.totalCostBrl)}"
+                                        } else {
+                                            "Custo estimado: ${BrlCurrencyFormatter.formatBrl(budget.totalCostBrl)}"
+                                        }
+                                        Text(
+                                            text = costLabel,
+                                            style = numeric.metricSmall,
+                                            color = if (budget.isPartial) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary
+                                        )
+                                    }
 
                                     nut.itemBreakdowns.forEach { entry ->
                                         val warn = if (entry.result is FoodNutritionResult.Unavailable) " (indisponível)" else ""
