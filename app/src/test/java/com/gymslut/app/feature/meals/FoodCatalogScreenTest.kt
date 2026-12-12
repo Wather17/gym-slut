@@ -27,6 +27,13 @@ class FoodCatalogScreenTest {
     val composeRule = createComposeRule()
 
     @Test
+    fun formatNumber_preservesPersistedDecimalPrecision() {
+        assertEquals("1,04", formatNumber(1.04))
+        assertEquals("30,125", formatNumber(30.125))
+        assertEquals("100", formatNumber(100.0))
+    }
+
+    @Test
     fun detailSimulation_showsUnavailableWhenFactorMissing_andOpensEditorOnFab() {
         val potato = FoodSeedData.defaultFoods.first { it.stableKey == "batata" }.copy(id = 11L)
         var clearedError = 0

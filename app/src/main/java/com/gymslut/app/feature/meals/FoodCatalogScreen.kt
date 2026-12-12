@@ -62,7 +62,7 @@ import com.gymslut.app.data.local.entity.FoodItemEntity
 import com.gymslut.app.data.local.entity.FoodPrepState
 import com.gymslut.app.data.local.entity.FoodPriceEntity
 import com.gymslut.app.data.local.entity.FoodUnit
-import java.util.Locale
+import java.math.BigDecimal
 
 @Composable
 fun FoodCatalogScreen(
@@ -842,11 +842,8 @@ private fun FoodEditorDialog(
     )
 }
 
-private fun formatNumber(value: Double): String {
-    val rounded = kotlin.math.round(value * 10.0) / 10.0
-    return if (rounded % 1.0 == 0.0) {
-        rounded.toLong().toString()
-    } else {
-        String.format(Locale("pt", "BR"), "%.1f", rounded)
-    }
-}
+/** Formats a persisted decimal without changing its precision on a later save. */
+internal fun formatNumber(value: Double): String = BigDecimal.valueOf(value)
+    .stripTrailingZeros()
+    .toPlainString()
+    .replace('.', ',')
