@@ -13,6 +13,7 @@ import com.gymslut.app.data.local.dao.BodyWeightDao
 import com.gymslut.app.data.local.dao.EquipmentDao
 import com.gymslut.app.data.local.dao.ExerciseDao
 import com.gymslut.app.data.local.dao.FoodDao
+import com.gymslut.app.data.local.dao.FoodPriceDao
 import com.gymslut.app.data.local.dao.MealPlanDao
 import com.gymslut.app.data.local.dao.PlanDao
 import com.gymslut.app.data.local.dao.ScheduleDao
@@ -59,7 +60,8 @@ object DatabaseModule {
                 GymSlutDatabase.MIGRATION_5_6,
                 GymSlutDatabase.MIGRATION_6_7,
                 GymSlutDatabase.MIGRATION_7_8,
-                GymSlutDatabase.MIGRATION_8_9
+                GymSlutDatabase.MIGRATION_8_9,
+                GymSlutDatabase.MIGRATION_9_10
             )
             .addCallback(
                 object : RoomDatabase.Callback() {
@@ -95,6 +97,9 @@ object DatabaseModule {
 
     @Provides
     fun provideFoodDao(db: GymSlutDatabase): FoodDao = db.foodDao()
+
+    @Provides
+    fun provideFoodPriceDao(db: GymSlutDatabase): FoodPriceDao = db.foodPriceDao()
 
     @Provides
     fun provideMealPlanDao(db: GymSlutDatabase): MealPlanDao = db.mealPlanDao()

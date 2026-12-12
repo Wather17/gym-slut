@@ -12,6 +12,7 @@ import com.gymslut.app.data.local.dao.BackupDao
 import com.gymslut.app.data.local.entity.FoodCategory
 import com.gymslut.app.data.local.entity.FoodItemEntity
 import com.gymslut.app.data.local.entity.FoodPrepState
+import com.gymslut.app.data.local.entity.FoodPriceEntity
 import com.gymslut.app.data.local.entity.FoodUnit
 import com.gymslut.app.data.local.entity.MealOptionEntity
 import com.gymslut.app.data.local.entity.MealOptionItemEntity
@@ -318,5 +319,40 @@ class DebugDataManager internal constructor(
         backupDao.insertMealOptions(options)
         backupDao.insertMealOptionItems(items)
         nextPlanId
+    }
+
+    suspend fun populateSampleFoodPrices(): Int = withContext(ioDispatcher) {
+        restoreDefaultFoods()
+        val foods = backupDao.getAllFoodItems().associateBy { it.stableKey }
+        val now = System.currentTimeMillis()
+        // Preços em BRL para itens do plano demo, deixando propositalmente Batata e Maçã sem preço
+        val specs = listOf(
+            Triple("ovo", 2400L, 30.0 to FoodUnit.UNIT),
+            Triple("arroz", 750L, 1000.0 to FoodUnit.GRAM),
+            Triple("frango", 2200L, 1000.0 to FoodUnit.GRAM),
+            Triple("carne_bovina", 3800L, 1000.0 to FoodUnit.GRAM),
+            Triple("tapioca", 950L, 500.0 to FoodUnit.GRAM),
+            Triple("aveia", 890L, 500.0 to FoodUnit.GRAM),
+            Triple("leite_em_po", 1790L, 400.0 to FoodUnit.GRAM),
+            Triple("banana", 790L, 1000.0 to FoodUnit.GRAM),
+            Triple("couve", 450L, 250.0 to FoodUnit.GRAM),
+            Triple("cenoura", 590L, 1000.0 to FoodUnit.GRAM)
+        )
+        val prices = specs.mapNotNull { (key, cents, qtyUnit) ->
+            foods[key]?.let { food ->
+                FoodPriceEntity(
+                    foodItemId = food.id,
+                    priceCents = cents,
+                    packageQuantity = qtyUnit.first,
+                    packageUnit = qtyUnit.second,
+                    packagePrepState = FoodPrepState.RAW,
+                    updatedAtEpochMs = now
+                )
+            }
+        }
+        if (prices.isNotEmpty()) {
+            backupDao.insertFoodPrices(prices)
+        }
+        prices.size
     }
 }

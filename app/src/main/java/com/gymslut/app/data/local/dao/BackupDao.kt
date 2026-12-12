@@ -9,6 +9,7 @@ import com.gymslut.app.data.local.entity.BodyWeightEntity
 import com.gymslut.app.data.local.entity.EquipmentEntity
 import com.gymslut.app.data.local.entity.ExerciseEntity
 import com.gymslut.app.data.local.entity.FoodItemEntity
+import com.gymslut.app.data.local.entity.FoodPriceEntity
 import com.gymslut.app.data.local.entity.MealOptionEntity
 import com.gymslut.app.data.local.entity.MealOptionItemEntity
 import com.gymslut.app.data.local.entity.MealPlanEntity
@@ -36,7 +37,8 @@ data class DatabaseBackupSnapshot(
     val mealPlans: List<MealPlanEntity> = emptyList(),
     val mealSlots: List<MealSlotEntity> = emptyList(),
     val mealOptions: List<MealOptionEntity> = emptyList(),
-    val mealOptionItems: List<MealOptionItemEntity> = emptyList()
+    val mealOptionItems: List<MealOptionItemEntity> = emptyList(),
+    val foodPrices: List<FoodPriceEntity> = emptyList()
 )
 
 @Dao
@@ -58,7 +60,8 @@ interface BackupDao {
         mealPlans = getAllMealPlans(),
         mealSlots = getAllMealSlots(),
         mealOptions = getAllMealOptions(),
-        mealOptionItems = getAllMealOptionItems()
+        mealOptionItems = getAllMealOptionItems(),
+        foodPrices = getAllFoodPrices()
     )
 
     @Query("SELECT * FROM equipment ORDER BY id ASC")
@@ -105,6 +108,12 @@ interface BackupDao {
 
     @Query("SELECT * FROM meal_option_items ORDER BY id ASC")
     suspend fun getAllMealOptionItems(): List<MealOptionItemEntity>
+
+    @Query("SELECT * FROM food_prices ORDER BY foodItemId ASC")
+    suspend fun getAllFoodPrices(): List<FoodPriceEntity>
+
+    @Query("DELETE FROM food_prices")
+    suspend fun clearFoodPrices()
 
     @Query("DELETE FROM meal_option_items")
     suspend fun clearMealOptionItems()
@@ -202,6 +211,9 @@ interface BackupDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertMealOptionItems(items: List<MealOptionItemEntity>)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertFoodPrices(items: List<FoodPriceEntity>)
+
     @Transaction
     suspend fun replaceAllData(
         equipment: List<EquipmentEntity>,
@@ -218,8 +230,10 @@ interface BackupDao {
         mealPlans: List<MealPlanEntity> = emptyList(),
         mealSlots: List<MealSlotEntity> = emptyList(),
         mealOptions: List<MealOptionEntity> = emptyList(),
-        mealOptionItems: List<MealOptionItemEntity> = emptyList()
+        mealOptionItems: List<MealOptionItemEntity> = emptyList(),
+        foodPrices: List<FoodPriceEntity> = emptyList()
     ) {
+        clearFoodPrices()
         clearMealOptionItems()
         clearMealOptions()
         clearMealSlots()
@@ -251,5 +265,6 @@ interface BackupDao {
         insertMealSlots(mealSlots)
         insertMealOptions(mealOptions)
         insertMealOptionItems(mealOptionItems)
+        insertFoodPrices(foodPrices)
     }
 }

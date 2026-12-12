@@ -460,6 +460,10 @@ class DebugDataManagerTest {
         assertEquals(1, dao.getAllMealPlans().size)
         assertEquals(5, dao.getAllMealSlots().size)
         assertTrue(dao.getAllMealOptions().size >= 8)
+
+        val priceCount = manager.populateSampleFoodPrices()
+        assertEquals(10, priceCount)
+        assertEquals(10, dao.getAllFoodPrices().size)
     }
 
     private class InMemoryPreferencesRepository(
@@ -493,6 +497,7 @@ class DebugDataManagerTest {
         private var mealSlots = emptyList<com.gymslut.app.data.local.entity.MealSlotEntity>()
         private var mealOptions = emptyList<com.gymslut.app.data.local.entity.MealOptionEntity>()
         private var mealOptionItems = emptyList<com.gymslut.app.data.local.entity.MealOptionItemEntity>()
+        private var foodPrices = emptyList<com.gymslut.app.data.local.entity.FoodPriceEntity>()
 
         override suspend fun getAllEquipment() = equipment
         override suspend fun getAllExercises() = exercises
@@ -509,6 +514,8 @@ class DebugDataManagerTest {
         override suspend fun getAllMealSlots() = mealSlots
         override suspend fun getAllMealOptions() = mealOptions
         override suspend fun getAllMealOptionItems() = mealOptionItems
+        override suspend fun getAllFoodPrices() = foodPrices
+        override suspend fun clearFoodPrices() { foodPrices = emptyList() }
         override suspend fun clearMealOptionItems() { mealOptionItems = emptyList() }
         override suspend fun clearMealOptions() { mealOptions = emptyList() }
         override suspend fun clearMealSlots() { mealSlots = emptyList() }
@@ -543,6 +550,7 @@ class DebugDataManagerTest {
         override suspend fun insertMealSlots(items: List<com.gymslut.app.data.local.entity.MealSlotEntity>) { mealSlots = items }
         override suspend fun insertMealOptions(items: List<com.gymslut.app.data.local.entity.MealOptionEntity>) { mealOptions = items }
         override suspend fun insertMealOptionItems(items: List<com.gymslut.app.data.local.entity.MealOptionItemEntity>) { mealOptionItems = items }
+        override suspend fun insertFoodPrices(items: List<com.gymslut.app.data.local.entity.FoodPriceEntity>) { foodPrices = items }
     }
 
     private class NoOpBodyWeightRepository : BodyWeightRepository {

@@ -110,7 +110,8 @@ class RoomBackupRepository @Inject constructor(
                 mealPlans = snapshot.mealPlans.map { it.toBackupDto() },
                 mealSlots = snapshot.mealSlots.map { it.toBackupDto() },
                 mealOptions = snapshot.mealOptions.map { it.toBackupDto() },
-                mealOptionItems = snapshot.mealOptionItems.map { it.toBackupDto() }
+                mealOptionItems = snapshot.mealOptionItems.map { it.toBackupDto() },
+                foodPrices = snapshot.foodPrices.map { it.toBackupDto() }
             )
             json.encodeToString(BackupPayload.serializer(), payload)
         }
@@ -156,7 +157,8 @@ class RoomBackupRepository @Inject constructor(
                 mealPlans = snapshot.mealPlans.map { it.toBackupDto() },
                 mealSlots = snapshot.mealSlots.map { it.toBackupDto() },
                 mealOptions = snapshot.mealOptions.map { it.toBackupDto() },
-                mealOptionItems = snapshot.mealOptionItems.map { it.toBackupDto() }
+                mealOptionItems = snapshot.mealOptionItems.map { it.toBackupDto() },
+                foodPrices = snapshot.foodPrices.map { it.toBackupDto() }
             )
             val jsonBytes = json.encodeToString(BackupPayload.serializer(), payload).toByteArray(Charsets.UTF_8)
 
@@ -388,7 +390,8 @@ class RoomBackupRepository @Inject constructor(
                     mealPlans = payload.mealPlans.map { it.toEntity() },
                     mealSlots = payload.mealSlots.map { it.toEntity() },
                     mealOptions = payload.mealOptions.map { it.toEntity() },
-                    mealOptionItems = payload.mealOptionItems.map { it.toEntity() }
+                    mealOptionItems = payload.mealOptionItems.map { it.toEntity() },
+                    foodPrices = payload.foodPrices.map { it.toEntity() }
                 )
 
                 backupOldMediaDir?.deleteRecursively()

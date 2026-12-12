@@ -52,11 +52,15 @@ import com.gymslut.app.core.designsystem.components.GymSlutFilterChip
 import com.gymslut.app.core.designsystem.components.GymSlutStatusBadge
 import com.gymslut.app.core.designsystem.components.GymSlutTextButton
 import com.gymslut.app.core.designsystem.components.GymSlutTextField
+import com.gymslut.app.core.meals.BrlCurrencyFormatter
 import com.gymslut.app.core.meals.FoodNutritionCalculator
 import com.gymslut.app.core.meals.FoodNutritionResult
+import com.gymslut.app.core.meals.FoodUnitCostCalculator
+import com.gymslut.app.core.meals.PortionCostResult
 import com.gymslut.app.data.local.entity.FoodCategory
 import com.gymslut.app.data.local.entity.FoodItemEntity
 import com.gymslut.app.data.local.entity.FoodPrepState
+import com.gymslut.app.data.local.entity.FoodPriceEntity
 import com.gymslut.app.data.local.entity.FoodUnit
 import java.util.Locale
 
@@ -72,7 +76,9 @@ fun FoodCatalogScreen(
         onClearEditorError = viewModel::clearEditorError,
         onConsumeBanner = viewModel::consumeBannerMessage,
         onSaveFood = viewModel::saveFood,
-        onDeleteFood = viewModel::deleteFood
+        onDeleteFood = viewModel::deleteFood,
+        onSavePrice = viewModel::savePrice,
+        onRemovePrice = viewModel::removePrice
     )
 }
 
@@ -102,7 +108,16 @@ internal fun FoodCatalogScreenContent(
         notes: String,
         onSaved: () -> Unit
     ) -> Unit,
-    onDeleteFood: (FoodItemEntity) -> Unit
+    onDeleteFood: (FoodItemEntity) -> Unit,
+    onSavePrice: (
+        foodItemId: Long,
+        rawPriceBrl: String,
+        rawPackageQuantity: String,
+        packageUnit: FoodUnit,
+        packagePrepState: FoodPrepState,
+        onSaved: () -> Unit
+    ) -> Unit = { _, _, _, _, _, _ -> },
+    onRemovePrice: (Long) -> Unit = {}
 ) {
     val spacing = GymSlutTheme.spacing
     val snackbarHostState = remember { SnackbarHostState() }
@@ -110,6 +125,7 @@ internal fun FoodCatalogScreenContent(
     var editingFood by remember { mutableStateOf<FoodItemEntity?>(null) }
     var showEditor by remember { mutableStateOf(false) }
     var pendingDeleteFood by remember { mutableStateOf<FoodItemEntity?>(null) }
+    var editingPriceFood by remember { mutableStateOf<FoodItemEntity?>(null) }
 
     LaunchedEffect(state.bannerMessage) {
         state.bannerMessage?.let { msg ->
@@ -207,6 +223,7 @@ internal fun FoodCatalogScreenContent(
                     items(state.filteredFoods, key = { it.id }) { food ->
                         FoodItemCard(
                             food = food,
+                            price = state.pricesByFoodId[food.id],
                             onClick = { inspectingFood = food }
                         )
                     }
@@ -218,6 +235,7 @@ internal fun FoodCatalogScreenContent(
     inspectingFood?.let { food ->
         FoodDetailDialog(
             food = food,
+            price = state.pricesByFoodId[food.id],
             onDismiss = { inspectingFood = null },
             onEdit = {
                 inspectingFood = null
@@ -225,9 +243,35 @@ internal fun FoodCatalogScreenContent(
                 editingFood = food
                 showEditor = true
             },
+            onEditPrice = {
+                inspectingFood = null
+                onClearEditorError()
+                editingPriceFood = food
+            },
             onRequestDelete = {
                 inspectingFood = null
                 pendingDeleteFood = food
+            }
+        )
+    }
+
+    editingPriceFood?.let { food ->
+        FoodPriceEditorDialog(
+            food = food,
+            initialPrice = state.pricesByFoodId[food.id],
+            errorMessage = state.editorError,
+            onDismiss = {
+                editingPriceFood = null
+                onClearEditorError()
+            },
+            onSave = { rawPrice, rawQty, unit, prep ->
+                onSavePrice(food.id, rawPrice, rawQty, unit, prep) {
+                    editingPriceFood = null
+                }
+            },
+            onRemove = {
+                editingPriceFood = null
+                onRemovePrice(food.id)
             }
         )
     }
@@ -284,6 +328,7 @@ internal fun FoodCatalogScreenContent(
 @Composable
 private fun FoodItemCard(
     food: FoodItemEntity,
+    price: FoodPriceEntity?,
     onClick: () -> Unit
 ) {
     val spacing = GymSlutTheme.spacing
@@ -339,6 +384,15 @@ private fun FoodItemCard(
                     GymSlutStatusBadge(text = "Rendimento ×${formatNumber(factor)}")
                 }
             }
+
+            if (price != null) {
+                val unitCost = FoodUnitCostCalculator.unitCostBrl(price)
+                Text(
+                    text = "${BrlCurrencyFormatter.formatCents(price.priceCents)} / ${formatNumber(price.packageQuantity)} ${price.packageUnit.symbolPtBr} • ${BrlCurrencyFormatter.formatBrl(unitCost)}/${price.packageUnit.symbolPtBr}",
+                    style = numeric.metricSmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
         }
     }
 }
@@ -347,8 +401,10 @@ private fun FoodItemCard(
 @Composable
 private fun FoodDetailDialog(
     food: FoodItemEntity,
+    price: FoodPriceEntity?,
     onDismiss: () -> Unit,
     onEdit: () -> Unit,
+    onEditPrice: () -> Unit,
     onRequestDelete: () -> Unit
 ) {
     val spacing = GymSlutTheme.spacing
@@ -433,6 +489,32 @@ private fun FoodDetailDialog(
                     }
                 }
 
+                val portionCost = parsedQty?.let { qty ->
+                    FoodUnitCostCalculator.calculatePortionCost(food, price, qty, simUnit, simPrepState)
+                }
+                when (portionCost) {
+                    is PortionCostResult.Calculated -> Text(
+                        text = "Custo estimado da porção: ${BrlCurrencyFormatter.formatBrl(portionCost.costBrl)}",
+                        style = numeric.metricSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    PortionCostResult.MissingPrice -> Text(
+                        text = "Sem preço de referência cadastrado.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    is PortionCostResult.ConversionUnavailable -> Text(
+                        text = "Custo indisponível: falta ${portionCost.missingFactors.joinToString { it.labelPtBr }}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                    null -> Unit
+                }
+
+                GymSlutTextButton(onClick = onEditPrice) {
+                    Text(if (price == null) "Cadastrar preço (R$)" else "Atualizar preço (R$)")
+                }
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(spacing.sm)
@@ -451,6 +533,113 @@ private fun FoodDetailDialog(
         confirmButton = {
             GymSlutTextButton(onClick = onDismiss) {
                 Text("Fechar")
+            }
+        }
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun FoodPriceEditorDialog(
+    food: FoodItemEntity,
+    initialPrice: FoodPriceEntity?,
+    errorMessage: String?,
+    onDismiss: () -> Unit,
+    onSave: (rawPriceBrl: String, rawPackageQty: String, unit: FoodUnit, prepState: FoodPrepState) -> Unit,
+    onRemove: () -> Unit
+) {
+    val spacing = GymSlutTheme.spacing
+    val numeric = GymSlutTheme.numericTypography
+    var rawPrice by remember(food.id, initialPrice) {
+        mutableStateOf(
+            initialPrice?.let {
+                BrlCurrencyFormatter.formatCents(it.priceCents).removePrefix("R$ ").trim()
+            } ?: ""
+        )
+    }
+    var rawQty by remember(food.id, initialPrice) {
+        mutableStateOf(initialPrice?.let { formatNumber(it.packageQuantity) } ?: formatNumber(food.referenceQuantity))
+    }
+    var unit by remember(food.id, initialPrice) { mutableStateOf(initialPrice?.packageUnit ?: food.referenceUnit) }
+    var prepState by remember(food.id, initialPrice) {
+        mutableStateOf(initialPrice?.packagePrepState ?: food.referencePrepState)
+    }
+
+    val previewCents = BrlCurrencyFormatter.parseBrlToCents(rawPrice)
+    val previewQty = FoodCatalogViewModel.parseDecimal(rawQty)?.takeIf { it > 0.0 }
+    val previewUnitCost = if (previewCents != null && previewQty != null) {
+        FoodUnitCostCalculator.unitCostBrl(
+            FoodPriceEntity(
+                foodItemId = food.id,
+                priceCents = previewCents,
+                packageQuantity = previewQty,
+                packageUnit = unit,
+                packagePrepState = prepState
+            )
+        )
+    } else {
+        null
+    }
+
+    GymSlutDialog(
+        onDismissRequest = onDismiss,
+        title = "Preço de referência (R$) — ${food.name}",
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(spacing.xs)
+            ) {
+                if (!errorMessage.isNullOrBlank()) {
+                    Text(
+                        text = errorMessage,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+                GymSlutTextField(
+                    value = rawPrice,
+                    onValueChange = { rawPrice = it },
+                    label = { Text("Preço pago (R$, ex.: 24,00)") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                GymSlutTextField(
+                    value = rawQty,
+                    onValueChange = { rawQty = it },
+                    label = { Text("Quantidade da embalagem") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                    FoodUnit.entries.forEach { u ->
+                        GymSlutFilterChip(selected = unit == u, onClick = { unit = u }, label = u.symbolPtBr)
+                    }
+                    FoodPrepState.entries.forEach { p ->
+                        GymSlutFilterChip(selected = prepState == p, onClick = { prepState = p }, label = p.labelPtBr)
+                    }
+                }
+                if (previewUnitCost != null && previewCents != null && previewQty != null) {
+                    Text(
+                        text = "${BrlCurrencyFormatter.formatCents(previewCents)} por ${formatNumber(previewQty)} ${unit.symbolPtBr} • ${BrlCurrencyFormatter.formatBrl(previewUnitCost)}/${unit.symbolPtBr}",
+                        style = numeric.metricSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+                if (initialPrice != null) {
+                    GymSlutTextButton(onClick = onRemove, destructive = true) {
+                        Text("Remover preço")
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            GymSlutTextButton(onClick = { onSave(rawPrice, rawQty, unit, prepState) }) {
+                Text("Salvar")
+            }
+        },
+        dismissButton = {
+            GymSlutTextButton(onClick = onDismiss) {
+                Text("Cancelar", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     )

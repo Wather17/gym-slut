@@ -4,9 +4,11 @@ import com.gymslut.app.data.local.FoodSeedData
 import com.gymslut.app.data.local.entity.FoodCategory
 import com.gymslut.app.data.local.entity.FoodItemEntity
 import com.gymslut.app.data.local.entity.FoodPrepState
+import com.gymslut.app.data.local.entity.FoodPriceEntity
 import com.gymslut.app.data.local.entity.FoodUnit
 import com.gymslut.app.data.model.DuplicateResourceException
 import com.gymslut.app.data.model.ResourceInUseException
+import com.gymslut.app.data.repository.FoodPriceRepository
 import com.gymslut.app.data.repository.FoodRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -31,11 +33,13 @@ class FoodCatalogViewModelTest {
 
     private val testDispatcher = StandardTestDispatcher()
     private lateinit var fakeRepo: FakeFoodRepository
+    private lateinit var fakePriceRepo: FakeFoodPriceRepository
 
     @Before
     fun setup() {
         Dispatchers.setMain(testDispatcher)
         fakeRepo = FakeFoodRepository()
+        fakePriceRepo = FakeFoodPriceRepository()
     }
 
     @After
@@ -45,7 +49,7 @@ class FoodCatalogViewModelTest {
 
     @Test
     fun filterSearchAndSaveValidation_workAsExpected() = runTest(testDispatcher) {
-        val vm = FoodCatalogViewModel(fakeRepo)
+        val vm = FoodCatalogViewModel(fakeRepo, fakePriceRepo)
         val job = launch { vm.uiState.collect() }
         advanceUntilIdle()
 
@@ -161,6 +165,17 @@ class FoodCatalogViewModelTest {
         advanceUntilIdle()
         assertNull(vm.uiState.value.editorError)
 
+        // Salvar e remover preço de referência
+        var priceSaved = false
+        vm.savePrice(1L, "24,00", "30", FoodUnit.UNIT, FoodPrepState.RAW) { priceSaved = true }
+        advanceUntilIdle()
+        assertEquals(true, priceSaved)
+        assertEquals(2400L, vm.uiState.value.pricesByFoodId[1L]?.priceCents)
+
+        vm.removePrice(1L)
+        advanceUntilIdle()
+        assertNull(vm.uiState.value.pricesByFoodId[1L])
+
         job.cancel()
     }
 
@@ -222,6 +237,30 @@ class FoodCatalogViewModelTest {
         override suspend fun deleteFood(id: Long) {
             if (id in inUseIds) throw ResourceInUseException("Alimento em uso.")
             items.value = items.value.filterNot { it.id == id }
+        }
+    }
+
+    private class FakeFoodPriceRepository : FoodPriceRepository {
+        private val prices = MutableStateFlow<List<FoodPriceEntity>>(emptyList())
+        override fun observeAllPrices(): Flow<List<FoodPriceEntity>> = prices
+        override suspend fun getAllPrices(): List<FoodPriceEntity> = prices.value
+        override suspend fun getPriceForFood(foodItemId: Long): FoodPriceEntity? =
+            prices.value.firstOrNull { it.foodItemId == foodItemId }
+
+        override suspend fun upsertPrice(
+            foodItemId: Long,
+            priceCents: Long,
+            packageQuantity: Double,
+            packageUnit: FoodUnit,
+            packagePrepState: FoodPrepState,
+            updatedAtEpochMs: Long
+        ) {
+            val entity = FoodPriceEntity(foodItemId, priceCents, packageQuantity, packageUnit, packagePrepState, updatedAtEpochMs)
+            prices.value = prices.value.filterNot { it.foodItemId == foodItemId } + entity
+        }
+
+        override suspend fun removePrice(foodItemId: Long) {
+            prices.value = prices.value.filterNot { it.foodItemId == foodItemId }
         }
     }
 }

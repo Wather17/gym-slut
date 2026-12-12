@@ -97,4 +97,41 @@ class FoodCatalogScreenTest {
         composeRule.onNodeWithText("Excluir").performClick()
         assertEquals("Arroz", deletedFoodName)
     }
+
+    @Test
+    fun priceEditorDialog_savesAndRemovesPrice() {
+        val egg = FoodSeedData.defaultFoods.first { it.stableKey == "ovo" }.copy(id = 5L)
+        val price = com.gymslut.app.data.local.entity.FoodPriceEntity(
+            foodItemId = 5L,
+            priceCents = 2400L,
+            packageQuantity = 30.0,
+            packageUnit = com.gymslut.app.data.local.entity.FoodUnit.UNIT
+        )
+        var removedId: Long? = null
+        val state = FoodCatalogUiState(
+            allFoods = listOf(egg),
+            filteredFoods = listOf(egg),
+            pricesByFoodId = mapOf(5L to price)
+        )
+
+        composeRule.setContent {
+            GymSlutTheme(themeMode = ThemeMode.LIGHT) {
+                FoodCatalogScreenContent(
+                    state = state,
+                    onSearchChange = {},
+                    onSelectCategory = {},
+                    onClearEditorError = {},
+                    onConsumeBanner = {},
+                    onSaveFood = { _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _ -> },
+                    onDeleteFood = {},
+                    onRemovePrice = { removedId = it }
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Ovo").performClick()
+        composeRule.onNodeWithText("Atualizar preço (R$)").performScrollTo().performClick()
+        composeRule.onNodeWithText("Remover preço").performClick()
+        assertEquals(5L, removedId)
+    }
 }
