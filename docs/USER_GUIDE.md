@@ -107,3 +107,14 @@ Você pode conectar seu próprio bucket no **Cloudflare R2** (10 GB gratuitos no
 2. Preencha **Account ID**, **Bucket**, **Access Key ID**, **Secret Access Key** e mantenha o **Prefixo** padrão (`gymslut/` em produção ou `gymslut-debug/` no build Debug).
 3. Toque em **Testar e salvar**. As chaves são criptografadas com o **Android Keystore** e nunca saem do aparelho nem entram nos arquivos `.zip`.
 4. Ajuste **Backup automático**, **Somente no Wi-Fi** (ligado por padrão) e **Manter últimos backups**. Use **Fazer backup agora** para envio imediato ou **Restaurar da nuvem** para baixar e validar qualquer snapshot salvo.
+
+---
+
+## 8. Dieta, Compras, Orçamento e Importação JSON
+
+Na aba **Dieta**:
+
+- **Alimentos:** catálogo pessoal pré-populado com 24 alimentos base, fatores de conversão/rendimento e editor opcional de preços (`R$`).
+- **Planos:** monte planos alimentares com refeições, combinações, porções, frequências semanais (`0..21`), troca rápida de frequência e substituição nutricional equivalente entre alimentos.
+- **Importar JSON:** na seção **Planos**, toque em **Importar JSON** para colar texto (ou abrir arquivo `.json` de até 1 MB) seguindo o contrato versionado v1 documentado em [MEAL_PLAN_JSON_CONTRACT.md](MEAL_PLAN_JSON_CONTRACT.md). A prévia mostra alimentos vinculados automaticamente, novos alimentos em `foods[]` e pendências/ambiguidades para resolução antes da gravação atômica.
+- **Compras e Orçamento:** gere listas de compras consolidadas a partir das frequências reais do plano ativo e acompanhe o custo por combinação, diário, semanal e mensal.

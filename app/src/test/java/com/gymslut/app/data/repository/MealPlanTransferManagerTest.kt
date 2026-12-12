@@ -1,0 +1,323 @@
+package com.gymslut.app.data.repository
+
+import android.content.Context
+import androidx.room.Room
+import androidx.room.withTransaction
+import androidx.test.core.app.ApplicationProvider
+import com.gymslut.app.data.local.DatabaseTransactionRunner
+import com.gymslut.app.data.local.FoodSeedData
+import com.gymslut.app.data.local.GymSlutDatabase
+import com.gymslut.app.data.local.entity.FoodCategory
+import com.gymslut.app.data.local.entity.FoodPrepState
+import com.gymslut.app.data.local.entity.FoodUnit
+import com.gymslut.app.data.local.entity.MealPracticality
+import com.gymslut.app.data.local.entity.MealType
+import com.gymslut.app.data.model.DuplicateResourceException
+import com.gymslut.app.data.model.MealPlanTransferValidationException
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class MealPlanTransferManagerTest {
+
+    private lateinit var db: GymSlutDatabase
+    private lateinit var foodRepo: RoomFoodRepository
+    private lateinit var mealPlanRepo: RoomMealPlanRepository
+    private lateinit var manager: MealPlanTransferManager
+
+    @Before
+    fun setup() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        db = Room.inMemoryDatabaseBuilder(context, GymSlutDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        val txRunner = object : DatabaseTransactionRunner {
+            override suspend fun <T> runInTransaction(block: suspend () -> T): T =
+                db.withTransaction { block() }
+        }
+        foodRepo = RoomFoodRepository(db.foodDao(), txRunner)
+        mealPlanRepo = RoomMealPlanRepository(db.mealPlanDao(), db.foodDao(), txRunner)
+        manager = MealPlanTransferManager(foodRepo, mealPlanRepo)
+
+        FoodSeedData.defaultFoods.forEach { db.foodDao().insert(it) }
+    }
+
+    @After
+    fun teardown() {
+        db.close()
+    }
+
+    @Test
+    fun `valid markdown fenced json resolves seed foods and creates embedded food atomically`() = runTest {
+        val existingPlanId = mealPlanRepo.createPlan(name = "Plano Antigo", activate = true)
+        val initialFoodCount = foodRepo.getAllFoods().size
+
+        val fencedJson = """
+            Aqui está seu plano:
+            ```json
+            {
+              "schemaVersion": 1,
+              "plan": {
+                "name": "Plano Hipertrofia Importado",
+                "notes": "Gerado por IA",
+                "meals": [
+                  {
+                    "mealType": "BREAKFAST",
+                    "label": "Café da manhã",
+                    "options": [
+                      {
+                        "name": "Tapioca com ovo e banana",
+                        "occurrencesPerWeek": 7,
+                        "prepTimeMinutes": 10,
+                        "practicalityLevel": "QUICK",
+                        "items": [
+                          { "foodKey": "tapioca", "foodName": "Tapioca", "quantity": 60, "unit": "GRAM", "prepState": "RAW" },
+                          { "foodName": "Ovo", "quantity": 3, "unit": "UNIT", "prepState": "PREPARED" },
+                          { "foodName": "Whey Isolado", "quantity": 30, "unit": "GRAM", "prepState": "RAW" }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              "foods": [
+                {
+                  "stableKey": "whey_isolado",
+                  "name": "Whey Isolado",
+                  "category": "PROTEIN",
+                  "referenceQuantity": 30,
+                  "referenceUnit": "GRAM",
+                  "referencePrepState": "RAW",
+                  "kcal": 116,
+                  "proteinGrams": 27,
+                  "carbsGrams": 1.2,
+                  "fatGrams": 0.3
+                }
+              ]
+            }
+            ```
+        """.trimIndent()
+
+        val preview = manager.analyzeJson(fencedJson)
+        assertTrue(preview.canConfirm)
+        assertEquals(2, preview.matchedLocalCount)
+        assertEquals(1, preview.newFoodCount)
+        assertEquals(0, preview.unresolvedCount)
+
+        val importedId = manager.commitImport(preview, activateOnImport = true)
+
+        val allPlans = db.mealPlanDao().getAllPlans()
+        assertEquals(2, allPlans.size)
+        val oldPlan = allPlans.first { it.id == existingPlanId }
+        val newPlan = allPlans.first { it.id == importedId }
+        assertFalse(oldPlan.isActive)
+        assertTrue(newPlan.isActive)
+        assertEquals("Plano Hipertrofia Importado", newPlan.name)
+
+        val allFoods = foodRepo.getAllFoods()
+        assertEquals(initialFoodCount + 1, allFoods.size)
+        val createdWhey = allFoods.first { it.stableKey == "whey_isolado" }
+        assertEquals(FoodCategory.PROTEIN, createdWhey.category)
+
+        val slots = mealPlanRepo.getSlotsForPlan(importedId)
+        assertEquals(1, slots.size)
+        assertEquals(MealType.BREAKFAST, slots.first().mealType)
+        val options = db.mealPlanDao().getOptionsForSlot(slots.first().id)
+        assertEquals(1, options.size)
+        assertEquals(7, options.first().occurrencesPerWeek)
+        assertEquals(MealPracticality.QUICK, options.first().practicalityLevel)
+        val items = mealPlanRepo.getItemsForOption(options.first().id)
+        assertEquals(3, items.size)
+    }
+
+    @Test
+    fun `missing or unsupported schemaVersion and invalid quantities fail clearly`() = runTest {
+        val missingVersion = """{ "plan": { "name": "P", "meals": [] } }"""
+        val err1 = runCatching { manager.analyzeJson(missingVersion) }.exceptionOrNull()
+        assertTrue(err1 is MealPlanTransferValidationException)
+
+        val futureVersion = """{ "schemaVersion": 2, "plan": { "name": "P", "meals": [] } }"""
+        val err2 = runCatching { manager.analyzeJson(futureVersion) }.exceptionOrNull()
+        assertTrue(err2 is MealPlanTransferValidationException)
+        assertTrue(err2!!.message!!.contains("2"))
+
+        val zeroQty = """
+            {
+              "schemaVersion": 1,
+              "plan": {
+                "name": "P",
+                "meals": [{
+                  "mealType": "LUNCH",
+                  "label": "Almoço",
+                  "options": [{
+                    "name": "Op 1",
+                    "occurrencesPerWeek": 7,
+                    "items": [{ "foodKey": "arroz", "foodName": "Arroz", "quantity": 0, "unit": "GRAM", "prepState": "PREPARED" }]
+                  }]
+                }]
+              }
+            }
+        """.trimIndent()
+        val err3 = runCatching { manager.analyzeJson(zeroQty) }.exceptionOrNull()
+        assertTrue(err3 is MealPlanTransferValidationException)
+    }
+
+    @Test
+    fun `payload over 1 MB is rejected before parsing`() = runTest {
+        val oversized = "a".repeat(MealPlanTransferManager.MAX_IMPORT_BYTES + 10)
+        val err = runCatching { manager.analyzeJson(oversized) }.exceptionOrNull()
+        assertTrue(err is MealPlanTransferValidationException)
+        assertTrue(err!!.message!!.contains("1 MB"))
+    }
+
+    @Test
+    fun `duplicate food in foods array is rejected`() = runTest {
+        val dupFoods = """
+            {
+              "schemaVersion": 1,
+              "plan": {
+                "name": "Plano",
+                "meals": [{
+                  "mealType": "SNACK",
+                  "label": "Lanche",
+                  "options": [{
+                    "name": "Op",
+                    "occurrencesPerWeek": 3,
+                    "items": [{ "foodName": "Granola", "quantity": 30, "unit": "GRAM", "prepState": "RAW" }]
+                  }]
+                }]
+              },
+              "foods": [
+                { "name": "Granola", "referenceQuantity": 30, "referenceUnit": "GRAM", "referencePrepState": "RAW", "kcal": 120, "proteinGrams": 3, "carbsGrams": 20, "fatGrams": 3 },
+                { "name": "granola", "referenceQuantity": 30, "referenceUnit": "GRAM", "referencePrepState": "RAW", "kcal": 120, "proteinGrams": 3, "carbsGrams": 20, "fatGrams": 3 }
+              ]
+            }
+        """.trimIndent()
+        val err = runCatching { manager.analyzeJson(dupFoods) }.exceptionOrNull()
+        assertTrue(err is MealPlanTransferValidationException)
+    }
+
+    @Test
+    fun `ambiguous local food variants require manual resolution before confirm`() = runTest {
+        foodRepo.createFood(
+            name = "Arroz",
+            variant = "Integral",
+            category = FoodCategory.CARB,
+            referenceQuantity = 100.0,
+            referenceUnit = FoodUnit.GRAM,
+            referencePrepState = FoodPrepState.PREPARED,
+            kcal = 124.0,
+            proteinGrams = 2.6,
+            carbsGrams = 25.8,
+            fatGrams = 1.0
+        )
+
+        val jsonWithoutVariant = """
+            {
+              "schemaVersion": 1,
+              "plan": {
+                "name": "Plano Ambíguo",
+                "meals": [{
+                  "mealType": "LUNCH",
+                  "label": "Almoço",
+                  "options": [{
+                    "name": "Arroz e Frango",
+                    "occurrencesPerWeek": 5,
+                    "items": [
+                      { "foodName": "Arroz", "quantity": 150, "unit": "GRAM", "prepState": "PREPARED" },
+                      { "foodKey": "frango", "foodName": "Frango", "quantity": 150, "unit": "GRAM", "prepState": "PREPARED" }
+                    ]
+                  }]
+                }]
+              }
+            }
+        """.trimIndent()
+
+        val preview = manager.analyzeJson(jsonWithoutVariant)
+        assertFalse(preview.canConfirm)
+        assertEquals(1, preview.unresolvedCount)
+        val arrozItem = preview.allItems.first { it.sourceFoodName == "Arroz" }
+        assertTrue(arrozItem.resolution is FoodCatalogMatcher.FoodResolution.Ambiguous)
+
+        // Ignorar o item resolve a pendência mas mantém a opção válida (pois tem Frango)
+        val resolvedPreview = preview.copy(
+            meals = preview.meals.map { meal ->
+                meal.copy(
+                    options = meal.options.map { opt ->
+                        opt.copy(
+                            items = opt.items.map { item ->
+                                if (item.key == arrozItem.key) {
+                                    item.copy(action = MealPlanImportItemAction.IgnoreItem)
+                                } else {
+                                    item
+                                }
+                            }
+                        )
+                    }
+                )
+            }
+        )
+        assertTrue(resolvedPreview.canConfirm)
+        val planId = manager.commitImport(resolvedPreview, activateOnImport = false)
+        val slots = mealPlanRepo.getSlotsForPlan(planId)
+        val opts = db.mealPlanDao().getOptionsForSlot(slots.first().id)
+        val items = mealPlanRepo.getItemsForOption(opts.first().id)
+        assertEquals(1, items.size)
+    }
+
+    @Test
+    fun `transactional rollback leaves foods and plans unchanged on failure`() = runTest {
+        mealPlanRepo.createPlan(name = "Plano Existente", activate = true)
+        val initialFoods = foodRepo.getAllFoods().size
+        val initialPlans = db.mealPlanDao().getAllPlans().size
+
+        val json = """
+            {
+              "schemaVersion": 1,
+              "plan": {
+                "name": "Plano Existente",
+                "meals": [{
+                  "mealType": "SNACK",
+                  "label": "Lanche",
+                  "options": [{
+                    "name": "Pasta de amendoim",
+                    "occurrencesPerWeek": 4,
+                    "items": [{ "foodName": "Pasta de Amendoim", "quantity": 20, "unit": "GRAM", "prepState": "RAW" }]
+                  }]
+                }]
+              },
+              "foods": [{
+                "name": "Pasta de Amendoim",
+                "category": "OTHER",
+                "referenceQuantity": 20,
+                "referenceUnit": "GRAM",
+                "referencePrepState": "RAW",
+                "kcal": 120,
+                "proteinGrams": 5,
+                "carbsGrams": 4,
+                "fatGrams": 10
+              }]
+            }
+        """.trimIndent()
+
+        val preview = manager.analyzeJson(json)
+        assertTrue(preview.canConfirm)
+
+        val error = runCatching {
+            manager.commitImport(preview, activateOnImport = true)
+        }.exceptionOrNull()
+        assertTrue(error is DuplicateResourceException)
+
+        assertEquals(initialFoods, foodRepo.getAllFoods().size)
+        assertEquals(initialPlans, db.mealPlanDao().getAllPlans().size)
+    }
+}
