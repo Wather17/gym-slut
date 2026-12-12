@@ -120,9 +120,40 @@ class MealPlanUiAndViewModelTest {
         advanceUntilIdle()
         assertEquals(4, detailVm.uiState.value.slots.first().options.first().option.occurrencesPerWeek)
 
+        detailVm.addSlot(MealType.SNACK, "Lanche Extra")
+        detailVm.duplicateOption(opt.id, slotId)
+        detailVm.swapOccurrence(opt.id, opt.id)
+        detailVm.deleteOption(opt.id)
+        detailVm.deleteSlot(slotId)
+        detailVm.consumeBannerMessage()
+        advanceUntilIdle()
+
+        // Editor com opção existente e atualização de item
+        val editExistingVm = MealOptionEditorViewModel(
+            SavedStateHandle(mapOf("mealSlotId" to slotId, "optionId" to opt.id)),
+            planRepo,
+            foodRepo
+        )
+        val editExistingJob = launch { editExistingVm.uiState.collect() }
+        advanceUntilIdle()
+        editExistingVm.updatePickerSearch("arr")
+        editExistingVm.selectPickerCategory(FoodCategory.CARB)
+        editExistingVm.resetPickerFilters()
+        editExistingVm.updateNotes("Nota")
+        editExistingVm.updateYieldServings("2")
+        editExistingVm.addFoodItem(foodRepo.getAllFoods().first())
+        advanceUntilIdle()
+        val localId = editExistingVm.uiState.value.items.first().localId
+        editExistingVm.updateItemQuantity(localId, "150")
+        editExistingVm.updateItemUnit(localId, FoodUnit.GRAM)
+        editExistingVm.updateItemPrepState(localId, FoodPrepState.PREPARED)
+        editExistingVm.removeItem(localId)
+        advanceUntilIdle()
+
         plansJob.cancel()
         editorJob.cancel()
         detailJob.cancel()
+        editExistingJob.cancel()
     }
 
     @Test
@@ -265,6 +296,24 @@ class MealPlanUiAndViewModelTest {
         composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Salvar combinação"))
         composeRule.onNodeWithText("Salvar combinação").performClick()
         assertEquals(true, saved)
+    }
+
+    @Test
+    fun mealPlansListContent_emptyState_showsPrompt() {
+        composeRule.setContent {
+            GymSlutTheme(themeMode = ThemeMode.DARK) {
+                MealPlansListContent(
+                    state = MealPlansUiState(plans = emptyList()),
+                    onOpenMealPlan = {},
+                    onClearEditorError = {},
+                    onConsumeBanner = {},
+                    onSavePlan = { _, _, _, _, _ -> },
+                    onActivatePlan = {},
+                    onDeletePlan = {}
+                )
+            }
+        }
+        composeRule.onNodeWithText("Nenhum plano alimentar criado.").assertIsDisplayed()
     }
 
     private class InMemoryFoodRepo : FoodRepository {
