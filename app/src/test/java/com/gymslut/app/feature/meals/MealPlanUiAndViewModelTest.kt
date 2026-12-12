@@ -1,10 +1,16 @@
 package com.gymslut.app.feature.meals
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.lifecycle.SavedStateHandle
 import com.gymslut.app.core.designsystem.GymSlutTheme
 import com.gymslut.app.core.preferences.ThemeMode
@@ -141,6 +147,124 @@ class MealPlanUiAndViewModelTest {
         composeRule.onNodeWithText("Ativo").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Novo plano alimentar").performClick()
         composeRule.onNodeWithText("Novo plano alimentar").assertIsDisplayed()
+    }
+
+    @Test
+    fun mealPlanDetailScreenContent_andOptionEditorScreenContent_renderAndInteract() {
+        val rice = FoodSeedData.defaultFoods.first { it.stableKey == "arroz" }.copy(id = 1L)
+        val potato = FoodSeedData.defaultFoods.first { it.stableKey == "batata" }.copy(id = 2L)
+        val optA = MealOptionEntity(10L, 100L, "Opção A", 0, 2, 20, MealPracticality.QUICK, 2.0)
+        val optB = MealOptionEntity(11L, 100L, "Opção B", 1, 3)
+        val nutA = com.gymslut.app.core.meals.MealNutritionCalculator.calculateOption(
+            listOf(MealOptionItemEntity(1L, 10L, 1L, 0, 250.0, FoodUnit.GRAM, FoodPrepState.PREPARED) to rice)
+        )
+        val nutB = com.gymslut.app.core.meals.MealNutritionCalculator.calculateOption(
+            listOf(MealOptionItemEntity(2L, 11L, 2L, 0, 200.0, FoodUnit.GRAM, FoodPrepState.PREPARED) to potato)
+        )
+        val slotUi = MealSlotDetailUi(
+            slot = MealSlotEntity(100L, 1L, MealType.LUNCH, "Almoço", 0),
+            options = listOf(MealOptionDetailUi(optA, nutA), MealOptionDetailUi(optB, nutB)),
+            weeklyAverage = com.gymslut.app.core.meals.MealNutritionCalculator.calculateWeeklyDailyAverage(
+                listOf(optA to nutA, optB to nutB)
+            )
+        )
+        var swapped = false
+        var duplicated = false
+        var addedSlot = false
+
+        composeRule.setContent {
+            GymSlutTheme(themeMode = ThemeMode.DARK) {
+                MealPlanDetailScreenContent(
+                    state = MealPlanDetailUiState(
+                        plan = MealPlanEntity(1L, "Plano Demo", isActive = true),
+                        slots = listOf(slotUi),
+                        planWeeklyAverage = slotUi.weeklyAverage
+                    ),
+                    onEditOption = { _, _ -> },
+                    onConsumeBanner = {},
+                    onAddSlot = { _, _ -> addedSlot = true },
+                    onDeleteSlot = {},
+                    onAdjustOccurrences = { _, _ -> },
+                    onSwapOccurrence = { _, _ -> swapped = true },
+                    onDuplicateOption = { _, _ -> duplicated = true },
+                    onDeleteOption = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Plano Demo").assertIsDisplayed()
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Parcial / Indisponível"))
+        composeRule.onNodeWithText("Parcial / Indisponível").assertIsDisplayed()
+        composeRule.onAllNodesWithContentDescription("Trocar ocorrência").onFirst().performClick()
+        composeRule.onNodeWithText("Opção B (3×/sem)").performClick()
+        assertEquals(true, swapped)
+
+        composeRule.onAllNodesWithContentDescription("Duplicar combinação").onFirst().performClick()
+        composeRule.onNode(hasText("Almoço") and hasClickAction()).performClick()
+        assertEquals(true, duplicated)
+
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("+ Adicionar refeição / lanche"))
+        composeRule.onNodeWithText("+ Adicionar refeição / lanche").performClick()
+        composeRule.onNodeWithText("Adicionar").performClick()
+        assertEquals(true, addedSlot)
+    }
+
+    @Test
+    fun mealOptionEditorScreenContent_rendersItemsAndOpensFoodPicker() {
+        val rice = FoodSeedData.defaultFoods.first { it.stableKey == "arroz" }.copy(id = 1L)
+        var saved = false
+        var addedFood = false
+
+        composeRule.setContent {
+            GymSlutTheme(themeMode = ThemeMode.LIGHT) {
+                MealOptionEditorScreenContent(
+                    state = MealOptionEditorUiState(
+                        slotLabel = "Almoço",
+                        name = "Opção Teste",
+                        occurrencesText = "3",
+                        items = listOf(
+                            MealOptionEditorItemUi(
+                                localId = 1L,
+                                food = rice,
+                                quantityText = "250",
+                                unit = FoodUnit.GRAM,
+                                prepState = FoodPrepState.PREPARED,
+                                nutritionResult = com.gymslut.app.core.meals.FoodNutritionCalculator.calculateForPortion(
+                                    rice, 250.0, FoodUnit.GRAM, FoodPrepState.PREPARED
+                                )
+                            )
+                        ),
+                        catalogFoods = listOf(rice)
+                    ),
+                    onNameChange = {},
+                    onOccurrencesChange = {},
+                    onPrepTimeChange = {},
+                    onPracticalityChange = {},
+                    onYieldServingsChange = {},
+                    onNotesChange = {},
+                    onPickerSearchChange = {},
+                    onPickerCategorySelect = {},
+                    onResetPickerFilters = {},
+                    onAddFood = { addedFood = true },
+                    onItemQuantityChange = { _, _ -> },
+                    onItemUnitChange = { _, _ -> },
+                    onItemPrepStateChange = { _, _ -> },
+                    onRemoveItem = {},
+                    onSave = { saved = true }
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Refeição: Almoço").assertIsDisplayed()
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("+ Adicionar alimento"))
+        composeRule.onNodeWithText("+ Adicionar alimento").performClick()
+        composeRule.onNodeWithText("Selecionar alimento").assertIsDisplayed()
+        composeRule.onNode(hasText("Arroz") and hasClickAction()).performClick()
+        assertEquals(true, addedFood)
+
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Salvar combinação"))
+        composeRule.onNodeWithText("Salvar combinação").performClick()
+        assertEquals(true, saved)
     }
 
     private class InMemoryFoodRepo : FoodRepository {
