@@ -166,6 +166,40 @@ class ActiveWorkoutNotificationControllerTest {
         assertNull(nextSet.lastInputError)
     }
 
+    @Test
+    fun controllerAdvancesAutomaticallyAfterFocusedExerciseAndStopsAfterSessionCloses() = runTest {
+        val fixture = fixture(
+            scope = backgroundScope,
+            preferences = WorkoutPreferences(autoStartRestTimer = false),
+            exerciseCount = 2
+        )
+        fixture.controller.awaitInitialState()
+        fixture.controller.start()
+        fixture.controller.start()
+
+        val firstSet = fixture.controller.renderState.first { it is WorkoutNotificationRenderState.PendingSet }
+            as WorkoutNotificationRenderState.PendingSet
+        assertTrue(fixture.controller.completeFocusedSet(fixture.sessionId, firstSet.set.id))
+        val secondSet = fixture.controller.renderState.first {
+            val pending = it as? WorkoutNotificationRenderState.PendingSet
+            pending != null && pending.set.exerciseOrderIndex == 0 && pending.set.id != firstSet.set.id
+        } as WorkoutNotificationRenderState.PendingSet
+        assertTrue(fixture.controller.completeFocusedSet(fixture.sessionId, secondSet.set.id))
+        val nextExercise = fixture.controller.renderState.first {
+            (it as? WorkoutNotificationRenderState.PendingSet)?.set?.exerciseOrderIndex == 1
+        } as WorkoutNotificationRenderState.PendingSet
+        assertEquals(1, nextExercise.set.exerciseOrderIndex)
+
+        fixture.sessionRepository.finishSession(fixture.sessionId, finishedAtEpochMs = 2000L)
+        assertEquals(
+            WorkoutNotificationRenderState.Inactive,
+            fixture.controller.renderState.first { it is WorkoutNotificationRenderState.Inactive }
+        )
+        advanceUntilIdle()
+        assertTrue(fixture.serviceController.startCalls >= 1)
+        assertTrue(fixture.serviceController.stopCalls >= 1)
+    }
+
     private suspend fun TestScope.fixture(
         scope: kotlinx.coroutines.CoroutineScope,
         preferences: WorkoutPreferences,
@@ -201,11 +235,12 @@ class ActiveWorkoutNotificationControllerTest {
 
         val sessionRepository = RoomSessionRepository(db.sessionDao(), db.planDao())
         val sessionId = sessionRepository.startWorkoutSession(templateId, startedAtEpochMs = 1000L)
+        val serviceController = RecordingRestTimerServiceController()
         val timerManager = RestTimerSessionManager(
             elapsedTimeProvider = ElapsedTimeProvider { 5000L },
             preferencesRepository = prefs,
             restAlertNotifier = NoOpRestAlertNotifier,
-            serviceController = NoOpRestTimerServiceController,
+            serviceController = serviceController,
             scope = scope
         )
         val completionHandler = WorkoutSetCompletionHandler(
@@ -220,7 +255,7 @@ class ActiveWorkoutNotificationControllerTest {
             preferencesRepository = prefs,
             restTimerSessionManager = timerManager,
             completionHandler = completionHandler,
-            serviceController = NoOpRestTimerServiceController,
+            serviceController = serviceController,
             scope = scope
         )
         return Fixture(
@@ -229,7 +264,8 @@ class ActiveWorkoutNotificationControllerTest {
             sets = sessionRepository.observeSetsForSession(sessionId).first(),
             timerManager = timerManager,
             completionHandler = completionHandler,
-            controller = controller
+            controller = controller,
+            serviceController = serviceController
         )
     }
 
@@ -239,7 +275,8 @@ class ActiveWorkoutNotificationControllerTest {
         val sets: List<com.gymslut.app.data.local.entity.SessionSetEntity>,
         val timerManager: RestTimerSessionManager,
         val completionHandler: WorkoutSetCompletionHandler,
-        val controller: ActiveWorkoutNotificationController
+        val controller: ActiveWorkoutNotificationController,
+        val serviceController: RecordingRestTimerServiceController
     )
 
     private class FakePreferencesRepository(
@@ -261,8 +298,14 @@ class ActiveWorkoutNotificationControllerTest {
         override fun cancelNotification() = Unit
     }
 
-    private object NoOpRestTimerServiceController : RestTimerServiceController {
-        override fun start() = Unit
-        override fun stop() = Unit
+    private class RecordingRestTimerServiceController : RestTimerServiceController {
+        var startCalls = 0
+        var stopCalls = 0
+        override fun start() {
+            startCalls++
+        }
+        override fun stop() {
+            stopCalls++
+        }
     }
 }
