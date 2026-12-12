@@ -9,6 +9,7 @@ import com.gymslut.app.data.local.entity.FoodUnit
 import com.gymslut.app.data.local.entity.MealPracticality
 import com.gymslut.app.data.local.entity.MealType
 import com.gymslut.app.data.local.entity.MuscleGroup
+import com.gymslut.app.data.local.entity.ShoppingPriority
 
 /**
  * Conversores de tipos enum para persistência no Room.
@@ -84,4 +85,13 @@ class Converters {
         raw?.let { name ->
             runCatching { MealPracticality.valueOf(name) }.getOrNull()
         }
+
+    @TypeConverter
+    fun fromShoppingPriority(value: ShoppingPriority): String = value.name
+
+    @TypeConverter
+    fun toShoppingPriority(raw: String?): ShoppingPriority =
+        raw?.let { name ->
+            runCatching { ShoppingPriority.valueOf(name) }.getOrNull()
+        } ?: ShoppingPriority.ESSENTIAL
 }

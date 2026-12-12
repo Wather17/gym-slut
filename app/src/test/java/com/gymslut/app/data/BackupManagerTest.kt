@@ -90,7 +90,7 @@ class BackupManagerTest {
         waistRepo.addMeasurement(circumferenceCm = 93.2, measuredAtEpochMs = 4_000L)
 
         val exportedJson = backupRepo.exportToJson(exportedAtEpochMs = 5_000L)
-        assertTrue(exportedJson.contains("\"schemaVersion\": 9"))
+        assertTrue(exportedJson.contains("\"schemaVersion\": 10"))
         assertTrue(exportedJson.contains("\"bodyWeights\""))
         assertTrue(exportedJson.contains("\"waistMeasurements\""))
         assertTrue(exportedJson.contains("\"restSeconds\": 90"))
@@ -569,7 +569,10 @@ class BackupManagerTest {
                 mealSlots: List<com.gymslut.app.data.local.entity.MealSlotEntity>,
                 mealOptions: List<com.gymslut.app.data.local.entity.MealOptionEntity>,
                 mealOptionItems: List<com.gymslut.app.data.local.entity.MealOptionItemEntity>,
-                foodPrices: List<com.gymslut.app.data.local.entity.FoodPriceEntity>
+                foodPrices: List<com.gymslut.app.data.local.entity.FoodPriceEntity>,
+                foodShoppingPreferences: List<com.gymslut.app.data.local.entity.FoodShoppingPreferenceEntity>,
+                shoppingManualItems: List<com.gymslut.app.data.local.entity.ShoppingManualItemEntity>,
+                shoppingCheckedStates: List<com.gymslut.app.data.local.entity.ShoppingCheckedStateEntity>
             ) {
                 throw IllegalStateException("Simulated DB failure")
             }
@@ -690,8 +693,17 @@ class BackupManagerTest {
                 updatedAtEpochMs = 1_000L
             )
         )
+        db.shoppingDao().upsertPreference(
+            com.gymslut.app.data.local.entity.FoodShoppingPreferenceEntity(
+                foodItemId = foodId,
+                priority = com.gymslut.app.data.local.entity.ShoppingPriority.OPTIONAL
+            )
+        )
 
         val exportedJson = backupRepo.exportToJson(999_000L)
+        db.backupDao().clearShoppingCheckedStates()
+        db.backupDao().clearShoppingManualItems()
+        db.backupDao().clearFoodShoppingPreferences()
         db.backupDao().clearFoodPrices()
         db.backupDao().clearMealOptionItems()
         db.backupDao().clearMealOptions()
@@ -707,5 +719,6 @@ class BackupManagerTest {
         assertEquals(4, db.mealPlanDao().getOptionById(optionId)!!.occurrencesPerWeek)
         assertEquals(1, db.mealPlanDao().getItemsForOption(optionId).size)
         assertEquals(2400L, db.foodPriceDao().getByFoodId(foodId)!!.priceCents)
+        assertEquals(1, db.backupDao().getAllFoodShoppingPreferences().size)
     }
 }

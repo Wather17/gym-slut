@@ -9,6 +9,7 @@ import com.gymslut.app.data.local.entity.FoodCategory
 import com.gymslut.app.data.local.entity.FoodItemEntity
 import com.gymslut.app.data.local.entity.FoodPrepState
 import com.gymslut.app.data.local.entity.FoodPriceEntity
+import com.gymslut.app.data.local.entity.FoodShoppingPreferenceEntity
 import com.gymslut.app.data.local.entity.FoodUnit
 import com.gymslut.app.data.local.entity.MealOptionEntity
 import com.gymslut.app.data.local.entity.MealOptionItemEntity
@@ -18,6 +19,9 @@ import com.gymslut.app.data.local.entity.MealSlotEntity
 import com.gymslut.app.data.local.entity.MealType
 import com.gymslut.app.data.local.entity.MuscleGroup
 import com.gymslut.app.data.local.entity.SessionSetEntity
+import com.gymslut.app.data.local.entity.ShoppingCheckedStateEntity
+import com.gymslut.app.data.local.entity.ShoppingManualItemEntity
+import com.gymslut.app.data.local.entity.ShoppingPriority
 import com.gymslut.app.data.local.entity.TrainingPlanEntity
 import com.gymslut.app.data.local.entity.WaistMeasurementEntity
 import com.gymslut.app.data.local.entity.WeeklyScheduleEntity
@@ -45,10 +49,13 @@ data class BackupPayload(
     val mealSlots: List<MealSlotBackupDto> = emptyList(),
     val mealOptions: List<MealOptionBackupDto> = emptyList(),
     val mealOptionItems: List<MealOptionItemBackupDto> = emptyList(),
-    val foodPrices: List<FoodPriceBackupDto> = emptyList()
+    val foodPrices: List<FoodPriceBackupDto> = emptyList(),
+    val foodShoppingPreferences: List<FoodShoppingPreferenceBackupDto> = emptyList(),
+    val shoppingManualItems: List<ShoppingManualItemBackupDto> = emptyList(),
+    val shoppingCheckedStates: List<ShoppingCheckedStateBackupDto> = emptyList()
 ) {
     companion object {
-        const val CURRENT_SCHEMA_VERSION = 9
+        const val CURRENT_SCHEMA_VERSION = 10
     }
 }
 
@@ -347,3 +354,34 @@ fun FoodPriceEntity.toBackupDto() = FoodPriceBackupDto(
 fun FoodPriceBackupDto.toEntity() = FoodPriceEntity(
     foodItemId, priceCents, packageQuantity, packageUnit, packagePrepState, updatedAtEpochMs
 )
+
+@Serializable
+data class FoodShoppingPreferenceBackupDto(
+    val foodItemId: Long,
+    val priority: ShoppingPriority = ShoppingPriority.ESSENTIAL
+)
+
+@Serializable
+data class ShoppingManualItemBackupDto(
+    val id: Long,
+    val foodItemId: Long,
+    val quantity: Double? = null,
+    val unit: FoodUnit? = null,
+    val prepState: FoodPrepState? = null,
+    val checked: Boolean = false
+)
+
+@Serializable
+data class ShoppingCheckedStateBackupDto(
+    val entryKey: String,
+    val checked: Boolean
+)
+
+fun FoodShoppingPreferenceEntity.toBackupDto() = FoodShoppingPreferenceBackupDto(foodItemId, priority)
+fun FoodShoppingPreferenceBackupDto.toEntity() = FoodShoppingPreferenceEntity(foodItemId, priority)
+
+fun ShoppingManualItemEntity.toBackupDto() = ShoppingManualItemBackupDto(id, foodItemId, quantity, unit, prepState, checked)
+fun ShoppingManualItemBackupDto.toEntity() = ShoppingManualItemEntity(id, foodItemId, quantity, unit, prepState, checked)
+
+fun ShoppingCheckedStateEntity.toBackupDto() = ShoppingCheckedStateBackupDto(entryKey, checked)
+fun ShoppingCheckedStateBackupDto.toEntity() = ShoppingCheckedStateEntity(entryKey, checked)
