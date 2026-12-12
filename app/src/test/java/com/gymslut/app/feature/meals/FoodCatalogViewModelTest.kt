@@ -111,6 +111,56 @@ class FoodCatalogViewModelTest {
         advanceUntilIdle()
         assertNotNull(vm.uiState.value.bannerMessage)
 
+        // Edição de alimento existente e consumo de banner/erro
+        vm.consumeBannerMessage()
+        advanceUntilIdle()
+        assertNull(vm.uiState.value.bannerMessage)
+        val existing = vm.uiState.value.allFoods.first { it.id == 2L }
+        var editedSaved = false
+        vm.saveFood(
+            editingFood = existing,
+            name = existing.name,
+            variant = "Caipira",
+            category = existing.category,
+            rawReferenceQuantity = "1",
+            referenceUnit = existing.referenceUnit,
+            referencePrepState = existing.referencePrepState,
+            rawKcal = "75",
+            rawProtein = "6,5",
+            rawCarbs = "0,5",
+            rawFat = "5",
+            rawGramsPerUnit = "55",
+            rawGramsPerMl = "",
+            rawPreparedPerRawFactor = "",
+            notes = "Editado"
+        ) { editedSaved = true }
+        advanceUntilIdle()
+        assertEquals(true, editedSaved)
+
+        // Fator opcional inválido gera erro e clearEditorError limpa
+        vm.saveFood(
+            editingFood = null,
+            name = "Teste",
+            variant = "",
+            category = FoodCategory.OTHER,
+            rawReferenceQuantity = "100",
+            referenceUnit = FoodUnit.GRAM,
+            referencePrepState = FoodPrepState.RAW,
+            rawKcal = "10",
+            rawProtein = "1",
+            rawCarbs = "1",
+            rawFat = "1",
+            rawGramsPerUnit = "-5",
+            rawGramsPerMl = "",
+            rawPreparedPerRawFactor = "",
+            notes = ""
+        ) {}
+        advanceUntilIdle()
+        assertNotNull(vm.uiState.value.editorError)
+        vm.clearEditorError()
+        advanceUntilIdle()
+        assertNull(vm.uiState.value.editorError)
+
         job.cancel()
     }
 

@@ -1,10 +1,14 @@
 package com.gymslut.app.feature.meals
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
 import com.gymslut.app.core.designsystem.GymSlutTheme
 import com.gymslut.app.core.preferences.ThemeMode
 import com.gymslut.app.data.local.FoodSeedData
@@ -55,5 +59,42 @@ class FoodCatalogScreenTest {
         composeRule.onNodeWithContentDescription("Adicionar alimento").performClick()
         assertEquals(1, clearedError)
         composeRule.onNodeWithText("Novo alimento").assertIsDisplayed()
+        composeRule.onNode(hasText("Nome") and hasSetTextAction()).performTextReplacement("Iogurte")
+        composeRule.onNode(hasText("Calorias (kcal)") and hasSetTextAction()).performTextReplacement("60")
+        composeRule.onNode(hasText("Proteínas (g)") and hasSetTextAction()).performTextReplacement("4")
+        composeRule.onNode(hasText("Carboidratos (g)") and hasSetTextAction()).performTextReplacement("6")
+        composeRule.onNode(hasText("Gorduras (g)") and hasSetTextAction()).performTextReplacement("2")
+        composeRule.onNodeWithText("Salvar").performClick()
+    }
+
+    @Test
+    fun emptyState_andDeleteConfirmation_workAsExpected() {
+        val rice = FoodSeedData.defaultFoods.first { it.stableKey == "arroz" }.copy(id = 7L, variant = "Branco")
+        var deletedFoodName: String? = null
+        val state = FoodCatalogUiState(
+            allFoods = listOf(rice),
+            filteredFoods = listOf(rice),
+            bannerMessage = "Atualizado"
+        )
+
+        composeRule.setContent {
+            GymSlutTheme(themeMode = ThemeMode.DARK) {
+                FoodCatalogScreenContent(
+                    state = state,
+                    onSearchChange = {},
+                    onSelectCategory = {},
+                    onClearEditorError = {},
+                    onConsumeBanner = {},
+                    onSaveFood = { _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _ -> },
+                    onDeleteFood = { deletedFoodName = it.name }
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Arroz — Branco").performClick()
+        composeRule.onNodeWithText(" Excluir").performScrollTo().performClick()
+        composeRule.onNodeWithText("Excluir alimento").assertIsDisplayed()
+        composeRule.onNodeWithText("Excluir").performClick()
+        assertEquals("Arroz", deletedFoodName)
     }
 }
