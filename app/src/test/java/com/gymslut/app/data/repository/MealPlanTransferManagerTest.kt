@@ -172,6 +172,34 @@ class MealPlanTransferManagerTest {
     }
 
     @Test
+    fun `zero prep time imports and round trips through the meal plan`() = runTest {
+        val json = """
+            {
+              "schemaVersion": 1,
+              "plan": {
+                "name": "Plano sem preparo",
+                "meals": [{
+                  "mealType": "SNACK",
+                  "label": "Lanche",
+                  "options": [{
+                    "name": "Fruta pronta",
+                    "occurrencesPerWeek": 7,
+                    "prepTimeMinutes": 0,
+                    "items": [{ "foodKey": "banana", "foodName": "Banana", "quantity": 1, "unit": "UNIT", "prepState": "RAW" }]
+                  }]
+                }]
+              }
+            }
+        """.trimIndent()
+        val preview = manager.analyzeJson(json)
+        assertTrue(preview.canConfirm)
+        val planId = manager.commitImport(preview, activateOnImport = false)
+        val slot = mealPlanRepo.getSlotsForPlan(planId).single()
+        val option = db.mealPlanDao().getOptionsForSlot(slot.id).single()
+        assertEquals(0, option.prepTimeMinutes)
+    }
+
+    @Test
     fun `payload over 1 MB is rejected before parsing`() = runTest {
         val oversized = "a".repeat(MealPlanTransferManager.MAX_IMPORT_BYTES + 10)
         val err = runCatching { manager.analyzeJson(oversized) }.exceptionOrNull()
