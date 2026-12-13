@@ -303,6 +303,36 @@ class MealPlanTransferManagerTest {
     }
 
     @Test
+    fun `stableKey exact match wins and folded collisions stay ambiguous`() {
+        val first = FoodSeedData.defaultFoods.first { it.stableKey == "aveia" }
+            .copy(id = 100L, stableKey = "MixDoDia", name = "Aveia crocante")
+        val second = FoodSeedData.defaultFoods.first { it.stableKey == "cafe" }
+            .copy(id = 101L, stableKey = "mixdodia", name = "Zimbro")
+        val foods = listOf(first, second)
+
+        val exact = FoodCatalogMatcher.resolve(
+            foodKey = "mixdodia",
+            foodName = "Zimbro",
+            foodVariant = null,
+            localFoods = foods
+        )
+        assertTrue(exact is FoodCatalogMatcher.FoodResolution.MatchedLocal)
+        assertEquals(101L, (exact as FoodCatalogMatcher.FoodResolution.MatchedLocal).food.id)
+
+        val foldedCollision = FoodCatalogMatcher.resolve(
+            foodKey = "MIXDODIA",
+            foodName = "Outro",
+            foodVariant = null,
+            localFoods = foods
+        )
+        assertTrue(foldedCollision is FoodCatalogMatcher.FoodResolution.Ambiguous)
+        assertEquals(
+            setOf(100L, 101L),
+            (foldedCollision as FoodCatalogMatcher.FoodResolution.Ambiguous).candidates.map { it.id }.toSet()
+        )
+    }
+
+    @Test
     fun `transactional rollback leaves foods and plans unchanged on failure`() = runTest {
         mealPlanRepo.createPlan(name = "Plano Existente", activate = true)
         val initialFoods = foodRepo.getAllFoods().size
