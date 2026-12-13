@@ -156,7 +156,7 @@ class MealBudgetViewModelTest {
         assertEquals("R$ 14,00", BrlCurrencyFormatter.formatBrl(updatedProj.weeklyTotalBrl))
         assertEquals("R$ 56,00", BrlCurrencyFormatter.formatBrl(updatedProj.monthlyTotalBrl))
 
-        var openedFoods = 0
+        var openedFoodId: Long? = null
         val snapshotState = vm.uiState.value
         composeRule.setContent {
             GymSlutTheme(themeMode = ThemeMode.LIGHT) {
@@ -164,13 +164,13 @@ class MealBudgetViewModelTest {
                     state = snapshotState,
                     onMonthlyDaysChange = vm::updateMonthlyDaysInput,
                     onSelectDaysPreset = vm::selectMonthlyDaysPreset,
-                    onOpenFoodsTab = { openedFoods++ }
+                    onOpenFood = { openedFoodId = it }
                 )
             }
         }
         composeRule.onNodeWithText("Total parcial").assertIsDisplayed()
         composeRule.onNodeWithText("Abrir Alimentos").performClick()
-        assertEquals(1, openedFoods)
+        assertEquals(2L, openedFoodId)
 
         job.cancel()
     }
