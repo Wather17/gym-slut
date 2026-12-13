@@ -148,9 +148,10 @@ class MealPlanRepositoryTest {
 
         // Substituição in-place e duplicação como nova alternativa
         val beefId = db.foodDao().insert(FoodSeedData.defaultFoods.first { it.stableKey == "carne_bovina" })
+        val chickenItemId = mealPlanRepo.getItemsForOption(optA)[1].id
         val variationId = mealPlanRepo.duplicateOptionWithReplacedItem(
             sourceOptionId = optA,
-            itemOrderIndex = 1,
+            itemId = chickenItemId,
             newFoodId = beefId,
             newQuantity = 160.0,
             newUnit = FoodUnit.GRAM,
@@ -162,7 +163,7 @@ class MealPlanRepositoryTest {
         assertEquals(beefId, mealPlanRepo.getItemsForOption(variationId)[1].foodItemId)
         assertEquals(chickenId, mealPlanRepo.getItemsForOption(optA)[1].foodItemId)
 
-        mealPlanRepo.replaceOptionItem(optA, 1, beefId, 160.0, FoodUnit.GRAM, FoodPrepState.PREPARED)
+        mealPlanRepo.replaceOptionItem(optA, chickenItemId, beefId, 160.0, FoodUnit.GRAM, FoodPrepState.PREPARED)
         assertEquals(beefId, mealPlanRepo.getItemsForOption(optA)[1].foodItemId)
     }
 }
