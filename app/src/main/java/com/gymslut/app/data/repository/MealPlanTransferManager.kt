@@ -109,9 +109,15 @@ object FoodCatalogMatcher {
     ): FoodResolution {
         val cleanKey = foodKey?.trim()?.takeIf { it.isNotEmpty() }
         if (cleanKey != null) {
-            val byKey = localFoods.firstOrNull { it.stableKey.equals(cleanKey, ignoreCase = true) }
-            if (byKey != null) {
-                return FoodResolution.MatchedLocal(byKey)
+            // Prefer the persisted key exactly. Legacy data may contain keys
+            // that differ only by case, so a folded match must be explicit.
+            localFoods.firstOrNull { it.stableKey == cleanKey }?.let {
+                return FoodResolution.MatchedLocal(it)
+            }
+            val foldedMatches = localFoods.filter { it.stableKey.equals(cleanKey, ignoreCase = true) }
+            when {
+                foldedMatches.size == 1 -> return FoodResolution.MatchedLocal(foldedMatches.first())
+                foldedMatches.size > 1 -> return FoodResolution.Ambiguous(foldedMatches)
             }
         }
 
