@@ -74,6 +74,7 @@ fun MealsHubScreen(
 ) {
     val spacing = GymSlutTheme.spacing
     var selectedTab by rememberSaveable { mutableStateOf(MealsHubTab.PLANS) }
+    var pendingFoodId by rememberSaveable { mutableStateOf<Long?>(null) }
     val plansState by mealPlansViewModel.uiState.collectAsStateWithLifecycle()
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -123,10 +124,17 @@ fun MealsHubScreen(
             )
             MealsHubTab.SHOPPING -> ShoppingListScreen(viewModel = shoppingListViewModel)
             MealsHubTab.BUDGET -> MealBudgetScreen(
-                onOpenFoodsTab = { selectedTab = MealsHubTab.FOODS },
+                onOpenFood = { foodId ->
+                    pendingFoodId = foodId
+                    selectedTab = MealsHubTab.FOODS
+                },
                 viewModel = mealBudgetViewModel
             )
-            MealsHubTab.FOODS -> FoodCatalogScreen(viewModel = foodCatalogViewModel)
+            MealsHubTab.FOODS -> FoodCatalogScreen(
+                initialFoodId = pendingFoodId,
+                onInitialFoodOpened = { pendingFoodId = null },
+                viewModel = foodCatalogViewModel
+            )
         }
     }
 }

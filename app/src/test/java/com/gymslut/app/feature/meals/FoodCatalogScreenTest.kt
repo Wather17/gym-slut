@@ -75,6 +75,36 @@ class FoodCatalogScreenTest {
     }
 
     @Test
+    fun initialFoodId_opensSpecificFoodDetail() {
+        val potato = FoodSeedData.defaultFoods.first { it.stableKey == "batata" }.copy(id = 11L)
+        var opened = 0
+        val state = FoodCatalogUiState(
+            allFoods = listOf(potato),
+            filteredFoods = listOf(potato)
+        )
+
+        composeRule.setContent {
+            GymSlutTheme(themeMode = ThemeMode.LIGHT) {
+                FoodCatalogScreenContent(
+                    state = state,
+                    onSearchChange = {},
+                    onSelectCategory = {},
+                    onClearEditorError = {},
+                    onConsumeBanner = {},
+                    onSaveFood = { _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _ -> },
+                    onDeleteFood = {},
+                    initialFoodId = potato.id,
+                    onInitialFoodOpened = { opened++ }
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Simular porção").assertIsDisplayed()
+        assertEquals(1, opened)
+    }
+
+    @Test
     fun emptyState_andDeleteConfirmation_workAsExpected() {
         val rice = FoodSeedData.defaultFoods.first { it.stableKey == "arroz" }.copy(id = 7L, variant = "Branco")
         var deletedFoodName: String? = null

@@ -66,6 +66,8 @@ import java.math.BigDecimal
 
 @Composable
 fun FoodCatalogScreen(
+    initialFoodId: Long? = null,
+    onInitialFoodOpened: () -> Unit = {},
     viewModel: FoodCatalogViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -78,7 +80,9 @@ fun FoodCatalogScreen(
         onSaveFood = viewModel::saveFood,
         onDeleteFood = viewModel::deleteFood,
         onSavePrice = viewModel::savePrice,
-        onRemovePrice = viewModel::removePrice
+        onRemovePrice = viewModel::removePrice,
+        initialFoodId = initialFoodId,
+        onInitialFoodOpened = onInitialFoodOpened
     )
 }
 
@@ -117,7 +121,9 @@ internal fun FoodCatalogScreenContent(
         packagePrepState: FoodPrepState,
         onSaved: () -> Unit
     ) -> Unit = { _, _, _, _, _, _ -> },
-    onRemovePrice: (Long) -> Unit = {}
+    onRemovePrice: (Long) -> Unit = {},
+    initialFoodId: Long? = null,
+    onInitialFoodOpened: () -> Unit = {}
 ) {
     val spacing = GymSlutTheme.spacing
     val snackbarHostState = remember { SnackbarHostState() }
@@ -131,6 +137,14 @@ internal fun FoodCatalogScreenContent(
         state.bannerMessage?.let { msg ->
             snackbarHostState.showSnackbar(msg)
             onConsumeBanner()
+        }
+    }
+
+    LaunchedEffect(initialFoodId, state.allFoods) {
+        val foodId = initialFoodId ?: return@LaunchedEffect
+        state.allFoods.firstOrNull { it.id == foodId }?.let { food ->
+            inspectingFood = food
+            onInitialFoodOpened()
         }
     }
 
