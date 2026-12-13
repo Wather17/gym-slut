@@ -119,14 +119,26 @@ class MealPlanRepositoryTest {
         // Excluir alimento em uso lança ResourceInUseException
         assertTrue(runCatching { foodRepo.deleteFood(riceId) }.exceptionOrNull() is ResourceInUseException)
 
-        // Metadados inválidos rejeitados
+        // Zero representa preparo imediato e deve ser persistido; negativos continuam inválidos.
+        val zeroPrepOptionId = mealPlanRepo.saveOption(
+            optionId = null,
+            mealSlotId = lunchSlot.id,
+            name = "Sem preparo",
+            occurrencesPerWeek = 1,
+            prepTimeMinutes = 0,
+            practicalityLevel = null,
+            yieldServings = null,
+            notes = "",
+            items = listOf(MealOptionItemDraft(bananaId, 1.0, FoodUnit.UNIT, FoodPrepState.RAW))
+        )
+        assertEquals(0, mealPlanRepo.getOptionById(zeroPrepOptionId)!!.prepTimeMinutes)
         assertTrue(runCatching {
             mealPlanRepo.saveOption(
                 optionId = null,
                 mealSlotId = lunchSlot.id,
                 name = "Inválida",
                 occurrencesPerWeek = 1,
-                prepTimeMinutes = 0,
+                prepTimeMinutes = -1,
                 practicalityLevel = null,
                 yieldServings = null,
                 notes = "",

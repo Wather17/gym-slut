@@ -300,8 +300,8 @@ class MealOptionEditorViewModel @Inject constructor(
         val prepTime = if (form.prepTimeText.trim().isEmpty()) {
             null
         } else {
-            form.prepTimeText.trim().toIntOrNull()?.takeIf { it > 0 } ?: run {
-                errorMessage.value = "Tempo de preparo deve ser um inteiro maior que zero."
+            form.prepTimeText.trim().toIntOrNull()?.takeIf { it >= 0 } ?: run {
+                errorMessage.value = "Tempo de preparo deve ser um inteiro não negativo."
                 return
             }
         }
