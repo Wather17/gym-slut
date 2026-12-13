@@ -229,7 +229,7 @@ class RoomMealPlanRepository @Inject constructor(
         require(cleanName.isNotEmpty()) { "Informe o nome da combinação." }
         require(occurrencesPerWeek in 0..21) { "Ocorrências semanais devem estar entre 0 e 21." }
         if (prepTimeMinutes != null) {
-            require(prepTimeMinutes > 0) { "Tempo de preparo deve ser maior que zero." }
+            require(prepTimeMinutes >= 0) { "Tempo de preparo não pode ser negativo." }
         }
         if (yieldServings != null) {
             require(yieldServings.isFinite() && yieldServings > 0.0) {
