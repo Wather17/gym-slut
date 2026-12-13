@@ -34,7 +34,7 @@ import com.gymslut.app.core.meals.PortionCostResult
 
 @Composable
 fun MealBudgetScreen(
-    onOpenFoodsTab: () -> Unit,
+    onOpenFood: (Long) -> Unit,
     viewModel: MealBudgetViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -42,7 +42,7 @@ fun MealBudgetScreen(
         state = state,
         onMonthlyDaysChange = viewModel::updateMonthlyDaysInput,
         onSelectDaysPreset = viewModel::selectMonthlyDaysPreset,
-        onOpenFoodsTab = onOpenFoodsTab
+        onOpenFood = onOpenFood
     )
 }
 
@@ -52,7 +52,7 @@ internal fun MealBudgetScreenContent(
     state: MealBudgetUiState,
     onMonthlyDaysChange: (String) -> Unit,
     onSelectDaysPreset: (Int) -> Unit,
-    onOpenFoodsTab: () -> Unit
+    onOpenFood: (Long) -> Unit
 ) {
     val spacing = GymSlutTheme.spacing
     val numeric = GymSlutTheme.numericTypography
@@ -159,16 +159,30 @@ internal fun MealBudgetScreenContent(
                                 color = MaterialTheme.colorScheme.error,
                                 fontWeight = FontWeight.SemiBold
                             )
-                            GymSlutTextButton(onClick = onOpenFoodsTab) {
+                            GymSlutTextButton(
+                                onClick = {
+                                    projection.missingItems.firstOrNull()?.let { onOpenFood(it.food.id) }
+                                }
+                            ) {
                                 Text("Abrir Alimentos")
                             }
                         }
                         projection.missingItems.forEach { missing ->
-                            Text(
-                                text = "• ${missing.food.name}: ${missing.reason.labelPtBr}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "• ${missing.food.name}: ${missing.reason.labelPtBr}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                GymSlutTextButton(onClick = { onOpenFood(missing.food.id) }) {
+                                    Text("Abrir")
+                                }
+                            }
                         }
                     }
                 }
