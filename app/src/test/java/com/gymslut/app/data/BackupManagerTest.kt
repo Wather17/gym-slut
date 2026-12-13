@@ -627,11 +627,19 @@ class BackupManagerTest {
         assertEquals("arroz_backup", restoredFoods[0].stableKey)
         assertEquals(2.6, restoredFoods[0].preparedPerRawFactor!!, 0.001)
 
-        // Backup legado v6 sem foodItems restaura sem erro com lista vazia
+        // Um backup atual vazio representa um catálogo intencionalmente vazio.
+        val currentEmpty = """{"schemaVersion":10,"exportedAtEpochMs":1001}"""
+        val preparedCurrentEmpty = backupRepo.prepareRestore(
+            ByteArrayInputStream(currentEmpty.toByteArray(Charsets.UTF_8))
+        )
+        backupRepo.confirmRestore(preparedCurrentEmpty)
+        assertEquals(0, db.foodDao().countAll())
+
+        // Backup legado v6 sem foodItems repõe o catálogo base da Dieta.
         val legacyV6 = """{"schemaVersion":6,"exportedAtEpochMs":1000}"""
         val preparedV6 = backupRepo.prepareRestore(ByteArrayInputStream(legacyV6.toByteArray(Charsets.UTF_8)))
         backupRepo.confirmRestore(preparedV6)
-        assertEquals(0, db.foodDao().countAll())
+        assertEquals(24, db.foodDao().countAll())
     }
 
     @Test
