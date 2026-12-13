@@ -494,7 +494,10 @@ class RoomMealPlanRepository @Inject constructor(
                             )
                         }
                         val requestedKey = dto.stableKey?.trim()?.takeIf { it.isNotEmpty() }
-                        val stableKey = if (requestedKey != null && requestedKey !in existingKeys) {
+                        val stableKey = if (
+                            requestedKey != null &&
+                            existingKeys.none { it.equals(requestedKey, ignoreCase = true) }
+                        ) {
                             requestedKey
                         } else {
                             generateUniqueFoodStableKey(cleanName, cleanVariant, existingKeys)
@@ -606,9 +609,9 @@ class RoomMealPlanRepository @Inject constructor(
             .replace(Regex("[^a-z0-9]+"), "_")
             .trim('_')
             .ifBlank { "alimento" }
-        if (baseSlug !in existingKeys) return baseSlug
+        if (existingKeys.none { it.equals(baseSlug, ignoreCase = true) }) return baseSlug
         var suffix = 2
-        while ("${baseSlug}_$suffix" in existingKeys) {
+        while (existingKeys.any { it.equals("${baseSlug}_$suffix", ignoreCase = true) }) {
             suffix++
         }
         return "${baseSlug}_$suffix"
