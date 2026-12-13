@@ -100,6 +100,7 @@ class MealPlanUiAndViewModelTest {
         editorVm.updatePrepTime("10")
         editorVm.updatePracticality(MealPracticality.QUICK)
         editorVm.addFoodItem(foodRepo.getAllFoods().first())
+        editorVm.addFoodItem(foodRepo.getAllFoods()[1])
         advanceUntilIdle()
 
         var savedOption = false
@@ -149,18 +150,18 @@ class MealPlanUiAndViewModelTest {
         editExistingVm.resetPickerFilters()
         editExistingVm.updateNotes("Nota")
         editExistingVm.updateYieldServings("2")
-        editExistingVm.addFoodItem(foodRepo.getAllFoods().first())
         advanceUntilIdle()
-        val localId = editExistingVm.uiState.value.items.first().localId
-        editExistingVm.updateItemQuantity(localId, "150")
-        editExistingVm.updateItemUnit(localId, FoodUnit.GRAM)
-        editExistingVm.updateItemPrepState(localId, FoodPrepState.PREPARED)
+        val loadedItems = editExistingVm.uiState.value.items
+        val removedLocalId = loadedItems.first().localId
+        val targetLocalId = loadedItems[1].localId
+        val targetPersistedId = planRepo.getItemsForOption(opt.id)[1].id
+        editExistingVm.removeItem(removedLocalId)
         val beef = foodRepo.getAllFoods().first { it.stableKey == "carne_bovina" }
-        editExistingVm.applySubstituteInPlace(localId, beef, 150.0, FoodUnit.GRAM, FoodPrepState.PREPARED)
-        editExistingVm.saveSubstituteAsVariation(localId, beef, 150.0, FoodUnit.GRAM, FoodPrepState.PREPARED)
-        editExistingVm.removeItem(localId)
+        editExistingVm.applySubstituteInPlace(targetLocalId, beef, 150.0, FoodUnit.GRAM, FoodPrepState.PREPARED)
+        editExistingVm.saveSubstituteAsVariation(targetLocalId, beef, 150.0, FoodUnit.GRAM, FoodPrepState.PREPARED)
         editExistingVm.consumeBannerMessage()
         advanceUntilIdle()
+        assertEquals(targetPersistedId, planRepo.lastDuplicatedItemId)
 
         plansJob.cancel()
         editorJob.cancel()
@@ -387,6 +388,7 @@ class MealPlanUiAndViewModelTest {
         private val options = MutableStateFlow<List<MealOptionEntity>>(emptyList())
         private val items = MutableStateFlow<List<MealOptionItemEntity>>(emptyList())
         private var nextId = 1L
+        var lastDuplicatedItemId: Long? = null
 
         override fun observeAllPlans() = plans
         override fun observeActivePlan(): Flow<MealPlanEntity?> = plans.map { it.firstOrNull { p -> p.isActive } }
@@ -438,7 +440,7 @@ class MealPlanUiAndViewModelTest {
         override suspend fun duplicateOptionToSlot(sourceOptionId: Long, targetSlotId: Long, newName: String?) = nextId++
         override suspend fun replaceOptionItem(
             optionId: Long,
-            itemOrderIndex: Int,
+            itemId: Long,
             newFoodId: Long,
             newQuantity: Double,
             newUnit: FoodUnit,
@@ -447,13 +449,13 @@ class MealPlanUiAndViewModelTest {
 
         override suspend fun duplicateOptionWithReplacedItem(
             sourceOptionId: Long,
-            itemOrderIndex: Int,
+            itemId: Long,
             newFoodId: Long,
             newQuantity: Double,
             newUnit: FoodUnit,
             newPrepState: FoodPrepState,
             newName: String?
-        ) = nextId++
+        ) = nextId++.also { lastDuplicatedItemId = itemId }
 
         override suspend fun deleteOption(optionId: Long) = Unit
         override suspend fun importMealPlanTransactional(

@@ -111,8 +111,8 @@ class ShoppingListUiAndViewModelTest {
             override suspend fun updateOptionOccurrences(optionId: Long, occurrencesPerWeek: Int) = Unit
             override suspend fun swapOptionOccurrences(fromOptionId: Long, toOptionId: Long, count: Int) = Unit
             override suspend fun duplicateOptionToSlot(sourceOptionId: Long, targetSlotId: Long, newName: String?) = 11L
-            override suspend fun replaceOptionItem(optionId: Long, itemOrderIndex: Int, newFoodId: Long, newQuantity: Double, newUnit: FoodUnit, newPrepState: FoodPrepState) = Unit
-            override suspend fun duplicateOptionWithReplacedItem(sourceOptionId: Long, itemOrderIndex: Int, newFoodId: Long, newQuantity: Double, newUnit: FoodUnit, newPrepState: FoodPrepState, newName: String?) = 12L
+            override suspend fun replaceOptionItem(optionId: Long, itemId: Long, newFoodId: Long, newQuantity: Double, newUnit: FoodUnit, newPrepState: FoodPrepState) = Unit
+            override suspend fun duplicateOptionWithReplacedItem(sourceOptionId: Long, itemId: Long, newFoodId: Long, newQuantity: Double, newUnit: FoodUnit, newPrepState: FoodPrepState, newName: String?) = 12L
             override suspend fun deleteOption(optionId: Long) = Unit
             override suspend fun importMealPlanTransactional(
                 preview: com.gymslut.app.data.repository.MealPlanImportPreview,

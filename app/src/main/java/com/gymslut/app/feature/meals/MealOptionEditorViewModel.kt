@@ -80,6 +80,7 @@ class MealOptionEditorViewModel @Inject constructor(
 
     private data class DraftItem(
         val localId: Long,
+        val persistedItemId: Long?,
         val foodId: Long,
         val quantityText: String,
         val unit: FoodUnit,
@@ -110,6 +111,7 @@ class MealOptionEditorViewModel @Inject constructor(
                         items = items.map { item ->
                             DraftItem(
                                 localId = nextLocalId++,
+                                persistedItemId = item.id,
                                 foodId = item.foodItemId,
                                 quantityText = formatEditNumber(item.quantity),
                                 unit = item.unit,
@@ -206,6 +208,7 @@ class MealOptionEditorViewModel @Inject constructor(
     fun addFoodItem(food: FoodItemEntity) {
         val newItem = DraftItem(
             localId = nextLocalId++,
+            persistedItemId = null,
             foodId = food.id,
             quantityText = formatEditNumber(food.referenceQuantity),
             unit = food.referenceUnit,
@@ -274,13 +277,17 @@ class MealOptionEditorViewModel @Inject constructor(
         prepState: FoodPrepState
     ) {
         val optId = editingOptionId ?: return
-        val index = formState.value.items.indexOfFirst { it.localId == localId }
-        if (index < 0) return
+        val draft = formState.value.items.firstOrNull { it.localId == localId }
+        val persistedItemId = draft?.persistedItemId
+        if (persistedItemId == null) {
+            errorMessage.value = "Salve a combinação antes de criar uma variação deste ingrediente."
+            return
+        }
         viewModelScope.launch {
             runCatching {
                 mealPlanRepository.duplicateOptionWithReplacedItem(
                     sourceOptionId = optId,
-                    itemOrderIndex = index,
+                    itemId = persistedItemId,
                     newFoodId = candidate.id,
                     newQuantity = quantity,
                     newUnit = unit,

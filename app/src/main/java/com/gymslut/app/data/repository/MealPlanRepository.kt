@@ -70,7 +70,7 @@ interface MealPlanRepository {
     suspend fun duplicateOptionToSlot(sourceOptionId: Long, targetSlotId: Long, newName: String? = null): Long
     suspend fun replaceOptionItem(
         optionId: Long,
-        itemOrderIndex: Int,
+        itemId: Long,
         newFoodId: Long,
         newQuantity: Double,
         newUnit: FoodUnit,
@@ -79,7 +79,7 @@ interface MealPlanRepository {
 
     suspend fun duplicateOptionWithReplacedItem(
         sourceOptionId: Long,
-        itemOrderIndex: Int,
+        itemId: Long,
         newFoodId: Long,
         newQuantity: Double,
         newUnit: FoodUnit,
@@ -369,7 +369,7 @@ class RoomMealPlanRepository @Inject constructor(
 
     override suspend fun replaceOptionItem(
         optionId: Long,
-        itemOrderIndex: Int,
+        itemId: Long,
         newFoodId: Long,
         newQuantity: Double,
         newUnit: FoodUnit,
@@ -384,8 +384,11 @@ class RoomMealPlanRepository @Inject constructor(
             foodDao.getById(newFoodId)
                 ?: throw IllegalArgumentException("Alimento substituto não encontrado.")
             val currentItems = mealPlanDao.getItemsForOption(optionId)
+            require(currentItems.any { it.id == itemId }) {
+                "Ingrediente selecionado não pertence à combinação."
+            }
             val updated = currentItems.map { item ->
-                if (item.orderIndex == itemOrderIndex) {
+                if (item.id == itemId) {
                     item.copy(
                         foodItemId = newFoodId,
                         quantity = newQuantity,
@@ -402,7 +405,7 @@ class RoomMealPlanRepository @Inject constructor(
 
     override suspend fun duplicateOptionWithReplacedItem(
         sourceOptionId: Long,
-        itemOrderIndex: Int,
+        itemId: Long,
         newFoodId: Long,
         newQuantity: Double,
         newUnit: FoodUnit,
@@ -418,6 +421,9 @@ class RoomMealPlanRepository @Inject constructor(
             foodDao.getById(newFoodId)
                 ?: throw IllegalArgumentException("Alimento substituto não encontrado.")
             val sourceItems = mealPlanDao.getItemsForOption(sourceOptionId)
+            require(sourceItems.any { it.id == itemId }) {
+                "Ingrediente selecionado não pertence à combinação."
+            }
             val nextOrder = (mealPlanDao.getOptionsForSlot(source.mealSlotId).maxOfOrNull { it.orderIndex } ?: -1) + 1
             val finalName = newName?.trim()?.takeIf { it.isNotEmpty() } ?: "${source.name} (variação)"
             val newOptionId = mealPlanDao.insertOption(
@@ -430,7 +436,7 @@ class RoomMealPlanRepository @Inject constructor(
             )
             val newItems = sourceItems.map { item ->
                 val base = item.copy(id = 0L, mealOptionId = newOptionId)
-                if (item.orderIndex == itemOrderIndex) {
+                if (item.id == itemId) {
                     base.copy(
                         foodItemId = newFoodId,
                         quantity = newQuantity,
