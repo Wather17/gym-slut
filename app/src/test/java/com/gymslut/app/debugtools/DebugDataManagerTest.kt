@@ -62,7 +62,7 @@ class DebugDataManagerTest {
             initialTheme = ThemeMode.LIGHT,
             initialWorkout = WorkoutPreferences(keepScreenOn = false)
         )
-        var serviceStoppedCount = 0
+        var serviceReconcileRequests = 0
         val notifier = object : RestAlertNotifier {
             override fun notifyRestFinished(exerciseName: String, vibrate: Boolean) = Unit
             override fun cancelNotification() = Unit
@@ -72,8 +72,8 @@ class DebugDataManagerTest {
             preferencesRepository = prefs,
             restAlertNotifier = notifier,
             serviceController = object : RestTimerServiceController {
-                override fun start() = Unit
-                override fun stop() { serviceStoppedCount++ }
+                override fun start() { serviceReconcileRequests++ }
+                override fun stop() = Unit
             },
             scope = TestScope(testDispatcher)
         )
@@ -185,7 +185,7 @@ class DebugDataManagerTest {
         advanceUntilIdle()
 
         assertFalse(timerManager.state.value.isActive)
-        assertTrue(serviceStoppedCount >= 1)
+        assertTrue(serviceReconcileRequests >= 2)
         assertEquals(36, viewModel.uiState.value.diagnostics.tableCounts.workoutSessions)
         assertEquals(3, viewModel.uiState.value.diagnostics.tableCounts.trainingPlans)
         assertTrue(viewModel.uiState.value.feedbackMessage!!.contains("3 Meses de Uso"))

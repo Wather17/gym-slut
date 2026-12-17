@@ -26,7 +26,8 @@ data class WorkoutPreferences(
     val keepScreenOn: Boolean = true,
     val hapticFeedbackEnabled: Boolean = true,
     val autoStartRestTimer: Boolean = true,
-    val restTimerVibrationEnabled: Boolean = true
+    val restTimerVibrationEnabled: Boolean = true,
+    val workoutNotificationControlEnabled: Boolean = true
 )
 
 /**
@@ -41,12 +42,14 @@ interface PreferencesRepository {
     suspend fun setHapticFeedbackEnabled(enabled: Boolean)
     suspend fun setAutoStartRestTimer(enabled: Boolean)
     suspend fun setRestTimerVibrationEnabled(enabled: Boolean)
+    suspend fun setWorkoutNotificationControlEnabled(enabled: Boolean) = Unit
     suspend fun resetToDefaults() {
         setThemeMode(ThemeMode.DEFAULT)
         setKeepScreenOn(true)
         setHapticFeedbackEnabled(true)
         setAutoStartRestTimer(true)
         setRestTimerVibrationEnabled(true)
+        setWorkoutNotificationControlEnabled(true)
     }
 }
 
@@ -77,7 +80,8 @@ class DataStorePreferencesRepository internal constructor(
                 keepScreenOn = prefs[KEEP_SCREEN_ON_KEY] ?: true,
                 hapticFeedbackEnabled = prefs[HAPTIC_FEEDBACK_KEY] ?: true,
                 autoStartRestTimer = prefs[AUTO_START_REST_TIMER_KEY] ?: true,
-                restTimerVibrationEnabled = prefs[REST_TIMER_VIBRATION_KEY] ?: true
+                restTimerVibrationEnabled = prefs[REST_TIMER_VIBRATION_KEY] ?: true,
+                workoutNotificationControlEnabled = prefs[WORKOUT_NOTIFICATION_CONTROL_KEY] ?: true
             )
         }
 
@@ -111,6 +115,12 @@ class DataStorePreferencesRepository internal constructor(
         }
     }
 
+    override suspend fun setWorkoutNotificationControlEnabled(enabled: Boolean) {
+        dataStore.edit { prefs ->
+            prefs[WORKOUT_NOTIFICATION_CONTROL_KEY] = enabled
+        }
+    }
+
     override suspend fun resetToDefaults() {
         dataStore.edit { prefs ->
             prefs.clear()
@@ -123,5 +133,6 @@ class DataStorePreferencesRepository internal constructor(
         val HAPTIC_FEEDBACK_KEY = booleanPreferencesKey("haptic_feedback_enabled")
         val AUTO_START_REST_TIMER_KEY = booleanPreferencesKey("auto_start_rest_timer")
         val REST_TIMER_VIBRATION_KEY = booleanPreferencesKey("rest_timer_vibration_enabled")
+        val WORKOUT_NOTIFICATION_CONTROL_KEY = booleanPreferencesKey("workout_notification_control_enabled")
     }
 }

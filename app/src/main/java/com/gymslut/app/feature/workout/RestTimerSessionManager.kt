@@ -55,7 +55,7 @@ class RestTimerSessionManager internal constructor(
                 } catch (_: Throwable) {
                     // Mantém o coletor vivo em falhas transitórias de alerta/preferência
                 } finally {
-                    runCatching { serviceController.stop() }
+                    runCatching { serviceController.start() }
                 }
             }
         }
@@ -96,7 +96,7 @@ class RestTimerSessionManager internal constructor(
         val wasActive = state.value.isActive
         controller.addSeconds(deltaSeconds)
         if (wasActive && !state.value.isActive) {
-            serviceController.stop()
+            serviceController.start()
         }
     }
 
@@ -110,12 +110,12 @@ class RestTimerSessionManager internal constructor(
 
     fun skip() {
         controller.skip()
-        serviceController.stop()
+        serviceController.start()
     }
 
     fun cancel() {
         controller.cancel()
-        serviceController.stop()
+        serviceController.start()
         restAlertNotifier.cancelNotification()
     }
 

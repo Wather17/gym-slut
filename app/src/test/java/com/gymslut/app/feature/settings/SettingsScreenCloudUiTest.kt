@@ -39,6 +39,7 @@ class SettingsScreenCloudUiTest {
         var autoBackupSet: Boolean? = null
         var wifiOnlySet: Boolean? = null
         var retentionSet: Int? = null
+        var notificationControlSet: Boolean? = null
         var state by mutableStateOf(
             SettingsUiState(
                 themeMode = ThemeMode.DARK,
@@ -63,6 +64,7 @@ class SettingsScreenCloudUiTest {
                     onSetHapticFeedbackEnabled = {},
                     onSetAutoStartRestTimer = {},
                     onSetRestTimerVibrationEnabled = {},
+                    onSetWorkoutNotificationControlEnabled = { notificationControlSet = it },
                     onExportBackupClick = {},
                     onRestoreBackupClick = {},
                     onConfirmRestore = {},
@@ -83,6 +85,9 @@ class SettingsScreenCloudUiTest {
 
         composeRule.onNodeWithText("Somente no Wi-Fi").performScrollTo().performClick()
         assertEquals(false, wifiOnlySet)
+
+        composeRule.onNodeWithText("Controle na barra de notificações").performScrollTo().performClick()
+        assertEquals(false, notificationControlSet)
 
         composeRule.onNodeWithText("10").performScrollTo().performClick()
         assertEquals(10, retentionSet)

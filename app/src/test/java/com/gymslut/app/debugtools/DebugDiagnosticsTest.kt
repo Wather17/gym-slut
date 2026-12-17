@@ -1,8 +1,12 @@
 package com.gymslut.app.debugtools
 
 import com.gymslut.app.core.debug.NoOpDebugToolsEntry
+import com.gymslut.app.core.notification.ActiveWorkoutNotificationController
 import com.gymslut.app.core.notification.RestAlertNotifier
 import com.gymslut.app.core.notification.RestTimerServiceController
+import com.gymslut.app.core.notification.WorkoutNotificationMode
+import com.gymslut.app.core.notification.WorkoutNotificationRenderState
+import com.gymslut.app.core.notification.WorkoutSetCompletionHandler
 import com.gymslut.app.core.preferences.PreferencesRepository
 import com.gymslut.app.core.preferences.ThemeMode
 import com.gymslut.app.core.preferences.WorkoutPreferences
@@ -14,6 +18,7 @@ import com.gymslut.app.data.local.entity.BodyWeightEntity
 import com.gymslut.app.data.local.entity.EquipmentCategory
 import com.gymslut.app.data.local.entity.EquipmentEntity
 import com.gymslut.app.data.local.entity.ExerciseEntity
+import com.gymslut.app.data.local.entity.ExerciseTrackingType
 import com.gymslut.app.data.local.entity.MuscleGroup
 import com.gymslut.app.data.local.entity.SessionSetEntity
 import com.gymslut.app.data.local.entity.TrainingPlanEntity
@@ -22,7 +27,10 @@ import com.gymslut.app.data.local.entity.WeeklyScheduleEntity
 import com.gymslut.app.data.local.entity.WorkoutExerciseEntity
 import com.gymslut.app.data.local.entity.WorkoutSessionEntity
 import com.gymslut.app.data.local.entity.WorkoutTemplateEntity
+import com.gymslut.app.data.model.ExerciseHistoryRow
+import com.gymslut.app.data.model.SessionWithSets
 import com.gymslut.app.data.repository.BodyWeightRepository
+import com.gymslut.app.data.repository.SessionRepository
 import com.gymslut.app.data.repository.WaistMeasurementRepository
 import com.gymslut.app.feature.workout.ElapsedTimeProvider
 import com.gymslut.app.feature.workout.RestTimerSessionManager
@@ -103,6 +111,7 @@ class DebugDiagnosticsTest {
         val snapshot = repository.loadSnapshot()
         assertEquals(ThemeMode.LIGHT, snapshot.themeMode)
         assertFalse(snapshot.workoutPreferences.keepScreenOn)
+        assertEquals(WorkoutNotificationMode.INACTIVE, snapshot.workoutNotification.mode)
         assertEquals(1, snapshot.tableCounts.equipment)
         assertEquals(1, snapshot.tableCounts.exercises)
         assertEquals(1, snapshot.tableCounts.trainingPlans)
@@ -121,6 +130,8 @@ class DebugDiagnosticsTest {
         assertTrue(report.contains("body_weights=1"))
         assertTrue(report.contains("waist_measurements=1"))
         assertTrue(report.contains("Timer: active=false"))
+        assertTrue(report.contains("workoutNotificationControl=true"))
+        assertTrue(report.contains("Notificação de treino: mode=INACTIVE"))
     }
 
     @Test
@@ -298,6 +309,150 @@ class DebugDiagnosticsTest {
         assertTrue(viewModel.uiState.value.feedbackMessage!!.contains("erro simulado"))
     }
 
+    @Test
+    fun repositoryAndViewModelSimulateWorkoutNotificationModesAndActions() = runTest(testDispatcher) {
+        val prefs = FakePreferencesRepository(
+            initialWorkoutPrefs = WorkoutPreferences(autoStartRestTimer = true, workoutNotificationControlEnabled = true)
+        )
+        val alertNotifier = object : RestAlertNotifier {
+            override fun notifyRestFinished(exerciseName: String, vibrate: Boolean) = Unit
+            override fun cancelNotification() = Unit
+        }
+        val serviceController = object : RestTimerServiceController {
+            override fun start() = Unit
+            override fun stop() = Unit
+        }
+        val controllerScope = backgroundScope
+        var elapsedMs = 0L
+        val timerManager = RestTimerSessionManager(
+            elapsedTimeProvider = ElapsedTimeProvider { elapsedMs },
+            preferencesRepository = prefs,
+            restAlertNotifier = alertNotifier,
+            serviceController = serviceController,
+            scope = controllerScope
+        )
+        val session = WorkoutSessionEntity(10L, 1L, 1L, "Treino Push", 1000L, null)
+        val sessionRepo = StubSessionRepository(
+            initialSession = session,
+            initialSets = listOf(
+                SessionSetEntity(
+                    id = 101L,
+                    sessionId = 10L,
+                    exerciseNameSnapshot = "Supino",
+                    equipmentNameSnapshot = "Barra",
+                    exerciseOrderIndex = 0,
+                    setNumber = 1,
+                    weightKg = 80.0,
+                    reps = 10,
+                    restSeconds = 0,
+                    trackingTypeSnapshot = ExerciseTrackingType.WEIGHT_REPS
+                ),
+                SessionSetEntity(
+                    id = 102L,
+                    sessionId = 10L,
+                    exerciseNameSnapshot = "Remada",
+                    equipmentNameSnapshot = "Polia",
+                    exerciseOrderIndex = 1,
+                    setNumber = 1,
+                    weightKg = 60.0,
+                    reps = 12,
+                    restSeconds = 0,
+                    trackingTypeSnapshot = ExerciseTrackingType.WEIGHT_REPS
+                )
+            )
+        )
+        val completionHandler = WorkoutSetCompletionHandler(
+            sessionRepository = sessionRepo,
+            preferencesRepository = prefs,
+            restTimerSessionManager = timerManager,
+            restTimerDurationResolver = DefaultRestTimerDurationResolver(),
+            currentTimeMs = { 2000L }
+        )
+        val controller = ActiveWorkoutNotificationController(
+            sessionRepository = sessionRepo,
+            preferencesRepository = prefs,
+            restTimerSessionManager = timerManager,
+            completionHandler = completionHandler,
+            serviceController = serviceController,
+            scope = controllerScope
+        )
+        val fakeDao = FakeBackupDao()
+        val repository = DebugDiagnosticsRepository(
+            backupDao = fakeDao,
+            preferencesRepository = prefs,
+            restTimerSessionManager = timerManager,
+            ioDispatcher = testDispatcher,
+            notificationController = controller
+        )
+        val simulatedWeightStore = DebugSimulatedWeightStore.inMemory()
+        val simulatedWaistStore = DebugSimulatedWaistStore.inMemory()
+        val dateProvider = CurrentDateProvider { LocalDate.of(2026, 11, 29) }
+        val dataManager = DebugDataManager(
+            backupDao = fakeDao,
+            preferencesRepository = prefs,
+            currentDateProvider = dateProvider,
+            restTimerSessionManager = timerManager,
+            datasetGenerator = DebugMockDatasetGenerator(),
+            simulatedWeightStore = simulatedWeightStore,
+            simulatedWaistStore = simulatedWaistStore,
+            ioDispatcher = testDispatcher
+        )
+        val viewModel = DebugToolsViewModel(
+            diagnosticsRepository = repository,
+            debugDataManager = dataManager,
+            dateOverrideStore = DebugDateOverrideStore.inMemory { dateProvider.today() },
+            timerOverrideStore = DebugTimerOverrideStore.inMemory(),
+            weightSimulator = DebugWeightSimulator(StubBodyWeightRepository(), dateProvider, simulatedWeightStore),
+            waistSimulator = DebugWaistSimulator(StubWaistMeasurementRepository(), dateProvider, simulatedWaistStore),
+            restTimerSessionManager = timerManager,
+            restAlertNotifier = alertNotifier,
+            preferencesRepository = prefs,
+            workoutNotificationController = controller
+        )
+        advanceUntilIdle()
+        controller.awaitInitialState()
+        assertTrue(
+            "Expected PendingSet but got ${controller.renderState.value}",
+            controller.renderState.value is WorkoutNotificationRenderState.PendingSet
+        )
+
+        val pendingSnap = repository.loadSnapshot()
+        assertEquals(WorkoutNotificationMode.WORKOUT_SET, pendingSnap.workoutNotification.mode)
+        assertEquals("Supino", pendingSnap.workoutNotification.exerciseName)
+        assertEquals(1, pendingSnap.workoutNotification.setNumber)
+
+        viewModel.simulateNotificationNextExercise()
+        advanceUntilIdle()
+        assertEquals("Foco avançado para o próximo exercício.", viewModel.uiState.value.feedbackMessage)
+
+        viewModel.updateNotificationQuickReplyInput("abc")
+        viewModel.simulateNotificationQuickReply()
+        advanceUntilIdle()
+        assertEquals("Resposta inválida ou série desatualizada.", viewModel.uiState.value.feedbackMessage)
+        assertEquals("", viewModel.uiState.value.notificationQuickReplyInput)
+
+        viewModel.updateNotificationQuickReplyInput("70x10")
+        viewModel.simulateNotificationQuickReply()
+        advanceUntilIdle()
+        assertEquals("Resposta rápida aplicada e série concluída.", viewModel.uiState.value.feedbackMessage)
+
+        viewModel.simulateNotificationCompleteSet()
+        advanceUntilIdle()
+        assertEquals("Série concluída pela notificação.", viewModel.uiState.value.feedbackMessage)
+
+        val completedSnap = repository.loadSnapshot()
+        assertEquals(WorkoutNotificationMode.ALL_COMPLETED, completedSnap.workoutNotification.mode)
+        assertEquals("Treino Push", completedSnap.workoutNotification.exerciseName)
+
+        timerManager.start("Supino", 30, ownerSessionId = 10L, ownerExerciseOrderIndex = 0)
+        runCurrent()
+        val restSnap = repository.loadSnapshot()
+        assertEquals(WorkoutNotificationMode.REST_TIMER, restSnap.workoutNotification.mode)
+        assertEquals("Supino", restSnap.workoutNotification.exerciseName)
+        timerManager.cancel()
+        advanceUntilIdle()
+    }
+
     private class FakePreferencesRepository(
         initialTheme: ThemeMode = ThemeMode.DARK,
         initialWorkoutPrefs: WorkoutPreferences = WorkoutPreferences()
@@ -402,5 +557,39 @@ class DebugDiagnosticsTest {
         override suspend fun updateMeasurement(id: Long, circumferenceCm: Double, measuredAtEpochMs: Long) = Unit
         override suspend fun deleteMeasurement(id: Long) = Unit
         override suspend fun deleteMeasurementsByIds(ids: List<Long>) = Unit
+    }
+
+    private class StubSessionRepository(
+        initialSession: WorkoutSessionEntity?,
+        initialSets: List<SessionSetEntity>
+    ) : SessionRepository {
+        private val sessionFlow = MutableStateFlow(initialSession)
+        private val setsFlow = MutableStateFlow(initialSets)
+        override fun observeInProgressSession(): Flow<WorkoutSessionEntity?> = sessionFlow
+        override fun observeCompletedSessions(): Flow<List<WorkoutSessionEntity>> = MutableStateFlow(emptyList())
+        override fun observeCompletedSessionsWithSets(): Flow<List<SessionWithSets>> = MutableStateFlow(emptyList())
+        override fun observeExerciseHistory(exerciseId: Long): Flow<List<ExerciseHistoryRow>> = MutableStateFlow(emptyList())
+        override fun observeSession(sessionId: Long): Flow<WorkoutSessionEntity?> = sessionFlow
+        override fun observeSetsForSession(sessionId: Long): Flow<List<SessionSetEntity>> = setsFlow
+        override suspend fun startWorkoutSession(workoutTemplateId: Long, startedAtEpochMs: Long) = 1L
+        override suspend fun updateSet(set: SessionSetEntity) {
+            setsFlow.value = setsFlow.value.map { if (it.id == set.id) set else it }
+        }
+        override suspend fun updateSetWeight(setId: Long, weightKg: Double) = Unit
+        override suspend fun updateSetReps(setId: Long, reps: Int) = Unit
+        override suspend fun updateSetDurationSeconds(setId: Long, durationSeconds: Int?) = Unit
+        override suspend fun updateSetDistanceKm(setId: Long, distanceKm: Double?) = Unit
+        override suspend fun updateSetCompleted(setId: Long, completed: Boolean, completedAtEpochMs: Long?) = Unit
+        override suspend fun addExtraSet(sessionId: Long, exerciseOrderIndex: Int) = 1L
+        override suspend fun removeSet(setId: Long) = Unit
+        override suspend fun replaceSessionExercise(sessionId: Long, exerciseOrderIndex: Int, newExerciseId: Long, fallbackRestSeconds: Int, alsoUpdateTemplate: Boolean) = Unit
+        override suspend fun removeSessionExercise(sessionId: Long, exerciseOrderIndex: Int, alsoUpdateTemplate: Boolean) = Unit
+        override suspend fun addSessionExercise(sessionId: Long, exerciseId: Long, targetSets: Int, restSeconds: Int, alsoUpdateTemplate: Boolean) = Unit
+        override suspend fun finishSession(sessionId: Long, finishedAtEpochMs: Long) {
+            sessionFlow.value = sessionFlow.value?.copy(finishedAtEpochMs = finishedAtEpochMs)
+        }
+        override suspend fun discardSession(sessionId: Long) {
+            sessionFlow.value = null
+        }
     }
 }

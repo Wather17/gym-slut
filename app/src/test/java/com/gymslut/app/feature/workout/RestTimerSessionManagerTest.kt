@@ -46,26 +46,27 @@ class RestTimerSessionManagerTest {
         assertTrue(manager.state.value.isActive)
         assertEquals(1, serviceController.startCalls)
 
-        // Pausar, adicionar +15s, subtrair até zerar -> para serviço sem alerta
+        // Pausar, adicionar +15s e subtrair até zerar -> solicita reconciliação do serviço
         manager.togglePause()
         assertTrue(manager.state.value.isPaused)
         manager.addSeconds(15)
         assertEquals(45, manager.state.value.remainingSeconds)
         manager.addSeconds(-60)
         assertFalse(manager.state.value.isActive)
-        assertEquals(1, serviceController.stopCalls)
+        assertEquals(2, serviceController.startCalls)
+        assertEquals(0, serviceController.stopCalls)
         assertTrue(notifier.alerts.isEmpty())
 
-        // Iniciar, retomar após pausa e pular -> para serviço sem alerta
+        // Iniciar, retomar após pausa e pular -> solicita reconciliação do serviço
         manager.start("Remada Máquina", 20)
         manager.togglePause()
         manager.togglePause()
         assertFalse(manager.state.value.isPaused)
         manager.skip()
         assertFalse(manager.state.value.isActive)
-        assertEquals(2, serviceController.stopCalls)
+        assertEquals(4, serviceController.startCalls)
 
-        // Expiração natural respeita restTimerVibrationEnabled = false e para serviço
+        // Expiração natural respeita restTimerVibrationEnabled = false e reconcilia o serviço
         prefs.setRestTimerVibrationEnabled(false)
         manager.start("Leg Press 45°", 3)
         runCurrent()
@@ -73,14 +74,14 @@ class RestTimerSessionManagerTest {
         advanceTimeBy(3_500L)
         runCurrent()
         assertFalse(manager.state.value.isActive)
-        assertEquals(3, serviceController.stopCalls)
+        assertTrue(serviceController.startCalls >= 6)
         assertEquals(listOf("Leg Press 45°" to false), notifier.alerts)
 
-        // Cancelar encerra timer, para serviço e cancela notificação
+        // Cancelar encerra timer, reconcilia o serviço e cancela a notificação
         manager.start("Hack Squat", 45)
         manager.cancel()
         assertFalse(manager.state.value.isActive)
-        assertEquals(4, serviceController.stopCalls)
+        assertTrue(serviceController.startCalls >= 7)
         assertEquals(1, notifier.cancelCalls)
 
         // onSessionClosed cancela apenas se ownerSessionId corresponder

@@ -9,11 +9,15 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gymslut.app.core.debug.DebugToolsEntry
 import com.gymslut.app.core.designsystem.GymSlutTheme
 import com.gymslut.app.core.navigation.GymSlutAppShell
+import com.gymslut.app.core.notification.ActiveWorkoutNotificationController
+import com.gymslut.app.core.notification.WorkoutNotificationIntentContract
 import com.gymslut.app.core.preferences.PreferencesRepository
 import com.gymslut.app.core.preferences.ThemeMode
 import dagger.hilt.android.AndroidEntryPoint
@@ -31,9 +35,18 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var debugToolsEntry: DebugToolsEntry
 
+    @Inject
+    lateinit var workoutNotificationController: ActiveWorkoutNotificationController
+
+    private var notificationSessionId by mutableStateOf<Long?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
+        notificationSessionId = intent.getLongExtra(
+            WorkoutNotificationIntentContract.EXTRA_OPEN_ACTIVE_WORKOUT_SESSION_ID,
+            -1L
+        ).takeIf { it >= 0L }
         enableEdgeToEdge()
         setContent {
             val themeMode by preferencesRepository.themeMode.collectAsStateWithLifecycle(
@@ -60,8 +73,33 @@ class MainActivity : ComponentActivity() {
                 onDispose {}
             }
             GymSlutTheme(themeMode = themeMode) {
-                GymSlutAppShell(debugToolsEntry = debugToolsEntry)
+                GymSlutAppShell(
+                    debugToolsEntry = debugToolsEntry,
+                    openActiveWorkoutSessionId = notificationSessionId,
+                    onActiveWorkoutNavigationConsumed = ::consumeNotificationNavigation
+                )
             }
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        workoutNotificationController.start()
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        notificationSessionId = intent.getLongExtra(
+            WorkoutNotificationIntentContract.EXTRA_OPEN_ACTIVE_WORKOUT_SESSION_ID,
+            -1L
+        ).takeIf { it >= 0L }
+    }
+
+    private fun consumeNotificationNavigation(sessionId: Long) {
+        if (notificationSessionId == sessionId) {
+            notificationSessionId = null
+            intent?.removeExtra(WorkoutNotificationIntentContract.EXTRA_OPEN_ACTIVE_WORKOUT_SESSION_ID)
         }
     }
 }

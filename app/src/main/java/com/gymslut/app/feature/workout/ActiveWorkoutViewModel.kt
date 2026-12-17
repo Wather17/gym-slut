@@ -7,6 +7,7 @@ import com.gymslut.app.core.cloud.CloudBackupScheduler
 import com.gymslut.app.core.cloud.NoOpCloudBackupScheduler
 import com.gymslut.app.core.media.CatalogMediaStorage
 import com.gymslut.app.core.media.NoOpCatalogMediaStorage
+import com.gymslut.app.core.notification.WorkoutSetCompletionHandler
 import com.gymslut.app.core.workout.ExerciseMetricsFormatter
 import com.gymslut.app.core.preferences.PreferencesRepository
 import com.gymslut.app.core.workout.DefaultRestTimerDurationResolver
@@ -48,7 +49,8 @@ class ActiveWorkoutViewModel @Inject constructor(
     private val restTimerSessionManager: RestTimerSessionManager,
     private val restTimerDurationResolver: RestTimerDurationResolver = DefaultRestTimerDurationResolver(),
     private val mediaStorage: CatalogMediaStorage = NoOpCatalogMediaStorage,
-    private val cloudBackupScheduler: CloudBackupScheduler = NoOpCloudBackupScheduler
+    private val cloudBackupScheduler: CloudBackupScheduler = NoOpCloudBackupScheduler,
+    private val workoutSetCompletionHandler: WorkoutSetCompletionHandler? = null
 ) : ViewModel() {
 
     fun resolveMediaFile(relativePath: String?): File? = mediaStorage.resolveFile(relativePath)
@@ -211,16 +213,26 @@ class ActiveWorkoutViewModel @Inject constructor(
         val newCompleted = !set.completed
         val completedAt = if (newCompleted) System.currentTimeMillis() else null
         viewModelScope.launch {
-            sessionRepository.updateSetCompleted(set.id, newCompleted, completedAt)
-            val autoStart = preferencesRepository.workoutPreferences.first().autoStartRestTimer
-            val effectiveRestSeconds = restTimerDurationResolver.resolve(restSeconds)
-            if (newCompleted && effectiveRestSeconds > 0 && autoStart) {
-                restTimerSessionManager.start(
-                    exerciseName = set.exerciseNameSnapshot,
-                    durationSeconds = effectiveRestSeconds,
-                    ownerSessionId = set.sessionId,
-                    ownerExerciseOrderIndex = set.exerciseOrderIndex
+            if (newCompleted && workoutSetCompletionHandler != null) {
+                workoutSetCompletionHandler.complete(
+                    sessionId = set.sessionId,
+                    setId = set.id,
+                    restSecondsOverride = restSeconds
                 )
+            } else {
+                sessionRepository.updateSetCompleted(set.id, newCompleted, completedAt)
+                if (newCompleted) {
+                    val autoStart = preferencesRepository.workoutPreferences.first().autoStartRestTimer
+                    val effectiveRestSeconds = restTimerDurationResolver.resolve(restSeconds)
+                    if (effectiveRestSeconds > 0 && autoStart) {
+                        restTimerSessionManager.start(
+                            exerciseName = set.exerciseNameSnapshot,
+                            durationSeconds = effectiveRestSeconds,
+                            ownerSessionId = set.sessionId,
+                            ownerExerciseOrderIndex = set.exerciseOrderIndex
+                        )
+                    }
+                }
             }
         }
     }

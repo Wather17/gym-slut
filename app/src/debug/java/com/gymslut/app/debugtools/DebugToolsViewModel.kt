@@ -6,7 +6,9 @@ import com.gymslut.app.core.cloud.CloudBackupManager
 import com.gymslut.app.core.cloud.CloudBackupScheduler
 import com.gymslut.app.core.cloud.R2Config
 import com.gymslut.app.core.cloud.R2CredentialsStore
+import com.gymslut.app.core.notification.ActiveWorkoutNotificationController
 import com.gymslut.app.core.notification.RestAlertNotifier
+import com.gymslut.app.core.notification.WorkoutNotificationRenderState
 import com.gymslut.app.core.preferences.PreferencesRepository
 import com.gymslut.app.feature.bodyweight.BodyWeightFormatters
 import com.gymslut.app.feature.bodyweight.BodyWeightInputResult
@@ -32,6 +34,8 @@ data class DebugToolsUiState(
     val effectiveDate: LocalDate = LocalDate.now(),
     val timerOverrideSeconds: Int? = null,
     val activeTimerState: RestTimerState = RestTimerState(),
+    val workoutNotificationState: WorkoutNotificationRenderState = WorkoutNotificationRenderState.Inactive,
+    val notificationQuickReplyInput: String = "",
     val simulatedWeightState: DebugSimulatedWeightState = DebugSimulatedWeightState(),
     val simulatedWaistState: DebugSimulatedSeriesState = DebugSimulatedSeriesState(),
     val cloudBackupMode: DebugCloudBackupMode = DebugCloudBackupMode.REAL,
@@ -57,6 +61,7 @@ class DebugToolsViewModel internal constructor(
     private val r2CredentialsStore: R2CredentialsStore? = null,
     private val cloudBackupManager: CloudBackupManager? = null,
     private val cloudBackupScheduler: CloudBackupScheduler? = null,
+    private val workoutNotificationController: ActiveWorkoutNotificationController? = null,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) : ViewModel() {
 
@@ -76,7 +81,8 @@ class DebugToolsViewModel internal constructor(
         debugCloudClient: DebugCloudBackupClient?,
         r2CredentialsStore: R2CredentialsStore?,
         cloudBackupManager: CloudBackupManager?,
-        cloudBackupScheduler: CloudBackupScheduler?
+        cloudBackupScheduler: CloudBackupScheduler?,
+        workoutNotificationController: ActiveWorkoutNotificationController
     ) : this(
         diagnosticsRepository = diagnosticsRepository,
         debugDataManager = debugDataManager,
@@ -93,6 +99,7 @@ class DebugToolsViewModel internal constructor(
         r2CredentialsStore = r2CredentialsStore,
         cloudBackupManager = cloudBackupManager,
         cloudBackupScheduler = cloudBackupScheduler,
+        workoutNotificationController = workoutNotificationController,
         ioDispatcher = Dispatchers.IO
     )
 
@@ -102,6 +109,8 @@ class DebugToolsViewModel internal constructor(
             effectiveDate = dateOverrideStore.effectiveDate(),
             timerOverrideSeconds = timerOverrideStore.overrideSeconds.value,
             activeTimerState = restTimerSessionManager.state.value,
+            workoutNotificationState = workoutNotificationController?.renderState?.value
+                ?: WorkoutNotificationRenderState.Inactive,
             simulatedWeightState = weightSimulator.state.value,
             simulatedWaistState = waistSimulator.state.value,
             cloudBackupMode = cloudOverrideStore?.mode?.value ?: DebugCloudBackupMode.REAL,
@@ -143,6 +152,13 @@ class DebugToolsViewModel internal constructor(
                         activeTimerState = timerState,
                         diagnostics = it.diagnostics.copy(timerState = timerState)
                     )
+                }
+            }
+        }
+        workoutNotificationController?.let { controller ->
+            viewModelScope.launch {
+                controller.renderState.collect { notificationState ->
+                    _uiState.update { it.copy(workoutNotificationState = notificationState) }
                 }
             }
         }
@@ -229,6 +245,52 @@ class DebugToolsViewModel internal constructor(
         restTimerSessionManager.cancel()
         _uiState.update {
             it.copy(feedbackMessage = "Timer de descanso cancelado.")
+        }
+    }
+
+    fun updateNotificationQuickReplyInput(value: String) {
+        _uiState.update { it.copy(notificationQuickReplyInput = value) }
+    }
+
+    fun simulateNotificationCompleteSet() {
+        val controller = workoutNotificationController ?: return
+        viewModelScope.launch {
+            val pending = controller.renderState.value as? WorkoutNotificationRenderState.PendingSet
+            val succeeded = pending?.let { controller.completeFocusedSet(it.sessionId, it.set.id) } == true
+            _uiState.update {
+                it.copy(feedbackMessage = if (succeeded) "Série concluída pela notificação." else "Não há série pendente para concluir.")
+            }
+            refreshDiagnostics()
+        }
+    }
+
+    fun simulateNotificationNextExercise() {
+        val controller = workoutNotificationController ?: return
+        viewModelScope.launch {
+            val pending = controller.renderState.value as? WorkoutNotificationRenderState.PendingSet
+            val succeeded = pending?.let { controller.nextExercise(it.sessionId) } == true
+            _uiState.update {
+                it.copy(feedbackMessage = if (succeeded) "Foco avançado para o próximo exercício." else "Não há outro exercício pendente.")
+            }
+            refreshDiagnostics()
+        }
+    }
+
+    fun simulateNotificationQuickReply() {
+        val controller = workoutNotificationController ?: return
+        val input = _uiState.value.notificationQuickReplyInput
+        viewModelScope.launch {
+            val pending = controller.renderState.value as? WorkoutNotificationRenderState.PendingSet
+            val succeeded = pending?.let {
+                controller.submitQuickReply(it.sessionId, it.set.id, input)
+            } == true
+            _uiState.update {
+                it.copy(
+                    notificationQuickReplyInput = "",
+                    feedbackMessage = if (succeeded) "Resposta rápida aplicada e série concluída." else "Resposta inválida ou série desatualizada."
+                )
+            }
+            refreshDiagnostics()
         }
     }
 

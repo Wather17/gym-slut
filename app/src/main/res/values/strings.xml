@@ -18,6 +18,7 @@
     <string name="nav_debug_ui_showcase">Design System Lab</string>
     <string name="rest_channel_name">Timer de descanso</string>
     <string name="rest_ongoing_channel_name">Descanso em andamento</string>
+    <string name="workout_ongoing_channel_name">Treino ativo</string>
     <string name="rest_finished_title">Descanso concluído!</string>
     <string name="action_back">Voltar</string>
     <string name="placeholder_today">Seu treino do dia aparecerá aqui.</string>

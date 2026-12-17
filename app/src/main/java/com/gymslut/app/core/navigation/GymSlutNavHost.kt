@@ -9,6 +9,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -41,12 +42,20 @@ import com.gymslut.app.feature.settings.SettingsScreen
 import com.gymslut.app.feature.today.TodayScreen
 import com.gymslut.app.feature.workout.ActiveWorkoutScreen
 
+internal fun shouldNavigateToActiveWorkout(
+    currentRoute: String?,
+    currentSessionId: Long?,
+    requestedSessionId: Long
+): Boolean = currentRoute != AppDestination.ActiveWorkout.route || currentSessionId != requestedSessionId
+
 /**
  * Shell principal com barra de navegação inferior de 4 abas e rotas secundárias.
  */
 @Composable
 fun GymSlutAppShell(
-    debugToolsEntry: DebugToolsEntry = NoOpDebugToolsEntry
+    debugToolsEntry: DebugToolsEntry = NoOpDebugToolsEntry,
+    openActiveWorkoutSessionId: Long? = null,
+    onActiveWorkoutNavigationConsumed: (Long) -> Unit = {}
 ) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -54,6 +63,19 @@ fun GymSlutAppShell(
     val currentRoute = currentDestination?.route
     val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     val isTopLevelTab = BottomNavTabs.any { it.destination.route == currentRoute }
+
+    LaunchedEffect(openActiveWorkoutSessionId) {
+        val sessionId = openActiveWorkoutSessionId ?: return@LaunchedEffect
+        val currentEntry = navController.currentBackStackEntry
+        val currentSessionId = currentEntry?.arguments?.getLong("sessionId")
+        if (shouldNavigateToActiveWorkout(currentEntry?.destination?.route, currentSessionId, sessionId)) {
+            navController.navigate(AppDestination.ActiveWorkout.createRoute(sessionId)) {
+                popUpTo(navController.graph.findStartDestination().id)
+                launchSingleTop = true
+            }
+        }
+        onActiveWorkoutNavigationConsumed(sessionId)
+    }
 
     val topBarTitle = when (currentRoute) {
         AppDestination.Today.route -> stringResource(R.string.nav_today)
