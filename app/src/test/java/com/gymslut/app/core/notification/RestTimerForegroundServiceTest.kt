@@ -174,6 +174,80 @@ class RestTimerForegroundServiceTest {
         assertFalse(channel.canShowBadge())
     }
 
+    @Test
+    fun notificationBuilderHandlesAllRenderStatesAndTrackingHints() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+
+        val inactive = RestTimerOngoingNotificationBuilder.build(context, WorkoutNotificationRenderState.Inactive)
+        assertNotNull(inactive)
+
+        val completed = RestTimerOngoingNotificationBuilder.build(
+            context,
+            WorkoutNotificationRenderState.AllSetsCompleted(
+                sessionId = 42L,
+                workoutName = "Treino B",
+                completedSetsCount = 6,
+                totalSetsCount = 6
+            )
+        )
+        assertTrue(completed.actions.isNullOrEmpty())
+
+        val pausedTimer = RestTimerOngoingNotificationBuilder.build(
+            context,
+            WorkoutNotificationRenderState.RestTimer(
+                timer = com.gymslut.app.feature.workout.RestTimerState(
+                    isActive = true,
+                    isPaused = true,
+                    remainingSeconds = 25,
+                    exerciseName = "Agachamento",
+                    ownerSessionId = 42L,
+                    ownerExerciseOrderIndex = 0
+                ),
+                sessionId = 42L,
+                nextSetId = 2L,
+                nextSetNumber = 2,
+                exerciseSetCount = 4,
+                nextSetSummary = "100 kg × 8",
+                completedSetsCount = 1,
+                totalSetsCount = 8
+            )
+        )
+        assertEquals(2, pausedTimer.actions.size)
+
+        listOf(
+            ExerciseTrackingType.BODYWEIGHT_REPS,
+            ExerciseTrackingType.DURATION,
+            ExerciseTrackingType.CARDIO_TIME_DISTANCE
+        ).forEach { trackingType ->
+            val pending = RestTimerOngoingNotificationBuilder.build(
+                context,
+                WorkoutNotificationRenderState.PendingSet(
+                    sessionId = 42L,
+                    workoutName = "Treino C",
+                    set = SessionSetEntity(
+                        id = 20L,
+                        sessionId = 42L,
+                        exerciseNameSnapshot = "Prancha",
+                        equipmentNameSnapshot = "Peso corporal",
+                        exerciseOrderIndex = 0,
+                        setNumber = 1,
+                        weightKg = 0.0,
+                        reps = 0,
+                        trackingTypeSnapshot = trackingType
+                    ),
+                    exerciseSetCount = 3,
+                    pendingExerciseOrderIndexes = listOf(0),
+                    completedSetsCount = 0,
+                    totalSetsCount = 3,
+                    metricsSummary = "45s",
+                    lastInputError = "Formato inválido"
+                )
+            )
+            assertEquals(2, pending.actions.size)
+            assertEquals(1, pending.actions[1].remoteInputs.size)
+        }
+    }
+
     private object NoOpNotifier : RestAlertNotifier {
         override fun notifyRestFinished(exerciseName: String, vibrate: Boolean) = Unit
         override fun cancelNotification() = Unit
