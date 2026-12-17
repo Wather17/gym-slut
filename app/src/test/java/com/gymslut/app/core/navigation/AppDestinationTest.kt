@@ -8,13 +8,14 @@ import org.junit.Test
 class AppDestinationTest {
 
     @Test
-    fun bottomNavTabs_containsExactlyFourTabsInExpectedOrder() {
-        assertEquals(4, BottomNavTabs.size)
+    fun bottomNavTabs_containsExactlyFiveTabsInExpectedOrder() {
+        assertEquals(5, BottomNavTabs.size)
         assertEquals(
             listOf(
                 AppDestination.Today,
                 AppDestination.Plans,
                 AppDestination.Catalog,
+                AppDestination.Meals,
                 AppDestination.History
             ),
             BottomNavTabs.map { it.destination }
@@ -24,6 +25,7 @@ class AppDestinationTest {
                 R.string.nav_today,
                 R.string.nav_plans,
                 R.string.nav_catalog,
+                R.string.nav_meals,
                 R.string.nav_history
             ),
             BottomNavTabs.map { it.labelRes }

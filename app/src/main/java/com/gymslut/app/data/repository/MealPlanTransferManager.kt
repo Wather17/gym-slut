@@ -1,0 +1,478 @@
+package com.gymslut.app.data.repository
+
+import com.gymslut.app.data.local.entity.FoodItemEntity
+import com.gymslut.app.data.local.entity.FoodPrepState
+import com.gymslut.app.data.local.entity.FoodUnit
+import com.gymslut.app.data.local.entity.MealPracticality
+import com.gymslut.app.data.local.entity.MealType
+import com.gymslut.app.data.model.MealPlanTransferFoodDto
+import com.gymslut.app.data.model.MealPlanTransferPayload
+import com.gymslut.app.data.model.MealPlanTransferValidationException
+import com.gymslut.app.data.model.normalizePtBrUniqueKey
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+import javax.inject.Inject
+import javax.inject.Singleton
+
+sealed interface MealPlanImportItemAction {
+    data class UseLocalFood(val food: FoodItemEntity) : MealPlanImportItemAction
+    data class CreateNewFood(val foodDto: MealPlanTransferFoodDto) : MealPlanImportItemAction
+    data object PendingResolution : MealPlanImportItemAction
+    data object IgnoreItem : MealPlanImportItemAction
+}
+
+data class MealPlanImportItemPreview(
+    val key: String,
+    val sourceFoodKey: String?,
+    val sourceFoodName: String,
+    val sourceFoodVariant: String?,
+    val quantity: Double,
+    val unit: FoodUnit,
+    val prepState: FoodPrepState,
+    val resolution: FoodCatalogMatcher.FoodResolution,
+    val action: MealPlanImportItemAction
+)
+
+data class MealPlanImportOptionPreview(
+    val name: String,
+    val occurrencesPerWeek: Int,
+    val prepTimeMinutes: Int?,
+    val practicalityLevel: MealPracticality?,
+    val yieldServings: Double?,
+    val notes: String,
+    val items: List<MealPlanImportItemPreview>
+)
+
+data class MealPlanImportMealPreview(
+    val mealType: MealType,
+    val label: String,
+    val options: List<MealPlanImportOptionPreview>
+)
+
+data class MealPlanImportPreview(
+    val planName: String,
+    val planNotes: String,
+    val meals: List<MealPlanImportMealPreview>
+) {
+    val allItems: List<MealPlanImportItemPreview>
+        get() = meals.flatMap { meal -> meal.options.flatMap { it.items } }
+
+    val unresolvedCount: Int
+        get() = allItems.count { it.action is MealPlanImportItemAction.PendingResolution }
+
+    val matchedLocalCount: Int
+        get() = allItems.count { it.action is MealPlanImportItemAction.UseLocalFood }
+
+    val newFoodCount: Int
+        get() = allItems
+            .mapNotNull { (it.action as? MealPlanImportItemAction.CreateNewFood)?.foodDto }
+            .map { dto ->
+                dto.name.normalizePtBrUniqueKey() to (dto.variant ?: "").normalizePtBrUniqueKey()
+            }
+            .distinct()
+            .size
+
+    val ignoredCount: Int
+        get() = allItems.count { it.action is MealPlanImportItemAction.IgnoreItem }
+
+    val hasEmptyOption: Boolean
+        get() = meals.any { meal ->
+            meal.options.any { option ->
+                option.items.none {
+                    it.action is MealPlanImportItemAction.UseLocalFood ||
+                        it.action is MealPlanImportItemAction.CreateNewFood
+                }
+            }
+        }
+
+    val canConfirm: Boolean
+        get() = planName.trim().isNotEmpty() &&
+            meals.isNotEmpty() &&
+            unresolvedCount == 0 &&
+            !hasEmptyOption
+}
+
+object FoodCatalogMatcher {
+
+    sealed interface FoodResolution {
+        data class MatchedLocal(val food: FoodItemEntity) : FoodResolution
+        data class Ambiguous(val candidates: List<FoodItemEntity>) : FoodResolution
+        data class Missing(val embeddedFood: MealPlanTransferFoodDto? = null) : FoodResolution
+    }
+
+    fun resolve(
+        foodKey: String?,
+        foodName: String,
+        foodVariant: String?,
+        localFoods: List<FoodItemEntity>,
+        embeddedFoods: List<MealPlanTransferFoodDto> = emptyList()
+    ): FoodResolution {
+        val cleanKey = foodKey?.trim()?.takeIf { it.isNotEmpty() }
+        if (cleanKey != null) {
+            // Prefer the persisted key exactly. Legacy data may contain keys
+            // that differ only by case, so a folded match must be explicit.
+            localFoods.firstOrNull { it.stableKey == cleanKey }?.let {
+                return FoodResolution.MatchedLocal(it)
+            }
+            val foldedMatches = localFoods.filter { it.stableKey.equals(cleanKey, ignoreCase = true) }
+            when {
+                foldedMatches.size == 1 -> return FoodResolution.MatchedLocal(foldedMatches.first())
+                foldedMatches.size > 1 -> return FoodResolution.Ambiguous(foldedMatches)
+            }
+        }
+
+        val normalizedName = foodName.normalizePtBrUniqueKey()
+        val cleanVariant = foodVariant?.trim()?.takeIf { it.isNotEmpty() }
+        if (cleanVariant != null) {
+            val normalizedVariant = cleanVariant.normalizePtBrUniqueKey()
+            val exactMatch = localFoods.firstOrNull {
+                it.name.normalizePtBrUniqueKey() == normalizedName &&
+                    it.variant.normalizePtBrUniqueKey() == normalizedVariant
+            }
+            if (exactMatch != null) {
+                return FoodResolution.MatchedLocal(exactMatch)
+            }
+        } else {
+            val nameMatches = localFoods.filter { it.name.normalizePtBrUniqueKey() == normalizedName }
+            when {
+                nameMatches.size == 1 -> return FoodResolution.MatchedLocal(nameMatches.first())
+                nameMatches.size > 1 -> return FoodResolution.Ambiguous(nameMatches)
+            }
+        }
+
+        val embeddedMatch = findEmbeddedFood(
+            cleanKey = cleanKey,
+            normalizedName = normalizedName,
+            normalizedVariant = cleanVariant?.normalizePtBrUniqueKey(),
+            embeddedFoods = embeddedFoods
+        )
+        return FoodResolution.Missing(embeddedMatch)
+    }
+
+    private fun findEmbeddedFood(
+        cleanKey: String?,
+        normalizedName: String,
+        normalizedVariant: String?,
+        embeddedFoods: List<MealPlanTransferFoodDto>
+    ): MealPlanTransferFoodDto? {
+        if (cleanKey != null) {
+            embeddedFoods.firstOrNull {
+                it.stableKey?.trim()?.equals(cleanKey, ignoreCase = true) == true
+            }?.let { return it }
+        }
+        if (normalizedVariant != null) {
+            embeddedFoods.firstOrNull {
+                it.name.normalizePtBrUniqueKey() == normalizedName &&
+                    (it.variant ?: "").normalizePtBrUniqueKey() == normalizedVariant
+            }?.let { return it }
+        } else {
+            val byName = embeddedFoods.filter { it.name.normalizePtBrUniqueKey() == normalizedName }
+            if (byName.size == 1) return byName.first()
+        }
+        return null
+    }
+}
+
+@Singleton
+class MealPlanTransferManager @Inject constructor(
+    private val foodRepository: FoodRepository,
+    private val mealPlanRepository: MealPlanRepository
+) {
+    private val parserJson = Json {
+        ignoreUnknownKeys = true
+        isLenient = false
+    }
+
+    private val fencedBlockRegex = Regex("```([a-zA-Z0-9_-]*)\\s*([\\s\\S]*?)```")
+
+    fun extractJsonPayload(rawInput: String): String {
+        val bytes = rawInput.toByteArray(Charsets.UTF_8).size
+        if (bytes > MAX_IMPORT_BYTES) {
+            throw MealPlanTransferValidationException(
+                "O conteúdo JSON excede o limite máximo de 1 MB."
+            )
+        }
+        val trimmed = rawInput.trim()
+        if (trimmed.isEmpty()) {
+            throw MealPlanTransferValidationException(
+                "Cole um JSON válido ou selecione um arquivo .json."
+            )
+        }
+        val fencedMatches = fencedBlockRegex.findAll(trimmed).toList()
+        val prioritizedBlocks = fencedMatches.sortedByDescending {
+            it.groupValues[1].trim().equals("json", ignoreCase = true)
+        }
+        for (match in prioritizedBlocks) {
+            val inner = match.groupValues[2].trim()
+            extractBalancedJsonObject(inner)?.let { return it }
+        }
+        extractBalancedJsonObject(trimmed)?.let { return it }
+        val start = trimmed.indexOf('{')
+        val end = trimmed.lastIndexOf('}')
+        if (start != -1 && end > start) {
+            return trimmed.substring(start, end + 1)
+        }
+        throw MealPlanTransferValidationException("Nenhum objeto JSON encontrado no texto informado.")
+    }
+
+    private fun extractBalancedJsonObject(text: String): String? {
+        var depth = 0
+        var startIdx = -1
+        var inString = false
+        var escaped = false
+        for (i in text.indices) {
+            val c = text[i]
+            if (escaped) {
+                escaped = false
+                continue
+            }
+            if (c == '\\' && inString) {
+                escaped = true
+                continue
+            }
+            if (c == '"') {
+                inString = !inString
+                continue
+            }
+            if (!inString) {
+                if (c == '{') {
+                    if (depth == 0) startIdx = i
+                    depth++
+                } else if (c == '}') {
+                    if (depth > 0) {
+                        depth--
+                        if (depth == 0 && startIdx != -1) {
+                            return text.substring(startIdx, i + 1)
+                        }
+                    }
+                }
+            }
+        }
+        return null
+    }
+
+    fun parseAndValidate(rawInput: String): MealPlanTransferPayload {
+        val jsonText = extractJsonPayload(rawInput)
+        val payload = try {
+            parserJson.decodeFromString(MealPlanTransferPayload.serializer(), jsonText)
+        } catch (e: SerializationException) {
+            throw MealPlanTransferValidationException(
+                "JSON de plano alimentar inválido: ${e.message ?: "erro de sintaxe"}"
+            )
+        } catch (e: IllegalArgumentException) {
+            throw MealPlanTransferValidationException(
+                "JSON de plano alimentar inválido: ${e.message ?: "formato inválido"}"
+            )
+        }
+
+        val version = payload.schemaVersion
+            ?: throw MealPlanTransferValidationException(
+                "Versão de schema (schemaVersion) ausente. Informe schemaVersion = ${MealPlanTransferPayload.CURRENT_SCHEMA_VERSION}."
+            )
+        if (version != MealPlanTransferPayload.CURRENT_SCHEMA_VERSION) {
+            throw MealPlanTransferValidationException(
+                "Versão de schema não suportada: $version. Versão suportada: ${MealPlanTransferPayload.CURRENT_SCHEMA_VERSION}."
+            )
+        }
+
+        validateFoods(payload.foods)
+        validatePlan(payload)
+        return payload
+    }
+
+    private fun validateFoods(foods: List<MealPlanTransferFoodDto>) {
+        val seenPairs = mutableSetOf<Pair<String, String>>()
+        val seenStableKeys = mutableSetOf<String>()
+        foods.forEach { food ->
+            val cleanName = food.name.trim()
+            if (cleanName.isEmpty()) {
+                throw MealPlanTransferValidationException("Todo alimento em \"foods\" deve informar \"name\".")
+            }
+            val cleanVariant = (food.variant ?: "").trim()
+            val pair = cleanName.normalizePtBrUniqueKey() to cleanVariant.normalizePtBrUniqueKey()
+            if (!seenPairs.add(pair)) {
+                val label = if (cleanVariant.isEmpty()) cleanName else "$cleanName ($cleanVariant)"
+                throw MealPlanTransferValidationException("Alimento duplicado em \"foods\": \"$label\".")
+            }
+            val cleanKey = food.stableKey?.trim()?.takeIf { it.isNotEmpty() }
+            if (cleanKey != null && !seenStableKeys.add(cleanKey.lowercase())) {
+                throw MealPlanTransferValidationException("Chave stableKey duplicada em \"foods\": \"$cleanKey\".")
+            }
+            if (!food.referenceQuantity.isFinite() || food.referenceQuantity <= 0.0) {
+                throw MealPlanTransferValidationException(
+                    "\"referenceQuantity\" de \"$cleanName\" deve ser maior que zero."
+                )
+            }
+            if (!food.kcal.isFinite() || food.kcal < 0.0 ||
+                !food.proteinGrams.isFinite() || food.proteinGrams < 0.0 ||
+                !food.carbsGrams.isFinite() || food.carbsGrams < 0.0 ||
+                !food.fatGrams.isFinite() || food.fatGrams < 0.0
+            ) {
+                throw MealPlanTransferValidationException(
+                    "Calorias e macronutrientes de \"$cleanName\" devem ser maiores ou iguais a zero."
+                )
+            }
+            if (food.gramsPerUnit != null && (!food.gramsPerUnit.isFinite() || food.gramsPerUnit <= 0.0)) {
+                throw MealPlanTransferValidationException(
+                    "\"gramsPerUnit\" de \"$cleanName\" deve ser maior que zero."
+                )
+            }
+            if (food.gramsPerMl != null && (!food.gramsPerMl.isFinite() || food.gramsPerMl <= 0.0)) {
+                throw MealPlanTransferValidationException(
+                    "\"gramsPerMl\" de \"$cleanName\" deve ser maior que zero."
+                )
+            }
+            if (food.preparedPerRawFactor != null &&
+                (!food.preparedPerRawFactor.isFinite() || food.preparedPerRawFactor <= 0.0)
+            ) {
+                throw MealPlanTransferValidationException(
+                    "\"preparedPerRawFactor\" de \"$cleanName\" deve ser maior que zero."
+                )
+            }
+        }
+    }
+
+    private fun validatePlan(payload: MealPlanTransferPayload) {
+        val plan = payload.plan
+        if (plan.name.trim().isEmpty()) {
+            throw MealPlanTransferValidationException("O nome do plano alimentar não pode estar vazio.")
+        }
+        if (plan.meals.isEmpty()) {
+            throw MealPlanTransferValidationException("O plano deve conter ao menos 1 refeição em \"meals\".")
+        }
+        plan.meals.forEach { meal ->
+            val mealLabel = meal.label.trim()
+            if (mealLabel.isEmpty()) {
+                throw MealPlanTransferValidationException("Toda refeição deve ter um nome (label) não vazio.")
+            }
+            if (meal.options.isEmpty()) {
+                throw MealPlanTransferValidationException(
+                    "A refeição \"$mealLabel\" deve conter ao menos 1 combinação em \"options\"."
+                )
+            }
+            meal.options.forEach { option ->
+                val optionName = option.name.trim()
+                if (optionName.isEmpty()) {
+                    throw MealPlanTransferValidationException(
+                        "Toda combinação em \"$mealLabel\" deve ter um nome não vazio."
+                    )
+                }
+                if (option.occurrencesPerWeek !in 0..21) {
+                    throw MealPlanTransferValidationException(
+                        "Frequência semanal inválida (${option.occurrencesPerWeek}) em \"$optionName\". Use valores entre 0 e 21."
+                    )
+                }
+                if (option.prepTimeMinutes != null && option.prepTimeMinutes < 0) {
+                    throw MealPlanTransferValidationException(
+                        "Tempo de preparo inválido em \"$optionName\"."
+                    )
+                }
+                if (option.yieldServings != null &&
+                    (!option.yieldServings.isFinite() || option.yieldServings <= 0.0)
+                ) {
+                    throw MealPlanTransferValidationException(
+                        "Rendimento inválido em \"$optionName\"."
+                    )
+                }
+                if (option.items.isEmpty()) {
+                    throw MealPlanTransferValidationException(
+                        "A combinação \"$optionName\" deve conter ao menos 1 alimento em \"items\"."
+                    )
+                }
+                option.items.forEach { item ->
+                    val foodName = item.foodName.trim()
+                    if (foodName.isEmpty()) {
+                        throw MealPlanTransferValidationException(
+                            "Todo item de \"$optionName\" deve informar \"foodName\"."
+                        )
+                    }
+                    if (!item.quantity.isFinite() || item.quantity <= 0.0) {
+                        throw MealPlanTransferValidationException(
+                            "A quantidade de \"$foodName\" em \"$optionName\" deve ser maior que zero."
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    fun buildPreview(rawInput: String, localFoods: List<FoodItemEntity>): MealPlanImportPreview {
+        val payload = parseAndValidate(rawInput)
+        val mealPreviews = payload.plan.meals.mapIndexed { mealIdx, mealDto ->
+            val optionPreviews = mealDto.options.mapIndexed { optIdx, optDto ->
+                val itemPreviews = optDto.items.mapIndexed { itemIdx, itemDto ->
+                    val resolution = FoodCatalogMatcher.resolve(
+                        foodKey = itemDto.foodKey,
+                        foodName = itemDto.foodName,
+                        foodVariant = itemDto.foodVariant,
+                        localFoods = localFoods,
+                        embeddedFoods = payload.foods
+                    )
+                    val initialAction = when (resolution) {
+                        is FoodCatalogMatcher.FoodResolution.MatchedLocal ->
+                            MealPlanImportItemAction.UseLocalFood(resolution.food)
+                        is FoodCatalogMatcher.FoodResolution.Missing ->
+                            if (resolution.embeddedFood != null) {
+                                MealPlanImportItemAction.CreateNewFood(resolution.embeddedFood)
+                            } else {
+                                MealPlanImportItemAction.PendingResolution
+                            }
+                        is FoodCatalogMatcher.FoodResolution.Ambiguous ->
+                            MealPlanImportItemAction.PendingResolution
+                    }
+                    MealPlanImportItemPreview(
+                        key = "m${mealIdx}_o${optIdx}_i${itemIdx}",
+                        sourceFoodKey = itemDto.foodKey?.trim()?.takeIf { it.isNotEmpty() },
+                        sourceFoodName = itemDto.foodName.trim(),
+                        sourceFoodVariant = itemDto.foodVariant?.trim()?.takeIf { it.isNotEmpty() },
+                        quantity = itemDto.quantity,
+                        unit = itemDto.unit,
+                        prepState = itemDto.prepState,
+                        resolution = resolution,
+                        action = initialAction
+                    )
+                }
+                MealPlanImportOptionPreview(
+                    name = optDto.name.trim(),
+                    occurrencesPerWeek = optDto.occurrencesPerWeek,
+                    prepTimeMinutes = optDto.prepTimeMinutes,
+                    practicalityLevel = optDto.practicalityLevel,
+                    yieldServings = optDto.yieldServings,
+                    notes = (optDto.notes ?: "").trim(),
+                    items = itemPreviews
+                )
+            }
+            MealPlanImportMealPreview(
+                mealType = mealDto.mealType,
+                label = mealDto.label.trim(),
+                options = optionPreviews
+            )
+        }
+        return MealPlanImportPreview(
+            planName = payload.plan.name.trim(),
+            planNotes = (payload.plan.notes ?: "").trim(),
+            meals = mealPreviews
+        )
+    }
+
+    suspend fun analyzeJson(rawInput: String): MealPlanImportPreview {
+        val localFoods = foodRepository.getAllFoods()
+        return buildPreview(rawInput, localFoods)
+    }
+
+    suspend fun commitImport(preview: MealPlanImportPreview, activateOnImport: Boolean): Long {
+        if (!preview.canConfirm) {
+            throw MealPlanTransferValidationException(
+                "Resolva todas as pendências de alimentos e garanta que nenhuma combinação fique vazia antes de importar."
+            )
+        }
+        return mealPlanRepository.importMealPlanTransactional(
+            preview = preview,
+            activate = activateOnImport
+        )
+    }
+
+    companion object {
+        const val MAX_IMPORT_BYTES = 1_048_576
+    }
+}

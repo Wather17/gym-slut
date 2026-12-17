@@ -338,6 +338,31 @@ class ActiveWorkoutViewModel @Inject constructor(
         }
     }
 
+    fun addExercise(
+        exerciseId: Long,
+        targetSets: Int,
+        restSeconds: Int,
+        alsoUpdateTemplate: Boolean
+    ) {
+        if (isMutatingStructure || isClosingSession) return
+        isMutatingStructure = true
+        viewModelScope.launch {
+            try {
+                sessionRepository.addSessionExercise(
+                    sessionId = sessionId,
+                    exerciseId = exerciseId,
+                    targetSets = targetSets,
+                    restSeconds = restSeconds,
+                    alsoUpdateTemplate = alsoUpdateTemplate
+                )
+            } catch (_: IllegalArgumentException) {
+            } catch (_: IllegalStateException) {
+            } finally {
+                isMutatingStructure = false
+            }
+        }
+    }
+
     fun finishWorkout(onFinished: () -> Unit) {
         if (isClosingSession) return
         isClosingSession = true

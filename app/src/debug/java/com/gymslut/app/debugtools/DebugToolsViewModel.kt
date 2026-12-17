@@ -343,6 +343,30 @@ class DebugToolsViewModel internal constructor(
         }
     }
 
+    fun restoreDefaultFoods() {
+        runDataAction(successMessage = "Alimentos base (24 itens) restaurados sem duplicar existentes.") {
+            debugDataManager.restoreDefaultFoods()
+        }
+    }
+
+    fun addTestFoodVariants() {
+        runDataAction(successMessage = "Variantes de teste adicionadas (Arroz Integral/Parboilizado).") {
+            debugDataManager.addTestFoodVariants()
+        }
+    }
+
+    fun loadDemoMealPlan() {
+        runDataAction(successMessage = "Plano alimentar demo carregado e ativado.") {
+            debugDataManager.loadDemoMealPlan()
+        }
+    }
+
+    fun populateSampleFoodPrices() {
+        runDataAction(successMessage = "Preços de exemplo preenchidos (Batata e Maçã mantidos sem preço).") {
+            debugDataManager.populateSampleFoodPrices()
+        }
+    }
+
     fun insertQuickWeight(rawWeightInput: String) {
         when (val parsed = BodyWeightFormatters.parseWeightKgInput(rawWeightInput)) {
             is BodyWeightInputResult.Invalid -> {
@@ -464,6 +488,110 @@ class DebugToolsViewModel internal constructor(
 
     fun reportCopiedToClipboard() {
         _uiState.update { it.copy(feedbackMessage = "Resumo de diagnóstico copiado.") }
+    }
+
+    fun buildSampleValidMealPlanJson(): String = """
+        {
+          "schemaVersion": 1,
+          "plan": {
+            "name": "Plano Hipertrofia Exemplo",
+            "notes": "Gerado via DebugTools usando alimentos base + 1 alimento novo.",
+            "meals": [
+              {
+                "mealType": "BREAKFAST",
+                "label": "Café da manhã",
+                "options": [
+                  {
+                    "name": "Tapioca com ovos e banana",
+                    "occurrencesPerWeek": 7,
+                    "prepTimeMinutes": 10,
+                    "practicalityLevel": "QUICK",
+                    "items": [
+                      { "foodKey": "tapioca", "foodName": "Tapioca", "quantity": 60, "unit": "GRAM", "prepState": "RAW" },
+                      { "foodKey": "ovo", "foodName": "Ovo", "quantity": 3, "unit": "UNIT", "prepState": "PREPARED" },
+                      { "foodKey": "banana", "foodName": "Banana", "quantity": 1, "unit": "UNIT", "prepState": "RAW" }
+                    ]
+                  }
+                ]
+              },
+              {
+                "mealType": "LUNCH",
+                "label": "Almoço",
+                "options": [
+                  {
+                    "name": "Frango com arroz",
+                    "occurrencesPerWeek": 7,
+                    "prepTimeMinutes": 20,
+                    "practicalityLevel": "MODERATE",
+                    "items": [
+                      { "foodKey": "frango", "foodName": "Frango", "quantity": 150, "unit": "GRAM", "prepState": "PREPARED" },
+                      { "foodKey": "arroz", "foodName": "Arroz", "quantity": 180, "unit": "GRAM", "prepState": "PREPARED" }
+                    ]
+                  }
+                ]
+              },
+              {
+                "mealType": "SNACK",
+                "label": "Lanche pós-treino",
+                "options": [
+                  {
+                    "name": "Shake proteico",
+                    "occurrencesPerWeek": 5,
+                    "prepTimeMinutes": 3,
+                    "practicalityLevel": "QUICK",
+                    "items": [
+                      { "foodName": "Whey Protein Isolado", "quantity": 30, "unit": "GRAM", "prepState": "RAW" },
+                      { "foodKey": "banana", "foodName": "Banana", "quantity": 1, "unit": "UNIT", "prepState": "RAW" }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "foods": [
+            {
+              "stableKey": "whey_protein_isolado",
+              "name": "Whey Protein Isolado",
+              "category": "PROTEIN",
+              "referenceQuantity": 30,
+              "referenceUnit": "GRAM",
+              "referencePrepState": "RAW",
+              "kcal": 116,
+              "proteinGrams": 27,
+              "carbsGrams": 1.2,
+              "fatGrams": 0.3
+            }
+          ]
+        }
+    """.trimIndent()
+
+    fun buildSampleInvalidMealPlanJson(): String = """
+        {
+          "schemaVersion": 99,
+          "plan": {
+            "name": "Plano Inválido Exemplo",
+            "meals": [
+              {
+                "mealType": "LUNCH",
+                "label": "Almoço",
+                "options": [
+                  {
+                    "name": "Refeição incompatível",
+                    "occurrencesPerWeek": 7,
+                    "items": [
+                      { "foodName": "Alimento Inexistente", "quantity": 100, "unit": "GRAM", "prepState": "RAW" }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+    """.trimIndent()
+
+    fun reportSampleMealPlanJsonCopied(valid: Boolean) {
+        val label = if (valid) "JSON válido de plano alimentar" else "JSON inválido de plano alimentar"
+        _uiState.update { it.copy(feedbackMessage = "$label copiado para a área de transferência.") }
     }
 
     fun clearFeedback() {

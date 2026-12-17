@@ -5,8 +5,23 @@ import com.gymslut.app.data.local.entity.EquipmentCategory
 import com.gymslut.app.data.local.entity.EquipmentEntity
 import com.gymslut.app.data.local.entity.ExerciseEntity
 import com.gymslut.app.data.local.entity.ExerciseTrackingType
+import com.gymslut.app.data.local.entity.FoodCategory
+import com.gymslut.app.data.local.entity.FoodItemEntity
+import com.gymslut.app.data.local.entity.FoodPrepState
+import com.gymslut.app.data.local.entity.FoodPriceEntity
+import com.gymslut.app.data.local.entity.FoodShoppingPreferenceEntity
+import com.gymslut.app.data.local.entity.FoodUnit
+import com.gymslut.app.data.local.entity.MealOptionEntity
+import com.gymslut.app.data.local.entity.MealOptionItemEntity
+import com.gymslut.app.data.local.entity.MealPlanEntity
+import com.gymslut.app.data.local.entity.MealPracticality
+import com.gymslut.app.data.local.entity.MealSlotEntity
+import com.gymslut.app.data.local.entity.MealType
 import com.gymslut.app.data.local.entity.MuscleGroup
 import com.gymslut.app.data.local.entity.SessionSetEntity
+import com.gymslut.app.data.local.entity.ShoppingCheckedStateEntity
+import com.gymslut.app.data.local.entity.ShoppingManualItemEntity
+import com.gymslut.app.data.local.entity.ShoppingPriority
 import com.gymslut.app.data.local.entity.TrainingPlanEntity
 import com.gymslut.app.data.local.entity.WaistMeasurementEntity
 import com.gymslut.app.data.local.entity.WeeklyScheduleEntity
@@ -28,10 +43,19 @@ data class BackupPayload(
     val workoutSessions: List<WorkoutSessionBackupDto> = emptyList(),
     val sessionSets: List<SessionSetBackupDto> = emptyList(),
     val bodyWeights: List<BodyWeightBackupDto> = emptyList(),
-    val waistMeasurements: List<WaistMeasurementBackupDto> = emptyList()
+    val waistMeasurements: List<WaistMeasurementBackupDto> = emptyList(),
+    val foodItems: List<FoodItemBackupDto> = emptyList(),
+    val mealPlans: List<MealPlanBackupDto> = emptyList(),
+    val mealSlots: List<MealSlotBackupDto> = emptyList(),
+    val mealOptions: List<MealOptionBackupDto> = emptyList(),
+    val mealOptionItems: List<MealOptionItemBackupDto> = emptyList(),
+    val foodPrices: List<FoodPriceBackupDto> = emptyList(),
+    val foodShoppingPreferences: List<FoodShoppingPreferenceBackupDto> = emptyList(),
+    val shoppingManualItems: List<ShoppingManualItemBackupDto> = emptyList(),
+    val shoppingCheckedStates: List<ShoppingCheckedStateBackupDto> = emptyList()
 ) {
     companion object {
-        const val CURRENT_SCHEMA_VERSION = 6
+        const val CURRENT_SCHEMA_VERSION = 10
     }
 }
 
@@ -190,3 +214,174 @@ fun BodyWeightBackupDto.toEntity() = BodyWeightEntity(id, weightKg, measuredAtEp
 
 fun WaistMeasurementEntity.toBackupDto() = WaistMeasurementBackupDto(id, circumferenceCm, measuredAtEpochMs)
 fun WaistMeasurementBackupDto.toEntity() = WaistMeasurementEntity(id, circumferenceCm, measuredAtEpochMs)
+
+@Serializable
+data class FoodItemBackupDto(
+    val id: Long,
+    val stableKey: String,
+    val name: String,
+    val variant: String = "",
+    val category: FoodCategory = FoodCategory.OTHER,
+    val referenceQuantity: Double,
+    val referenceUnit: FoodUnit = FoodUnit.GRAM,
+    val referencePrepState: FoodPrepState = FoodPrepState.RAW,
+    val kcal: Double,
+    val proteinGrams: Double,
+    val carbsGrams: Double,
+    val fatGrams: Double,
+    val gramsPerUnit: Double? = null,
+    val gramsPerMl: Double? = null,
+    val preparedPerRawFactor: Double? = null,
+    val notes: String = ""
+)
+
+fun FoodItemEntity.toBackupDto() = FoodItemBackupDto(
+    id = id,
+    stableKey = stableKey,
+    name = name,
+    variant = variant,
+    category = category,
+    referenceQuantity = referenceQuantity,
+    referenceUnit = referenceUnit,
+    referencePrepState = referencePrepState,
+    kcal = kcal,
+    proteinGrams = proteinGrams,
+    carbsGrams = carbsGrams,
+    fatGrams = fatGrams,
+    gramsPerUnit = gramsPerUnit,
+    gramsPerMl = gramsPerMl,
+    preparedPerRawFactor = preparedPerRawFactor,
+    notes = notes
+)
+
+fun FoodItemBackupDto.toEntity() = FoodItemEntity(
+    id = id,
+    stableKey = stableKey,
+    name = name,
+    variant = variant,
+    category = category,
+    referenceQuantity = referenceQuantity,
+    referenceUnit = referenceUnit,
+    referencePrepState = referencePrepState,
+    kcal = kcal,
+    proteinGrams = proteinGrams,
+    carbsGrams = carbsGrams,
+    fatGrams = fatGrams,
+    gramsPerUnit = gramsPerUnit,
+    gramsPerMl = gramsPerMl,
+    preparedPerRawFactor = preparedPerRawFactor,
+    notes = notes
+)
+
+@Serializable
+data class MealPlanBackupDto(
+    val id: Long,
+    val name: String,
+    val isActive: Boolean = false,
+    val notes: String = "",
+    val createdAtEpochMs: Long
+)
+
+@Serializable
+data class MealSlotBackupDto(
+    val id: Long,
+    val mealPlanId: Long,
+    val mealType: MealType = MealType.SNACK,
+    val label: String,
+    val orderIndex: Int
+)
+
+@Serializable
+data class MealOptionBackupDto(
+    val id: Long,
+    val mealSlotId: Long,
+    val name: String,
+    val orderIndex: Int,
+    val occurrencesPerWeek: Int = 0,
+    val prepTimeMinutes: Int? = null,
+    val practicalityLevel: MealPracticality? = null,
+    val yieldServings: Double? = null,
+    val notes: String = ""
+)
+
+@Serializable
+data class MealOptionItemBackupDto(
+    val id: Long,
+    val mealOptionId: Long,
+    val foodItemId: Long,
+    val orderIndex: Int,
+    val quantity: Double,
+    val unit: FoodUnit = FoodUnit.GRAM,
+    val prepState: FoodPrepState = FoodPrepState.RAW
+)
+
+fun MealPlanEntity.toBackupDto() = MealPlanBackupDto(id, name, isActive, notes, createdAtEpochMs)
+fun MealPlanBackupDto.toEntity() = MealPlanEntity(id, name, isActive, notes, createdAtEpochMs)
+
+fun MealSlotEntity.toBackupDto() = MealSlotBackupDto(id, mealPlanId, mealType, label, orderIndex)
+fun MealSlotBackupDto.toEntity() = MealSlotEntity(id, mealPlanId, mealType, label, orderIndex)
+
+fun MealOptionEntity.toBackupDto() = MealOptionBackupDto(
+    id, mealSlotId, name, orderIndex, occurrencesPerWeek, prepTimeMinutes, practicalityLevel, yieldServings, notes
+)
+
+fun MealOptionBackupDto.toEntity() = MealOptionEntity(
+    id, mealSlotId, name, orderIndex, occurrencesPerWeek, prepTimeMinutes, practicalityLevel, yieldServings, notes
+)
+
+fun MealOptionItemEntity.toBackupDto() = MealOptionItemBackupDto(
+    id, mealOptionId, foodItemId, orderIndex, quantity, unit, prepState
+)
+
+fun MealOptionItemBackupDto.toEntity() = MealOptionItemEntity(
+    id, mealOptionId, foodItemId, orderIndex, quantity, unit, prepState
+)
+
+@Serializable
+data class FoodPriceBackupDto(
+    val foodItemId: Long,
+    val priceCents: Long,
+    val packageQuantity: Double,
+    val packageUnit: FoodUnit = FoodUnit.GRAM,
+    val packagePrepState: FoodPrepState = FoodPrepState.RAW,
+    val updatedAtEpochMs: Long
+)
+
+fun FoodPriceEntity.toBackupDto() = FoodPriceBackupDto(
+    foodItemId, priceCents, packageQuantity, packageUnit, packagePrepState, updatedAtEpochMs
+)
+
+fun FoodPriceBackupDto.toEntity() = FoodPriceEntity(
+    foodItemId, priceCents, packageQuantity, packageUnit, packagePrepState, updatedAtEpochMs
+)
+
+@Serializable
+data class FoodShoppingPreferenceBackupDto(
+    val foodItemId: Long,
+    val priority: ShoppingPriority = ShoppingPriority.ESSENTIAL
+)
+
+@Serializable
+data class ShoppingManualItemBackupDto(
+    val id: Long,
+    val foodItemId: Long,
+    val quantity: Double? = null,
+    val unit: FoodUnit? = null,
+    val prepState: FoodPrepState? = null,
+    val checked: Boolean = false
+)
+
+@Serializable
+data class ShoppingCheckedStateBackupDto(
+    val entryKey: String,
+    val checked: Boolean
+)
+
+fun FoodShoppingPreferenceEntity.toBackupDto() = FoodShoppingPreferenceBackupDto(foodItemId, priority)
+fun FoodShoppingPreferenceBackupDto.toEntity() = FoodShoppingPreferenceEntity(foodItemId, priority)
+
+fun ShoppingManualItemEntity.toBackupDto() = ShoppingManualItemBackupDto(id, foodItemId, quantity, unit, prepState, checked)
+fun ShoppingManualItemBackupDto.toEntity() = ShoppingManualItemEntity(id, foodItemId, quantity, unit, prepState, checked)
+
+fun ShoppingCheckedStateEntity.toBackupDto() = ShoppingCheckedStateBackupDto(entryKey, checked)
+fun ShoppingCheckedStateBackupDto.toEntity() = ShoppingCheckedStateEntity(entryKey, checked)

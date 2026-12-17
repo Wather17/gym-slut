@@ -94,6 +94,18 @@ fun DebugToolsScreen(
         onClearHistoryOnly = viewModel::clearHistoryOnly,
         onResetPreferences = viewModel::resetPreferences,
         onFactoryReset = viewModel::factoryReset,
+        onRestoreDefaultFoods = viewModel::restoreDefaultFoods,
+        onAddTestFoodVariants = viewModel::addTestFoodVariants,
+        onLoadDemoMealPlan = viewModel::loadDemoMealPlan,
+        onPopulateSampleFoodPrices = viewModel::populateSampleFoodPrices,
+        onCopyValidMealPlanJson = {
+            clipboardManager.setText(AnnotatedString(viewModel.buildSampleValidMealPlanJson()))
+            viewModel.reportSampleMealPlanJsonCopied(valid = true)
+        },
+        onCopyInvalidMealPlanJson = {
+            clipboardManager.setText(AnnotatedString(viewModel.buildSampleInvalidMealPlanJson()))
+            viewModel.reportSampleMealPlanJsonCopied(valid = false)
+        },
         onGenerateMockCatalogPhotos = viewModel::generateMockCatalogPhotos,
         onApplyTestYouTubeLinks = viewModel::applyTestYouTubeLinks,
         onClearLocalMediaOnly = viewModel::clearLocalMediaOnly,
@@ -134,6 +146,12 @@ internal fun DebugToolsScreenContent(
     onClearHistoryOnly: () -> Unit,
     onResetPreferences: () -> Unit,
     onFactoryReset: () -> Unit,
+    onRestoreDefaultFoods: () -> Unit = {},
+    onAddTestFoodVariants: () -> Unit = {},
+    onLoadDemoMealPlan: () -> Unit = {},
+    onPopulateSampleFoodPrices: () -> Unit = {},
+    onCopyValidMealPlanJson: () -> Unit = {},
+    onCopyInvalidMealPlanJson: () -> Unit = {},
     onGenerateMockCatalogPhotos: () -> Unit = {},
     onApplyTestYouTubeLinks: () -> Unit = {},
     onClearLocalMediaOnly: () -> Unit = {},
@@ -590,6 +608,48 @@ internal fun DebugToolsScreenContent(
                     ) {
                         Text("Reset completo de fábrica")
                     }
+                    GymSlutSecondaryButton(
+                        onClick = onRestoreDefaultFoods,
+                        enabled = !state.isBusy,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Restaurar alimentos base (24 itens)")
+                    }
+                    GymSlutSecondaryButton(
+                        onClick = onAddTestFoodVariants,
+                        enabled = !state.isBusy,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Adicionar variantes de teste")
+                    }
+                    GymSlutSecondaryButton(
+                        onClick = onLoadDemoMealPlan,
+                        enabled = !state.isBusy,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Carregar plano alimentar demo")
+                    }
+                    GymSlutSecondaryButton(
+                        onClick = onPopulateSampleFoodPrices,
+                        enabled = !state.isBusy,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Preencher preços de exemplo")
+                    }
+                    GymSlutSecondaryButton(
+                        onClick = onCopyValidMealPlanJson,
+                        enabled = !state.isBusy,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Copiar JSON válido de plano alimentar")
+                    }
+                    GymSlutSecondaryButton(
+                        onClick = onCopyInvalidMealPlanJson,
+                        enabled = !state.isBusy,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Copiar JSON inválido de plano alimentar")
+                    }
                 }
             }
 
@@ -765,6 +825,10 @@ internal fun DebugToolsScreenContent(
                     TableCountPairRow("Sessões", counts.workoutSessions, "Séries", counts.sessionSets)
                     TableCountPairRow("Pesagens", counts.bodyWeights, "Simuladas", state.simulatedWeightState.trackedIds.size)
                     TableCountPairRow("Cintura", counts.waistMeasurements, "Simul. cintura", state.simulatedWaistState.trackedIds.size)
+                    KeyValueMonoRow("Alimentos (food_items)", counts.foodItems.toString())
+                    TableCountPairRow("Planos dieta", counts.mealPlans, "Combinações", counts.mealOptions)
+                    KeyValueMonoRow("Preços (food_prices)", counts.foodPrices.toString())
+                    TableCountPairRow("Pref. compras", counts.shoppingPreferences, "Manuais compras", counts.shoppingManualItems)
                     TableCountPairRow("Fotos aparelhos", diag.media.equipmentWithCustomPhoto, "Fotos exercícios", diag.media.exercisesWithCustomPhoto)
                     TableCountPairRow("Links YouTube", diag.media.exercisesWithYouTubeUrl, "Órfãos disco", diag.media.orphanFileCount)
                     KeyValueMonoRow("Disco mídia (${diag.media.diskFileCount} arq.)", diag.media.formattedDiskSize)

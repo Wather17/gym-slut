@@ -7,6 +7,7 @@ import com.gymslut.app.core.media.CatalogMediaPaths
 import com.gymslut.app.core.media.CatalogMediaStorage
 import com.gymslut.app.core.media.NoOpCatalogMediaStorage
 import com.gymslut.app.core.media.YouTubeLinkHelper
+import com.gymslut.app.data.local.FoodSeedData
 import com.gymslut.app.data.local.dao.BackupDao
 import com.gymslut.app.data.model.BackupPayload
 import com.gymslut.app.data.model.toBackupDto
@@ -105,7 +106,16 @@ class RoomBackupRepository @Inject constructor(
                 workoutSessions = snapshot.sessions.map { it.toBackupDto() },
                 sessionSets = snapshot.sessionSets.map { it.toBackupDto() },
                 bodyWeights = snapshot.bodyWeights.map { it.toBackupDto() },
-                waistMeasurements = snapshot.waistMeasurements.map { it.toBackupDto() }
+                waistMeasurements = snapshot.waistMeasurements.map { it.toBackupDto() },
+                foodItems = snapshot.foodItems.map { it.toBackupDto() },
+                mealPlans = snapshot.mealPlans.map { it.toBackupDto() },
+                mealSlots = snapshot.mealSlots.map { it.toBackupDto() },
+                mealOptions = snapshot.mealOptions.map { it.toBackupDto() },
+                mealOptionItems = snapshot.mealOptionItems.map { it.toBackupDto() },
+                foodPrices = snapshot.foodPrices.map { it.toBackupDto() },
+                foodShoppingPreferences = snapshot.foodShoppingPreferences.map { it.toBackupDto() },
+                shoppingManualItems = snapshot.shoppingManualItems.map { it.toBackupDto() },
+                shoppingCheckedStates = snapshot.shoppingCheckedStates.map { it.toBackupDto() }
             )
             json.encodeToString(BackupPayload.serializer(), payload)
         }
@@ -146,7 +156,16 @@ class RoomBackupRepository @Inject constructor(
                 workoutSessions = snapshot.sessions.map { it.toBackupDto() },
                 sessionSets = snapshot.sessionSets.map { it.toBackupDto() },
                 bodyWeights = snapshot.bodyWeights.map { it.toBackupDto() },
-                waistMeasurements = snapshot.waistMeasurements.map { it.toBackupDto() }
+                waistMeasurements = snapshot.waistMeasurements.map { it.toBackupDto() },
+                foodItems = snapshot.foodItems.map { it.toBackupDto() },
+                mealPlans = snapshot.mealPlans.map { it.toBackupDto() },
+                mealSlots = snapshot.mealSlots.map { it.toBackupDto() },
+                mealOptions = snapshot.mealOptions.map { it.toBackupDto() },
+                mealOptionItems = snapshot.mealOptionItems.map { it.toBackupDto() },
+                foodPrices = snapshot.foodPrices.map { it.toBackupDto() },
+                foodShoppingPreferences = snapshot.foodShoppingPreferences.map { it.toBackupDto() },
+                shoppingManualItems = snapshot.shoppingManualItems.map { it.toBackupDto() },
+                shoppingCheckedStates = snapshot.shoppingCheckedStates.map { it.toBackupDto() }
             )
             val jsonBytes = json.encodeToString(BackupPayload.serializer(), payload).toByteArray(Charsets.UTF_8)
 
@@ -363,6 +382,18 @@ class RoomBackupRepository @Inject constructor(
                     }
                 }
 
+                // Backups created before the Dieta catalog existed (schema <= 6)
+                // have no foodItems field. Re-seed only that legacy format;
+                // an empty catalog in a current backup is an intentional snapshot.
+                val restoredFoodItems = if (
+                    payload.schemaVersion < FOOD_CATALOG_BACKUP_SCHEMA_VERSION &&
+                    payload.foodItems.isEmpty()
+                ) {
+                    FoodSeedData.defaultFoods
+                } else {
+                    payload.foodItems.map { it.toEntity() }
+                }
+
                 backupDao.replaceAllData(
                     equipment = payload.equipment.map { it.toEntity() },
                     exercises = payload.exercises.map { it.toEntity() },
@@ -373,7 +404,16 @@ class RoomBackupRepository @Inject constructor(
                     sessions = payload.workoutSessions.map { it.toEntity() },
                     sessionSets = payload.sessionSets.map { it.toEntity() },
                     bodyWeights = payload.bodyWeights.map { it.toEntity() },
-                    waistMeasurements = payload.waistMeasurements.map { it.toEntity() }
+                    waistMeasurements = payload.waistMeasurements.map { it.toEntity() },
+                    foodItems = restoredFoodItems,
+                    mealPlans = payload.mealPlans.map { it.toEntity() },
+                    mealSlots = payload.mealSlots.map { it.toEntity() },
+                    mealOptions = payload.mealOptions.map { it.toEntity() },
+                    mealOptionItems = payload.mealOptionItems.map { it.toEntity() },
+                    foodPrices = payload.foodPrices.map { it.toEntity() },
+                    foodShoppingPreferences = payload.foodShoppingPreferences.map { it.toEntity() },
+                    shoppingManualItems = payload.shoppingManualItems.map { it.toEntity() },
+                    shoppingCheckedStates = payload.shoppingCheckedStates.map { it.toEntity() }
                 )
 
                 backupOldMediaDir?.deleteRecursively()
@@ -742,6 +782,7 @@ class RoomBackupRepository @Inject constructor(
     }
 
     companion object {
+        private const val FOOD_CATALOG_BACKUP_SCHEMA_VERSION = 7
         private const val BACKUP_JSON_ENTRY = "backup.json"
         private const val MEDIA_ENTRY_PREFIX = "media/"
         private const val IO_BUFFER_SIZE = 8192

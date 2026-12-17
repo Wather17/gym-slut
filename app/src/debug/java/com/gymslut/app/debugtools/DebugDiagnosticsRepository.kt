@@ -39,7 +39,13 @@ data class DebugTableCounts(
     val workoutSessions: Int = 0,
     val sessionSets: Int = 0,
     val bodyWeights: Int = 0,
-    val waistMeasurements: Int = 0
+    val waistMeasurements: Int = 0,
+    val foodItems: Int = 0,
+    val mealPlans: Int = 0,
+    val mealOptions: Int = 0,
+    val foodPrices: Int = 0,
+    val shoppingPreferences: Int = 0,
+    val shoppingManualItems: Int = 0
 )
 
 data class DebugMediaDiagnostics(
@@ -127,6 +133,12 @@ data class DebugDiagnosticsSnapshot(
         appendLine("  session_sets=${tableCounts.sessionSets}")
         appendLine("  body_weights=${tableCounts.bodyWeights}")
         appendLine("  waist_measurements=${tableCounts.waistMeasurements}")
+        appendLine("  food_items=${tableCounts.foodItems}")
+        appendLine("  meal_plans=${tableCounts.mealPlans}")
+        appendLine("  meal_options=${tableCounts.mealOptions}")
+        appendLine("  food_prices=${tableCounts.foodPrices}")
+        appendLine("  shopping_preferences=${tableCounts.shoppingPreferences}")
+        appendLine("  shopping_manual_items=${tableCounts.shoppingManualItems}")
         appendLine("Mídia & Guia:")
         appendLine("  equipment_photos=${media.equipmentWithCustomPhoto}")
         appendLine("  exercise_photos=${media.exercisesWithCustomPhoto}")
@@ -232,7 +244,13 @@ class DebugDiagnosticsRepository internal constructor(
                 workoutSessions = db.sessions.size,
                 sessionSets = db.sessionSets.size,
                 bodyWeights = db.bodyWeights.size,
-                waistMeasurements = db.waistMeasurements.size
+                waistMeasurements = db.waistMeasurements.size,
+                foodItems = db.foodItems.size,
+                mealPlans = db.mealPlans.size,
+                mealOptions = db.mealOptions.size,
+                foodPrices = db.foodPrices.size,
+                shoppingPreferences = db.foodShoppingPreferences.size,
+                shoppingManualItems = db.shoppingManualItems.size
             ),
             media = DebugMediaDiagnostics(
                 equipmentWithCustomPhoto = db.equipment.count { !it.customImagePath.isNullOrBlank() },

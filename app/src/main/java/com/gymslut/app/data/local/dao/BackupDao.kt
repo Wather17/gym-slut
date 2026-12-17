@@ -8,7 +8,16 @@ import androidx.room.Transaction
 import com.gymslut.app.data.local.entity.BodyWeightEntity
 import com.gymslut.app.data.local.entity.EquipmentEntity
 import com.gymslut.app.data.local.entity.ExerciseEntity
+import com.gymslut.app.data.local.entity.FoodItemEntity
+import com.gymslut.app.data.local.entity.FoodPriceEntity
+import com.gymslut.app.data.local.entity.FoodShoppingPreferenceEntity
+import com.gymslut.app.data.local.entity.MealOptionEntity
+import com.gymslut.app.data.local.entity.MealOptionItemEntity
+import com.gymslut.app.data.local.entity.MealPlanEntity
+import com.gymslut.app.data.local.entity.MealSlotEntity
 import com.gymslut.app.data.local.entity.SessionSetEntity
+import com.gymslut.app.data.local.entity.ShoppingCheckedStateEntity
+import com.gymslut.app.data.local.entity.ShoppingManualItemEntity
 import com.gymslut.app.data.local.entity.TrainingPlanEntity
 import com.gymslut.app.data.local.entity.WaistMeasurementEntity
 import com.gymslut.app.data.local.entity.WeeklyScheduleEntity
@@ -26,7 +35,16 @@ data class DatabaseBackupSnapshot(
     val sessions: List<WorkoutSessionEntity>,
     val sessionSets: List<SessionSetEntity>,
     val bodyWeights: List<BodyWeightEntity> = emptyList(),
-    val waistMeasurements: List<WaistMeasurementEntity> = emptyList()
+    val waistMeasurements: List<WaistMeasurementEntity> = emptyList(),
+    val foodItems: List<FoodItemEntity> = emptyList(),
+    val mealPlans: List<MealPlanEntity> = emptyList(),
+    val mealSlots: List<MealSlotEntity> = emptyList(),
+    val mealOptions: List<MealOptionEntity> = emptyList(),
+    val mealOptionItems: List<MealOptionItemEntity> = emptyList(),
+    val foodPrices: List<FoodPriceEntity> = emptyList(),
+    val foodShoppingPreferences: List<FoodShoppingPreferenceEntity> = emptyList(),
+    val shoppingManualItems: List<ShoppingManualItemEntity> = emptyList(),
+    val shoppingCheckedStates: List<ShoppingCheckedStateEntity> = emptyList()
 )
 
 @Dao
@@ -43,7 +61,16 @@ interface BackupDao {
         sessions = getAllSessions(),
         sessionSets = getAllSessionSets(),
         bodyWeights = getAllBodyWeights(),
-        waistMeasurements = getAllWaistMeasurements()
+        waistMeasurements = getAllWaistMeasurements(),
+        foodItems = getAllFoodItems(),
+        mealPlans = getAllMealPlans(),
+        mealSlots = getAllMealSlots(),
+        mealOptions = getAllMealOptions(),
+        mealOptionItems = getAllMealOptionItems(),
+        foodPrices = getAllFoodPrices(),
+        foodShoppingPreferences = getAllFoodShoppingPreferences(),
+        shoppingManualItems = getAllShoppingManualItems(),
+        shoppingCheckedStates = getAllShoppingCheckedStates()
     )
 
     @Query("SELECT * FROM equipment ORDER BY id ASC")
@@ -75,6 +102,60 @@ interface BackupDao {
 
     @Query("SELECT * FROM waist_measurements ORDER BY id ASC")
     suspend fun getAllWaistMeasurements(): List<WaistMeasurementEntity>
+
+    @Query("SELECT * FROM food_items ORDER BY id ASC")
+    suspend fun getAllFoodItems(): List<FoodItemEntity>
+
+    @Query("SELECT * FROM meal_plans ORDER BY id ASC")
+    suspend fun getAllMealPlans(): List<MealPlanEntity>
+
+    @Query("SELECT * FROM meal_slots ORDER BY id ASC")
+    suspend fun getAllMealSlots(): List<MealSlotEntity>
+
+    @Query("SELECT * FROM meal_options ORDER BY id ASC")
+    suspend fun getAllMealOptions(): List<MealOptionEntity>
+
+    @Query("SELECT * FROM meal_option_items ORDER BY id ASC")
+    suspend fun getAllMealOptionItems(): List<MealOptionItemEntity>
+
+    @Query("SELECT * FROM food_prices ORDER BY foodItemId ASC")
+    suspend fun getAllFoodPrices(): List<FoodPriceEntity>
+
+    @Query("SELECT * FROM food_shopping_preferences ORDER BY foodItemId ASC")
+    suspend fun getAllFoodShoppingPreferences(): List<FoodShoppingPreferenceEntity>
+
+    @Query("SELECT * FROM shopping_manual_items ORDER BY id ASC")
+    suspend fun getAllShoppingManualItems(): List<ShoppingManualItemEntity>
+
+    @Query("SELECT * FROM shopping_checked_states ORDER BY entryKey ASC")
+    suspend fun getAllShoppingCheckedStates(): List<ShoppingCheckedStateEntity>
+
+    @Query("DELETE FROM shopping_checked_states")
+    suspend fun clearShoppingCheckedStates()
+
+    @Query("DELETE FROM shopping_manual_items")
+    suspend fun clearShoppingManualItems()
+
+    @Query("DELETE FROM food_shopping_preferences")
+    suspend fun clearFoodShoppingPreferences()
+
+    @Query("DELETE FROM food_prices")
+    suspend fun clearFoodPrices()
+
+    @Query("DELETE FROM meal_option_items")
+    suspend fun clearMealOptionItems()
+
+    @Query("DELETE FROM meal_options")
+    suspend fun clearMealOptions()
+
+    @Query("DELETE FROM meal_slots")
+    suspend fun clearMealSlots()
+
+    @Query("DELETE FROM meal_plans")
+    suspend fun clearMealPlans()
+
+    @Query("DELETE FROM food_items")
+    suspend fun clearFoodItems()
 
     @Query("DELETE FROM waist_measurements")
     suspend fun clearWaistMeasurements()
@@ -142,6 +223,33 @@ interface BackupDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertWaistMeasurements(items: List<WaistMeasurementEntity>)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertFoodItems(items: List<FoodItemEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertMealPlans(items: List<MealPlanEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertMealSlots(items: List<MealSlotEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertMealOptions(items: List<MealOptionEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertMealOptionItems(items: List<MealOptionItemEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertFoodPrices(items: List<FoodPriceEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertFoodShoppingPreferences(items: List<FoodShoppingPreferenceEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertShoppingManualItems(items: List<ShoppingManualItemEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertShoppingCheckedStates(items: List<ShoppingCheckedStateEntity>)
+
     @Transaction
     suspend fun replaceAllData(
         equipment: List<EquipmentEntity>,
@@ -153,8 +261,26 @@ interface BackupDao {
         sessions: List<WorkoutSessionEntity>,
         sessionSets: List<SessionSetEntity>,
         bodyWeights: List<BodyWeightEntity> = emptyList(),
-        waistMeasurements: List<WaistMeasurementEntity> = emptyList()
+        waistMeasurements: List<WaistMeasurementEntity> = emptyList(),
+        foodItems: List<FoodItemEntity> = emptyList(),
+        mealPlans: List<MealPlanEntity> = emptyList(),
+        mealSlots: List<MealSlotEntity> = emptyList(),
+        mealOptions: List<MealOptionEntity> = emptyList(),
+        mealOptionItems: List<MealOptionItemEntity> = emptyList(),
+        foodPrices: List<FoodPriceEntity> = emptyList(),
+        foodShoppingPreferences: List<FoodShoppingPreferenceEntity> = emptyList(),
+        shoppingManualItems: List<ShoppingManualItemEntity> = emptyList(),
+        shoppingCheckedStates: List<ShoppingCheckedStateEntity> = emptyList()
     ) {
+        clearShoppingCheckedStates()
+        clearShoppingManualItems()
+        clearFoodShoppingPreferences()
+        clearFoodPrices()
+        clearMealOptionItems()
+        clearMealOptions()
+        clearMealSlots()
+        clearMealPlans()
+        clearFoodItems()
         clearWaistMeasurements()
         clearBodyWeights()
         clearSessionSets()
@@ -176,5 +302,14 @@ interface BackupDao {
         insertSessionSets(sessionSets)
         insertBodyWeights(bodyWeights)
         insertWaistMeasurements(waistMeasurements)
+        insertFoodItems(foodItems)
+        insertMealPlans(mealPlans)
+        insertMealSlots(mealSlots)
+        insertMealOptions(mealOptions)
+        insertMealOptionItems(mealOptionItems)
+        insertFoodPrices(foodPrices)
+        insertFoodShoppingPreferences(foodShoppingPreferences)
+        insertShoppingManualItems(shoppingManualItems)
+        insertShoppingCheckedStates(shoppingCheckedStates)
     }
 }

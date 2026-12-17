@@ -290,6 +290,13 @@ class TodayViewModelTest {
             exerciseOrderIndex: Int,
             alsoUpdateTemplate: Boolean
         ) = Unit
+        override suspend fun addSessionExercise(
+            sessionId: Long,
+            exerciseId: Long,
+            targetSets: Int,
+            restSeconds: Int,
+            alsoUpdateTemplate: Boolean
+        ) = Unit
         override suspend fun finishSession(sessionId: Long, finishedAtEpochMs: Long) {
             inProgress.value = null
         }

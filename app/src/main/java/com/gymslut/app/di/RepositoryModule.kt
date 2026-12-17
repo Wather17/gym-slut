@@ -13,14 +13,22 @@ import com.gymslut.app.feature.workout.SystemElapsedTimeProvider
 import com.gymslut.app.data.repository.BackupRepository
 import com.gymslut.app.data.repository.BodyWeightRepository
 import com.gymslut.app.data.repository.CatalogRepository
+import com.gymslut.app.data.repository.FoodRepository
+import com.gymslut.app.data.repository.FoodPriceRepository
+import com.gymslut.app.data.repository.MealPlanRepository
 import com.gymslut.app.data.repository.PlanRepository
 import com.gymslut.app.data.repository.RoomBackupRepository
 import com.gymslut.app.data.repository.RoomBodyWeightRepository
 import com.gymslut.app.data.repository.RoomCatalogRepository
+import com.gymslut.app.data.repository.RoomFoodRepository
+import com.gymslut.app.data.repository.RoomFoodPriceRepository
+import com.gymslut.app.data.repository.RoomMealPlanRepository
 import com.gymslut.app.data.repository.RoomPlanRepository
 import com.gymslut.app.data.repository.RoomSessionRepository
+import com.gymslut.app.data.repository.RoomShoppingRepository
 import com.gymslut.app.data.repository.RoomWaistMeasurementRepository
 import com.gymslut.app.data.repository.SessionRepository
+import com.gymslut.app.data.repository.ShoppingRepository
 import com.gymslut.app.data.repository.WaistMeasurementRepository
 import dagger.Binds
 import dagger.Module
@@ -61,6 +69,30 @@ abstract class RepositoryModule {
     abstract fun bindCatalogRepository(
         impl: RoomCatalogRepository
     ): CatalogRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindFoodRepository(
+        impl: RoomFoodRepository
+    ): FoodRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindFoodPriceRepository(
+        impl: RoomFoodPriceRepository
+    ): FoodPriceRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindShoppingRepository(
+        impl: RoomShoppingRepository
+    ): ShoppingRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindMealPlanRepository(
+        impl: RoomMealPlanRepository
+    ): MealPlanRepository
 
     @Binds
     @Singleton

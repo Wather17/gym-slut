@@ -32,6 +32,9 @@ import com.gymslut.app.feature.catalog.CatalogScreen
 import com.gymslut.app.feature.history.ExerciseHistoryScreen
 import com.gymslut.app.feature.history.HistoryScreen
 import com.gymslut.app.feature.history.SessionDetailScreen
+import com.gymslut.app.feature.meals.MealOptionEditorScreen
+import com.gymslut.app.feature.meals.MealPlanDetailScreen
+import com.gymslut.app.feature.meals.MealsHubScreen
 import com.gymslut.app.feature.plans.PlanDetailScreen
 import com.gymslut.app.feature.plans.PlansScreen
 import com.gymslut.app.feature.plans.WorkoutEditorScreen
@@ -78,6 +81,7 @@ fun GymSlutAppShell(
         AppDestination.Today.route -> stringResource(R.string.nav_today)
         AppDestination.Plans.route -> stringResource(R.string.nav_plans)
         AppDestination.Catalog.route -> stringResource(R.string.nav_catalog)
+        AppDestination.Meals.route -> stringResource(R.string.nav_meals)
         AppDestination.History.route -> stringResource(R.string.nav_history)
         AppDestination.Settings.route -> stringResource(R.string.nav_settings)
         AppDestination.PlanDetail.route -> stringResource(R.string.nav_plan_detail)
@@ -87,6 +91,8 @@ fun GymSlutAppShell(
         AppDestination.ExerciseHistory.route -> stringResource(R.string.nav_exercise_history)
         AppDestination.BodyWeight.route,
         AppDestination.BodyWeight.ROUTE_WITH_TAB -> stringResource(R.string.nav_body_weight)
+        AppDestination.MealPlanDetail.route -> stringResource(R.string.nav_meal_plan_detail)
+        AppDestination.MealOptionEditor.route -> stringResource(R.string.nav_meal_option_editor)
         AppDestination.DebugTools.route -> stringResource(R.string.nav_debug_tools)
         AppDestination.DebugUiShowcase.route -> stringResource(R.string.nav_debug_ui_showcase)
         else -> stringResource(R.string.app_name)
@@ -225,6 +231,40 @@ fun GymSlutAppShell(
             }
             composable(AppDestination.Catalog.route) {
                 CatalogScreen()
+            }
+            composable(AppDestination.Meals.route) {
+                MealsHubScreen(
+                    onOpenMealPlan = { planId ->
+                        navController.navigate(AppDestination.MealPlanDetail.createRoute(planId)) {
+                            launchSingleTop = true
+                        }
+                    }
+                )
+            }
+            composable(
+                route = AppDestination.MealPlanDetail.route,
+                arguments = listOf(navArgument("mealPlanId") { type = NavType.LongType })
+            ) {
+                MealPlanDetailScreen(
+                    onEditOption = { slotId, optionId ->
+                        navController.navigate(
+                            AppDestination.MealOptionEditor.createRoute(slotId, optionId ?: -1L)
+                        ) {
+                            launchSingleTop = true
+                        }
+                    }
+                )
+            }
+            composable(
+                route = AppDestination.MealOptionEditor.route,
+                arguments = listOf(
+                    navArgument("mealSlotId") { type = NavType.LongType },
+                    navArgument("optionId") { type = NavType.LongType }
+                )
+            ) {
+                MealOptionEditorScreen(
+                    onSaved = { navController.popBackStack() }
+                )
             }
             composable(AppDestination.History.route) {
                 HistoryScreen(
