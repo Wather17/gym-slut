@@ -1,6 +1,8 @@
 package com.gymslut.app.feature.history
 
 import com.gymslut.app.core.workout.ExerciseMetricsFormatter
+import com.gymslut.app.core.workout.ExerciseHistoryMetric
+import com.gymslut.app.core.workout.ExercisePrRecord
 import com.gymslut.app.data.local.entity.ExerciseTrackingType
 import com.gymslut.app.data.local.entity.SessionSetEntity
 import com.gymslut.app.data.model.ExerciseHistoryRow
@@ -59,6 +61,52 @@ object HistoryFormatters {
 
     fun formatSetSummary(row: ExerciseHistoryRow): String =
         ExerciseMetricsFormatter.formatSetSummary(row, ::formatKg)
+
+    fun formatExerciseSessionSummary(rows: List<ExerciseHistoryRow>): String? {
+        val completed = rows.filter { it.completed }
+        val type = completed.firstOrNull()?.trackingTypeSnapshot ?: return null
+        return when (type) {
+            ExerciseTrackingType.WEIGHT_REPS -> {
+                val volume = completed
+                    .filter { it.reps > 0 && it.weightKg.isFinite() && it.weightKg >= 0.0 }
+                    .sumOf { it.weightKg * it.reps }
+                "Volume ${formatKg(volume)}"
+            }
+            ExerciseTrackingType.BODYWEIGHT_REPS -> {
+                val reps = completed.sumOf { it.reps.coerceAtLeast(0) }
+                "Total $reps reps"
+            }
+            ExerciseTrackingType.DURATION -> {
+                val seconds = completed.sumOf { it.durationSeconds?.coerceAtLeast(0) ?: 0 }
+                "Total ${ExerciseMetricsFormatter.formatIsometricDuration(seconds)}"
+            }
+            ExerciseTrackingType.CARDIO_TIME_DISTANCE -> {
+                val seconds = completed.sumOf { it.durationSeconds?.coerceAtLeast(0) ?: 0 }
+                val distance = completed.sumOf { it.distanceKm?.takeIf(Double::isFinite)?.coerceAtLeast(0.0) ?: 0.0 }
+                ExerciseMetricsFormatter.formatCardioSummary(
+                    durationSeconds = seconds,
+                    distanceKm = distance.takeIf { it > 0.0 }
+                )
+            }
+        }
+    }
+
+    fun formatPrValue(record: ExercisePrRecord): String = when (record.metric) {
+        ExerciseHistoryMetric.MAX_LOAD,
+        ExerciseHistoryMetric.ESTIMATED_ONE_REP_MAX -> formatKg(record.value)
+        ExerciseHistoryMetric.MAX_SET_VOLUME,
+        ExerciseHistoryMetric.SESSION_VOLUME -> "${formatKg(record.value)}"
+        ExerciseHistoryMetric.MAX_REPS,
+        ExerciseHistoryMetric.TOTAL_REPS -> "${record.value.toInt()} reps"
+        ExerciseHistoryMetric.MAX_DURATION,
+        ExerciseHistoryMetric.TOTAL_DURATION ->
+            ExerciseMetricsFormatter.formatIsometricDuration(record.value.toInt())
+        ExerciseHistoryMetric.MAX_DISTANCE,
+        ExerciseHistoryMetric.SESSION_DISTANCE ->
+            ExerciseMetricsFormatter.formatDistanceKm(record.value)
+        ExerciseHistoryMetric.FASTEST_PACE ->
+            String.format(ptBrLocale, "%.2f min/km", record.value)
+    }
 
     fun formatKg(value: Double): String {
         return if (value % 1.0 == 0.0) {

@@ -13,6 +13,9 @@ import com.gymslut.app.core.preferences.ThemeMode
 import com.gymslut.app.core.preferences.WorkoutPreferences
 import com.gymslut.app.core.workout.WorkoutSetProgressionEvaluator
 import com.gymslut.app.core.workout.ProgressionSuggestionEngine
+import com.gymslut.app.core.workout.ExerciseHistoryMetric
+import com.gymslut.app.core.workout.ExercisePrRecord
+import com.gymslut.app.core.workout.ExerciseProgressPoint
 import com.gymslut.app.data.local.entity.EquipmentCategory
 import com.gymslut.app.data.local.entity.EquipmentEntity
 import com.gymslut.app.data.local.entity.ExerciseEntity
@@ -490,11 +493,30 @@ class ScreensScreenshotTest {
                     state = ExerciseHistoryUiState(
                         exerciseName = "Supino reto com barra",
                         equipmentName = "Banco reto + Barra",
+                        trackingType = ExerciseTrackingType.WEIGHT_REPS,
+                        personalRecords = listOf(
+                            ExercisePrRecord(ExerciseHistoryMetric.MAX_LOAD, 82.5, 1L, 1_730_000_000_000L),
+                            ExercisePrRecord(ExerciseHistoryMetric.ESTIMATED_ONE_REP_MAX, 104.5, 1L, 1_730_000_000_000L),
+                            ExercisePrRecord(ExerciseHistoryMetric.MAX_SET_VOLUME, 800.0, 1L, 1_730_000_000_000L),
+                            ExercisePrRecord(ExerciseHistoryMetric.SESSION_VOLUME, 1_460.0, 1L, 1_730_000_000_000L)
+                        ),
+                        chartMetrics = listOf(
+                            ExerciseHistoryMetric.MAX_LOAD,
+                            ExerciseHistoryMetric.ESTIMATED_ONE_REP_MAX,
+                            ExerciseHistoryMetric.SESSION_VOLUME
+                        ),
+                        selectedChartMetric = ExerciseHistoryMetric.MAX_LOAD,
+                        chartPoints = listOf(
+                            ExerciseProgressPoint(2L, 1_729_400_000_000L, 80.0),
+                            ExerciseProgressPoint(1L, 1_730_000_000_000L, 82.5)
+                        ),
                         entries = listOf(
                             ExerciseSessionHistoryCard(
                                 sessionId = 1L,
                                 workoutName = "Treino A",
                                 formattedDate = "27/10/2024",
+                                isPersonalRecord = true,
+                                sessionSummary = "Volume 1.460 kg",
                                 sets = listOf(
                                     ExerciseHistoryRow(1L, "Treino A", 1_730_000_000_000L, 1_730_003_240_000L, "Supino reto com barra", "Banco reto + Barra", 1, 80.0, 10, true),
                                     ExerciseHistoryRow(1L, "Treino A", 1_730_000_000_000L, 1_730_003_240_000L, "Supino reto com barra", "Banco reto + Barra", 2, 82.5, 8, true)
@@ -504,6 +526,7 @@ class ScreensScreenshotTest {
                                 sessionId = 2L,
                                 workoutName = "Treino A",
                                 formattedDate = "20/10/2024",
+                                sessionSummary = "Volume 1.400 kg",
                                 sets = listOf(
                                     ExerciseHistoryRow(2L, "Treino A", 1_729_400_000_000L, 1_729_403_240_000L, "Supino reto com barra", "Banco reto + Barra", 1, 77.5, 10, true),
                                     ExerciseHistoryRow(2L, "Treino A", 1_729_400_000_000L, 1_729_403_240_000L, "Supino reto com barra", "Banco reto + Barra", 2, 80.0, 8, true)
