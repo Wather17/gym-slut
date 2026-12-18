@@ -46,7 +46,8 @@ interface PlanRepository {
         targetReps: Int,
         restSeconds: Int,
         targetDurationSeconds: Int? = null,
-        targetDistanceKm: Double? = null
+        targetDistanceKm: Double? = null,
+        targetRepsMin: Int? = null
     ): Long
 
     suspend fun updateWorkoutExercise(
@@ -55,7 +56,8 @@ interface PlanRepository {
         targetReps: Int,
         restSeconds: Int,
         targetDurationSeconds: Int? = null,
-        targetDistanceKm: Double? = null
+        targetDistanceKm: Double? = null,
+        targetRepsMin: Int? = null
     )
 
     suspend fun removeWorkoutExercise(id: Long)
@@ -163,9 +165,12 @@ class RoomPlanRepository @Inject constructor(
         targetReps: Int,
         restSeconds: Int,
         targetDurationSeconds: Int?,
-        targetDistanceKm: Double?
+        targetDistanceKm: Double?,
+        targetRepsMin: Int?
     ): Long {
-        validatePrescriptionMetrics(targetSets, targetReps, restSeconds, targetDurationSeconds, targetDistanceKm)
+        validatePrescriptionMetrics(
+            targetSets, targetReps, restSeconds, targetDurationSeconds, targetDistanceKm, targetRepsMin
+        )
         val nextOrder =
             (planDao.getWorkoutExercises(workoutTemplateId).maxOfOrNull { it.orderIndex } ?: -1) + 1
         return planDao.insertWorkoutExercise(
@@ -177,7 +182,8 @@ class RoomPlanRepository @Inject constructor(
                 targetReps = targetReps,
                 restSeconds = restSeconds,
                 targetDurationSeconds = targetDurationSeconds,
-                targetDistanceKm = targetDistanceKm
+                targetDistanceKm = targetDistanceKm,
+                targetRepsMin = targetRepsMin
             )
         )
     }
@@ -188,9 +194,12 @@ class RoomPlanRepository @Inject constructor(
         targetReps: Int,
         restSeconds: Int,
         targetDurationSeconds: Int?,
-        targetDistanceKm: Double?
+        targetDistanceKm: Double?,
+        targetRepsMin: Int?
     ) {
-        validatePrescriptionMetrics(targetSets, targetReps, restSeconds, targetDurationSeconds, targetDistanceKm)
+        validatePrescriptionMetrics(
+            targetSets, targetReps, restSeconds, targetDurationSeconds, targetDistanceKm, targetRepsMin
+        )
         val current = planDao.getWorkoutExerciseById(id) ?: return
         planDao.updateWorkoutExercise(
             current.copy(
@@ -198,7 +207,8 @@ class RoomPlanRepository @Inject constructor(
                 targetReps = targetReps,
                 restSeconds = restSeconds,
                 targetDurationSeconds = targetDurationSeconds,
-                targetDistanceKm = targetDistanceKm
+                targetDistanceKm = targetDistanceKm,
+                targetRepsMin = targetRepsMin
             )
         )
     }
@@ -208,13 +218,19 @@ class RoomPlanRepository @Inject constructor(
         targetReps: Int,
         restSeconds: Int,
         targetDurationSeconds: Int?,
-        targetDistanceKm: Double?
+        targetDistanceKm: Double?,
+        targetRepsMin: Int?
     ) {
         require(targetSets in 1..PlanTransferManager.MAX_SETS) {
             "Número de séries deve estar entre 1 e ${PlanTransferManager.MAX_SETS}."
         }
         require(targetReps in 1..PlanTransferManager.MAX_REPS) {
             "Número de repetições deve estar entre 1 e ${PlanTransferManager.MAX_REPS}."
+        }
+        if (targetRepsMin != null) {
+            require(targetRepsMin in 1..targetReps) {
+                "O mínimo de repetições deve estar entre 1 e o alvo máximo ($targetReps)."
+            }
         }
         require(restSeconds in 0..PlanTransferManager.MAX_REST_SECONDS) {
             "Descanso deve estar entre 0 e ${PlanTransferManager.MAX_REST_SECONDS} segundos."
@@ -307,7 +323,8 @@ class RoomPlanRepository @Inject constructor(
                         targetReps = sanitizedReps,
                         restSeconds = item.effectiveRestSeconds,
                         targetDurationSeconds = sanitizedDuration,
-                        targetDistanceKm = sanitizedDistance
+                        targetDistanceKm = sanitizedDistance,
+                        targetRepsMin = item.repsMin
                     )
                 }
             ImportWorkoutDraft(

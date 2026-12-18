@@ -88,6 +88,7 @@ import com.gymslut.app.core.designsystem.components.GymSlutTextButton
 import com.gymslut.app.core.designsystem.components.GymSlutTextField
 import com.gymslut.app.core.media.YouTubeLinkHelper
 import com.gymslut.app.core.workout.ExerciseMetricsFormatter
+import com.gymslut.app.core.workout.ProgressionSuggestionEngine
 import com.gymslut.app.data.local.entity.ExerciseTrackingType
 import com.gymslut.app.data.local.entity.MuscleGroup
 import com.gymslut.app.data.local.entity.SessionSetEntity
@@ -169,6 +170,7 @@ fun ActiveWorkoutScreen(
         },
         onAddExtraSet = viewModel::addExtraSet,
         onRemoveSet = viewModel::removeSet,
+        onKeepPreviousProgression = viewModel::keepPreviousProgression,
         onUpdatePickerSearch = viewModel::updatePickerSearch,
         onSelectPickerMuscle = viewModel::selectPickerMuscle,
         onResetPickerFilters = viewModel::resetPickerFilters,
@@ -212,6 +214,7 @@ internal fun ActiveWorkoutScreenContent(
     onToggleCompleted: (SessionSetEntity, Int) -> Unit,
     onAddExtraSet: (Int) -> Unit,
     onRemoveSet: (Long) -> Unit,
+    onKeepPreviousProgression: (Int) -> Unit = {},
     onUpdatePickerSearch: (String) -> Unit = {},
     onSelectPickerMuscle: (MuscleGroup?) -> Unit = {},
     onResetPickerFilters: () -> Unit = {},
@@ -333,6 +336,7 @@ internal fun ActiveWorkoutScreenContent(
                     onToggleCompleted = { set -> onToggleCompleted(set, group.restSeconds) },
                     onAddExtraSet = { onAddExtraSet(group.exerciseOrderIndex) },
                     onRemoveSet = onRemoveSet,
+                    onKeepPreviousProgression = { onKeepPreviousProgression(group.exerciseOrderIndex) },
                     onOpenReplacePicker = {
                         onResetPickerFilters()
                         replacingGroup = group
@@ -695,6 +699,7 @@ private fun ActiveExerciseCard(
     onToggleCompleted: (SessionSetEntity) -> Unit,
     onAddExtraSet: () -> Unit,
     onRemoveSet: (Long) -> Unit,
+    onKeepPreviousProgression: () -> Unit,
     onOpenReplacePicker: () -> Unit,
     onRequestDelete: () -> Unit,
     onInspectReference: () -> Unit
@@ -807,6 +812,56 @@ private fun ActiveExerciseCard(
                     }
                 }
             }
+            }
+
+            group.progressionSuggestion?.let { suggestion ->
+                val suggestedRepRange = group.targetRepsMin
+                    ?.takeIf { it < group.targetReps }
+                    ?.let { "$it–${group.targetReps}" }
+                    ?: suggestion.suggestedReps?.toString().orEmpty()
+                val message = when (suggestion.guidance) {
+                    ProgressionSuggestionEngine.Suggestion.Guidance.INCREASE_LOAD ->
+                        "Meta ${ExerciseMetricsFormatter.formatPrescription(group.trackingType, group.targetSets, group.targetReps, group.restSeconds, group.targetDurationSeconds, null, includeRest = false, targetRepsMin = group.targetRepsMin)} batida • Sugestão: ${suggestion.suggestedWeightKg?.let(ExerciseMetricsFormatter::formatWeightKg)} kg ($suggestedRepRange reps)"
+                    ProgressionSuggestionEngine.Suggestion.Guidance.INCREASE_REPS ->
+                        "Meta de ${group.targetReps} reps batida • Sugestão: ${suggestion.suggestedReps} reps"
+                    ProgressionSuggestionEngine.Suggestion.Guidance.INCREASE_DURATION ->
+                        "Meta de ${group.targetDurationSeconds?.let(ExerciseMetricsFormatter::formatIsometricDuration)} batida • Sugestão: ${suggestion.suggestedDurationSeconds?.let(ExerciseMetricsFormatter::formatIsometricDuration)}"
+                    ProgressionSuggestionEngine.Suggestion.Guidance.KEEP_WORKING -> when (group.trackingType) {
+                        ExerciseTrackingType.WEIGHT_REPS ->
+                            "Mantenha ${suggestion.suggestedWeightKg?.let(ExerciseMetricsFormatter::formatWeightKg)} kg e busque ${group.targetReps} reps em todas as séries antes de subir."
+                        ExerciseTrackingType.BODYWEIGHT_REPS ->
+                            "Continue buscando ${group.targetReps} reps em todas as séries antes de avançar."
+                        ExerciseTrackingType.DURATION ->
+                            "Mantenha ${group.targetDurationSeconds?.let(ExerciseMetricsFormatter::formatIsometricDuration)} em todas as séries antes de avançar."
+                        ExerciseTrackingType.CARDIO_TIME_DISTANCE ->
+                            "Resumo da última sessão disponível."
+                    }
+                    ProgressionSuggestionEngine.Suggestion.Guidance.PREVIOUS_SESSION_ONLY ->
+                        "Resumo da última sessão disponível."
+                }
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.shapes.medium)
+                        .padding(spacing.sm),
+                    verticalArrangement = Arrangement.spacedBy(spacing.xs)
+                ) {
+                    Text(
+                        text = message,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                    )
+                    if (suggestion.guidance in setOf(
+                            ProgressionSuggestionEngine.Suggestion.Guidance.INCREASE_LOAD,
+                            ProgressionSuggestionEngine.Suggestion.Guidance.INCREASE_REPS,
+                            ProgressionSuggestionEngine.Suggestion.Guidance.INCREASE_DURATION
+                        )
+                    ) {
+                        GymSlutTextButton(onClick = onKeepPreviousProgression) {
+                            Text("Manter anterior")
+                        }
+                    }
+                }
             }
 
             HorizontalDivider(
@@ -1138,10 +1193,10 @@ private fun ActiveSetRow(
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-        }
-      }
+                }
+            }
 
-      Row(
+            Row(
           modifier = Modifier
               .fillMaxWidth()
               .padding(start = 28.dp, bottom = spacing.xs),

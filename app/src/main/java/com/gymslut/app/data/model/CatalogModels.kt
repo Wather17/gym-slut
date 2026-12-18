@@ -72,7 +72,8 @@ data class WorkoutExerciseDetail(
     val equipmentName: String,
     val trackingType: ExerciseTrackingType = ExerciseTrackingType.WEIGHT_REPS,
     val targetDurationSeconds: Int? = null,
-    val targetDistanceKm: Double? = null
+    val targetDistanceKm: Double? = null,
+    val targetRepsMin: Int? = null
 )
 
 /**

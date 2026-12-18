@@ -26,7 +26,8 @@ data class PlanImportExerciseItem(
     val distanceKm: Double?,
     val restSeconds: Int?,
     val resolvedExercise: ExerciseWithEquipment?,
-    val ignored: Boolean = false
+    val ignored: Boolean = false,
+    val repsMin: Int? = null
 ) {
     val effectiveTrackingType: ExerciseTrackingType
         get() = resolvedExercise?.exercise?.trackingType ?: ExerciseTrackingType.WEIGHT_REPS
@@ -273,6 +274,11 @@ object PlanTransferManager {
                 if (ex.reps != null && ex.reps !in 1..MAX_REPS) {
                     throw PlanTransferValidationException("Repetições inválidas em \"$cleanExName\" (1..$MAX_REPS).")
                 }
+                if (ex.repsMin != null && (ex.reps == null || ex.repsMin !in 1..ex.reps)) {
+                    throw PlanTransferValidationException(
+                        "Repetições mínimas inválidas em \"$cleanExName\" (1..reps)."
+                    )
+                }
                 if (ex.durationSeconds != null && ex.durationSeconds !in 1..MAX_DURATION_SECONDS) {
                     throw PlanTransferValidationException("Duração em segundos inválida em \"$cleanExName\" (1..$MAX_DURATION_SECONDS).")
                 }
@@ -362,6 +368,7 @@ object PlanTransferManager {
                         sourceEquipmentName = ex.equipmentName,
                         sets = ex.sets,
                         reps = effectiveReps,
+                        repsMin = ex.repsMin,
                         durationSeconds = effectiveDuration,
                         distanceKm = ex.distanceKm,
                         restSeconds = effectiveRest,
@@ -396,7 +403,8 @@ object PlanTransferManager {
                             equipmentName = detail.equipmentName,
                             sets = detail.targetSets,
                             reps = detail.targetReps,
-                            restSeconds = detail.restSeconds
+                            restSeconds = detail.restSeconds,
+                            repsMin = detail.targetRepsMin
                         )
 
                         ExerciseTrackingType.DURATION -> PlanTransferExerciseDto(

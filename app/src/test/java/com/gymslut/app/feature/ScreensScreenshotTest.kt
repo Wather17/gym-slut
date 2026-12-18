@@ -12,6 +12,7 @@ import com.gymslut.app.core.designsystem.GymSlutTheme
 import com.gymslut.app.core.preferences.ThemeMode
 import com.gymslut.app.core.preferences.WorkoutPreferences
 import com.gymslut.app.core.workout.WorkoutSetProgressionEvaluator
+import com.gymslut.app.core.workout.ProgressionSuggestionEngine
 import com.gymslut.app.data.local.entity.EquipmentCategory
 import com.gymslut.app.data.local.entity.EquipmentEntity
 import com.gymslut.app.data.local.entity.ExerciseEntity
@@ -321,14 +322,16 @@ class ScreensScreenshotTest {
                 WorkoutEditorScreenContent(
                     state = WorkoutEditorUiState(
                         template = WorkoutTemplateEntity(10L, 1L, "Treino A — Peito e Tríceps", 0),
-                        workoutExercises = sampleExercises()
+                        workoutExercises = sampleExercises().mapIndexed { index, exercise ->
+                            if (index == 0) exercise.copy(targetRepsMin = 6) else exercise
+                        }
                     ),
                     onMoveExercise = { _, _ -> },
                     onRemoveExercise = {},
                     onUpdatePickerSearch = {},
                     onSelectPickerMuscle = {},
-                    onAddExercise = { _, _, _, _, _, _, _, _ -> },
-                    onUpdatePrescription = { _, _, _, _, _, _, _, _ -> },
+                    onAddExercise = { _, _, _, _, _, _, _, _, _ -> },
+                    onUpdatePrescription = { _, _, _, _, _, _, _, _, _ -> },
                     onClearFormError = {},
                     onClearFeedbackMessage = {}
                 )
@@ -740,6 +743,14 @@ class ScreensScreenshotTest {
                     ),
                     2L to WorkoutSetProgressionEvaluator.SetProgression("120 kg × 8", null, false, null),
                     3L to WorkoutSetProgressionEvaluator.SetProgression("115 kg × 8", null, false, null)
+                ),
+                targetSets = 3,
+                targetReps = 12,
+                targetRepsMin = 8,
+                progressionSuggestion = ProgressionSuggestionEngine.Suggestion(
+                    suggestedWeightKg = 125.0,
+                    suggestedReps = 8,
+                    guidance = ProgressionSuggestionEngine.Suggestion.Guidance.INCREASE_LOAD
                 )
             ),
             ActiveExerciseGroup(

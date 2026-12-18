@@ -293,6 +293,55 @@ class PlansAndWorkoutEditorViewModelTest {
     }
 
     @Test
+    fun workoutEditorViewModel_validatesPersistsAndRemovesOptionalRepMinimum() = runTest(testDispatcher) {
+        val planRepo = FakePlanRepository()
+        val vm = WorkoutEditorViewModel(
+            savedStateHandle = SavedStateHandle(mapOf("workoutTemplateId" to 10L)),
+            planRepository = planRepo,
+            catalogRepository = FakeCatalogRepoForPlans()
+        )
+        val job = launch { vm.uiState.collect() }
+        advanceUntilIdle()
+        var added = false
+
+        vm.addExercise(
+            exerciseId = 1L,
+            targetSetsRaw = "3",
+            targetRepsRaw = "12",
+            restSecondsRaw = "60",
+            targetRepsMinRaw = "13"
+        ) { added = true }
+        advanceUntilIdle()
+        assertFalse(added)
+        assertTrue(vm.uiState.value.formError.orEmpty().contains("mínimo"))
+
+        vm.addExercise(
+            exerciseId = 1L,
+            targetSetsRaw = "3",
+            targetRepsRaw = "12",
+            restSecondsRaw = "60",
+            targetRepsMinRaw = "8"
+        ) { added = true }
+        advanceUntilIdle()
+        assertTrue(added)
+        val exerciseId = vm.uiState.value.workoutExercises.single().id
+        assertEquals(8, vm.uiState.value.workoutExercises.single().targetRepsMin)
+
+        var updated = false
+        vm.updatePrescription(
+            workoutExerciseId = exerciseId,
+            targetSetsRaw = "3",
+            targetRepsRaw = "10",
+            restSecondsRaw = "60",
+            targetRepsMinRaw = ""
+        ) { updated = true }
+        advanceUntilIdle()
+        assertTrue(updated)
+        assertNull(vm.uiState.value.workoutExercises.single().targetRepsMin)
+        job.cancel()
+    }
+
+    @Test
     fun plansViewModel_importJsonFlowResolvesConflictsAndPromptsCatalog() = runTest(testDispatcher) {
         val planRepo = FakePlanRepository()
         val catalogRepo = FakeCatalogRepoForPlans()
@@ -465,7 +514,8 @@ class PlansAndWorkoutEditorViewModelTest {
             targetReps: Int,
             restSeconds: Int,
             targetDurationSeconds: Int?,
-            targetDistanceKm: Double?
+            targetDistanceKm: Double?,
+            targetRepsMin: Int?
         ): Long {
             val id = nextId++
             val order = workoutExercisesFlow.value.count { it.workoutTemplateId == workoutTemplateId }
@@ -480,7 +530,8 @@ class PlansAndWorkoutEditorViewModelTest {
                 exerciseName = "Exercício $exerciseId",
                 equipmentName = "Aparelho",
                 targetDurationSeconds = targetDurationSeconds,
-                targetDistanceKm = targetDistanceKm
+                targetDistanceKm = targetDistanceKm,
+                targetRepsMin = targetRepsMin
             )
             return id
         }
@@ -491,7 +542,8 @@ class PlansAndWorkoutEditorViewModelTest {
             targetReps: Int,
             restSeconds: Int,
             targetDurationSeconds: Int?,
-            targetDistanceKm: Double?
+            targetDistanceKm: Double?,
+            targetRepsMin: Int?
         ) {
             workoutExercisesFlow.value = workoutExercisesFlow.value.map {
                 if (it.id == id) {
@@ -500,7 +552,8 @@ class PlansAndWorkoutEditorViewModelTest {
                         targetReps = targetReps,
                         restSeconds = restSeconds,
                         targetDurationSeconds = targetDurationSeconds,
-                        targetDistanceKm = targetDistanceKm
+                        targetDistanceKm = targetDistanceKm,
+                        targetRepsMin = targetRepsMin
                     )
                 } else {
                     it

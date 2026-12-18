@@ -94,8 +94,8 @@ class DebugMockDatasetGenerator @Inject constructor() {
         templates += WorkoutTemplateEntity(templateCId, planAbcId, "Treino C — Pernas e Ombros", 2)
 
         val planAExercises = listOf(
-            PrescriptionSpec(findExercise("Supino Reto com Barra"), 4, 8, 90, 60.0),
-            PrescriptionSpec(findExercise("Supino Inclinado com Halteres"), 3, 10, 75, 24.0),
+            PrescriptionSpec(findExercise("Supino Reto com Barra"), 4, 8, 90, 60.0, targetRepsMin = 6),
+            PrescriptionSpec(findExercise("Supino Inclinado com Halteres"), 3, 10, 75, 24.0, targetRepsMin = 8),
             PrescriptionSpec(findExercise("Crucifixo no Cross Over"), 3, 12, 60, 17.5),
             PrescriptionSpec(findExercise("Tríceps Corda na Polia"), 3, 12, 60, 25.0)
         )
@@ -127,7 +127,8 @@ class DebugMockDatasetGenerator @Inject constructor() {
                     orderIndex = orderIdx,
                     targetSets = spec.sets,
                     targetReps = spec.reps,
-                    restSeconds = spec.restSeconds
+                    restSeconds = spec.restSeconds,
+                    targetRepsMin = spec.targetRepsMin
                 )
             }
         }
@@ -299,7 +300,12 @@ class DebugMockDatasetGenerator @Inject constructor() {
                     } else {
                         progressedWeight
                     }
-                    val repsDelta = if (setNum == spec.sets && random.nextInt(3) == 0) -1 else 0
+                    val repsDelta = when {
+                        preset == DebugMockPreset.IN_PROGRESS_EDGE_CASES && tplId == templateAId && exOrder == 1 -> -1
+                        preset == DebugMockPreset.IN_PROGRESS_EDGE_CASES -> 0
+                        setNum == spec.sets && random.nextInt(3) == 0 -> -1
+                        else -> 0
+                    }
                     val reps = (spec.reps + repsDelta).coerceAtLeast(1)
                     sessionSets += SessionSetEntity(
                         id = nextSetId++,
@@ -538,7 +544,8 @@ class DebugMockDatasetGenerator @Inject constructor() {
         val sets: Int,
         val reps: Int,
         val restSeconds: Int,
-        val baseWeightKg: Double
+        val baseWeightKg: Double,
+        val targetRepsMin: Int? = null
     )
 
     private companion object {

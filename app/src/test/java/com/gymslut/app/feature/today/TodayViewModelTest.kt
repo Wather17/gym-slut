@@ -217,18 +217,20 @@ class TodayViewModelTest {
             targetReps: Int,
             restSeconds: Int,
             targetDurationSeconds: Int?,
-            targetDistanceKm: Double?
+            targetDistanceKm: Double?,
+            targetRepsMin: Int?
         ): Long {
             val id = nextId++
             exercises.value = exercises.value + WorkoutExerciseDetail(
                 id, workoutTemplateId, exerciseId, 0, targetSets, targetReps, restSeconds, "Supino", "Barra",
                 targetDurationSeconds = targetDurationSeconds,
-                targetDistanceKm = targetDistanceKm
+                targetDistanceKm = targetDistanceKm,
+                targetRepsMin = targetRepsMin
             )
             return id
         }
 
-        override suspend fun updateWorkoutExercise(id: Long, targetSets: Int, targetReps: Int, restSeconds: Int, targetDurationSeconds: Int?, targetDistanceKm: Double?) = Unit
+        override suspend fun updateWorkoutExercise(id: Long, targetSets: Int, targetReps: Int, restSeconds: Int, targetDurationSeconds: Int?, targetDistanceKm: Double?, targetRepsMin: Int?) = Unit
         override suspend fun removeWorkoutExercise(id: Long) = Unit
         override suspend fun moveWorkoutExercise(workoutTemplateId: Long, workoutExerciseId: Long, moveUp: Boolean) = Unit
 

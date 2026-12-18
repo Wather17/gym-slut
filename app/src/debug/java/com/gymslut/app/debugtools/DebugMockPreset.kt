@@ -25,7 +25,7 @@ enum class DebugMockPreset(
     ),
     IN_PROGRESS_EDGE_CASES(
         title = "Sessão Aberta + Edge Cases",
-        subtitle = "Histórico recente + treino em andamento parcialmente concluído com cargas decimais (122.5 kg) e 5 séries.",
+        subtitle = "Histórico recente + treino aberto: supino pronto para subir em faixa 6–8 e inclinado abaixo do teto da faixa 8–10.",
         badge = "Em andamento"
     ),
     MIXED_TRACKING_MODES(

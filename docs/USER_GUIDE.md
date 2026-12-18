@@ -28,7 +28,7 @@ Na aba **Planos**:
 
 1. **Crie um plano** (ex.: `Adaptação`, `ABC`, `Push / Pull / Legs`). Você pode ter vários planos salvos e escolher qual fica **Ativo**.
 2. **Adicione fichas de treino** dentro do plano (ex.: `Empurrar`, `Puxar`, `Pernas`).
-3. **Monte cada ficha** selecionando exercícios do catálogo e definindo **séries**, **repetições alvo** (ou **tempo/distância**) e **tempo de descanso (em segundos)**.
+3. **Monte cada ficha** selecionando exercícios do catálogo e definindo **séries**, **repetições alvo** (ou uma faixa opcional, como `8–12`; também há prescrições de **tempo/distância**) e **tempo de descanso (em segundos)**.
 4. **Configure o cronograma semanal (Seg–Dom):** associe cada dia da semana a uma ficha ou deixe como **Descanso**.
 5. **Importar, exportar e gerar planos com IA (JSON):** toque em **Prompt para IA** para copiar seu catálogo (com indicação de peso corporal, tempo e cardio) e o contrato JSON v2, gere o treino com sua IA (ou use a skill `workout-plan-builder` no repositório) e importe em **Importar JSON** (aceita JSON v1 e v2 de forma aditiva, sem apagar histórico nem planos existentes). No detalhe de qualquer plano, use **Exportar JSON** para copiar ou salvar um arquivo `.json`.
 
@@ -43,7 +43,7 @@ Na aba **Hoje**:
 
 Durante o **Treino Ativo**:
 
-1. **Sugestão de carga e métricas automática:** cada série já vem preenchida com os valores da última sessão concluída daquele exercício (ou da prescrição da ficha).
+1. **Sugestão de carga e dupla progressão:** cada série já vem preenchida com os valores da última sessão concluída daquele exercício (ou da prescrição da ficha). Quando todas as séries prescritas chegam ao teto de reps, a próxima sessão sugere o incremento de carga e reinicia reps no piso da faixa (ex.: `8` em `8–12`); se ainda não chegaram ao teto, recomenda manter a carga e continuar buscando reps. Exercícios de peso corporal sugerem `+1 rep` e isometrias `+5s` quando a meta é atingida. O banner **Manter anterior** restaura os valores anteriores nas séries ainda pendentes, sem alterar séries concluídas.
    - A referência `Ant:` abaixo dos campos preserva o resultado da série correspondente, mesmo enquanto você altera a carga ou as repetições. Séries sem correspondência anterior mostram `Ant: —`.
    - Ao concluir uma série, o app destaca deltas positivos e recordes pessoais (PR) de carga, 1RM estimado, volume, repetições, duração ou distância, conforme o tipo de exercício. Empates não são destacados como novo recorde.
    - Use o ícone **Histórico** no card para consultar a evolução do exercício; ao voltar, a sessão e o timer continuam no treino ativo.

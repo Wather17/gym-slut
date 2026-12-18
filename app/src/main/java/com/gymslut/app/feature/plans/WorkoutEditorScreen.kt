@@ -95,6 +95,7 @@ internal fun WorkoutEditorScreenContent(
         sets: String,
         reps: String,
         restSeconds: String,
+        repsMin: String,
         trackingType: ExerciseTrackingType,
         targetDurationRaw: String,
         targetDistanceKmRaw: String,
@@ -105,6 +106,7 @@ internal fun WorkoutEditorScreenContent(
         sets: String,
         reps: String,
         restSeconds: String,
+        repsMin: String,
         trackingType: ExerciseTrackingType,
         targetDurationRaw: String,
         targetDistanceKmRaw: String,
@@ -344,6 +346,7 @@ internal fun WorkoutEditorScreenContent(
             trackingType = mode,
             initialSets = defaultSets,
             initialReps = defaultReps,
+            initialRepsMin = "",
             initialRest = defaultRest,
             initialDuration = defaultDuration,
             initialDistanceKm = "",
@@ -352,8 +355,8 @@ internal fun WorkoutEditorScreenContent(
                 onClearFormError()
                 selectedCatalogExercise = null
             },
-            onConfirm = { sets, reps, rest, duration, distance ->
-                onAddExercise(chosen.exercise.id, sets, reps, rest, mode, duration, distance) {
+            onConfirm = { sets, reps, repsMin, rest, duration, distance ->
+                onAddExercise(chosen.exercise.id, sets, reps, rest, repsMin, mode, duration, distance) {
                     selectedCatalogExercise = null
                 }
             }
@@ -373,6 +376,7 @@ internal fun WorkoutEditorScreenContent(
             trackingType = mode,
             initialSets = editing.targetSets.toString(),
             initialReps = editing.targetReps.toString(),
+            initialRepsMin = editing.targetRepsMin?.toString().orEmpty(),
             initialRest = editing.restSeconds.toString(),
             initialDuration = initialDuration,
             initialDistanceKm = ExerciseMetricsFormatter.distanceToInput(editing.targetDistanceKm),
@@ -381,8 +385,8 @@ internal fun WorkoutEditorScreenContent(
                 onClearFormError()
                 editingWorkoutExercise = null
             },
-            onConfirm = { sets, reps, rest, duration, distance ->
-                onUpdatePrescription(editing.id, sets, reps, rest, mode, duration, distance) {
+            onConfirm = { sets, reps, repsMin, rest, duration, distance ->
+                onUpdatePrescription(editing.id, sets, reps, rest, repsMin, mode, duration, distance) {
                     editingWorkoutExercise = null
                 }
             }
@@ -396,17 +400,26 @@ private fun PrescriptionDialog(
     trackingType: ExerciseTrackingType,
     initialSets: String,
     initialReps: String,
+    initialRepsMin: String,
     initialRest: String,
     initialDuration: String,
     initialDistanceKm: String,
     errorText: String?,
     onDismiss: () -> Unit,
-    onConfirm: (sets: String, reps: String, restSeconds: String, duration: String, distanceKm: String) -> Unit
+    onConfirm: (
+        sets: String,
+        reps: String,
+        repsMin: String,
+        restSeconds: String,
+        duration: String,
+        distanceKm: String
+    ) -> Unit
 ) {
     val spacing = GymSlutTheme.spacing
     val numeric = GymSlutTheme.numericTypography
     var sets by remember(initialSets, trackingType) { mutableStateOf(initialSets) }
     var reps by remember(initialReps, trackingType) { mutableStateOf(initialReps) }
+    var repsMin by remember(initialRepsMin, trackingType) { mutableStateOf(initialRepsMin) }
     var rest by remember(initialRest, trackingType) { mutableStateOf(initialRest) }
     var duration by remember(initialDuration, trackingType) { mutableStateOf(initialDuration) }
     var distanceKm by remember(initialDistanceKm, trackingType) { mutableStateOf(initialDistanceKm) }
@@ -440,6 +453,15 @@ private fun PrescriptionDialog(
                             value = reps,
                             onValueChange = { reps = it },
                             label = { Text("Repetições") },
+                            textStyle = numeric.metricMedium,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        GymSlutTextField(
+                            value = repsMin,
+                            onValueChange = { repsMin = it },
+                            label = { Text("Mínimo de repetições (opcional)") },
                             textStyle = numeric.metricMedium,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             singleLine = true,
@@ -493,7 +515,7 @@ private fun PrescriptionDialog(
             }
         },
         confirmButton = {
-            GymSlutTextButton(onClick = { onConfirm(sets, reps, rest, duration, distanceKm) }) {
+            GymSlutTextButton(onClick = { onConfirm(sets, reps, repsMin, rest, duration, distanceKm) }) {
                 Text("Salvar")
             }
         },
