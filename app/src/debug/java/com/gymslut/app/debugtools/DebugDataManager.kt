@@ -22,6 +22,8 @@ import com.gymslut.app.data.local.entity.NutritionGoal
 import com.gymslut.app.data.local.entity.MealOptionEntity
 import com.gymslut.app.data.local.entity.MealOptionItemEntity
 import com.gymslut.app.data.local.entity.MealDayScheduleEntity
+import com.gymslut.app.data.local.entity.MealCheckInEntity
+import com.gymslut.app.data.local.entity.MealCheckInStatus
 import com.gymslut.app.data.local.entity.MealPlanEntity
 import com.gymslut.app.data.local.entity.MealPracticality
 import com.gymslut.app.data.local.entity.MealSlotEntity
@@ -365,6 +367,46 @@ class DebugDataManager internal constructor(
             }
         }
         backupDao.insertMealDaySchedules(schedules)
+        val scheduleBySlotAndDay = schedules.associateBy { it.mealSlotId to it.dayOfWeek }
+        val previousCheckIns = backupDao.getAllMealCheckIns()
+        var nextCheckInId = (previousCheckIns.maxOfOrNull { it.id } ?: 0L) + 1L
+        val today = currentDateProvider.today()
+        val zoneId = java.time.ZoneId.systemDefault()
+        val demoCheckIns = buildList {
+            for (offset in 13 downTo 0) {
+                val date = today.minusDays(offset.toLong())
+                slots.forEach { slot ->
+                    val scheduledOptionId = scheduleBySlotAndDay[slot.id to date.dayOfWeek.value]
+                        ?.mealOptionId ?: return@forEach
+                    val alternativeId = options.firstOrNull {
+                        it.mealSlotId == slot.id && it.id != scheduledOptionId
+                    }?.id
+                    val pattern = (offset + slot.orderIndex) % 6
+                    val status = when {
+                        pattern == 0 -> MealCheckInStatus.OFF_PLAN
+                        pattern == 1 && alternativeId != null -> MealCheckInStatus.SWAPPED_OPTION
+                        else -> MealCheckInStatus.FOLLOWED_PLAN
+                    }
+                    val followedOptionId = when (status) {
+                        MealCheckInStatus.FOLLOWED_PLAN -> scheduledOptionId
+                        MealCheckInStatus.SWAPPED_OPTION -> alternativeId
+                        MealCheckInStatus.OFF_PLAN -> null
+                    }
+                    add(
+                        MealCheckInEntity(
+                            id = nextCheckInId++,
+                            dateEpochDay = date.toEpochDay(),
+                            mealPlanId = nextPlanId,
+                            mealSlotId = slot.id,
+                            status = status,
+                            followedOptionId = followedOptionId,
+                            updatedAtEpochMs = date.atStartOfDay(zoneId).toInstant().toEpochMilli()
+                        )
+                    )
+                }
+            }
+        }
+        if (demoCheckIns.isNotEmpty()) backupDao.insertMealCheckIns(demoCheckIns)
         nextPlanId
     }
 

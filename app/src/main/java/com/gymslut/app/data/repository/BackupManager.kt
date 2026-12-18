@@ -160,6 +160,7 @@ class RoomBackupRepository internal constructor(
                 shoppingManualItems = snapshot.shoppingManualItems.map { it.toBackupDto() },
                 shoppingCheckedStates = snapshot.shoppingCheckedStates.map { it.toBackupDto() },
                 mealDaySchedules = snapshot.mealDaySchedules.map { it.toBackupDto() },
+                mealCheckIns = snapshot.mealCheckIns.map { it.toBackupDto() },
                 reminders = snapshot.reminders.map { it.toBackupDto() },
                 userPreferences = userPreferences,
                 cloudBackupSettings = cloudBackupSettings,
@@ -216,6 +217,7 @@ class RoomBackupRepository internal constructor(
                 shoppingManualItems = snapshot.shoppingManualItems.map { it.toBackupDto() },
                 shoppingCheckedStates = snapshot.shoppingCheckedStates.map { it.toBackupDto() },
                 mealDaySchedules = snapshot.mealDaySchedules.map { it.toBackupDto() },
+                mealCheckIns = snapshot.mealCheckIns.map { it.toBackupDto() },
                 reminders = snapshot.reminders.map { it.toBackupDto() },
                 userPreferences = userPreferences,
                 cloudBackupSettings = cloudBackupSettings,
@@ -513,6 +515,7 @@ class RoomBackupRepository internal constructor(
                     shoppingManualItems = payload.shoppingManualItems.map { it.toEntity() },
                     shoppingCheckedStates = payload.shoppingCheckedStates.map { it.toEntity() },
                     mealDaySchedules = payload.mealDaySchedules.map { it.toEntity() },
+                    mealCheckIns = payload.mealCheckIns.map { it.toEntity() },
                     reminders = payload.reminders.map { it.toEntity() },
                     metabolicProfile = payload.metabolicProfile?.toEntity()
                 )
@@ -633,6 +636,11 @@ class RoomBackupRepository internal constructor(
         ) {
             throw BackupValidationException(
                 "Backup inválido: versão ${payload.schemaVersion} não suporta o cronograma alimentar."
+            )
+        }
+        if (payload.schemaVersion < MEAL_CHECK_INS_BACKUP_SCHEMA_VERSION && payload.mealCheckIns.isNotEmpty()) {
+            throw BackupValidationException(
+                "Backup inválido: versão ${payload.schemaVersion} não suporta check-ins alimentares."
             )
         }
         payload.userPreferences?.let { preferences ->
@@ -1022,6 +1030,40 @@ class RoomBackupRepository internal constructor(
             throw BackupValidationException("Backup inválido: cronograma alimentar sem referência ou com dados inválidos.")
         }
 
+        val checkInKeys = payload.mealCheckIns.map { it.dateEpochDay to it.mealSlotId }
+        val checkInIds = payload.mealCheckIns.map { it.id }.toSet()
+        if (payload.mealCheckIns.any {
+                runCatching { LocalDate.ofEpochDay(it.dateEpochDay) }.isFailure
+            }
+        ) {
+            throw BackupValidationException("Backup inválido: data de check-in alimentar fora do intervalo permitido.")
+        }
+        if (payload.mealCheckIns.any { it.id <= 0L } || checkInIds.size != payload.mealCheckIns.size) {
+            throw BackupValidationException("Backup inválido: IDs de check-ins alimentares vazios ou duplicados.")
+        }
+        if (checkInKeys.toSet().size != payload.mealCheckIns.size) {
+            throw BackupValidationException("Backup inválido: check-ins alimentares duplicados para a refeição e data.")
+        }
+        if (payload.mealCheckIns.any { checkIn ->
+                val slot = mealSlotsById[checkIn.mealSlotId]
+                val option = checkIn.followedOptionId?.let(mealOptionsById::get)
+                checkIn.updatedAtEpochMs < 0L ||
+                    checkIn.mealPlanId !in mealPlanIds ||
+                    slot == null ||
+                    slot.mealPlanId != checkIn.mealPlanId ||
+                    (checkIn.followedOptionId != null &&
+                        (option == null || option.mealSlotId != checkIn.mealSlotId)) ||
+                    when (checkIn.status) {
+                        com.gymslut.app.data.local.entity.MealCheckInStatus.FOLLOWED_PLAN -> false
+                        com.gymslut.app.data.local.entity.MealCheckInStatus.SWAPPED_OPTION -> false
+                        com.gymslut.app.data.local.entity.MealCheckInStatus.OFF_PLAN ->
+                            checkIn.followedOptionId != null
+                    }
+            }
+        ) {
+            throw BackupValidationException("Backup inválido: check-in alimentar sem referência ou com dados inválidos.")
+        }
+
         payload.metabolicProfile?.let { profile ->
             if (profile.id != com.gymslut.app.data.local.entity.MetabolicProfileEntity.SINGLETON_ID ||
                 profile.ageYears !in 14..100 || profile.heightCm !in 100..250 ||
@@ -1154,6 +1196,7 @@ class RoomBackupRepository internal constructor(
         private const val SHOPPING_BACKUP_SCHEMA_VERSION = 10
         private const val MEAL_DAY_SCHEDULES_BACKUP_SCHEMA_VERSION = 12
         private const val METABOLIC_PROFILE_BACKUP_SCHEMA_VERSION = 16
+        private const val MEAL_CHECK_INS_BACKUP_SCHEMA_VERSION = 17
         private const val BACKUP_JSON_ENTRY = "backup.json"
         private const val MEDIA_ENTRY_PREFIX = "media/"
         private const val IO_BUFFER_SIZE = 8192

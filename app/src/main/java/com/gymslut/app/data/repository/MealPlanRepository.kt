@@ -7,6 +7,8 @@ import com.gymslut.app.data.local.entity.FoodItemEntity
 import com.gymslut.app.data.local.entity.FoodPrepState
 import com.gymslut.app.data.local.entity.FoodUnit
 import com.gymslut.app.data.local.entity.MealDayScheduleEntity
+import com.gymslut.app.data.local.entity.MealCheckInEntity
+import com.gymslut.app.data.local.entity.MealCheckInStatus
 import com.gymslut.app.data.local.entity.MealOptionEntity
 import com.gymslut.app.data.local.entity.MealOptionItemEntity
 import com.gymslut.app.data.local.entity.MealPlanEntity
@@ -17,6 +19,8 @@ import com.gymslut.app.data.local.entity.MealType
 import com.gymslut.app.data.model.DuplicateResourceException
 import com.gymslut.app.data.model.normalizePtBrUniqueKey
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
+import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -54,6 +58,14 @@ interface MealPlanRepository {
     suspend fun getOptionsForSlot(slotId: Long): List<MealOptionEntity> =
         error("Leitura de combinações não suportada por este repositório.")
     suspend fun getDaySchedulesForPlan(planId: Long): List<MealDayScheduleEntity> = emptyList()
+    fun observeMealCheckIns(
+        planId: Long,
+        startEpochDay: Long,
+        endEpochDay: Long
+    ): Flow<List<MealCheckInEntity>> = flowOf(emptyList())
+    suspend fun saveMealCheckIn(checkIn: MealCheckInEntity): Unit =
+        error("Check-ins alimentares não suportados por este repositório.")
+    suspend fun deleteMealCheckIn(dateEpochDay: Long, mealSlotId: Long): Unit = Unit
     suspend fun getOptionById(optionId: Long): MealOptionEntity?
     suspend fun getItemsForOption(optionId: Long): List<MealOptionItemEntity>
     suspend fun assignOptionToDay(slotId: Long, dayOfWeek: Int, optionId: Long?): Unit =
@@ -169,6 +181,69 @@ class RoomMealPlanRepository @Inject constructor(
         mealPlanDao.getOptionsForSlot(slotId)
     override suspend fun getDaySchedulesForPlan(planId: Long): List<MealDayScheduleEntity> =
         mealPlanDao.getDaySchedulesForPlan(planId)
+    override fun observeMealCheckIns(
+        planId: Long,
+        startEpochDay: Long,
+        endEpochDay: Long
+    ): Flow<List<MealCheckInEntity>> =
+        mealPlanDao.observeMealCheckIns(planId, startEpochDay, endEpochDay)
+
+    override suspend fun saveMealCheckIn(checkIn: MealCheckInEntity) {
+        require(checkIn.updatedAtEpochMs >= 0L) { "Data de atualização do check-in inválida." }
+        val date = try {
+            LocalDate.ofEpochDay(checkIn.dateEpochDay)
+        } catch (_: Exception) {
+            throw IllegalArgumentException("Data do check-in inválida.")
+        }
+        transactionRunner.runInTransaction {
+            require(mealPlanDao.getPlanById(checkIn.mealPlanId) != null) {
+                "Plano alimentar do check-in não encontrado."
+            }
+            val slot = mealPlanDao.getSlotById(checkIn.mealSlotId)
+                ?: throw IllegalArgumentException("Refeição do check-in não encontrada.")
+            require(slot.mealPlanId == checkIn.mealPlanId) {
+                "A refeição não pertence ao plano do check-in."
+            }
+            val scheduledOptionId = mealPlanDao.getDaySchedulesForSlot(slot.id)
+                .firstOrNull { it.dayOfWeek == date.dayOfWeek.value }
+                ?.mealOptionId
+            when (checkIn.status) {
+                MealCheckInStatus.FOLLOWED_PLAN -> {
+                    val selectedOptionId = checkIn.followedOptionId
+                        ?: throw IllegalArgumentException("Combinação programada do check-in não encontrada.")
+                    val selectedOption = mealPlanDao.getOptionById(selectedOptionId)
+                        ?: throw IllegalArgumentException("Combinação do check-in não encontrada.")
+                    require(selectedOption.mealSlotId == slot.id) {
+                        "A combinação seguida não pertence a esta refeição."
+                    }
+                    require(selectedOptionId == scheduledOptionId) {
+                        "O check-in Segui deve registrar a combinação programada para este dia."
+                    }
+                }
+                MealCheckInStatus.SWAPPED_OPTION -> {
+                    val selectedOptionId = checkIn.followedOptionId
+                        ?: throw IllegalArgumentException("Selecione a combinação que substituiu a programada.")
+                    val selectedOption = mealPlanDao.getOptionById(selectedOptionId)
+                        ?: throw IllegalArgumentException("Combinação do check-in não encontrada.")
+                    require(selectedOption.mealSlotId == slot.id) {
+                        "A combinação substituta não pertence a esta refeição."
+                    }
+                    require(scheduledOptionId != null && selectedOptionId != scheduledOptionId) {
+                        "Escolha uma combinação diferente da programada."
+                    }
+                }
+                MealCheckInStatus.OFF_PLAN -> require(checkIn.followedOptionId == null) {
+                    "Check-ins Fora do plano não podem referenciar uma combinação."
+                }
+            }
+            val existing = mealPlanDao.getMealCheckIn(checkIn.dateEpochDay, slot.id)
+            mealPlanDao.upsertMealCheckIn(checkIn.copy(id = existing?.id ?: 0L))
+        }
+    }
+
+    override suspend fun deleteMealCheckIn(dateEpochDay: Long, mealSlotId: Long) {
+        mealPlanDao.deleteMealCheckIn(dateEpochDay, mealSlotId)
+    }
     override suspend fun getOptionById(optionId: Long): MealOptionEntity? = mealPlanDao.getOptionById(optionId)
     override suspend fun getItemsForOption(optionId: Long): List<MealOptionItemEntity> = mealPlanDao.getItemsForOption(optionId)
 

@@ -117,7 +117,8 @@ fun MealsHubScreen(
                     MealTodaySummaryCard(
                         state = todayDietState,
                         onClick = { onOpenMealPlan(todayDietState.plan!!.id) },
-                        modifier = Modifier.padding(horizontal = spacing.lg)
+                        modifier = Modifier.padding(horizontal = spacing.lg),
+                        onCheckIn = mealTodaySummaryViewModel::selectStatus
                     )
                 }
                 MealPlansListContent(

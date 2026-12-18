@@ -19,6 +19,8 @@ import com.gymslut.app.data.local.entity.FoodUnit
 import com.gymslut.app.data.local.entity.MealOptionEntity
 import com.gymslut.app.data.local.entity.MealOptionItemEntity
 import com.gymslut.app.data.local.entity.MealDayScheduleEntity
+import com.gymslut.app.data.local.entity.MealCheckInEntity
+import com.gymslut.app.data.local.entity.MealCheckInStatus
 import com.gymslut.app.data.local.entity.MealPlanEntity
 import com.gymslut.app.data.local.entity.MetabolicProfileEntity
 import com.gymslut.app.data.local.entity.NutritionGoal
@@ -63,15 +65,47 @@ data class BackupPayload(
     val shoppingManualItems: List<ShoppingManualItemBackupDto> = emptyList(),
     val shoppingCheckedStates: List<ShoppingCheckedStateBackupDto> = emptyList(),
     val mealDaySchedules: List<MealDayScheduleBackupDto> = emptyList(),
+    val mealCheckIns: List<MealCheckInBackupDto> = emptyList(),
     val reminders: List<ReminderBackupDto> = emptyList(),
     val userPreferences: UserPreferencesBackupDto? = null,
     val cloudBackupSettings: CloudBackupSettingsBackupDto? = null,
     val metabolicProfile: MetabolicProfileBackupDto? = null
 ) {
     companion object {
-        const val CURRENT_SCHEMA_VERSION = 16
+        const val CURRENT_SCHEMA_VERSION = 17
     }
 }
+
+@Serializable
+data class MealCheckInBackupDto(
+    val id: Long,
+    val dateEpochDay: Long,
+    val mealPlanId: Long,
+    val mealSlotId: Long,
+    val status: MealCheckInStatus,
+    val followedOptionId: Long?,
+    val updatedAtEpochMs: Long
+)
+
+fun MealCheckInEntity.toBackupDto() = MealCheckInBackupDto(
+    id = id,
+    dateEpochDay = dateEpochDay,
+    mealPlanId = mealPlanId,
+    mealSlotId = mealSlotId,
+    status = status,
+    followedOptionId = followedOptionId,
+    updatedAtEpochMs = updatedAtEpochMs
+)
+
+fun MealCheckInBackupDto.toEntity() = MealCheckInEntity(
+    id = id,
+    dateEpochDay = dateEpochDay,
+    mealPlanId = mealPlanId,
+    mealSlotId = mealSlotId,
+    status = status,
+    followedOptionId = followedOptionId,
+    updatedAtEpochMs = updatedAtEpochMs
+)
 
 @Serializable
 data class UserPreferencesBackupDto(

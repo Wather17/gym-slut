@@ -6,9 +6,13 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.gymslut.app.core.designsystem.GymSlutTheme
+import com.gymslut.app.core.meals.DietAdherenceAndReview
+import com.gymslut.app.core.meals.DietAdherenceWindow
+import com.gymslut.app.core.meals.DietReview
 import com.gymslut.app.core.meals.NutritionSummary
 import com.gymslut.app.core.preferences.ThemeMode
 import com.gymslut.app.core.preferences.WorkoutPreferences
@@ -25,7 +29,11 @@ import com.gymslut.app.data.local.entity.EquipmentEntity
 import com.gymslut.app.data.local.entity.ExerciseEntity
 import com.gymslut.app.data.local.entity.ExerciseTrackingType
 import com.gymslut.app.data.local.entity.MuscleGroup
+import com.gymslut.app.data.local.entity.MealCheckInStatus
+import com.gymslut.app.data.local.entity.MealOptionEntity
 import com.gymslut.app.data.local.entity.MealPlanEntity
+import com.gymslut.app.data.local.entity.MealSlotEntity
+import com.gymslut.app.data.local.entity.MealType
 import com.gymslut.app.data.local.entity.SessionSetEntity
 import com.gymslut.app.data.local.entity.TrainingPlanEntity
 import com.gymslut.app.data.local.entity.WorkoutSessionEntity
@@ -54,6 +62,9 @@ import com.gymslut.app.feature.history.SessionDetailUiState
 import com.gymslut.app.feature.history.SessionExerciseGroup
 import com.gymslut.app.feature.meals.MealPlanDetailScreenContent
 import com.gymslut.app.feature.meals.MealPlanDetailUiState
+import com.gymslut.app.feature.meals.MealTodayEntry
+import com.gymslut.app.feature.meals.MealTodaySummaryCard
+import com.gymslut.app.feature.meals.MealTodaySummaryState
 import com.gymslut.app.feature.meals.MealPlansListContent
 import com.gymslut.app.feature.meals.MealPlansUiState
 import com.gymslut.app.feature.plans.PlanDetailScreenContent
@@ -239,6 +250,7 @@ class ScreensScreenshotTest {
             GymSlutTheme(themeMode = mode) {
                 TodayScreenContent(
                     state = sampleTodayState(),
+                    todayDietState = sampleMealTodaySummaryState(),
                     onNavigateToPlans = {},
                     onOpenActiveSession = {},
                     onStartWorkout = {},
@@ -248,6 +260,8 @@ class ScreensScreenshotTest {
             }
         }
         composeRule.onNodeWithText("ABC Hipertrofia").assertIsDisplayed()
+        composeRule.onNodeWithText("Aderência & Reavaliação").performScrollTo()
+        composeRule.onNodeWithText("Aderência & Reavaliação").assertIsDisplayed()
         composeRule.onRoot().captureRoboImage()
     }
 
@@ -778,32 +792,86 @@ class ScreensScreenshotTest {
     private fun renderMealsHubPlansWithTargets(mode: ThemeMode) {
         composeRule.setContent {
             GymSlutTheme(themeMode = mode) {
-                MealPlansListContent(
-                    state = MealPlansUiState(
-                        plans = listOf(
-                            MealPlanEntity(
-                                id = 1L,
-                                name = "Plano Cutting",
-                                isActive = true,
-                                notes = "Cardápio com metas definidas",
-                                targetKcal = 2_100.0,
-                                targetProteinGrams = 165.0
+                androidx.compose.foundation.layout.Column {
+                    MealTodaySummaryCard(
+                        state = sampleMealTodaySummaryState(),
+                        onClick = {},
+                        onCheckIn = { _, _, _ -> }
+                    )
+                    MealPlansListContent(
+                        state = MealPlansUiState(
+                            plans = listOf(
+                                MealPlanEntity(
+                                    id = 1L,
+                                    name = "Plano Cutting",
+                                    isActive = true,
+                                    notes = "Cardápio com metas definidas",
+                                    targetKcal = 2_100.0,
+                                    targetProteinGrams = 165.0
+                                ),
+                                MealPlanEntity(id = 2L, name = "Plano flexível")
                             ),
-                            MealPlanEntity(id = 2L, name = "Plano flexível")
-                        )
-                    ),
-                    onOpenMealPlan = {},
-                    onClearEditorError = {},
-                    onConsumeBanner = {},
-                    onSavePlan = { _, _, _, _, _ -> },
-                    onActivatePlan = {},
-                    onDeletePlan = {}
-                )
+                        ),
+                        onOpenMealPlan = {},
+                        onClearEditorError = {},
+                        onConsumeBanner = {},
+                        onSavePlan = { _, _, _, _, _ -> },
+                        onActivatePlan = {},
+                        onDeletePlan = {},
+                        modifier = androidx.compose.ui.Modifier.weight(1f)
+                    )
+                }
             }
         }
         composeRule.onNodeWithText("Meta: 2100 kcal • 165g P").assertIsDisplayed()
+        composeRule.onNodeWithText("Aderência & Reavaliação").assertIsDisplayed()
         composeRule.onRoot().captureRoboImage()
     }
+
+    private fun sampleMealTodaySummaryState() = MealTodaySummaryState(
+        plan = MealPlanEntity(
+            id = 20L,
+            name = "Plano Cutting",
+            isActive = true,
+            targetKcal = 2_100.0
+        ),
+        entries = listOf(
+            MealTodayEntry(
+                slot = MealSlotEntity(
+                    id = 30L,
+                    mealPlanId = 20L,
+                    mealType = MealType.BREAKFAST,
+                    label = "Café da manhã",
+                    orderIndex = 0
+                ),
+                scheduledOption = MealOptionEntity(
+                    id = 40L,
+                    mealSlotId = 30L,
+                    name = "Iogurte e aveia",
+                    orderIndex = 0
+                ),
+                options = listOf(
+                    MealOptionEntity(id = 40L, mealSlotId = 30L, name = "Iogurte e aveia", orderIndex = 0),
+                    MealOptionEntity(id = 41L, mealSlotId = 30L, name = "Ovos e pão", orderIndex = 1)
+                ),
+                status = MealCheckInStatus.SWAPPED_OPTION,
+                followedOptionId = 41L,
+                nutritionByOptionId = emptyMap()
+            )
+        ),
+        actualNutrition = NutritionSummary(420.0, 25.0, 48.0, 12.0),
+        actualNutritionComplete = true,
+        adherence = DietAdherenceAndReview(
+            last7Days = DietAdherenceWindow(7, 82.0, 9, 11, 6),
+            last14Days = DietAdherenceWindow(14, 78.0, 18, 23, 11),
+            last28Days = DietAdherenceWindow(28, 80.0, 36, 45, 20),
+            review = DietReview(
+                message = "Ritmo alinhado ao objetivo — mantenha o plano atual.",
+                weightChangePercentPerWeek = -0.5,
+                waistChangeCmPerWeek = -0.4
+            )
+        )
+    )
 
     private fun sampleTodayState(): TodayUiState {
         val plan = TrainingPlanEntity(1L, "ABC Hipertrofia", isActive = true, createdAtEpochMs = 1_730_000_000_000L)

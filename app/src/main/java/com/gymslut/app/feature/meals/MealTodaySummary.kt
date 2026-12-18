@@ -3,48 +3,92 @@ package com.gymslut.app.feature.meals
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gymslut.app.core.designsystem.GymSlutTheme
 import com.gymslut.app.core.designsystem.components.GymSlutCard
+import com.gymslut.app.core.designsystem.components.GymSlutFilterChip
+import com.gymslut.app.core.meals.DietAdherenceAndReview
+import com.gymslut.app.core.meals.DietAdherenceAndReviewCalculator
 import com.gymslut.app.core.meals.MealDailyMenuCalculator
 import com.gymslut.app.core.meals.MealNutritionCalculator
+import com.gymslut.app.core.meals.NutritionSummary
 import com.gymslut.app.core.time.CurrentDateProvider
+import com.gymslut.app.data.local.entity.BodyWeightEntity
+import com.gymslut.app.data.local.entity.MealCheckInEntity
+import com.gymslut.app.data.local.entity.MealCheckInStatus
+import com.gymslut.app.data.local.entity.MealDayScheduleEntity
+import com.gymslut.app.data.local.entity.MealOptionEntity
 import com.gymslut.app.data.local.entity.MealPlanEntity
+import com.gymslut.app.data.local.entity.MealSlotEntity
+import com.gymslut.app.data.local.entity.MetabolicProfileEntity
+import com.gymslut.app.data.local.entity.WaistMeasurementEntity
+import com.gymslut.app.data.repository.BodyWeightRepository
 import com.gymslut.app.data.repository.FoodRepository
 import com.gymslut.app.data.repository.MealPlanRepository
+import com.gymslut.app.data.repository.WaistMeasurementRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
-import javax.inject.Inject
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import java.time.LocalDate
 import java.util.Locale
-import kotlinx.coroutines.ExperimentalCoroutinesApi
+import javax.inject.Inject
+
+data class MealTodayEntry(
+    val slot: MealSlotEntity,
+    val scheduledOption: MealOptionEntity,
+    val options: List<MealOptionEntity>,
+    val status: MealCheckInStatus?,
+    val followedOptionId: Long?,
+    val nutritionByOptionId: Map<Long, com.gymslut.app.core.meals.MealOptionNutrition>
+)
 
 data class MealTodaySummaryState(
+    val date: LocalDate? = null,
     val plan: MealPlanEntity? = null,
-    val mealNames: List<String> = emptyList(),
-    val kcal: Double? = null,
-    val macrosComplete: Boolean = false
+    val entries: List<MealTodayEntry> = emptyList(),
+    val actualNutrition: NutritionSummary? = null,
+    val actualNutritionComplete: Boolean = false,
+    val adherence: DietAdherenceAndReview? = null,
+)
+
+private data class MealTodayContent(
+    val slots: List<MealSlotEntity>,
+    val options: List<MealOptionEntity>,
+    val items: List<com.gymslut.app.data.local.entity.MealOptionItemEntity>,
+    val schedules: List<MealDayScheduleEntity>,
+    val foods: List<com.gymslut.app.data.local.entity.FoodItemEntity>
 )
 
 private data class MealTodaySource(
-    val slots: List<com.gymslut.app.data.local.entity.MealSlotEntity>,
-    val options: List<com.gymslut.app.data.local.entity.MealOptionEntity>,
-    val items: List<com.gymslut.app.data.local.entity.MealOptionItemEntity>,
-    val schedules: List<com.gymslut.app.data.local.entity.MealDayScheduleEntity>,
-    val foods: List<com.gymslut.app.data.local.entity.FoodItemEntity>
+    val content: MealTodayContent,
+    val checkIns: List<MealCheckInEntity>,
+    val weights: List<BodyWeightEntity>,
+    val waistMeasurements: List<WaistMeasurementEntity>,
+    val profile: MetabolicProfileEntity?
 )
 
 @HiltViewModel
@@ -52,12 +96,17 @@ private data class MealTodaySource(
 class MealTodaySummaryViewModel @Inject constructor(
     private val mealPlanRepository: MealPlanRepository,
     foodRepository: FoodRepository,
+    bodyWeightRepository: BodyWeightRepository,
+    waistMeasurementRepository: WaistMeasurementRepository,
     private val currentDateProvider: CurrentDateProvider
 ) : ViewModel() {
-    private val today = MutableStateFlow(currentDateProvider.today().dayOfWeek.value)
+    private val today = MutableStateFlow(currentDateProvider.today())
+    private val allWeights = bodyWeightRepository.observeWeights()
+    private val allWaistMeasurements = waistMeasurementRepository.observeMeasurements()
+
     val uiState: StateFlow<MealTodaySummaryState> = mealPlanRepository.observeActivePlan()
         .flatMapLatest { plan ->
-            if (plan == null) return@flatMapLatest flowOf(MealTodaySummaryState())
+            if (plan == null) return@flatMapLatest flowOf(MealTodaySummaryState(date = today.value))
             val content = combine(
                 mealPlanRepository.observeSlotsForPlan(plan.id),
                 mealPlanRepository.observeOptionsForPlan(plan.id),
@@ -65,54 +114,296 @@ class MealTodaySummaryViewModel @Inject constructor(
                 mealPlanRepository.observeDaySchedulesForPlan(plan.id),
                 foodRepository.observeAllFoods()
             ) { slots, options, items, schedules, foods ->
-                MealTodaySource(slots, options, items, schedules, foods)
+                MealTodayContent(slots, options, items, schedules, foods)
             }
-            combine(content, today) { source, day ->
-                val foodsById = source.foods.associateBy { it.id }
-                val itemsByOption = source.items.groupBy { it.mealOptionId }
-                val nutrition = source.options.associate { option ->
-                    option.id to MealNutritionCalculator.calculateOption(
-                        itemsByOption[option.id].orEmpty().mapNotNull { item ->
-                            foodsById[item.foodItemId]?.let { item to it }
-                        }
+            val checkIns = today.flatMapLatest { date ->
+                mealPlanRepository.observeMealCheckIns(
+                    planId = plan.id,
+                    startEpochDay = date.minusDays(27).toEpochDay(),
+                    endEpochDay = date.toEpochDay()
+                )
+            }
+            combine(content, checkIns, allWeights, allWaistMeasurements, mealPlanRepository.observeMetabolicProfile()) {
+                    source, records, weights, waist, profile ->
+                MealTodaySource(source, records, weights, waist, profile)
+            }.let { mealSource ->
+                combine(mealSource, today) { source, date ->
+                    buildState(
+                        plan = plan,
+                        content = source.content,
+                        checkIns = source.checkIns,
+                        weights = source.weights,
+                        waist = source.waistMeasurements,
+                        profile = source.profile,
+                        date = date
                     )
                 }
-                val menu = MealDailyMenuCalculator.calculate(
-                    day, source.slots, source.schedules, source.options.associateBy { it.id }, nutrition
-                )
-                val assigned = menu.entries.filter { it.option != null }
-                MealTodaySummaryState(
-                    plan = plan,
-                    mealNames = assigned.map { "${it.slot.label}: ${it.option!!.name}" },
-                    kcal = menu.total.kcal.takeIf { assigned.isNotEmpty() },
-                    macrosComplete = assigned.isNotEmpty() && menu.isComplete
-                )
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MealTodaySummaryState())
 
     fun refreshDate() {
-        today.value = currentDateProvider.today().dayOfWeek.value
+        today.value = currentDateProvider.today()
+    }
+
+    fun selectStatus(entry: MealTodayEntry, status: MealCheckInStatus, optionId: Long? = null) {
+        val date = today.value
+        viewModelScope.launch {
+            val planId = uiState.value.plan?.id ?: return@launch
+            if (status == entry.status &&
+                (status != MealCheckInStatus.SWAPPED_OPTION || optionId == entry.followedOptionId)
+            ) {
+                mealPlanRepository.deleteMealCheckIn(date.toEpochDay(), entry.slot.id)
+                return@launch
+            }
+            val followedOptionId = when (status) {
+                MealCheckInStatus.FOLLOWED_PLAN -> entry.scheduledOption.id
+                MealCheckInStatus.SWAPPED_OPTION -> optionId
+                MealCheckInStatus.OFF_PLAN -> null
+            }
+            mealPlanRepository.saveMealCheckIn(
+                MealCheckInEntity(
+                    dateEpochDay = date.toEpochDay(),
+                    mealPlanId = planId,
+                    mealSlotId = entry.slot.id,
+                    status = status,
+                    followedOptionId = followedOptionId,
+                    updatedAtEpochMs = System.currentTimeMillis()
+                )
+            )
+        }
+    }
+
+    private fun buildState(
+        plan: MealPlanEntity,
+        content: MealTodayContent,
+        checkIns: List<MealCheckInEntity>,
+        weights: List<BodyWeightEntity>,
+        waist: List<WaistMeasurementEntity>,
+        profile: MetabolicProfileEntity?,
+        date: LocalDate
+    ): MealTodaySummaryState {
+        val foodsById = content.foods.associateBy { it.id }
+        val itemsByOption = content.items.groupBy { it.mealOptionId }
+        val nutrition = content.options.associate { option ->
+            option.id to MealNutritionCalculator.calculateOption(
+                itemsByOption[option.id].orEmpty().mapNotNull { item ->
+                    foodsById[item.foodItemId]?.let { item to it }
+                }
+            )
+        }
+        val dailyMenu = MealDailyMenuCalculator.calculate(
+            date.dayOfWeek.value,
+            content.slots,
+            content.schedules,
+            content.options.associateBy { it.id },
+            nutrition
+        )
+        val todayCheckIns = checkIns.filter { it.dateEpochDay == date.toEpochDay() }
+            .associateBy { it.mealSlotId }
+        val entries = dailyMenu.entries.mapNotNull { menuEntry ->
+            val scheduled = menuEntry.option ?: return@mapNotNull null
+            val checkIn = todayCheckIns[menuEntry.slot.id]
+            MealTodayEntry(
+                slot = menuEntry.slot,
+                scheduledOption = scheduled,
+                options = content.options.filter { it.mealSlotId == menuEntry.slot.id },
+                status = checkIn?.status,
+                followedOptionId = checkIn?.followedOptionId,
+                nutritionByOptionId = nutrition
+            )
+        }
+        var actual = NutritionSummary.ZERO
+        var hasActualNutrition = false
+        var actualComplete = true
+        entries.forEach { entry ->
+            if (entry.status == MealCheckInStatus.FOLLOWED_PLAN ||
+                entry.status == MealCheckInStatus.SWAPPED_OPTION
+            ) {
+                val selected = entry.followedOptionId?.let(entry.nutritionByOptionId::get)
+                if (selected != null) {
+                    actual += selected.totalSummary
+                    actualComplete = actualComplete && selected.isComplete
+                    hasActualNutrition = true
+                }
+            }
+        }
+        val adherence = DietAdherenceAndReviewCalculator.calculate(
+            checkIns = checkIns,
+            bodyWeights = weights,
+            waistMeasurements = waist,
+            profile = profile,
+            today = date
+        )
+        return MealTodaySummaryState(
+            date = date,
+            plan = plan,
+            entries = entries,
+            actualNutrition = actual.takeIf { hasActualNutrition },
+            actualNutritionComplete = actualComplete,
+            adherence = adherence
+        )
     }
 }
 
 @Composable
-fun MealTodaySummaryCard(state: MealTodaySummaryState, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun MealTodaySummaryCard(
+    state: MealTodaySummaryState,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    onCheckIn: ((MealTodayEntry, MealCheckInStatus, Long?) -> Unit)? = null
+) {
     val spacing = GymSlutTheme.spacing
-    GymSlutCard(modifier = modifier.fillMaxWidth().clickable(onClick = onClick)) {
-        Column(Modifier.padding(spacing.md), verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+    var swappingEntry by remember { mutableStateOf<MealTodayEntry?>(null) }
+    GymSlutCard(
+        modifier = modifier.fillMaxWidth().clickable(onClick = onClick)
+    ) {
+        Column(
+            Modifier.padding(spacing.md),
+            verticalArrangement = Arrangement.spacedBy(spacing.xs)
+        ) {
             Text("Dieta de hoje", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             Text(state.plan?.name ?: "Nenhum plano alimentar ativo", style = MaterialTheme.typography.bodyMedium)
             when {
                 state.plan == null -> Text("Ative um plano na aba Dieta.", style = MaterialTheme.typography.bodySmall)
-                state.mealNames.isEmpty() -> Text("Nenhuma refeição definida para hoje.", style = MaterialTheme.typography.bodySmall)
-                else -> {
-                    Text(state.mealNames.joinToString(" • "), style = MaterialTheme.typography.bodySmall)
-                    state.kcal?.let { kcal ->
-                        Text("${String.format(Locale.forLanguageTag("pt-BR"), "%.0f", kcal)} kcal${if (state.macrosComplete) " • macros completos" else " • macros parciais"}", style = MaterialTheme.typography.bodySmall)
+                state.entries.isEmpty() -> {
+                    Text("Nenhuma refeição definida para hoje.", style = MaterialTheme.typography.bodySmall)
+                    state.adherence?.let {
+                        MealAdherenceSummary(it, showOpenDietHint = onCheckIn == null)
                     }
+                }
+                else -> {
+                    state.entries.forEach { entry ->
+                        Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                            Text(
+                                "${entry.slot.label}: ${entry.scheduledOption.name}" +
+                                    (entry.followedOptionId?.takeIf { it != entry.scheduledOption.id }
+                                        ?.let { id -> entry.options.firstOrNull { it.id == id }?.let { " • realizado: ${it.name}" } }
+                                        ?: ""),
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                            if (onCheckIn != null) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                                    GymSlutFilterChip(
+                                        selected = entry.status == MealCheckInStatus.FOLLOWED_PLAN,
+                                        onClick = { onCheckIn(entry, MealCheckInStatus.FOLLOWED_PLAN, null) },
+                                        label = "Segui"
+                                    )
+                                    GymSlutFilterChip(
+                                        selected = entry.status == MealCheckInStatus.SWAPPED_OPTION,
+                                        onClick = {
+                                            if (entry.status == MealCheckInStatus.SWAPPED_OPTION) {
+                                                onCheckIn(entry, MealCheckInStatus.SWAPPED_OPTION, entry.followedOptionId)
+                                            } else {
+                                                swappingEntry = entry
+                                            }
+                                        },
+                                        label = "Troquei"
+                                    )
+                                    GymSlutFilterChip(
+                                        selected = entry.status == MealCheckInStatus.OFF_PLAN,
+                                        onClick = { onCheckIn(entry, MealCheckInStatus.OFF_PLAN, null) },
+                                        label = "Fora"
+                                    )
+                                }
+                            } else {
+                                Text(
+                                    "Registro: ${entry.status?.labelPtBr ?: "pendente"}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                    if (state.actualNutrition != null) {
+                        Text(
+                            "Realizado: ${formatNutrition(state.actualNutrition)} kcal" +
+                                (state.plan?.targetKcal?.let { " • meta ${formatMealNumber(it)} kcal" } ?: ""),
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            "P ${formatMealNumber(state.actualNutrition.proteinGrams)} g" +
+                                targetSuffix(state.plan?.targetProteinGrams) + " • " +
+                                "C ${formatMealNumber(state.actualNutrition.carbsGrams)} g" +
+                                targetSuffix(state.plan?.targetCarbsGrams) + " • " +
+                                "G ${formatMealNumber(state.actualNutrition.fatGrams)} g" +
+                                targetSuffix(state.plan?.targetFatGrams) +
+                                if (state.actualNutritionComplete) "" else " • macros parciais",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    state.adherence?.let { MealAdherenceSummary(it, showOpenDietHint = onCheckIn == null) }
                 }
             }
         }
     }
+    swappingEntry?.let { entry ->
+        val alternatives = entry.options.filter { it.id != entry.scheduledOption.id }
+        AlertDialog(
+            onDismissRequest = { swappingEntry = null },
+            title = { Text("Escolher outra combinação") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                    if (alternatives.isEmpty()) {
+                        Text("Cadastre outra combinação para esta refeição antes de trocar.")
+                    } else {
+                        alternatives.forEach { option ->
+                            TextButton(
+                                onClick = {
+                                    onCheckIn?.invoke(entry, MealCheckInStatus.SWAPPED_OPTION, option.id)
+                                    swappingEntry = null
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(option.name, modifier = Modifier.fillMaxWidth())
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { swappingEntry = null }) { Text("Fechar") }
+            }
+        )
+    }
 }
 
+@Composable
+private fun MealAdherenceSummary(adherence: DietAdherenceAndReview, showOpenDietHint: Boolean) {
+    Column(verticalArrangement = Arrangement.spacedBy(GymSlutTheme.spacing.xs)) {
+        Text(
+            "Aderência & Reavaliação",
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold
+        )
+        Text(
+            "Aderência: ${adherence.last7Days.adherencePercent?.let { "${formatMealNumber(it)}% (7d)" } ?: "— (7d)"} • " +
+                "${adherence.last14Days.adherencePercent?.let { "${formatMealNumber(it)}% (14d)" } ?: "— (14d)"}",
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = FontWeight.SemiBold
+        )
+        val weight = adherence.review.weightChangePercentPerWeek?.let { "peso ${formatSigned(it)}%/sem" }
+        val waist = adherence.review.waistChangeCmPerWeek?.let { "cintura ${formatSigned(it)} cm/sem" }
+        if (weight != null || waist != null) {
+            Text(
+                "Tendência: " + listOfNotNull(weight, waist).joinToString(" • "),
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+        Text(adherence.review.message, style = MaterialTheme.typography.bodySmall)
+        if (showOpenDietHint) {
+            Text("Toque para abrir Dieta e registrar refeições.", style = MaterialTheme.typography.labelSmall)
+        }
+    }
+}
+
+private fun formatNutrition(value: NutritionSummary): String = formatMealNumber(value.kcal)
+
+private fun targetSuffix(target: Double?): String =
+    target?.let { " / ${formatMealNumber(it)} g meta" }.orEmpty()
+
+private fun formatMealNumber(value: Double): String =
+    String.format(Locale.forLanguageTag("pt-BR"), "%.0f", value)
+
+private fun formatSigned(value: Double): String =
+    String.format(Locale.forLanguageTag("pt-BR"), "%+.1f", value)
