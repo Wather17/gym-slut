@@ -15,6 +15,7 @@ import com.gymslut.app.data.local.entity.MealOptionEntity
 import com.gymslut.app.data.local.entity.MealOptionItemEntity
 import com.gymslut.app.data.local.entity.MealDayScheduleEntity
 import com.gymslut.app.data.local.entity.MealPlanEntity
+import com.gymslut.app.data.local.entity.MetabolicProfileEntity
 import com.gymslut.app.data.local.entity.MealSlotEntity
 import com.gymslut.app.data.local.entity.SessionSetEntity
 import com.gymslut.app.data.local.entity.ShoppingCheckedStateEntity
@@ -48,7 +49,8 @@ data class DatabaseBackupSnapshot(
     val shoppingManualItems: List<ShoppingManualItemEntity> = emptyList(),
     val shoppingCheckedStates: List<ShoppingCheckedStateEntity> = emptyList(),
     val mealDaySchedules: List<MealDayScheduleEntity> = emptyList(),
-    val reminders: List<ReminderEntity> = emptyList()
+    val reminders: List<ReminderEntity> = emptyList(),
+    val metabolicProfile: MetabolicProfileEntity? = null
 )
 
 @Dao
@@ -76,7 +78,8 @@ interface BackupDao {
         shoppingManualItems = getAllShoppingManualItems(),
         shoppingCheckedStates = getAllShoppingCheckedStates(),
         mealDaySchedules = getAllMealDaySchedules(),
-        reminders = getAllReminders()
+        reminders = getAllReminders(),
+        metabolicProfile = getMetabolicProfile()
     )
 
     @Query("SELECT * FROM equipment ORDER BY id ASC")
@@ -129,6 +132,15 @@ interface BackupDao {
 
     @Query("SELECT * FROM reminders ORDER BY id ASC")
     suspend fun getAllReminders(): List<ReminderEntity>
+
+    @Query("SELECT * FROM metabolic_profile WHERE id = 1 LIMIT 1")
+    suspend fun getMetabolicProfile(): MetabolicProfileEntity?
+
+    @Query("DELETE FROM metabolic_profile")
+    suspend fun clearMetabolicProfile()
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertMetabolicProfile(profile: MetabolicProfileEntity)
 
     @Query("DELETE FROM reminders")
     suspend fun clearReminders()
@@ -296,8 +308,10 @@ interface BackupDao {
         shoppingManualItems: List<ShoppingManualItemEntity> = emptyList(),
         shoppingCheckedStates: List<ShoppingCheckedStateEntity> = emptyList(),
         mealDaySchedules: List<MealDayScheduleEntity> = emptyList(),
-        reminders: List<ReminderEntity> = emptyList()
+        reminders: List<ReminderEntity> = emptyList(),
+        metabolicProfile: MetabolicProfileEntity? = null
     ) {
+        clearMetabolicProfile()
         clearShoppingCheckedStates()
         clearShoppingManualItems()
         clearFoodShoppingPreferences()
@@ -341,5 +355,8 @@ interface BackupDao {
         insertFoodShoppingPreferences(foodShoppingPreferences)
         insertShoppingManualItems(shoppingManualItems)
         insertShoppingCheckedStates(shoppingCheckedStates)
+        if (metabolicProfile != null) {
+            insertMetabolicProfile(metabolicProfile)
+        }
     }
 }

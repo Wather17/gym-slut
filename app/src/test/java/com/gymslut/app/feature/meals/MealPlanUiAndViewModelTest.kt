@@ -16,6 +16,7 @@ import androidx.lifecycle.SavedStateHandle
 import com.gymslut.app.core.designsystem.GymSlutTheme
 import com.gymslut.app.core.preferences.ThemeMode
 import com.gymslut.app.data.local.FoodSeedData
+import com.gymslut.app.data.local.entity.BodyWeightEntity
 import com.gymslut.app.data.local.entity.FoodCategory
 import com.gymslut.app.data.local.entity.FoodItemEntity
 import com.gymslut.app.data.local.entity.FoodPrepState
@@ -26,6 +27,11 @@ import com.gymslut.app.data.local.entity.MealPlanEntity
 import com.gymslut.app.data.local.entity.MealPracticality
 import com.gymslut.app.data.local.entity.MealSlotEntity
 import com.gymslut.app.data.local.entity.MealType
+import com.gymslut.app.data.local.entity.MetabolicProfileEntity
+import com.gymslut.app.data.local.entity.ActivityLevel
+import com.gymslut.app.data.local.entity.BiologicalSex
+import com.gymslut.app.data.local.entity.NutritionGoal
+import com.gymslut.app.data.repository.BodyWeightRepository
 import com.gymslut.app.data.repository.FoodRepository
 import com.gymslut.app.data.repository.MealOptionItemDraft
 import com.gymslut.app.data.repository.MealPlanRepository
@@ -75,6 +81,7 @@ class MealPlanUiAndViewModelTest {
     fun mealPlansViewModel_andDetailAndEditorViewModels_workEndToEnd() = runTest(testDispatcher) {
         val foodRepo = InMemoryFoodRepo()
         val planRepo = InMemoryMealPlanRepo()
+        val bodyWeightRepo = InMemoryBodyWeightRepo()
 
         val plansVm = MealPlansViewModel(planRepo)
         val plansJob = launch { plansVm.uiState.collect() }
@@ -118,13 +125,38 @@ class MealPlanUiAndViewModelTest {
                 override suspend fun getPriceForFood(foodItemId: Long): com.gymslut.app.data.local.entity.FoodPriceEntity? = null
                 override suspend fun upsertPrice(foodItemId: Long, priceCents: Long, packageQuantity: Double, packageUnit: FoodUnit, packagePrepState: FoodPrepState, updatedAtEpochMs: Long) = Unit
                 override suspend fun removePrice(foodItemId: Long) = Unit
-            }
+            },
+            bodyWeightRepo
         )
         val detailJob = launch { detailVm.uiState.collect() }
         advanceUntilIdle()
 
         assertEquals("Plano Cutting", detailVm.uiState.value.plan?.name)
+        detailVm.saveNutritionTargets(2_300.0, 165.0, 260.0, 70.0)
+        detailVm.saveMetabolicProfile(
+            MetabolicProfileEntity(
+                biologicalSex = BiologicalSex.FEMALE,
+                ageYears = 32,
+                heightCm = 168,
+                activityLevel = ActivityLevel.LIGHT,
+                goal = NutritionGoal.CUTTING,
+                updatedAtEpochMs = 0L
+            )
+        )
+        advanceUntilIdle()
+        assertEquals(2_300.0, detailVm.uiState.value.plan?.targetKcal)
+        assertEquals(165.0, detailVm.uiState.value.plan?.targetProteinGrams)
+        assertEquals(NutritionGoal.CUTTING, detailVm.uiState.value.metabolicProfile?.goal)
+        assertEquals(82.5, detailVm.uiState.value.latestWeightKg)
+        assertEquals(2, bodyWeightRepo.entries.value.size)
+        assertEquals(false, detailVm.uiState.value.targetComparisonIsDailyMenu)
         val opt = detailVm.uiState.value.slots.first().options.first().option
+        detailVm.selectDay(2)
+        detailVm.assignOptionToDay(slotId, opt.id)
+        advanceUntilIdle()
+        assertEquals(true, detailVm.uiState.value.targetComparisonIsDailyMenu)
+        assertEquals(2, detailVm.uiState.value.dailyMenu?.dayOfWeek)
+        assertNotNull(detailVm.uiState.value.targetComparisonSummary)
         detailVm.adjustOccurrences(opt, 1)
         advanceUntilIdle()
         assertEquals(4, detailVm.uiState.value.slots.first().options.first().option.occurrencesPerWeek)
@@ -172,7 +204,16 @@ class MealPlanUiAndViewModelTest {
     @Test
     fun mealPlansListContent_displaysPlansAndOpensDialog() {
         val state = MealPlansUiState(
-            plans = listOf(MealPlanEntity(1L, "Plano Hipertrofia", isActive = true, notes = "3000 kcal"))
+            plans = listOf(
+                MealPlanEntity(
+                    1L,
+                    "Plano Hipertrofia",
+                    isActive = true,
+                    notes = "3000 kcal",
+                    targetKcal = 2_300.0,
+                    targetProteinGrams = 165.0
+                )
+            )
         )
         composeRule.setContent {
             GymSlutTheme(themeMode = ThemeMode.LIGHT) {
@@ -189,6 +230,7 @@ class MealPlanUiAndViewModelTest {
         }
         composeRule.onNodeWithText("Plano Hipertrofia").assertIsDisplayed()
         composeRule.onNodeWithText("Ativo").assertIsDisplayed()
+        composeRule.onNodeWithText("Meta: 2300 kcal • 165g P").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Novo plano alimentar").performClick()
         composeRule.onNodeWithText("Novo plano alimentar").assertIsDisplayed()
     }
@@ -220,9 +262,22 @@ class MealPlanUiAndViewModelTest {
             GymSlutTheme(themeMode = ThemeMode.DARK) {
                 MealPlanDetailScreenContent(
                     state = MealPlanDetailUiState(
-                        plan = MealPlanEntity(1L, "Plano Demo", isActive = true),
+                        plan = MealPlanEntity(
+                            1L,
+                            "Plano Demo",
+                            isActive = true,
+                            targetKcal = 2_300.0,
+                            targetProteinGrams = 165.0
+                        ),
                         slots = listOf(slotUi),
-                        planWeeklyAverage = slotUi.weeklyAverage
+                        planWeeklyAverage = slotUi.weeklyAverage,
+                        targetComparisonSummary = com.gymslut.app.core.meals.NutritionSummary(
+                            2_000.0,
+                            140.0,
+                            250.0,
+                            65.0
+                        ),
+                        targetComparisonIsComplete = true
                     ),
                     onEditOption = { _, _ -> },
                     onConsumeBanner = {},
@@ -237,6 +292,8 @@ class MealPlanUiAndViewModelTest {
         }
 
         composeRule.onNodeWithText("Plano Demo").assertIsDisplayed()
+        composeRule.onNodeWithText("Metas diárias").assertIsDisplayed()
+        composeRule.onNodeWithText("Energia: 2000 / 2300 kcal (-300)").assertIsDisplayed()
         composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Parcial / Indisponível"))
         composeRule.onNodeWithText("Parcial / Indisponível").assertIsDisplayed()
         composeRule.onAllNodesWithContentDescription("Trocar ocorrência").onFirst().performClick()
@@ -251,6 +308,51 @@ class MealPlanUiAndViewModelTest {
         composeRule.onNodeWithText("+ Adicionar refeição / lanche").performClick()
         composeRule.onNodeWithText("Adicionar").performClick()
         assertEquals(true, addedSlot)
+    }
+
+    @Test
+    fun mealPlanTargetsDialogCalculatesFromLatestWeightAndSavesProfileAndTargets() {
+        var savedProfile: MetabolicProfileEntity? = null
+        var savedTargets: List<Double?>? = null
+        composeRule.setContent {
+            GymSlutTheme(themeMode = ThemeMode.LIGHT) {
+                MealPlanDetailScreenContent(
+                    state = MealPlanDetailUiState(
+                        plan = MealPlanEntity(1L, "Plano da calculadora"),
+                        latestWeightKg = 82.5
+                    ),
+                    onEditOption = { _, _ -> },
+                    onConsumeBanner = {},
+                    onAddSlot = { _, _ -> },
+                    onDeleteSlot = {},
+                    onAdjustOccurrences = { _, _ -> },
+                    onSwapOccurrence = { _, _ -> },
+                    onDuplicateOption = { _, _ -> },
+                    onDeleteOption = {},
+                    onSaveNutritionTargets = { kcal, protein, carbs, fat ->
+                        savedTargets = listOf(kcal, protein, carbs, fat)
+                    },
+                    onSaveMetabolicProfile = { savedProfile = it }
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Configurar metas").performClick()
+        composeRule.onNodeWithText("82,5").assertExists()
+        composeRule.onNodeWithText("Calcular metas (Mifflin-St Jeor)")
+            .performScrollTo()
+            .performClick()
+        composeRule.onNodeWithText("TMB 1742,5 kcal • GET 2700,9 kcal").assertExists()
+        composeRule.onNodeWithText("Salvar perfil metabólico")
+            .performScrollTo()
+            .performClick()
+        assertEquals(NutritionGoal.MAINTENANCE, savedProfile?.goal)
+
+        composeRule.onNodeWithText("Salvar metas").performClick()
+        assertNotNull(savedTargets)
+        assertEquals(2_700.9, savedTargets!![0]!!, 0.1)
+        assertEquals(148.5, savedTargets!![1]!!, 0.1)
+        assertEquals(70.1, savedTargets!![3]!!, 0.1)
     }
 
     @Test
@@ -388,6 +490,8 @@ class MealPlanUiAndViewModelTest {
         private val slots = MutableStateFlow<List<MealSlotEntity>>(emptyList())
         private val options = MutableStateFlow<List<MealOptionEntity>>(emptyList())
         private val items = MutableStateFlow<List<MealOptionItemEntity>>(emptyList())
+        private val profile = MutableStateFlow<MetabolicProfileEntity?>(null)
+        private val daySchedules = MutableStateFlow<List<com.gymslut.app.data.local.entity.MealDayScheduleEntity>>(emptyList())
         private var nextId = 1L
         var lastDuplicatedItemId: Long? = null
 
@@ -400,11 +504,50 @@ class MealPlanUiAndViewModelTest {
             list.filter { it.mealSlotId in slotIds }
         }
         override fun observeItemsForPlan(planId: Long): Flow<List<MealOptionItemEntity>> = items
+        override fun observeDaySchedulesForPlan(
+            planId: Long
+        ): Flow<List<com.gymslut.app.data.local.entity.MealDayScheduleEntity>> =
+            daySchedules.map { schedules -> schedules.filter { it.mealPlanId == planId } }
+        override fun observeMetabolicProfile(): Flow<MetabolicProfileEntity?> = profile
+        override suspend fun saveMetabolicProfile(profile: MetabolicProfileEntity) {
+            this.profile.value = profile
+        }
+        override suspend fun updateNutritionTargets(
+            planId: Long,
+            targetKcal: Double?,
+            targetProteinGrams: Double?,
+            targetCarbsGrams: Double?,
+            targetFatGrams: Double?
+        ) {
+            plans.value = plans.value.map { plan ->
+                if (plan.id == planId) {
+                    plan.copy(
+                        targetKcal = targetKcal,
+                        targetProteinGrams = targetProteinGrams,
+                        targetCarbsGrams = targetCarbsGrams,
+                        targetFatGrams = targetFatGrams
+                    )
+                } else {
+                    plan
+                }
+            }
+        }
         override suspend fun getPlanById(planId: Long) = plans.value.firstOrNull { it.id == planId }
         override suspend fun getSlotById(slotId: Long) = slots.value.firstOrNull { it.id == slotId }
         override suspend fun getSlotsForPlan(planId: Long) = slots.value.filter { it.mealPlanId == planId }
         override suspend fun getOptionById(optionId: Long) = options.value.firstOrNull { it.id == optionId }
         override suspend fun getItemsForOption(optionId: Long) = items.value.filter { it.mealOptionId == optionId }
+        override suspend fun assignOptionToDay(slotId: Long, dayOfWeek: Int, optionId: Long?) {
+            val slot = slots.value.first { it.id == slotId }
+            daySchedules.value = daySchedules.value.filterNot {
+                it.mealSlotId == slotId && it.dayOfWeek == dayOfWeek
+            } + com.gymslut.app.data.local.entity.MealDayScheduleEntity(
+                mealPlanId = slot.mealPlanId,
+                mealSlotId = slotId,
+                dayOfWeek = dayOfWeek,
+                mealOptionId = optionId
+            )
+        }
 
         override suspend fun createPlan(name: String, notes: String, activate: Boolean, createdAtEpochMs: Long): Long {
             val id = nextId++
@@ -464,5 +607,21 @@ class MealPlanUiAndViewModelTest {
             activate: Boolean,
             createdAtEpochMs: Long
         ): Long = 0L
+    }
+
+    private class InMemoryBodyWeightRepo : BodyWeightRepository {
+        val entries = MutableStateFlow(
+            listOf(
+                BodyWeightEntity(id = 1L, weightKg = 80.0, measuredAtEpochMs = 1_000L),
+                BodyWeightEntity(id = 2L, weightKg = 82.5, measuredAtEpochMs = 2_000L)
+            )
+        )
+        override fun observeWeights(): Flow<List<BodyWeightEntity>> = entries
+        override suspend fun getWeightById(id: Long): BodyWeightEntity? = entries.value.firstOrNull { it.id == id }
+        override suspend fun addWeight(weightKg: Double, measuredAtEpochMs: Long): Long = 0L
+        override suspend fun addWeights(entries: List<BodyWeightEntity>): List<Long> = emptyList()
+        override suspend fun updateWeight(id: Long, weightKg: Double, measuredAtEpochMs: Long) = Unit
+        override suspend fun deleteWeight(id: Long) = Unit
+        override suspend fun deleteWeightsByIds(ids: List<Long>) = Unit
     }
 }

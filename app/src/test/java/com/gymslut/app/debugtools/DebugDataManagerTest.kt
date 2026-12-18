@@ -461,6 +461,12 @@ class DebugDataManagerTest {
         assertEquals(5, dao.getAllMealSlots().size)
         assertTrue(dao.getAllMealOptions().size >= 8)
         assertTrue(dao.getAllMealDaySchedules().size >= 35)
+        assertEquals(2_300.0, dao.getAllMealPlans().single().targetKcal!!, 0.001)
+        assertEquals(165.0, dao.getAllMealPlans().single().targetProteinGrams!!, 0.001)
+        assertEquals(
+            com.gymslut.app.data.local.entity.NutritionGoal.MAINTENANCE,
+            dao.getMetabolicProfile()?.goal
+        )
 
         val priceCount = manager.populateSampleFoodPrices()
         assertEquals(10, priceCount)
@@ -504,6 +510,7 @@ class DebugDataManagerTest {
         private var shoppingPrefs = emptyList<com.gymslut.app.data.local.entity.FoodShoppingPreferenceEntity>()
         private var shoppingManuals = emptyList<com.gymslut.app.data.local.entity.ShoppingManualItemEntity>()
         private var shoppingChecks = emptyList<com.gymslut.app.data.local.entity.ShoppingCheckedStateEntity>()
+        private var metabolicProfile: com.gymslut.app.data.local.entity.MetabolicProfileEntity? = null
 
         override suspend fun getAllEquipment() = equipment
         override suspend fun getAllExercises() = exercises
@@ -521,6 +528,11 @@ class DebugDataManagerTest {
         override suspend fun getAllMealOptions() = mealOptions
         override suspend fun getAllMealDaySchedules() = mealDaySchedules
         override suspend fun getAllReminders() = reminders
+        override suspend fun getMetabolicProfile() = metabolicProfile
+        override suspend fun clearMetabolicProfile() { metabolicProfile = null }
+        override suspend fun insertMetabolicProfile(profile: com.gymslut.app.data.local.entity.MetabolicProfileEntity) {
+            metabolicProfile = profile
+        }
         override suspend fun clearReminders() { reminders = emptyList() }
         override suspend fun insertReminders(items: List<com.gymslut.app.data.local.entity.ReminderEntity>) { reminders = items }
         override suspend fun clearMealDaySchedules() { mealDaySchedules = emptyList() }

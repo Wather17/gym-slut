@@ -10,7 +10,10 @@ import com.gymslut.app.core.meals.MealOptionNutrition
 import com.gymslut.app.core.meals.MealWeeklyAverage
 import com.gymslut.app.core.meals.MealDailyMenu
 import com.gymslut.app.core.meals.MealDailyMenuCalculator
+import com.gymslut.app.core.meals.NutritionSummary
 import com.gymslut.app.core.time.CurrentDateProvider
+import com.gymslut.app.data.local.entity.BodyWeightEntity
+import com.gymslut.app.data.local.entity.MetabolicProfileEntity
 import com.gymslut.app.data.local.entity.MealOptionEntity
 import com.gymslut.app.data.local.entity.MealPlanEntity
 import com.gymslut.app.data.local.entity.MealSlotEntity
@@ -18,6 +21,7 @@ import com.gymslut.app.data.local.entity.MealDayScheduleEntity
 import com.gymslut.app.data.local.entity.MealType
 import com.gymslut.app.data.repository.FoodPriceRepository
 import com.gymslut.app.data.repository.FoodRepository
+import com.gymslut.app.data.repository.BodyWeightRepository
 import com.gymslut.app.data.repository.MealPlanRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -47,6 +51,11 @@ data class MealPlanDetailUiState(
     val dailyMenu: MealDailyMenu? = null,
     val daySchedules: List<MealDayScheduleEntity> = emptyList(),
     val selectedDay: Int = 1,
+    val metabolicProfile: MetabolicProfileEntity? = null,
+    val latestWeightKg: Double? = null,
+    val targetComparisonSummary: NutritionSummary? = null,
+    val targetComparisonIsDailyMenu: Boolean = false,
+    val targetComparisonIsComplete: Boolean = false,
     val bannerMessage: String? = null
 )
 
@@ -56,6 +65,7 @@ class MealPlanDetailViewModel @Inject constructor(
     private val mealPlanRepository: MealPlanRepository,
     foodRepository: FoodRepository,
     foodPriceRepository: FoodPriceRepository,
+    bodyWeightRepository: BodyWeightRepository,
     private val currentDateProvider: CurrentDateProvider = com.gymslut.app.core.time.SystemCurrentDateProvider()
 ) : ViewModel() {
 
@@ -63,6 +73,15 @@ class MealPlanDetailViewModel @Inject constructor(
     private val bannerMessage = MutableStateFlow<String?>(null)
     private val selectedDay = MutableStateFlow(currentDateProvider.today().dayOfWeek.value)
     private val schedulesFlow = mealPlanRepository.observeDaySchedulesForPlan(mealPlanId)
+    private val metabolicDataFlow = combine(
+        mealPlanRepository.observeMetabolicProfile(),
+        bodyWeightRepository.observeWeights()
+    ) { profile, weights ->
+        val latestWeight = weights.maxWithOrNull(
+            compareBy<BodyWeightEntity> { it.measuredAtEpochMs }.thenBy { it.id }
+        )?.weightKg
+        profile to latestWeight
+    }
 
     private val planContentFlow = combine(
         combine(
@@ -117,8 +136,9 @@ class MealPlanDetailViewModel @Inject constructor(
         planContentFlow,
         schedulesFlow,
         selectedDay,
-        bannerMessage
-    ) { content, schedules, day, banner ->
+        bannerMessage,
+        metabolicDataFlow
+    ) { content, schedules, day, banner, metabolicData ->
         val allOptions = content.slots.flatMap { it.options }
         val dailyMenu = MealDailyMenuCalculator.calculate(
             dayOfWeek = day,
@@ -127,7 +147,26 @@ class MealPlanDetailViewModel @Inject constructor(
             optionsById = allOptions.associate { it.option.id to it.option },
             nutritionByOptionId = allOptions.associate { it.option.id to it.nutrition }
         )
-        content.copy(dailyMenu = dailyMenu, daySchedules = schedules, selectedDay = day, bannerMessage = banner)
+        val hasScheduledMenuForDay = schedules.any { it.dayOfWeek == day }
+        content.copy(
+            dailyMenu = dailyMenu,
+            daySchedules = schedules,
+            selectedDay = day,
+            metabolicProfile = metabolicData.first,
+            latestWeightKg = metabolicData.second,
+            targetComparisonSummary = if (hasScheduledMenuForDay) {
+                dailyMenu.total
+            } else {
+                content.planWeeklyAverage?.dailyAverageSummary
+            },
+            targetComparisonIsDailyMenu = hasScheduledMenuForDay,
+            targetComparisonIsComplete = if (hasScheduledMenuForDay) {
+                dailyMenu.isComplete
+            } else {
+                content.planWeeklyAverage?.isComplete == true
+            },
+            bannerMessage = banner
+        )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
@@ -136,6 +175,50 @@ class MealPlanDetailViewModel @Inject constructor(
 
     fun consumeBannerMessage() {
         bannerMessage.value = null
+    }
+
+    fun saveNutritionTargets(
+        targetKcal: Double?,
+        targetProteinGrams: Double?,
+        targetCarbsGrams: Double?,
+        targetFatGrams: Double?
+    ) {
+        viewModelScope.launch {
+            runCatching {
+                mealPlanRepository.updateNutritionTargets(
+                    mealPlanId,
+                    targetKcal,
+                    targetProteinGrams,
+                    targetCarbsGrams,
+                    targetFatGrams
+                )
+            }.onSuccess {
+                bannerMessage.value = if (
+                    targetKcal == null && targetProteinGrams == null &&
+                    targetCarbsGrams == null && targetFatGrams == null
+                ) {
+                    "Metas removidas do plano."
+                } else {
+                    "Metas nutricionais atualizadas."
+                }
+            }.onFailure {
+                bannerMessage.value = it.message ?: "Não foi possível salvar as metas."
+            }
+        }
+    }
+
+    fun saveMetabolicProfile(profile: MetabolicProfileEntity) {
+        viewModelScope.launch {
+            runCatching {
+                mealPlanRepository.saveMetabolicProfile(
+                    profile.copy(updatedAtEpochMs = System.currentTimeMillis())
+                )
+            }.onSuccess {
+                bannerMessage.value = "Perfil metabólico salvo."
+            }.onFailure {
+                bannerMessage.value = it.message ?: "Não foi possível salvar o perfil metabólico."
+            }
+        }
     }
 
     fun selectDay(dayOfWeek: Int) {

@@ -300,6 +300,17 @@ internal fun MealPlansListContent(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
+                            val targetSummary = buildList {
+                                plan.targetKcal?.let { add("${formatMealNum(it)} kcal") }
+                                plan.targetProteinGrams?.let { add("${formatMealNum(it)}g P") }
+                            }
+                            if (targetSummary.isNotEmpty()) {
+                                Text(
+                                    text = "Meta: ${targetSummary.joinToString(" • ")}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.End,

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,6 +14,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ContentCopy
@@ -21,6 +24,7 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -32,6 +36,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -48,6 +55,11 @@ import com.gymslut.app.core.designsystem.components.GymSlutTextButton
 import com.gymslut.app.core.designsystem.components.GymSlutTextField
 import com.gymslut.app.core.meals.BrlCurrencyFormatter
 import com.gymslut.app.core.meals.FoodNutritionResult
+import com.gymslut.app.core.meals.NutritionTargetCalculator
+import com.gymslut.app.data.local.entity.ActivityLevel
+import com.gymslut.app.data.local.entity.BiologicalSex
+import com.gymslut.app.data.local.entity.MetabolicProfileEntity
+import com.gymslut.app.data.local.entity.NutritionGoal
 import com.gymslut.app.core.time.WeekdayLabels
 import com.gymslut.app.data.local.entity.MealOptionEntity
 import com.gymslut.app.data.local.entity.MealSlotEntity
@@ -72,7 +84,9 @@ fun MealPlanDetailScreen(
         onDeleteOption = viewModel::deleteOption,
         onSelectDay = viewModel::selectDay,
         onAssignOptionToDay = viewModel::assignOptionToDay,
-        onDistributeWeek = viewModel::distributeWeek
+        onDistributeWeek = viewModel::distributeWeek,
+        onSaveNutritionTargets = viewModel::saveNutritionTargets,
+        onSaveMetabolicProfile = viewModel::saveMetabolicProfile
     )
 }
 
@@ -90,7 +104,9 @@ internal fun MealPlanDetailScreenContent(
     onDeleteOption: (Long) -> Unit,
     onSelectDay: (Int) -> Unit = {},
     onAssignOptionToDay: (Long, Long?) -> Unit = { _, _ -> },
-    onDistributeWeek: (Long) -> Unit = {}
+    onDistributeWeek: (Long) -> Unit = {},
+    onSaveNutritionTargets: (Double?, Double?, Double?, Double?) -> Unit = { _, _, _, _ -> },
+    onSaveMetabolicProfile: (MetabolicProfileEntity) -> Unit = {}
 ) {
     val spacing = GymSlutTheme.spacing
     val numeric = GymSlutTheme.numericTypography
@@ -101,6 +117,7 @@ internal fun MealPlanDetailScreenContent(
     var swapSource by remember { mutableStateOf<Pair<MealSlotDetailUi, MealOptionEntity>?>(null) }
     var duplicateSource by remember { mutableStateOf<MealOptionEntity?>(null) }
     var showingMenu by remember { mutableStateOf(false) }
+    var showTargetsDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(state.bannerMessage) {
         state.bannerMessage?.let { msg ->
@@ -162,6 +179,17 @@ internal fun MealPlanDetailScreenContent(
                         }
                     }
                 }
+            }
+
+            item {
+                MealPlanNutritionTargetsCard(
+                    plan = plan,
+                    summary = state.targetComparisonSummary,
+                    selectedDay = state.selectedDay,
+                    isDailyMenu = state.targetComparisonIsDailyMenu,
+                    isComplete = state.targetComparisonIsComplete,
+                    onConfigure = { showTargetsDialog = true }
+                )
             }
 
             if (showingMenu) {
@@ -530,9 +558,368 @@ internal fun MealPlanDetailScreenContent(
             }
         )
     }
+
+    if (showTargetsDialog) {
+        MealPlanTargetsDialog(
+            plan = plan,
+            metabolicProfile = state.metabolicProfile,
+            latestWeightKg = state.latestWeightKg,
+            onDismiss = { showTargetsDialog = false },
+            onSaveTargets = { kcal, protein, carbs, fat ->
+                onSaveNutritionTargets(kcal, protein, carbs, fat)
+                showTargetsDialog = false
+            },
+            onSaveProfile = onSaveMetabolicProfile
+        )
+    }
 }
 
-private fun formatMealNum(value: Double): String {
+@Composable
+private fun MealPlanNutritionTargetsCard(
+    plan: com.gymslut.app.data.local.entity.MealPlanEntity,
+    summary: com.gymslut.app.core.meals.NutritionSummary?,
+    selectedDay: Int,
+    isDailyMenu: Boolean,
+    isComplete: Boolean,
+    onConfigure: () -> Unit
+) {
+    val spacing = GymSlutTheme.spacing
+    val numeric = GymSlutTheme.numericTypography
+    GymSlutCard(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.padding(spacing.lg),
+            verticalArrangement = Arrangement.spacedBy(spacing.sm)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Metas diárias", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                GymSlutTextButton(onClick = onConfigure) {
+                    Text(if (plan.targetKcal == null && plan.targetProteinGrams == null &&
+                        plan.targetCarbsGrams == null && plan.targetFatGrams == null
+                    ) "Configurar metas" else "Editar metas")
+                }
+            }
+
+            val targets = listOf(
+                Triple("Energia", plan.targetKcal, "kcal"),
+                Triple("Proteína", plan.targetProteinGrams, "g"),
+                Triple("Carboidratos", plan.targetCarbsGrams, "g"),
+                Triple("Gordura", plan.targetFatGrams, "g")
+            )
+            val configuredTargets = targets.filter { it.second != null }
+            if (configuredTargets.isEmpty()) {
+                Text(
+                    "Sem metas configuradas. Você pode preencher os valores manualmente ou estimá-los pelo perfil metabólico.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else if (summary == null) {
+                Text(
+                    "As metas estão salvas. Monte combinações para comparar o planejado.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                Text(
+                    text = (if (isDailyMenu) "Cardápio de ${WeekdayLabels.fullName(selectedDay)}" else "Média diária semanal") +
+                        if (isComplete) "" else " • parcial",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (isComplete) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error
+                )
+                configuredTargets.forEach { (label, target, unit) ->
+                    val actual = when (label) {
+                        "Energia" -> summary.kcal
+                        "Proteína" -> summary.proteinGrams
+                        "Carboidratos" -> summary.carbsGrams
+                        else -> summary.fatGrams
+                    }
+                    val targetValue = checkNotNull(target)
+                    val difference = actual - targetValue
+                    val delta = (if (difference > 0.0) "+" else "") + formatMealNum(difference)
+                    Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                        Text(
+                            "$label: ${formatMealNum(actual)} / ${formatMealNum(targetValue)} $unit ($delta)",
+                            style = numeric.metricSmall
+                        )
+                        LinearProgressIndicator(
+                            progress = {
+                                if (targetValue <= 0.0) {
+                                    if (actual <= 0.0) 1f else 0f
+                                } else {
+                                    (actual / targetValue).toFloat().coerceIn(0f, 1f)
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun MealPlanTargetsDialog(
+    plan: com.gymslut.app.data.local.entity.MealPlanEntity,
+    metabolicProfile: MetabolicProfileEntity?,
+    latestWeightKg: Double?,
+    onDismiss: () -> Unit,
+    onSaveTargets: (Double?, Double?, Double?, Double?) -> Unit,
+    onSaveProfile: (MetabolicProfileEntity) -> Unit
+) {
+    val spacing = GymSlutTheme.spacing
+    var kcalText by remember(plan.id) {
+        mutableStateOf(plan.targetKcal?.let(::formatMealNum).orEmpty())
+    }
+    var proteinText by remember(plan.id) {
+        mutableStateOf(plan.targetProteinGrams?.let(::formatMealNum).orEmpty())
+    }
+    var carbsText by remember(plan.id) {
+        mutableStateOf(plan.targetCarbsGrams?.let(::formatMealNum).orEmpty())
+    }
+    var fatText by remember(plan.id) {
+        mutableStateOf(plan.targetFatGrams?.let(::formatMealNum).orEmpty())
+    }
+    var sex by remember(plan.id) {
+        mutableStateOf(metabolicProfile?.biologicalSex ?: BiologicalSex.MALE)
+    }
+    var ageText by remember(plan.id) {
+        mutableStateOf(metabolicProfile?.ageYears?.toString() ?: "30")
+    }
+    var heightText by remember(plan.id) {
+        mutableStateOf(metabolicProfile?.heightCm?.toString() ?: "170")
+    }
+    var activity by remember(plan.id) {
+        mutableStateOf(metabolicProfile?.activityLevel ?: ActivityLevel.MODERATE)
+    }
+    var goal by remember(plan.id) {
+        mutableStateOf(metabolicProfile?.goal ?: NutritionGoal.MAINTENANCE)
+    }
+    var weightText by remember(plan.id) {
+        mutableStateOf(latestWeightKg?.let(::formatMealNum).orEmpty())
+    }
+    var formError by remember { mutableStateOf<String?>(null) }
+    var calculatorWarnings by remember { mutableStateOf<List<String>>(emptyList()) }
+    var calculationPreview by remember { mutableStateOf<String?>(null) }
+
+    fun parseOptional(value: String): Double? =
+        value.trim().takeIf { it.isNotEmpty() }?.replace(',', '.')?.toDoubleOrNull()
+
+    fun isValidOptional(value: String): Boolean {
+        if (value.isBlank()) return true
+        val parsed = parseOptional(value) ?: return false
+        return parsed.isFinite() && parsed >= 0.0
+    }
+
+    val profileAge = ageText.toIntOrNull()
+    val profileHeight = heightText.toIntOrNull()
+    val profileIsValid = profileAge != null && profileAge in 14..100 &&
+        profileHeight != null && profileHeight in 100..250
+    val parsedWeight = parseOptional(weightText)
+    val targetsAreValid = listOf(kcalText, proteinText, carbsText, fatText).all(::isValidOptional)
+
+    GymSlutDialog(
+        onDismissRequest = onDismiss,
+        title = "Metas nutricionais • ${plan.name}",
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 520.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(spacing.sm)
+            ) {
+                Text(
+                    "Metas diárias do plano (deixe em branco para não comparar esse nutriente).",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                listOf(
+                    Triple("Energia (kcal)", kcalText) { value: String -> kcalText = value },
+                    Triple("Proteína (g)", proteinText) { value: String -> proteinText = value },
+                    Triple("Carboidratos (g)", carbsText) { value: String -> carbsText = value },
+                    Triple("Gordura (g)", fatText) { value: String -> fatText = value }
+                ).forEach { (label, value, onChange) ->
+                    GymSlutTextField(
+                        value = value,
+                        onValueChange = onChange,
+                        label = { Text(label) },
+                        modifier = Modifier.fillMaxWidth(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                    )
+                }
+
+                Text("Perfil metabólico", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text("Sexo biológico usado na equação Mifflin-St Jeor", style = MaterialTheme.typography.bodySmall)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                    BiologicalSex.entries.forEach { option ->
+                        GymSlutFilterChip(
+                            selected = sex == option,
+                            onClick = { sex = option },
+                            label = if (option == BiologicalSex.MALE) "Masculino" else "Feminino"
+                        )
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                    GymSlutTextField(
+                        value = ageText,
+                        onValueChange = { ageText = it },
+                        label = { Text("Idade (14–100)") },
+                        modifier = Modifier.weight(1f),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                    )
+                    GymSlutTextField(
+                        value = heightText,
+                        onValueChange = { heightText = it },
+                        label = { Text("Altura (cm)") },
+                        modifier = Modifier.weight(1f),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                    )
+                }
+                Text("Nível de atividade", style = MaterialTheme.typography.bodySmall)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                    ActivityLevel.entries.forEach { option ->
+                        GymSlutFilterChip(
+                            selected = activity == option,
+                            onClick = { activity = option },
+                            label = option.labelPtBr
+                        )
+                    }
+                }
+                Text("Objetivo", style = MaterialTheme.typography.bodySmall)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                    NutritionGoal.entries.forEach { option ->
+                        GymSlutFilterChip(
+                            selected = goal == option,
+                            onClick = { goal = option },
+                            label = option.labelPtBr
+                        )
+                    }
+                }
+                GymSlutTextField(
+                    value = weightText,
+                    onValueChange = { weightText = it },
+                    label = { Text("Peso de referência (kg)") },
+                    modifier = Modifier.fillMaxWidth(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                )
+                Text(
+                    latestWeightKg?.let {
+                        "Pré-preenchido com sua pesagem mais recente. O cálculo não cria nem altera registros de peso."
+                    } ?: "Informe um peso ou registre uma pesagem para usá-la como sugestão. O cálculo não grava pesagens.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                GymSlutSecondaryButton(
+                    onClick = {
+                        if (!profileIsValid) {
+                            formError = "Informe idade entre 14 e 100 anos e altura entre 100 e 250 cm."
+                        } else {
+                            onSaveProfile(
+                                MetabolicProfileEntity(
+                                    biologicalSex = sex,
+                                    ageYears = checkNotNull(profileAge),
+                                    heightCm = checkNotNull(profileHeight),
+                                    activityLevel = activity,
+                                    goal = goal,
+                                    updatedAtEpochMs = 0L
+                                )
+                            )
+                            formError = null
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Salvar perfil metabólico")
+                }
+                GymSlutSecondaryButton(
+                    onClick = {
+                        val age = profileAge
+                        val height = profileHeight
+                        val weight = parsedWeight
+                        if (age == null || height == null || weight == null) {
+                            formError = "Preencha idade, altura e peso para calcular."
+                        } else {
+                            runCatching {
+                                NutritionTargetCalculator.calculate(
+                                    weight,
+                                    MetabolicProfileEntity(
+                                        biologicalSex = sex,
+                                        ageYears = age,
+                                        heightCm = height,
+                                        activityLevel = activity,
+                                        goal = goal,
+                                        updatedAtEpochMs = 0L
+                                    )
+                                )
+                            }.onSuccess { result ->
+                                kcalText = formatMealNum(result.targetKcal)
+                                proteinText = formatMealNum(result.proteinGrams)
+                                carbsText = formatMealNum(result.carbsGrams)
+                                fatText = formatMealNum(result.fatGrams)
+                                calculatorWarnings = result.warnings
+                                calculationPreview =
+                                    "TMB ${formatMealNum(result.basalMetabolicRateKcal)} kcal • GET ${formatMealNum(result.maintenanceKcal)} kcal"
+                                formError = null
+                            }.onFailure { error ->
+                                formError = error.message ?: "Não foi possível calcular as metas."
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Calcular metas (Mifflin-St Jeor)")
+                }
+                calculationPreview?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall)
+                }
+                calculatorWarnings.forEach {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                }
+                formError?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                }
+            }
+        },
+        confirmButton = {
+            GymSlutTextButton(
+                onClick = {
+                    if (targetsAreValid) {
+                        onSaveTargets(
+                            parseOptional(kcalText),
+                            parseOptional(proteinText),
+                            parseOptional(carbsText),
+                            parseOptional(fatText)
+                        )
+                    } else {
+                        formError = "Use valores numéricos finitos e maiores ou iguais a zero."
+                    }
+                }
+            ) {
+                Text("Salvar metas")
+            }
+        },
+        dismissButton = {
+            Row {
+                if (plan.targetKcal != null || plan.targetProteinGrams != null ||
+                    plan.targetCarbsGrams != null || plan.targetFatGrams != null
+                ) {
+                    GymSlutTextButton(onClick = { onSaveTargets(null, null, null, null) }) {
+                        Text("Remover metas")
+                    }
+                }
+                GymSlutTextButton(onClick = onDismiss) {
+                    Text("Cancelar", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+    )
+}
+
+internal fun formatMealNum(value: Double): String {
     val rounded = kotlin.math.round(value * 10.0) / 10.0
     return if (rounded % 1.0 == 0.0) {
         rounded.toLong().toString()

@@ -20,6 +20,10 @@ import com.gymslut.app.data.local.entity.EquipmentEntity
 import com.gymslut.app.data.local.entity.ExerciseEntity
 import com.gymslut.app.data.local.entity.ExerciseTrackingType
 import com.gymslut.app.data.local.entity.MuscleGroup
+import com.gymslut.app.data.local.entity.ActivityLevel
+import com.gymslut.app.data.local.entity.BiologicalSex
+import com.gymslut.app.data.local.entity.MetabolicProfileEntity
+import com.gymslut.app.data.local.entity.NutritionGoal
 import com.gymslut.app.data.local.entity.SessionSetEntity
 import com.gymslut.app.data.local.entity.TrainingPlanEntity
 import com.gymslut.app.data.local.entity.WaistMeasurementEntity
@@ -122,6 +126,7 @@ class DebugDiagnosticsTest {
         assertEquals(1, snapshot.tableCounts.sessionSets)
         assertEquals(1, snapshot.tableCounts.bodyWeights)
         assertEquals(1, snapshot.tableCounts.waistMeasurements)
+        assertEquals(1, snapshot.tableCounts.metabolicProfile)
 
         val report = snapshot.formatAsClipboardReport()
         assertTrue(report.contains("Gym Slut — Diagnóstico Debug"))
@@ -129,6 +134,7 @@ class DebugDiagnosticsTest {
         assertTrue(report.contains("workout_sessions=1"))
         assertTrue(report.contains("body_weights=1"))
         assertTrue(report.contains("waist_measurements=1"))
+        assertTrue(report.contains("metabolic_profile=1"))
         assertTrue(report.contains("Timer: active=false"))
         assertTrue(report.contains("workoutNotificationControl=true"))
         assertTrue(report.contains("Notificação de treino: mode=INACTIVE"))
@@ -479,6 +485,14 @@ class DebugDiagnosticsTest {
         private val sets = listOf(SessionSetEntity(1L, 1L, 1L, "Supino", "Barra", 0, 1, 80.0, 10, true))
         private val bodyWeights = listOf(BodyWeightEntity(1L, 80.0, 1000L))
         private val waistMeasurements = listOf(WaistMeasurementEntity(1L, 93.0, 1000L))
+        private val metabolicProfile = MetabolicProfileEntity(
+            biologicalSex = BiologicalSex.MALE,
+            ageYears = 30,
+            heightCm = 180,
+            activityLevel = ActivityLevel.MODERATE,
+            goal = NutritionGoal.MAINTENANCE,
+            updatedAtEpochMs = 1_000L
+        )
 
         override suspend fun getAllEquipment() = eq
         override suspend fun getAllExercises() = ex
@@ -496,6 +510,9 @@ class DebugDiagnosticsTest {
         override suspend fun getAllMealOptions() = emptyList<com.gymslut.app.data.local.entity.MealOptionEntity>()
         override suspend fun getAllMealDaySchedules() = emptyList<com.gymslut.app.data.local.entity.MealDayScheduleEntity>()
         override suspend fun getAllReminders() = emptyList<com.gymslut.app.data.local.entity.ReminderEntity>()
+        override suspend fun getMetabolicProfile() = metabolicProfile
+        override suspend fun clearMetabolicProfile() = Unit
+        override suspend fun insertMetabolicProfile(profile: MetabolicProfileEntity) = Unit
         override suspend fun clearReminders() = Unit
         override suspend fun insertReminders(items: List<com.gymslut.app.data.local.entity.ReminderEntity>) = Unit
         override suspend fun clearMealDaySchedules() = Unit

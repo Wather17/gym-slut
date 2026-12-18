@@ -9,6 +9,7 @@ import com.gymslut.app.data.local.entity.FoodUnit
 import com.gymslut.app.data.local.entity.MealOptionEntity
 import com.gymslut.app.data.local.entity.MealOptionItemEntity
 import com.gymslut.app.data.local.entity.MealPlanEntity
+import com.gymslut.app.data.local.entity.MetabolicProfileEntity
 import com.gymslut.app.data.local.entity.MealPracticality
 import com.gymslut.app.data.local.entity.MealSlotEntity
 import com.gymslut.app.data.local.entity.MealDayScheduleEntity
@@ -35,6 +36,17 @@ interface MealPlanRepository {
     fun observeItemsForPlan(planId: Long): Flow<List<MealOptionItemEntity>>
     fun observeDaySchedulesForPlan(planId: Long): Flow<List<MealDayScheduleEntity>> =
         kotlinx.coroutines.flow.flowOf(emptyList())
+    fun observeMetabolicProfile(): Flow<MetabolicProfileEntity?> =
+        kotlinx.coroutines.flow.flowOf(null)
+    suspend fun saveMetabolicProfile(profile: MetabolicProfileEntity): Unit =
+        error("Perfil metabólico não suportado por este repositório.")
+    suspend fun updateNutritionTargets(
+        planId: Long,
+        targetKcal: Double?,
+        targetProteinGrams: Double?,
+        targetCarbsGrams: Double?,
+        targetFatGrams: Double?
+    ): Unit = error("Metas nutricionais não suportadas por este repositório.")
 
     suspend fun getPlanById(planId: Long): MealPlanEntity?
     suspend fun getSlotById(slotId: Long): MealSlotEntity?
@@ -118,6 +130,34 @@ class RoomMealPlanRepository @Inject constructor(
     override fun observeItemsForPlan(planId: Long): Flow<List<MealOptionItemEntity>> = mealPlanDao.observeItemsForPlan(planId)
     override fun observeDaySchedulesForPlan(planId: Long): Flow<List<MealDayScheduleEntity>> =
         mealPlanDao.observeDaySchedulesForPlan(planId)
+    override fun observeMetabolicProfile(): Flow<MetabolicProfileEntity?> =
+        mealPlanDao.observeMetabolicProfile()
+
+    override suspend fun saveMetabolicProfile(profile: MetabolicProfileEntity) {
+        require(profile.id == MetabolicProfileEntity.SINGLETON_ID) {
+            "O perfil metabólico deve usar o identificador único 1."
+        }
+        require(profile.ageYears in 14..100) { "A idade deve estar entre 14 e 100 anos." }
+        require(profile.heightCm in 100..250) { "A altura deve estar entre 100 e 250 cm." }
+        require(profile.updatedAtEpochMs >= 0L) { "Data de atualização do perfil inválida." }
+        mealPlanDao.upsertMetabolicProfile(profile)
+    }
+
+    override suspend fun updateNutritionTargets(
+        planId: Long,
+        targetKcal: Double?,
+        targetProteinGrams: Double?,
+        targetCarbsGrams: Double?,
+        targetFatGrams: Double?
+    ) {
+        listOfNotNull(targetKcal, targetProteinGrams, targetCarbsGrams, targetFatGrams).forEach { target ->
+            require(target.isFinite() && target >= 0.0) {
+                "As metas nutricionais devem ser números válidos maiores ou iguais a zero."
+            }
+        }
+        require(mealPlanDao.getPlanById(planId) != null) { "Plano alimentar não encontrado." }
+        mealPlanDao.updatePlanTargets(planId, targetKcal, targetProteinGrams, targetCarbsGrams, targetFatGrams)
+    }
 
     override suspend fun getPlanById(planId: Long): MealPlanEntity? = mealPlanDao.getPlanById(planId)
     override suspend fun getSlotById(slotId: Long): MealSlotEntity? = mealPlanDao.getSlotById(slotId)

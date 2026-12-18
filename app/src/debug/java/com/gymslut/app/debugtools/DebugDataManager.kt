@@ -15,6 +15,10 @@ import com.gymslut.app.data.local.entity.FoodItemEntity
 import com.gymslut.app.data.local.entity.FoodPrepState
 import com.gymslut.app.data.local.entity.FoodPriceEntity
 import com.gymslut.app.data.local.entity.FoodUnit
+import com.gymslut.app.data.local.entity.ActivityLevel
+import com.gymslut.app.data.local.entity.BiologicalSex
+import com.gymslut.app.data.local.entity.MetabolicProfileEntity
+import com.gymslut.app.data.local.entity.NutritionGoal
 import com.gymslut.app.data.local.entity.MealOptionEntity
 import com.gymslut.app.data.local.entity.MealOptionItemEntity
 import com.gymslut.app.data.local.entity.MealDayScheduleEntity
@@ -215,7 +219,21 @@ class DebugDataManager internal constructor(
             id = nextPlanId,
             name = "Plano Alimentar Demo",
             isActive = true,
-            notes = "Combinações baseadas no catálogo alimentar base (Buriti, Açaí e Coca-Cola sem frequência)."
+            notes = "Combinações baseadas no catálogo alimentar base (Buriti, Açaí e Coca-Cola sem frequência).",
+            targetKcal = 2_300.0,
+            targetProteinGrams = 165.0,
+            targetCarbsGrams = 260.0,
+            targetFatGrams = 70.0
+        )
+        backupDao.insertMetabolicProfile(
+            MetabolicProfileEntity(
+                biologicalSex = BiologicalSex.MALE,
+                ageYears = 30,
+                heightCm = 175,
+                activityLevel = ActivityLevel.MODERATE,
+                goal = NutritionGoal.MAINTENANCE,
+                updatedAtEpochMs = currentDateProvider.today().toEpochDay() * 86_400_000L
+            )
         )
 
         val slots = mutableListOf<MealSlotEntity>()
