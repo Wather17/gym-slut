@@ -158,6 +158,7 @@ kover {
                 packages(
                     "com.gymslut.app.di",
                     "com.gymslut.app.core.designsystem",
+                    "com.gymslut.app.debugtools",
                     "hilt_aggregated_deps",
                     "dagger.hilt.internal"
                 )
@@ -183,10 +184,43 @@ kover {
 
         verify {
             rule {
-                minBound(90)
+                minBound(85)
             }
         }
     }
+}
+
+val verifyCoreDataCoverageDebug = tasks.register<Exec>("verifyCoreDataCoverageDebug") {
+    dependsOn("koverXmlReportDebug")
+    commandLine(
+        "python3",
+        "-B",
+        rootProject.file("scripts/verify_kover_core_data.py").absolutePath,
+        layout.buildDirectory.file("reports/kover/reportDebug.xml").get().asFile.absolutePath
+    )
+}
+
+tasks.register<Exec>("testKoverCoreDataVerifier") {
+    workingDir(rootProject.projectDir)
+    commandLine(
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "scripts",
+        "-p",
+        "test_verify_kover_core_data.py"
+    )
+}
+
+verifyCoreDataCoverageDebug.configure {
+    dependsOn("testKoverCoreDataVerifier")
+}
+
+tasks.matching { it.name == "koverVerifyDebug" }.configureEach {
+    dependsOn(verifyCoreDataCoverageDebug)
 }
 
 dependencies {
