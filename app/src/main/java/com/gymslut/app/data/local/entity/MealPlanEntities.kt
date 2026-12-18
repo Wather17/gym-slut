@@ -92,3 +92,29 @@ data class MealOptionItemEntity(
     val unit: FoodUnit,
     val prepState: FoodPrepState
 )
+
+@Entity(
+    tableName = "meal_day_schedules",
+    foreignKeys = [
+        ForeignKey(entity = MealPlanEntity::class, parentColumns = ["id"], childColumns = ["mealPlanId"], onDelete = ForeignKey.CASCADE),
+        ForeignKey(entity = MealSlotEntity::class, parentColumns = ["id"], childColumns = ["mealSlotId"], onDelete = ForeignKey.CASCADE),
+        ForeignKey(entity = MealOptionEntity::class, parentColumns = ["id"], childColumns = ["mealOptionId"], onDelete = ForeignKey.CASCADE)
+    ],
+    indices = [
+        Index(value = ["mealSlotId", "dayOfWeek"], unique = true),
+        Index(value = ["mealPlanId"]),
+        Index(value = ["mealSlotId"]),
+        Index(value = ["mealOptionId"])
+    ]
+)
+data class MealDayScheduleEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0L,
+    val mealPlanId: Long,
+    val mealSlotId: Long,
+    val dayOfWeek: Int,
+    val mealOptionId: Long?
+) {
+    init {
+        require(dayOfWeek in 1..7)
+    }
+}

@@ -8,6 +8,7 @@ import androidx.room.Transaction
 import androidx.room.Update
 import com.gymslut.app.data.local.entity.MealOptionEntity
 import com.gymslut.app.data.local.entity.MealOptionItemEntity
+import com.gymslut.app.data.local.entity.MealDayScheduleEntity
 import com.gymslut.app.data.local.entity.MealPlanEntity
 import com.gymslut.app.data.local.entity.MealSlotEntity
 import kotlinx.coroutines.flow.Flow
@@ -101,6 +102,30 @@ interface MealPlanDao {
 
     @Query("SELECT * FROM meal_option_items WHERE mealOptionId = :optionId ORDER BY orderIndex ASC, id ASC")
     suspend fun getItemsForOption(optionId: Long): List<MealOptionItemEntity>
+
+    @Query("SELECT * FROM meal_day_schedules WHERE mealPlanId = :planId ORDER BY mealSlotId, dayOfWeek")
+    fun observeDaySchedulesForPlan(planId: Long): Flow<List<MealDayScheduleEntity>>
+
+    @Query("SELECT * FROM meal_day_schedules WHERE mealPlanId = :planId ORDER BY mealSlotId, dayOfWeek")
+    suspend fun getDaySchedulesForPlan(planId: Long): List<MealDayScheduleEntity>
+
+    @Query("SELECT * FROM meal_day_schedules WHERE mealSlotId = :slotId ORDER BY dayOfWeek")
+    suspend fun getDaySchedulesForSlot(slotId: Long): List<MealDayScheduleEntity>
+
+    @Query("DELETE FROM meal_day_schedules WHERE mealSlotId = :slotId AND dayOfWeek = :dayOfWeek")
+    suspend fun clearDaySchedule(slotId: Long, dayOfWeek: Int)
+
+    @Query("DELETE FROM meal_day_schedules WHERE mealSlotId = :slotId")
+    suspend fun deleteDaySchedulesForSlot(slotId: Long)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertDaySchedule(schedule: MealDayScheduleEntity)
+
+    @Query("DELETE FROM meal_day_schedules WHERE mealPlanId = :planId")
+    suspend fun deleteDaySchedulesForPlan(planId: Long)
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertDaySchedules(schedules: List<MealDayScheduleEntity>)
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertOptionItems(items: List<MealOptionItemEntity>): List<Long>

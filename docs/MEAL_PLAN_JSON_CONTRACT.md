@@ -46,6 +46,7 @@ Este documento define o contrato JSON portável utilizado pelo **Gym Slut** para
 | `practicalityLevel` | `MealPracticality?` | Não | `QUICK`, `MODERATE` ou `ELABORATE`. |
 | `yieldServings` | `Double?` | Não | Rendimento em porções (`> 0`). |
 | `notes` | `String?` | Não | Notas de preparo/substituição. |
+| `assignedDays` | `List<Int>?` | Não | Dias ISO `1..7` (segunda a domingo) nos quais a opção está escalada. Em um mesmo slot, não pode haver colisão entre opções. Se qualquer opção do slot enviar o campo, a grade semanal desse slot é criada e a frequência de cada opção passa a ser a quantidade de dias atribuídos; opções sem o campo ficam com zero nesse slot. Se omitido em todas, a frequência manual é preservada como em JSONs v1 anteriores. |
 | `items[]` | `List<MealPlanTransferItemDto>` | Sim | Ao menos 1 item com `quantity > 0`. |
 
 ### `items[]`
@@ -75,6 +76,21 @@ Permite enviar definições nutricionais completas para alimentos que ainda não
 | `notes` | `String?` | Não | Observações do alimento. |
 
 ---
+
+Exemplo de escala semanal no slot de café da manhã:
+
+```json
+{
+  "name": "Ovos com fruta",
+  "occurrencesPerWeek": 7,
+  "assignedDays": [1, 2, 3, 4, 5, 6, 7],
+  "items": [
+    { "foodKey": "ovo", "foodName": "Ovo", "quantity": 2, "unit": "UNIT", "prepState": "PREPARED" }
+  ]
+}
+```
+
+`assignedDays` é opcional para manter compatibilidade retroativa da v1; valores fora de `1..7` e dias atribuídos a mais de uma opção da mesma refeição são rejeitados antes de salvar.
 
 ## 3. Resolução Determinística (`FoodCatalogMatcher`)
 

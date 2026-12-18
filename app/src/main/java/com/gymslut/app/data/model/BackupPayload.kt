@@ -13,6 +13,7 @@ import com.gymslut.app.data.local.entity.FoodShoppingPreferenceEntity
 import com.gymslut.app.data.local.entity.FoodUnit
 import com.gymslut.app.data.local.entity.MealOptionEntity
 import com.gymslut.app.data.local.entity.MealOptionItemEntity
+import com.gymslut.app.data.local.entity.MealDayScheduleEntity
 import com.gymslut.app.data.local.entity.MealPlanEntity
 import com.gymslut.app.data.local.entity.MealPracticality
 import com.gymslut.app.data.local.entity.MealSlotEntity
@@ -52,10 +53,11 @@ data class BackupPayload(
     val foodPrices: List<FoodPriceBackupDto> = emptyList(),
     val foodShoppingPreferences: List<FoodShoppingPreferenceBackupDto> = emptyList(),
     val shoppingManualItems: List<ShoppingManualItemBackupDto> = emptyList(),
-    val shoppingCheckedStates: List<ShoppingCheckedStateBackupDto> = emptyList()
+    val shoppingCheckedStates: List<ShoppingCheckedStateBackupDto> = emptyList(),
+    val mealDaySchedules: List<MealDayScheduleBackupDto> = emptyList()
 ) {
     companion object {
-        const val CURRENT_SCHEMA_VERSION = 11
+        const val CURRENT_SCHEMA_VERSION = 12
     }
 }
 
@@ -332,6 +334,21 @@ data class MealOptionItemBackupDto(
     val unit: FoodUnit = FoodUnit.GRAM,
     val prepState: FoodPrepState = FoodPrepState.RAW
 )
+
+@Serializable
+data class MealDayScheduleBackupDto(
+    val id: Long,
+    val mealPlanId: Long,
+    val mealSlotId: Long,
+    val dayOfWeek: Int,
+    val mealOptionId: Long?
+)
+
+fun MealDayScheduleEntity.toBackupDto() =
+    MealDayScheduleBackupDto(id, mealPlanId, mealSlotId, dayOfWeek, mealOptionId)
+
+fun MealDayScheduleBackupDto.toEntity() =
+    MealDayScheduleEntity(id, mealPlanId, mealSlotId, dayOfWeek, mealOptionId)
 
 fun MealPlanEntity.toBackupDto() = MealPlanBackupDto(id, name, isActive, notes, createdAtEpochMs)
 fun MealPlanBackupDto.toEntity() = MealPlanEntity(id, name, isActive, notes, createdAtEpochMs)

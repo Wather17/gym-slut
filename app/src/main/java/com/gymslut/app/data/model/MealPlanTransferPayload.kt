@@ -40,6 +40,7 @@ data class MealPlanTransferOptionDto(
     val practicalityLevel: MealPracticality? = null,
     val yieldServings: Double? = null,
     val notes: String? = null,
+    val assignedDays: List<Int>? = null,
     val items: List<MealPlanTransferItemDto>
 )
 

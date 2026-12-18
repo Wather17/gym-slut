@@ -172,6 +172,61 @@ class MealPlanTransferManagerTest {
     }
 
     @Test
+    fun `assignedDays is optional validated and synchronizes option weekly occurrences`() = runTest {
+        val json = """
+            {
+              "schemaVersion": 1,
+              "plan": {
+                "name": "Plano com escala",
+                "meals": [{
+                  "mealType": "BREAKFAST",
+                  "label": "Café",
+                  "options": [{
+                    "name": "Ovos",
+                    "occurrencesPerWeek": 1,
+                    "assignedDays": [1, 3, 5],
+                    "items": [{
+                      "foodKey": "ovo",
+                      "foodName": "Ovo",
+                      "quantity": 2,
+                      "unit": "UNIT",
+                      "prepState": "PREPARED"
+                    }]
+                  }]
+                }]
+              }
+            }
+        """.trimIndent()
+        val preview = manager.analyzeJson(json)
+        val planId = manager.commitImport(preview, activateOnImport = true)
+        val slot = mealPlanRepo.getSlotsForPlan(planId).single()
+        val option = db.mealPlanDao().getOptionsForSlot(slot.id).single()
+        assertEquals(3, option.occurrencesPerWeek)
+        assertEquals(listOf(1, 3, 5), db.mealPlanDao().getDaySchedulesForSlot(slot.id)
+            .filter { it.mealOptionId == option.id }.map { it.dayOfWeek })
+
+        val invalidDay = json.replace("\"assignedDays\": [1, 3, 5]", "\"assignedDays\": [9]")
+        assertFalse(runCatching { manager.analyzeJson(invalidDay) }.isSuccess)
+        val collision = """
+            {
+              "schemaVersion": 1,
+              "plan": {
+                "name": "Plano com colisão",
+                "meals": [{
+                  "mealType": "BREAKFAST",
+                  "label": "Café",
+                  "options": [
+                    {"name": "A", "assignedDays": [1], "items": [{"foodName": "Ovo", "quantity": 1, "unit": "UNIT", "prepState": "RAW"}]},
+                    {"name": "B", "assignedDays": [1], "items": [{"foodName": "Ovo", "quantity": 1, "unit": "UNIT", "prepState": "RAW"}]}
+                  ]
+                }]
+              }
+            }
+        """.trimIndent()
+        assertFalse(runCatching { manager.analyzeJson(collision) }.isSuccess)
+    }
+
+    @Test
     fun `zero prep time imports and round trips through the meal plan`() = runTest {
         val json = """
             {

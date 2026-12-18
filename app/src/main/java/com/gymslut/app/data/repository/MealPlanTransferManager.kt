@@ -40,6 +40,7 @@ data class MealPlanImportOptionPreview(
     val practicalityLevel: MealPracticality?,
     val yieldServings: Double?,
     val notes: String,
+    val assignedDays: List<Int>? = null,
     val items: List<MealPlanImportItemPreview>
 )
 
@@ -350,6 +351,7 @@ class MealPlanTransferManager @Inject constructor(
                     "A refeição \"$mealLabel\" deve conter ao menos 1 combinação em \"options\"."
                 )
             }
+            val assignedDayOwners = mutableMapOf<Int, String>()
             meal.options.forEach { option ->
                 val optionName = option.name.trim()
                 if (optionName.isEmpty()) {
@@ -361,6 +363,15 @@ class MealPlanTransferManager @Inject constructor(
                     throw MealPlanTransferValidationException(
                         "Frequência semanal inválida (${option.occurrencesPerWeek}) em \"$optionName\". Use valores entre 0 e 21."
                     )
+                }
+                option.assignedDays?.forEach { day ->
+                    if (day !in 1..7) {
+                        throw MealPlanTransferValidationException("Dia da semana inválido em \"$optionName\". Use valores de 1 a 7.")
+                    }
+                    val previous = assignedDayOwners.putIfAbsent(day, optionName)
+                    if (previous != null) {
+                        throw MealPlanTransferValidationException("O dia $day está atribuído a mais de uma combinação em \"$mealLabel\".")
+                    }
                 }
                 if (option.prepTimeMinutes != null && option.prepTimeMinutes < 0) {
                     throw MealPlanTransferValidationException(
@@ -439,6 +450,7 @@ class MealPlanTransferManager @Inject constructor(
                     practicalityLevel = optDto.practicalityLevel,
                     yieldServings = optDto.yieldServings,
                     notes = (optDto.notes ?: "").trim(),
+                    assignedDays = optDto.assignedDays,
                     items = itemPreviews
                 )
             }

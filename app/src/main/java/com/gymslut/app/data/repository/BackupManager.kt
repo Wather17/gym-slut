@@ -115,7 +115,8 @@ class RoomBackupRepository @Inject constructor(
                 foodPrices = snapshot.foodPrices.map { it.toBackupDto() },
                 foodShoppingPreferences = snapshot.foodShoppingPreferences.map { it.toBackupDto() },
                 shoppingManualItems = snapshot.shoppingManualItems.map { it.toBackupDto() },
-                shoppingCheckedStates = snapshot.shoppingCheckedStates.map { it.toBackupDto() }
+                shoppingCheckedStates = snapshot.shoppingCheckedStates.map { it.toBackupDto() },
+                mealDaySchedules = snapshot.mealDaySchedules.map { it.toBackupDto() }
             )
             json.encodeToString(BackupPayload.serializer(), payload)
         }
@@ -165,7 +166,8 @@ class RoomBackupRepository @Inject constructor(
                 foodPrices = snapshot.foodPrices.map { it.toBackupDto() },
                 foodShoppingPreferences = snapshot.foodShoppingPreferences.map { it.toBackupDto() },
                 shoppingManualItems = snapshot.shoppingManualItems.map { it.toBackupDto() },
-                shoppingCheckedStates = snapshot.shoppingCheckedStates.map { it.toBackupDto() }
+                shoppingCheckedStates = snapshot.shoppingCheckedStates.map { it.toBackupDto() },
+                mealDaySchedules = snapshot.mealDaySchedules.map { it.toBackupDto() }
             )
             val jsonBytes = json.encodeToString(BackupPayload.serializer(), payload).toByteArray(Charsets.UTF_8)
 
@@ -413,7 +415,8 @@ class RoomBackupRepository @Inject constructor(
                     foodPrices = payload.foodPrices.map { it.toEntity() },
                     foodShoppingPreferences = payload.foodShoppingPreferences.map { it.toEntity() },
                     shoppingManualItems = payload.shoppingManualItems.map { it.toEntity() },
-                    shoppingCheckedStates = payload.shoppingCheckedStates.map { it.toEntity() }
+                    shoppingCheckedStates = payload.shoppingCheckedStates.map { it.toEntity() },
+                    mealDaySchedules = payload.mealDaySchedules.map { it.toEntity() }
                 )
 
                 backupOldMediaDir?.deleteRecursively()

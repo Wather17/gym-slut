@@ -25,6 +25,7 @@ import com.gymslut.app.data.local.entity.FoodPriceEntity
 import com.gymslut.app.data.local.entity.FoodShoppingPreferenceEntity
 import com.gymslut.app.data.local.entity.MealOptionEntity
 import com.gymslut.app.data.local.entity.MealOptionItemEntity
+import com.gymslut.app.data.local.entity.MealDayScheduleEntity
 import com.gymslut.app.data.local.entity.MealPlanEntity
 import com.gymslut.app.data.local.entity.MealSlotEntity
 import com.gymslut.app.data.local.entity.SessionSetEntity
@@ -57,12 +58,13 @@ import com.gymslut.app.data.local.entity.WorkoutTemplateEntity
         MealSlotEntity::class,
         MealOptionEntity::class,
         MealOptionItemEntity::class,
+        MealDayScheduleEntity::class,
         FoodPriceEntity::class,
         FoodShoppingPreferenceEntity::class,
         ShoppingManualItemEntity::class,
         ShoppingCheckedStateEntity::class
     ],
-    version = 13,
+    version = 14,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -319,6 +321,29 @@ abstract class GymSlutDatabase : RoomDatabase() {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE `food_items` ADD COLUMN `purchaseUnit` TEXT")
                 db.execSQL("ALTER TABLE `food_items` ADD COLUMN `purchasePrepState` TEXT")
+            }
+        }
+
+        val MIGRATION_13_14 = object : Migration(13, 14) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `meal_day_schedules` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `mealPlanId` INTEGER NOT NULL,
+                        `mealSlotId` INTEGER NOT NULL,
+                        `dayOfWeek` INTEGER NOT NULL,
+                        `mealOptionId` INTEGER,
+                        FOREIGN KEY(`mealPlanId`) REFERENCES `meal_plans`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE,
+                        FOREIGN KEY(`mealSlotId`) REFERENCES `meal_slots`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE,
+                        FOREIGN KEY(`mealOptionId`) REFERENCES `meal_options`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_meal_day_schedules_mealSlotId_dayOfWeek` ON `meal_day_schedules` (`mealSlotId`, `dayOfWeek`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_meal_day_schedules_mealPlanId` ON `meal_day_schedules` (`mealPlanId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_meal_day_schedules_mealSlotId` ON `meal_day_schedules` (`mealSlotId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_meal_day_schedules_mealOptionId` ON `meal_day_schedules` (`mealOptionId`)")
             }
         }
     }

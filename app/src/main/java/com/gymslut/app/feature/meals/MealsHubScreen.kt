@@ -43,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.gymslut.app.core.designsystem.GymSlutTheme
 import com.gymslut.app.core.designsystem.components.GymSlutCard
 import com.gymslut.app.core.designsystem.components.GymSlutConfirmDialog
@@ -70,12 +71,18 @@ fun MealsHubScreen(
     mealPlansViewModel: MealPlansViewModel = hiltViewModel(),
     shoppingListViewModel: ShoppingListViewModel = hiltViewModel(),
     mealBudgetViewModel: MealBudgetViewModel = hiltViewModel(),
-    foodCatalogViewModel: FoodCatalogViewModel = hiltViewModel()
+    foodCatalogViewModel: FoodCatalogViewModel = hiltViewModel(),
+    mealTodaySummaryViewModel: MealTodaySummaryViewModel = hiltViewModel()
 ) {
     val spacing = GymSlutTheme.spacing
     var selectedTab by rememberSaveable { mutableStateOf(MealsHubTab.PLANS) }
     var pendingFoodId by rememberSaveable { mutableStateOf<Long?>(null) }
     val plansState by mealPlansViewModel.uiState.collectAsStateWithLifecycle()
+    val todayDietState by mealTodaySummaryViewModel.uiState.collectAsStateWithLifecycle()
+    LifecycleResumeEffect(Unit) {
+        mealTodaySummaryViewModel.refreshDate()
+        onPauseOrDispose {}
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         SingleChoiceSegmentedButtonRow(
@@ -99,7 +106,15 @@ fun MealsHubScreen(
         }
 
         when (selectedTab) {
-            MealsHubTab.PLANS -> MealPlansListContent(
+            MealsHubTab.PLANS -> Column(Modifier.weight(1f)) {
+                if (todayDietState.plan != null) {
+                    MealTodaySummaryCard(
+                        state = todayDietState,
+                        onClick = { onOpenMealPlan(todayDietState.plan!!.id) },
+                        modifier = Modifier.padding(horizontal = spacing.lg)
+                    )
+                }
+                MealPlansListContent(
                 state = plansState,
                 onOpenMealPlan = onOpenMealPlan,
                 onClearEditorError = mealPlansViewModel::clearEditorError,
@@ -120,8 +135,10 @@ fun MealsHubScreen(
                         onOpenMealPlan(importedPlanId)
                     }
                 },
-                onClearImportState = mealPlansViewModel::clearImportState
-            )
+                onClearImportState = mealPlansViewModel::clearImportState,
+                modifier = Modifier.weight(1f)
+                )
+            }
             MealsHubTab.SHOPPING -> ShoppingListScreen(viewModel = shoppingListViewModel)
             MealsHubTab.BUDGET -> MealBudgetScreen(
                 onOpenFood = { foodId ->
@@ -156,7 +173,8 @@ internal fun MealPlansListContent(
     onToggleActivateOnImport: (Boolean) -> Unit = {},
     onBackToImportInput: () -> Unit = {},
     onConfirmImport: (() -> Unit) -> Unit = {},
-    onClearImportState: () -> Unit = {}
+    onClearImportState: () -> Unit = {},
+    modifier: Modifier = Modifier
 ) {
     val spacing = GymSlutTheme.spacing
     val snackbarHostState = remember { SnackbarHostState() }
@@ -173,6 +191,7 @@ internal fun MealPlansListContent(
     }
 
     Scaffold(
+        modifier = modifier,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
             GymSlutFab(

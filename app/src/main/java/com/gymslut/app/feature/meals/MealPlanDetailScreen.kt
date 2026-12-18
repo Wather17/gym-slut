@@ -48,6 +48,7 @@ import com.gymslut.app.core.designsystem.components.GymSlutTextButton
 import com.gymslut.app.core.designsystem.components.GymSlutTextField
 import com.gymslut.app.core.meals.BrlCurrencyFormatter
 import com.gymslut.app.core.meals.FoodNutritionResult
+import com.gymslut.app.core.time.WeekdayLabels
 import com.gymslut.app.data.local.entity.MealOptionEntity
 import com.gymslut.app.data.local.entity.MealSlotEntity
 import com.gymslut.app.data.local.entity.MealType
@@ -68,7 +69,10 @@ fun MealPlanDetailScreen(
         onAdjustOccurrences = viewModel::adjustOccurrences,
         onSwapOccurrence = viewModel::swapOccurrence,
         onDuplicateOption = viewModel::duplicateOption,
-        onDeleteOption = viewModel::deleteOption
+        onDeleteOption = viewModel::deleteOption,
+        onSelectDay = viewModel::selectDay,
+        onAssignOptionToDay = viewModel::assignOptionToDay,
+        onDistributeWeek = viewModel::distributeWeek
     )
 }
 
@@ -83,7 +87,10 @@ internal fun MealPlanDetailScreenContent(
     onAdjustOccurrences: (MealOptionEntity, Int) -> Unit,
     onSwapOccurrence: (Long, Long) -> Unit,
     onDuplicateOption: (Long, Long) -> Unit,
-    onDeleteOption: (Long) -> Unit
+    onDeleteOption: (Long) -> Unit,
+    onSelectDay: (Int) -> Unit = {},
+    onAssignOptionToDay: (Long, Long?) -> Unit = { _, _ -> },
+    onDistributeWeek: (Long) -> Unit = {}
 ) {
     val spacing = GymSlutTheme.spacing
     val numeric = GymSlutTheme.numericTypography
@@ -93,6 +100,7 @@ internal fun MealPlanDetailScreenContent(
     var pendingDeleteOption by remember { mutableStateOf<MealOptionEntity?>(null) }
     var swapSource by remember { mutableStateOf<Pair<MealSlotDetailUi, MealOptionEntity>?>(null) }
     var duplicateSource by remember { mutableStateOf<MealOptionEntity?>(null) }
+    var showingMenu by remember { mutableStateOf(false) }
 
     LaunchedEffect(state.bannerMessage) {
         state.bannerMessage?.let { msg ->
@@ -148,10 +156,71 @@ internal fun MealPlanDetailScreenContent(
                                 color = if (avg.isComplete) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
                             )
                         }
+                        Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                            GymSlutFilterChip(selected = showingMenu, onClick = { showingMenu = true }, label = "Cardápio")
+                            GymSlutFilterChip(selected = !showingMenu, onClick = { showingMenu = false }, label = "Refeições")
+                        }
                     }
                 }
             }
 
+            if (showingMenu) {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                            (1..7).forEach { day ->
+                                GymSlutFilterChip(
+                                    selected = day == state.selectedDay,
+                                    onClick = { onSelectDay(day) },
+                                    label = WeekdayLabels.shortName(day)
+                                )
+                            }
+                        }
+                        state.dailyMenu?.let { menu ->
+                            Text(
+                                text = "${WeekdayLabels.fullName(menu.dayOfWeek)} • ${formatMealNum(menu.total.kcal)} kcal • P ${formatMealNum(menu.total.proteinGrams)}g • C ${formatMealNum(menu.total.carbsGrams)}g • G ${formatMealNum(menu.total.fatGrams)}g${if (menu.isComplete) "" else " (parcial)"}",
+                                style = numeric.metricSmall
+                            )
+                            menu.entries.forEach { entry ->
+                                GymSlutCard(modifier = Modifier.fillMaxWidth()) {
+                                    Column(Modifier.padding(spacing.md), verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                                        Text(entry.slot.label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                        Text(entry.option?.name ?: "Livre / Não definido", style = MaterialTheme.typography.bodyMedium)
+                                        FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                                            GymSlutFilterChip(
+                                                selected = entry.option == null,
+                                                onClick = { onAssignOptionToDay(entry.slot.id, null) },
+                                                label = "Livre"
+                                            )
+                                            state.slots.firstOrNull { it.slot.id == entry.slot.id }?.options.orEmpty().forEach { option ->
+                                                GymSlutFilterChip(
+                                                    selected = option.option.id == entry.option?.id,
+                                                    onClick = { onAssignOptionToDay(entry.slot.id, option.option.id) },
+                                                    label = option.option.name
+                                                )
+                                            }
+                                        }
+                                        val options = state.slots.firstOrNull { it.slot.id == entry.slot.id }?.options.orEmpty()
+                                        if (state.daySchedules.none { it.mealSlotId == entry.slot.id } &&
+                                            options.any { it.option.occurrencesPerWeek > 0 }
+                                        ) {
+                                            GymSlutTextButton(onClick = { onDistributeWeek(entry.slot.id) }) {
+                                                Text("Distribuir na semana")
+                                            }
+                                        }
+                                        entry.nutrition?.let { nutrition ->
+                                            Text(
+                                                text = "${formatMealNum(nutrition.totalSummary.kcal)} kcal • P ${formatMealNum(nutrition.totalSummary.proteinGrams)}g • C ${formatMealNum(nutrition.totalSummary.carbsGrams)}g • G ${formatMealNum(nutrition.totalSummary.fatGrams)}g",
+                                                style = numeric.metricSmall
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
             items(state.slots, key = { it.slot.id }) { slotUi ->
                 GymSlutCard(modifier = Modifier.fillMaxWidth()) {
                     Column(
@@ -273,13 +342,15 @@ internal fun MealPlanDetailScreenContent(
                                         Row(verticalAlignment = Alignment.CenterVertically) {
                                             GymSlutTextButton(
                                                 onClick = { onAdjustOccurrences(opt, -1) },
-                                                enabled = opt.occurrencesPerWeek > 0
+                                                enabled = state.daySchedules.none { it.mealSlotId == slotUi.slot.id } &&
+                                                    opt.occurrencesPerWeek > 0
                                             ) {
                                                 Text("-1×")
                                             }
                                             GymSlutTextButton(
                                                 onClick = { onAdjustOccurrences(opt, 1) },
-                                                enabled = opt.occurrencesPerWeek < 21
+                                                enabled = state.daySchedules.none { it.mealSlotId == slotUi.slot.id } &&
+                                                    opt.occurrencesPerWeek < 21
                                             ) {
                                                 Text("+1×")
                                             }
@@ -306,6 +377,7 @@ internal fun MealPlanDetailScreenContent(
                         }
                     }
                 }
+            }
             }
 
             item {

@@ -93,9 +93,29 @@ class BackupManagerTest {
         )
         val rice = db.foodDao().getById(riceId)!!
         db.foodDao().update(rice.copy(purchaseUnit = com.gymslut.app.data.local.entity.FoodUnit.GRAM, purchasePrepState = com.gymslut.app.data.local.entity.FoodPrepState.RAW))
+        val mealPlanId = db.mealPlanDao().insertPlan(com.gymslut.app.data.local.entity.MealPlanEntity(name = "Dieta"))
+        val mealSlotId = db.mealPlanDao().insertSlot(
+            com.gymslut.app.data.local.entity.MealSlotEntity(
+                mealPlanId = mealPlanId,
+                mealType = com.gymslut.app.data.local.entity.MealType.BREAKFAST,
+                label = "Café",
+                orderIndex = 0
+            )
+        )
+        val mealOptionId = db.mealPlanDao().insertOption(
+            com.gymslut.app.data.local.entity.MealOptionEntity(mealSlotId = mealSlotId, name = "Ovos", orderIndex = 0)
+        )
+        db.mealPlanDao().upsertDaySchedule(
+            com.gymslut.app.data.local.entity.MealDayScheduleEntity(
+                mealPlanId = mealPlanId,
+                mealSlotId = mealSlotId,
+                dayOfWeek = 2,
+                mealOptionId = mealOptionId
+            )
+        )
 
         val exportedJson = backupRepo.exportToJson(exportedAtEpochMs = 5_000L)
-        assertTrue(exportedJson.contains("\"schemaVersion\": 11"))
+        assertTrue(exportedJson.contains("\"schemaVersion\": 12"))
         assertTrue(exportedJson.contains("\"bodyWeights\""))
         assertTrue(exportedJson.contains("\"waistMeasurements\""))
         assertTrue(exportedJson.contains("\"restSeconds\": 90"))
@@ -129,6 +149,7 @@ class BackupManagerTest {
         assertEquals(84.5, db.backupDao().getAllBodyWeights().first().weightKg, 0.001)
         assertEquals(1, db.backupDao().getAllWaistMeasurements().size)
         assertEquals(93.2, db.backupDao().getAllWaistMeasurements().first().circumferenceCm, 0.001)
+        assertEquals(mealOptionId, db.backupDao().getAllMealDaySchedules().single().mealOptionId)
 
         // Backup legado schemaVersion = 3 (sem waistMeasurements, com restSeconds)
         val v3Json = """
@@ -585,7 +606,8 @@ class BackupManagerTest {
                 foodPrices: List<com.gymslut.app.data.local.entity.FoodPriceEntity>,
                 foodShoppingPreferences: List<com.gymslut.app.data.local.entity.FoodShoppingPreferenceEntity>,
                 shoppingManualItems: List<com.gymslut.app.data.local.entity.ShoppingManualItemEntity>,
-                shoppingCheckedStates: List<com.gymslut.app.data.local.entity.ShoppingCheckedStateEntity>
+                shoppingCheckedStates: List<com.gymslut.app.data.local.entity.ShoppingCheckedStateEntity>,
+                mealDaySchedules: List<com.gymslut.app.data.local.entity.MealDayScheduleEntity>
             ) {
                 throw IllegalStateException("Simulated DB failure")
             }

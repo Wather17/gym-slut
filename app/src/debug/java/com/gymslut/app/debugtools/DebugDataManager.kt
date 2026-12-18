@@ -16,6 +16,7 @@ import com.gymslut.app.data.local.entity.FoodPriceEntity
 import com.gymslut.app.data.local.entity.FoodUnit
 import com.gymslut.app.data.local.entity.MealOptionEntity
 import com.gymslut.app.data.local.entity.MealOptionItemEntity
+import com.gymslut.app.data.local.entity.MealDayScheduleEntity
 import com.gymslut.app.data.local.entity.MealPlanEntity
 import com.gymslut.app.data.local.entity.MealPracticality
 import com.gymslut.app.data.local.entity.MealSlotEntity
@@ -318,6 +319,29 @@ class DebugDataManager internal constructor(
         backupDao.insertMealSlots(slots)
         backupDao.insertMealOptions(options)
         backupDao.insertMealOptionItems(items)
+        val schedules = mutableListOf<MealDayScheduleEntity>()
+        slots.forEach { slot ->
+            var day = 1
+            options.filter { it.mealSlotId == slot.id }.forEach { option ->
+                repeat(option.occurrencesPerWeek.coerceIn(0, 7).coerceAtMost(8 - day)) {
+                    schedules += MealDayScheduleEntity(
+                        mealPlanId = nextPlanId,
+                        mealSlotId = slot.id,
+                        dayOfWeek = day++,
+                        mealOptionId = option.id
+                    )
+                }
+            }
+            while (day <= 7) {
+                schedules += MealDayScheduleEntity(
+                    mealPlanId = nextPlanId,
+                    mealSlotId = slot.id,
+                    dayOfWeek = day++,
+                    mealOptionId = null
+                )
+            }
+        }
+        backupDao.insertMealDaySchedules(schedules)
         nextPlanId
     }
 
