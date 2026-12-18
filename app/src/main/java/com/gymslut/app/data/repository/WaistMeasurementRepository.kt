@@ -12,6 +12,7 @@ import javax.inject.Singleton
 interface WaistMeasurementRepository {
     fun observeMeasurements(): Flow<List<WaistMeasurementEntity>>
     suspend fun getMeasurementById(id: Long): WaistMeasurementEntity?
+    suspend fun hasMeasurementInRange(startInclusiveEpochMs: Long, endExclusiveEpochMs: Long): Boolean = false
     suspend fun addMeasurement(circumferenceCm: Double, measuredAtEpochMs: Long): Long
     suspend fun addMeasurements(entries: List<WaistMeasurementEntity>): List<Long>
     suspend fun updateMeasurement(id: Long, circumferenceCm: Double, measuredAtEpochMs: Long)
@@ -29,6 +30,9 @@ class RoomWaistMeasurementRepository @Inject constructor(
 
     override suspend fun getMeasurementById(id: Long): WaistMeasurementEntity? =
         waistMeasurementDao.getById(id)
+
+    override suspend fun hasMeasurementInRange(startInclusiveEpochMs: Long, endExclusiveEpochMs: Long): Boolean =
+        waistMeasurementDao.existsInRange(startInclusiveEpochMs, endExclusiveEpochMs)
 
     override suspend fun addMeasurement(circumferenceCm: Double, measuredAtEpochMs: Long): Long {
         validateMeasurement(circumferenceCm, measuredAtEpochMs)

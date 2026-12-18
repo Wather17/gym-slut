@@ -21,6 +21,9 @@ interface WaistMeasurementDao {
     @Query("SELECT * FROM waist_measurements WHERE id = :id")
     suspend fun getById(id: Long): WaistMeasurementEntity?
 
+    @Query("SELECT EXISTS(SELECT 1 FROM waist_measurements WHERE measuredAtEpochMs >= :startInclusiveEpochMs AND measuredAtEpochMs < :endExclusiveEpochMs)")
+    suspend fun existsInRange(startInclusiveEpochMs: Long, endExclusiveEpochMs: Long): Boolean
+
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(entry: WaistMeasurementEntity): Long
 

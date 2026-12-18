@@ -16,6 +16,9 @@ import com.gymslut.app.core.cloud.RemoteBackupObject
 import com.gymslut.app.core.preferences.PreferencesRepository
 import com.gymslut.app.core.preferences.ThemeMode
 import com.gymslut.app.core.preferences.WorkoutPreferences
+import com.gymslut.app.core.notification.ReminderConfig
+import com.gymslut.app.core.notification.ReminderManager
+import com.gymslut.app.core.time.CurrentDateProvider
 import com.gymslut.app.data.repository.BackupRepository
 import com.gymslut.app.data.repository.BackupValidationException
 import com.gymslut.app.data.repository.PreparedBackup
@@ -32,9 +35,11 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 import java.io.InputStream
 import java.io.OutputStream
 import javax.inject.Inject
@@ -75,7 +80,8 @@ data class SettingsUiState(
     val pendingRestore: PreparedBackupSummary? = null,
     val feedbackMessage: String? = null,
     val isError: Boolean = false,
-    val cloudBackup: CloudBackupUiState = CloudBackupUiState()
+    val cloudBackup: CloudBackupUiState = CloudBackupUiState(),
+    val bodyMeasurementReminders: List<ReminderConfig> = emptyList()
 )
 
 private data class CloudDialogTransientState(
@@ -97,7 +103,9 @@ class SettingsViewModel @Inject constructor(
     private val cloudBackupClient: CloudBackupClient? = null,
     private val cloudBackupPreferencesStore: CloudBackupPreferencesStore? = null,
     private val cloudBackupManager: CloudBackupManager? = null,
-    private val cloudBackupScheduler: CloudBackupScheduler = NoOpCloudBackupScheduler
+    private val cloudBackupScheduler: CloudBackupScheduler = NoOpCloudBackupScheduler,
+    private val reminderManager: ReminderManager? = null,
+    currentDateProvider: CurrentDateProvider? = null
 ) : ViewModel() {
 
     private val pendingRestoreSummary = MutableStateFlow<PreparedBackupSummary?>(null)
@@ -117,6 +125,17 @@ class SettingsViewModel @Inject constructor(
         cloudBackupPreferencesStore?.status ?: flowOf(CloudBackupStatus())
     private val cloudIsSyncingFlow: Flow<Boolean> =
         cloudBackupManager?.isSyncing ?: flowOf(false)
+    private val bodyRemindersFlow = reminderManager?.observeAll()?.map { reminders ->
+        reminders.filter { it.id in setOf(ReminderManager.BODY_WEIGHT_ID, ReminderManager.WAIST_MEASUREMENT_ID) }
+    } ?: flowOf(emptyList())
+
+    init {
+        viewModelScope.launch {
+            if (reminderManager != null) {
+                reminderManager.ensureBodyMeasurementDefaults(currentDateProvider?.today() ?: LocalDate.now())
+            }
+        }
+    }
 
     private val cloudUiStateFlow: Flow<CloudBackupUiState> = combine(
         cloudConfigFlow,
@@ -146,12 +165,12 @@ class SettingsViewModel @Inject constructor(
         )
     }
 
-    val uiState: StateFlow<SettingsUiState> = combine(
+    private val baseUiState = combine(
         preferencesRepository.themeMode,
         preferencesRepository.workoutPreferences,
         pendingRestoreSummary,
         feedbackState,
-        cloudUiStateFlow
+        cloudUiStateFlow,
     ) { theme, workoutPrefs, pendingSummary, feedback, cloudState ->
         SettingsUiState(
             themeMode = theme,
@@ -161,6 +180,10 @@ class SettingsViewModel @Inject constructor(
             isError = feedback.second,
             cloudBackup = cloudState
         )
+    }
+
+    val uiState: StateFlow<SettingsUiState> = combine(baseUiState, bodyRemindersFlow) { state, bodyReminders ->
+        state.copy(bodyMeasurementReminders = bodyReminders)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),

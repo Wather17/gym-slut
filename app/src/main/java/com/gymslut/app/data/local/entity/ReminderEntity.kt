@@ -17,6 +17,7 @@ data class ReminderEntity(
     val intervalDays: Int = 1,
     val enabled: Boolean = true,
     val snoozeEnabled: Boolean = false,
+    val suppressIfSatisfiedToday: Boolean = false,
     val snoozedUntilEpochMs: Long? = null,
     val lastNotifiedDateEpochDay: Long? = null
 ) {

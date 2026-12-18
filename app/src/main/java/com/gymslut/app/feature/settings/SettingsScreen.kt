@@ -60,6 +60,7 @@ import java.time.LocalDate
 fun SettingsScreen(
     showDebugTools: Boolean = false,
     onOpenDebugTools: () -> Unit = {},
+    onOpenBodyMeasurementReminders: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -138,7 +139,8 @@ fun SettingsScreen(
         onDismissCloudRestore = viewModel::dismissCloudRestoreDialog,
         onSelectRemoteBackup = viewModel::selectRemoteBackupForRestore,
         showDebugTools = showDebugTools,
-        onOpenDebugTools = onOpenDebugTools
+        onOpenDebugTools = onOpenDebugTools,
+        onOpenBodyMeasurementReminders = onOpenBodyMeasurementReminders
     )
 }
 
@@ -169,7 +171,8 @@ internal fun SettingsScreenContent(
     onDismissCloudRestore: () -> Unit = {},
     onSelectRemoteBackup: (String) -> Unit = {},
     showDebugTools: Boolean = false,
-    onOpenDebugTools: () -> Unit = {}
+    onOpenDebugTools: () -> Unit = {},
+    onOpenBodyMeasurementReminders: () -> Unit = {}
 ) {
     val spacing = GymSlutTheme.spacing
     val numeric = GymSlutTheme.numericTypography
@@ -321,6 +324,25 @@ internal fun SettingsScreenContent(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text("Restaurar backup (.zip ou .json)")
+                    }
+                }
+            }
+
+            GymSlutCard(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(spacing.lg),
+                    verticalArrangement = Arrangement.spacedBy(spacing.sm)
+                ) {
+                    Text("Lembretes de medidas corporais", style = MaterialTheme.typography.titleMedium)
+                    val weight = state.bodyMeasurementReminders.firstOrNull { it.id == "body_weight" }
+                    val waist = state.bodyMeasurementReminders.firstOrNull { it.id == "waist_measurement" }
+                    Text(
+                        "Peso: ${if (weight?.enabled == true) "Ativo" else "Desativado"} · " +
+                            "Cintura: ${if (waist?.enabled == true) "Ativo" else "Desativado"}",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    GymSlutSecondaryButton(onClick = onOpenBodyMeasurementReminders) {
+                        Text("Configurar medidas")
                     }
                 }
             }

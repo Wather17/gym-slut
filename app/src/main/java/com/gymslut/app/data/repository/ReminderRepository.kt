@@ -37,6 +37,7 @@ private fun ReminderEntity.toConfig() = ReminderConfig(
     localTime = LocalTime.parse(localTime),
     weekdays = weekdays.split(',').mapNotNull(String::toIntOrNull).toSet(),
     intervalDays = intervalDays, enabled = enabled, snoozeEnabled = snoozeEnabled,
+    suppressIfSatisfiedToday = suppressIfSatisfiedToday,
     snoozedUntilEpochMs = snoozedUntilEpochMs,
     lastNotifiedDate = lastNotifiedDateEpochDay?.let(LocalDate::ofEpochDay)
 )
@@ -46,6 +47,7 @@ private fun ReminderConfig.toEntity() = ReminderEntity(
     recurrence = recurrence.name, anchorDateEpochDay = anchorDate.toEpochDay(),
     localTime = localTime.toString(), weekdays = weekdays.sorted().joinToString(","),
     intervalDays = intervalDays, enabled = enabled, snoozeEnabled = snoozeEnabled,
+    suppressIfSatisfiedToday = suppressIfSatisfiedToday,
     snoozedUntilEpochMs = snoozedUntilEpochMs,
     lastNotifiedDateEpochDay = lastNotifiedDate?.toEpochDay()
 )
