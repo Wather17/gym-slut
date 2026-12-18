@@ -13,8 +13,10 @@ import com.gymslut.app.core.workout.ExerciseMetricsFormatter
 import com.gymslut.app.core.preferences.PreferencesRepository
 import com.gymslut.app.core.workout.DefaultRestTimerDurationResolver
 import com.gymslut.app.core.workout.RestTimerDurationResolver
+import com.gymslut.app.core.workout.WorkoutSetProgressionEvaluator
 import com.gymslut.app.data.local.entity.MuscleGroup
 import com.gymslut.app.data.local.entity.SessionSetEntity
+import com.gymslut.app.data.model.ExerciseHistoryRow
 import com.gymslut.app.data.model.ExerciseWithEquipment
 import com.gymslut.app.data.model.WorkoutExerciseDetail
 import com.gymslut.app.data.model.filterCatalog
@@ -30,6 +32,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -84,6 +87,23 @@ class ActiveWorkoutViewModel @Inject constructor(
         )
 
     private val sessionFlow = sessionRepository.observeSession(sessionId)
+    private val setsFlow = sessionRepository.observeSetsForSession(sessionId)
+
+    private val exerciseHistoryFlow = setsFlow
+        .map { sets -> sets.mapNotNull { it.exerciseId }.distinct().sorted() }
+        .distinctUntilChanged()
+        .flatMapLatest { exerciseIds ->
+            if (exerciseIds.isEmpty()) {
+                flowOf(emptyMap())
+            } else {
+                combine(exerciseIds.map(sessionRepository::observeExerciseHistory)) { historyLists ->
+                    exerciseIds.mapIndexed { index, exerciseId ->
+                        @Suppress("UNCHECKED_CAST")
+                        exerciseId to (historyLists[index] as List<ExerciseHistoryRow>)
+                    }.toMap()
+                }
+            }
+        }
 
     private val templateExercisesFlow: Flow<List<WorkoutExerciseDetail>> =
         sessionFlow.flatMapLatest { session ->
@@ -115,9 +135,9 @@ class ActiveWorkoutViewModel @Inject constructor(
         )
     }
 
-    val uiState: StateFlow<ActiveWorkoutUiState> = combine(
+    private val baseUiState = combine(
         sessionFlow,
-        sessionRepository.observeSetsForSession(sessionId),
+        setsFlow,
         templateExercisesFlow,
         preferencesRepository.workoutPreferences,
         filteredCatalogFlow
@@ -145,6 +165,7 @@ class ActiveWorkoutViewModel @Inject constructor(
                         exerciseName = first.exerciseNameSnapshot,
                         equipmentName = first.equipmentNameSnapshot
                     )
+                val orderedSets = exerciseSets.sortedBy { it.setNumber }
                 ActiveExerciseGroup(
                     exerciseOrderIndex = orderIndex,
                     exerciseId = first.exerciseId,
@@ -153,7 +174,7 @@ class ActiveWorkoutViewModel @Inject constructor(
                     restSeconds = restSeconds,
                     trackingType = first.trackingTypeSnapshot,
                     existsInTemplate = existsInTemplate,
-                    sets = exerciseSets.sortedBy { it.setNumber },
+                    sets = orderedSets,
                     referenceData = referenceData
                 )
             }
@@ -165,6 +186,26 @@ class ActiveWorkoutViewModel @Inject constructor(
             pickerSearchQuery = catalogBundle.query,
             pickerMuscleFilter = catalogBundle.muscle,
             workoutPreferences = workoutPrefs
+        )
+    }
+
+    val uiState: StateFlow<ActiveWorkoutUiState> = combine(
+        baseUiState,
+        exerciseHistoryFlow
+    ) { state, historyByExerciseId ->
+        val session = state.session
+        state.copy(
+            exerciseGroups = state.exerciseGroups.map { group ->
+                val history = group.exerciseId?.let(historyByExerciseId::get).orEmpty()
+                group.copy(
+                    progressionBySetId = WorkoutSetProgressionEvaluator.evaluate(
+                        currentSessionId = session?.id ?: sessionId,
+                        trackingType = group.trackingType,
+                        currentSets = group.sets,
+                        history = history
+                    )
+                )
+            }
         )
     }.stateIn(
         scope = viewModelScope,

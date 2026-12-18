@@ -17,6 +17,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import com.gymslut.app.core.designsystem.GymSlutTheme
 import com.gymslut.app.core.preferences.ThemeMode
+import com.gymslut.app.core.workout.WorkoutSetProgressionEvaluator
 import com.gymslut.app.data.local.entity.EquipmentCategory
 import com.gymslut.app.data.local.entity.ExerciseEntity
 import com.gymslut.app.data.local.entity.ExerciseTrackingType
@@ -39,6 +40,52 @@ class ActiveWorkoutScreenTest {
 
     @get:Rule
     val composeRule = createComposeRule()
+
+    @Test
+    fun previousReferenceAndPrStayVisibleAndHistoryShortcutOpensSelectedExercise() {
+        var openedExerciseId: Long? = null
+        val group = sampleGroup(orderIndex = 0, name = "Supino Reto", existsInTemplate = true)
+            .copy(
+                progressionBySetId = mapOf(
+                    1L to WorkoutSetProgressionEvaluator.SetProgression(
+                        previousSummary = "80 kg × 10",
+                        deltaLabel = "+2,5 kg • +2 reps",
+                        isPr = true,
+                        prReasonLabel = "carga"
+                    )
+                )
+            )
+
+        composeRule.setContent {
+            GymSlutTheme(themeMode = ThemeMode.DARK) {
+                ActiveWorkoutScreenContent(
+                    state = ActiveWorkoutUiState(
+                        session = WorkoutSessionEntity(1L, 1L, 10L, "Treino A", 1_000L),
+                        exerciseGroups = listOf(group)
+                    ),
+                    timerState = RestTimerState(),
+                    onOpenExerciseHistory = { openedExerciseId = it },
+                    onWeightChange = { _, _ -> },
+                    onRepsChange = { _, _ -> },
+                    onToggleCompleted = { _, _ -> },
+                    onAddExtraSet = {},
+                    onRemoveSet = {},
+                    onSubtractTimer15s = {},
+                    onAddTimer15s = {},
+                    onToggleTimerPause = {},
+                    onSkipTimer = {},
+                    onConfirmFinish = {},
+                    onConfirmDiscard = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Ant: 80 kg × 10").assertIsDisplayed()
+        composeRule.onNodeWithText("+2,5 kg • +2 reps").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Novo recorde pessoal: carga").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Histórico de Supino Reto").performClick()
+        assertEquals(11L, openedExerciseId)
+    }
 
     @Test
     fun cardMenu_disablesDeleteOnLastExerciseAndCancelingPickerLeavesSessionIntact() {

@@ -92,6 +92,59 @@ class ActiveWorkoutViewModelTest {
     }
 
     @Test
+    fun previousReferencesStayFixedWhileEditingAndReloadWhenExerciseIsReplaced() = runTest(testDispatcher) {
+        sessionRepo.historyFor(5L).value = listOf(
+            historyRow(sessionId = 20L, finishedAt = 2_000L, exerciseName = "Supino Reto", weight = 80.0, reps = 10)
+        )
+        sessionRepo.historyFor(6L).value = listOf(
+            historyRow(sessionId = 21L, finishedAt = 2_100L, exerciseName = "Supino Inclinado", weight = 60.0, reps = 12)
+        )
+        val timerManager = RestTimerSessionManager(
+            ElapsedTimeProvider { nowMs },
+            prefsRepo,
+            notifier,
+            serviceController,
+            backgroundScope
+        )
+        val vm = ActiveWorkoutViewModel(
+            SavedStateHandle(mapOf("sessionId" to 1L)),
+            sessionRepo,
+            planRepo,
+            catalogRepo,
+            prefsRepo,
+            timerManager
+        )
+        val job = launch { vm.uiState.collect() }
+        advanceUntilIdle()
+
+        val originalGroup = vm.uiState.value.exerciseGroups.first()
+        assertEquals("80 kg × 10", originalGroup.progressionBySetId.getValue(1L).previousSummary)
+        assertEquals(listOf(5L), sessionRepo.historyObservations)
+
+        vm.updateSetWeight(originalGroup.sets.first(), "85")
+        vm.updateSetReps(originalGroup.sets.first(), "12")
+        runCurrent()
+        val editedProgress = vm.uiState.value.exerciseGroups.first().progressionBySetId.getValue(1L)
+        assertEquals("80 kg × 10", editedProgress.previousSummary)
+        assertEquals(listOf(5L), sessionRepo.historyObservations)
+
+        vm.toggleSetCompleted(vm.uiState.value.exerciseGroups.first().sets.first(), restSeconds = 0)
+        runCurrent()
+        assertTrue(vm.uiState.value.exerciseGroups.first().progressionBySetId.getValue(1L).isPr)
+        vm.toggleSetCompleted(vm.uiState.value.exerciseGroups.first().sets.first(), restSeconds = 0)
+        runCurrent()
+        assertFalse(vm.uiState.value.exerciseGroups.first().progressionBySetId.getValue(1L).isPr)
+
+        vm.replaceExercise(originalGroup, newExerciseId = 6L, alsoUpdateTemplate = false)
+        advanceUntilIdle()
+        val replacedGroup = vm.uiState.value.exerciseGroups.first()
+        assertEquals(6L, replacedGroup.exerciseId)
+        assertEquals("60 kg × 12", replacedGroup.progressionBySetId.values.first().previousSummary)
+        assertEquals(listOf(5L, 6L), sessionRepo.historyObservations)
+        job.cancel()
+    }
+
+    @Test
     fun editWeightRepsTimerControlsAddRemoveAndFinish_workAsExpected() = runTest(testDispatcher) {
         val timerManager = RestTimerSessionManager(
             ElapsedTimeProvider { nowMs },
@@ -718,12 +771,20 @@ class ActiveWorkoutViewModelTest {
         )
         val templateReplacements = mutableListOf<Triple<Long, Long?, Long>>()
         val templateRemovals = mutableListOf<Pair<Long, Long?>>()
+        val historyObservations = mutableListOf<Long>()
+        private val historyFlows = mutableMapOf<Long, MutableStateFlow<List<ExerciseHistoryRow>>>()
         private var nextId = 10L
+
+        fun historyFor(exerciseId: Long): MutableStateFlow<List<ExerciseHistoryRow>> =
+            historyFlows.getOrPut(exerciseId) { MutableStateFlow(emptyList()) }
 
         override fun observeInProgressSession(): Flow<WorkoutSessionEntity?> = sessionFlow
         override fun observeCompletedSessions(): Flow<List<WorkoutSessionEntity>> = flowOf(emptyList())
         override fun observeCompletedSessionsWithSets(): Flow<List<SessionWithSets>> = flowOf(emptyList())
-        override fun observeExerciseHistory(exerciseId: Long): Flow<List<ExerciseHistoryRow>> = flowOf(emptyList())
+        override fun observeExerciseHistory(exerciseId: Long): Flow<List<ExerciseHistoryRow>> {
+            historyObservations += exerciseId
+            return historyFor(exerciseId)
+        }
         override fun observeSession(sessionId: Long): Flow<WorkoutSessionEntity?> = sessionFlow
         override fun observeSetsForSession(sessionId: Long): Flow<List<SessionSetEntity>> = setsFlow
 
@@ -921,6 +982,25 @@ class ActiveWorkoutViewModelTest {
     }
 
     companion object {
+        private fun historyRow(
+            sessionId: Long,
+            finishedAt: Long,
+            exerciseName: String,
+            weight: Double,
+            reps: Int
+        ) = ExerciseHistoryRow(
+            sessionId = sessionId,
+            workoutNameSnapshot = "Treino anterior",
+            startedAtEpochMs = finishedAt - 1_000L,
+            finishedAtEpochMs = finishedAt,
+            exerciseNameSnapshot = exerciseName,
+            equipmentNameSnapshot = "Aparelho",
+            setNumber = 1,
+            weightKg = weight,
+            reps = reps,
+            completed = true
+        )
+
         private val catalogExercisesFixture = listOf(
             ExerciseWithEquipment(
                 exercise = ExerciseEntity(5L, "Supino Reto", MuscleGroup.CHEST, MuscleGroup.TRICEPS, 1L),

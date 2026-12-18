@@ -44,6 +44,9 @@ Na aba **Hoje**:
 Durante o **Treino Ativo**:
 
 1. **Sugestão de carga e métricas automática:** cada série já vem preenchida com os valores da última sessão concluída daquele exercício (ou da prescrição da ficha).
+   - A referência `Ant:` abaixo dos campos preserva o resultado da série correspondente, mesmo enquanto você altera a carga ou as repetições. Séries sem correspondência anterior mostram `Ant: —`.
+   - Ao concluir uma série, o app destaca deltas positivos e recordes pessoais (PR) de carga, 1RM estimado, volume, repetições, duração ou distância, conforme o tipo de exercício. Empates não são destacados como novo recorde.
+   - Use o ícone **Histórico** no card para consultar a evolução do exercício; ao voltar, a sessão e o timer continuam no treino ativo.
 2. **Registro rápido adaptado ao exercício:**
    - **Carga × Repetições:** peso (`kg`) e repetições (`REPS`).
    - **Peso Corporal:** apenas repetições (`REPS`), mantendo o volume em `kg` do histórico limpo.
