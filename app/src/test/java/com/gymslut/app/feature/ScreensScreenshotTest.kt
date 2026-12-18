@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.Density
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.gymslut.app.core.designsystem.GymSlutTheme
+import com.gymslut.app.core.meals.NutritionSummary
 import com.gymslut.app.core.preferences.ThemeMode
 import com.gymslut.app.core.preferences.WorkoutPreferences
 import com.gymslut.app.core.workout.WorkoutSetProgressionEvaluator
@@ -24,6 +25,7 @@ import com.gymslut.app.data.local.entity.EquipmentEntity
 import com.gymslut.app.data.local.entity.ExerciseEntity
 import com.gymslut.app.data.local.entity.ExerciseTrackingType
 import com.gymslut.app.data.local.entity.MuscleGroup
+import com.gymslut.app.data.local.entity.MealPlanEntity
 import com.gymslut.app.data.local.entity.SessionSetEntity
 import com.gymslut.app.data.local.entity.TrainingPlanEntity
 import com.gymslut.app.data.local.entity.WorkoutSessionEntity
@@ -50,6 +52,10 @@ import com.gymslut.app.feature.history.HistoryUiState
 import com.gymslut.app.feature.history.SessionDetailScreenContent
 import com.gymslut.app.feature.history.SessionDetailUiState
 import com.gymslut.app.feature.history.SessionExerciseGroup
+import com.gymslut.app.feature.meals.MealPlanDetailScreenContent
+import com.gymslut.app.feature.meals.MealPlanDetailUiState
+import com.gymslut.app.feature.meals.MealPlansListContent
+import com.gymslut.app.feature.meals.MealPlansUiState
 import com.gymslut.app.feature.plans.PlanDetailScreenContent
 import com.gymslut.app.feature.plans.PlanDetailUiState
 import com.gymslut.app.feature.plans.PlansScreenContent
@@ -184,6 +190,19 @@ class ScreensScreenshotTest {
 
     @Test
     fun waistMeasurementScreenLight() = renderWaistMeasurement(ThemeMode.LIGHT)
+
+    // 12. Dieta: perfil metabólico e metas diárias
+    @Test
+    fun mealPlanDetailTargetsScreenDark() = renderMealPlanDetailTargets(ThemeMode.DARK)
+
+    @Test
+    fun mealPlanDetailTargetsScreenLight() = renderMealPlanDetailTargets(ThemeMode.LIGHT)
+
+    @Test
+    fun mealsHubPlansWithTargetsScreenDark() = renderMealsHubPlansWithTargets(ThemeMode.DARK)
+
+    @Test
+    fun mealsHubPlansWithTargetsScreenLight() = renderMealsHubPlansWithTargets(ThemeMode.LIGHT)
 
     @Test
     fun activeWorkoutMixedModesLargeFontDark() {
@@ -713,6 +732,76 @@ class ScreensScreenshotTest {
             }
         }
         composeRule.onNodeWithText("Cintura do dia").assertIsDisplayed()
+        composeRule.onRoot().captureRoboImage()
+    }
+
+    private fun renderMealPlanDetailTargets(mode: ThemeMode) {
+        composeRule.setContent {
+            GymSlutTheme(themeMode = mode) {
+                MealPlanDetailScreenContent(
+                    state = MealPlanDetailUiState(
+                        plan = MealPlanEntity(
+                            id = 1L,
+                            name = "Plano Cutting",
+                            isActive = true,
+                            targetKcal = 2_100.0,
+                            targetProteinGrams = 165.0,
+                            targetCarbsGrams = 220.0,
+                            targetFatGrams = 65.0
+                        ),
+                        targetComparisonSummary = NutritionSummary(
+                            kcal = 2_025.0,
+                            proteinGrams = 158.0,
+                            carbsGrams = 214.0,
+                            fatGrams = 62.0
+                        ),
+                        targetComparisonIsComplete = true,
+                        selectedDay = 2,
+                        targetComparisonIsDailyMenu = true
+                    ),
+                    onEditOption = { _, _ -> },
+                    onConsumeBanner = {},
+                    onAddSlot = { _, _ -> },
+                    onDeleteSlot = {},
+                    onAdjustOccurrences = { _, _ -> },
+                    onSwapOccurrence = { _, _ -> },
+                    onDuplicateOption = { _, _ -> },
+                    onDeleteOption = {}
+                )
+            }
+        }
+        composeRule.onNodeWithText("Metas diárias").assertIsDisplayed()
+        composeRule.onNodeWithText("Cardápio de Terça-feira").assertIsDisplayed()
+        composeRule.onRoot().captureRoboImage()
+    }
+
+    private fun renderMealsHubPlansWithTargets(mode: ThemeMode) {
+        composeRule.setContent {
+            GymSlutTheme(themeMode = mode) {
+                MealPlansListContent(
+                    state = MealPlansUiState(
+                        plans = listOf(
+                            MealPlanEntity(
+                                id = 1L,
+                                name = "Plano Cutting",
+                                isActive = true,
+                                notes = "Cardápio com metas definidas",
+                                targetKcal = 2_100.0,
+                                targetProteinGrams = 165.0
+                            ),
+                            MealPlanEntity(id = 2L, name = "Plano flexível")
+                        )
+                    ),
+                    onOpenMealPlan = {},
+                    onClearEditorError = {},
+                    onConsumeBanner = {},
+                    onSavePlan = { _, _, _, _, _ -> },
+                    onActivatePlan = {},
+                    onDeletePlan = {}
+                )
+            }
+        }
+        composeRule.onNodeWithText("Meta: 2100 kcal • 165g P").assertIsDisplayed()
         composeRule.onRoot().captureRoboImage()
     }
 

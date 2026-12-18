@@ -4,6 +4,8 @@ import com.gymslut.app.core.cloud.CloudBackupSettings
 import com.gymslut.app.core.preferences.ThemeMode
 import com.gymslut.app.core.preferences.WorkoutPreferences
 import com.gymslut.app.data.local.entity.BodyWeightEntity
+import com.gymslut.app.data.local.entity.ActivityLevel
+import com.gymslut.app.data.local.entity.BiologicalSex
 import com.gymslut.app.data.local.entity.EquipmentCategory
 import com.gymslut.app.data.local.entity.EquipmentEntity
 import com.gymslut.app.data.local.entity.ExerciseEntity
@@ -18,6 +20,8 @@ import com.gymslut.app.data.local.entity.MealOptionEntity
 import com.gymslut.app.data.local.entity.MealOptionItemEntity
 import com.gymslut.app.data.local.entity.MealDayScheduleEntity
 import com.gymslut.app.data.local.entity.MealPlanEntity
+import com.gymslut.app.data.local.entity.MetabolicProfileEntity
+import com.gymslut.app.data.local.entity.NutritionGoal
 import com.gymslut.app.data.local.entity.MealPracticality
 import com.gymslut.app.data.local.entity.MealSlotEntity
 import com.gymslut.app.data.local.entity.MealType
@@ -61,10 +65,11 @@ data class BackupPayload(
     val mealDaySchedules: List<MealDayScheduleBackupDto> = emptyList(),
     val reminders: List<ReminderBackupDto> = emptyList(),
     val userPreferences: UserPreferencesBackupDto? = null,
-    val cloudBackupSettings: CloudBackupSettingsBackupDto? = null
+    val cloudBackupSettings: CloudBackupSettingsBackupDto? = null,
+    val metabolicProfile: MetabolicProfileBackupDto? = null
 ) {
     companion object {
-        const val CURRENT_SCHEMA_VERSION = 15
+        const val CURRENT_SCHEMA_VERSION = 16
     }
 }
 
@@ -255,6 +260,37 @@ data class WaistMeasurementBackupDto(
     val measuredAtEpochMs: Long
 )
 
+@Serializable
+data class MetabolicProfileBackupDto(
+    val id: Int = MetabolicProfileEntity.SINGLETON_ID,
+    val biologicalSex: BiologicalSex,
+    val ageYears: Int,
+    val heightCm: Int,
+    val activityLevel: ActivityLevel,
+    val goal: NutritionGoal,
+    val updatedAtEpochMs: Long
+)
+
+fun MetabolicProfileEntity.toBackupDto() = MetabolicProfileBackupDto(
+    id = id,
+    biologicalSex = biologicalSex,
+    ageYears = ageYears,
+    heightCm = heightCm,
+    activityLevel = activityLevel,
+    goal = goal,
+    updatedAtEpochMs = updatedAtEpochMs
+)
+
+fun MetabolicProfileBackupDto.toEntity() = MetabolicProfileEntity(
+    id = id,
+    biologicalSex = biologicalSex,
+    ageYears = ageYears,
+    heightCm = heightCm,
+    activityLevel = activityLevel,
+    goal = goal,
+    updatedAtEpochMs = updatedAtEpochMs
+)
+
 fun EquipmentEntity.toBackupDto() =
     EquipmentBackupDto(id, name, category, notes, isCustom, defaultImageKey, customImagePath)
 
@@ -387,7 +423,11 @@ data class MealPlanBackupDto(
     val name: String,
     val isActive: Boolean = false,
     val notes: String = "",
-    val createdAtEpochMs: Long
+    val createdAtEpochMs: Long,
+    val targetKcal: Double? = null,
+    val targetProteinGrams: Double? = null,
+    val targetCarbsGrams: Double? = null,
+    val targetFatGrams: Double? = null
 )
 
 @Serializable
@@ -438,8 +478,15 @@ fun MealDayScheduleEntity.toBackupDto() =
 fun MealDayScheduleBackupDto.toEntity() =
     MealDayScheduleEntity(id, mealPlanId, mealSlotId, dayOfWeek, mealOptionId)
 
-fun MealPlanEntity.toBackupDto() = MealPlanBackupDto(id, name, isActive, notes, createdAtEpochMs)
-fun MealPlanBackupDto.toEntity() = MealPlanEntity(id, name, isActive, notes, createdAtEpochMs)
+fun MealPlanEntity.toBackupDto() = MealPlanBackupDto(
+    id, name, isActive, notes, createdAtEpochMs,
+    targetKcal, targetProteinGrams, targetCarbsGrams, targetFatGrams
+)
+
+fun MealPlanBackupDto.toEntity() = MealPlanEntity(
+    id, name, isActive, notes, createdAtEpochMs,
+    targetKcal, targetProteinGrams, targetCarbsGrams, targetFatGrams
+)
 
 fun MealSlotEntity.toBackupDto() = MealSlotBackupDto(id, mealPlanId, mealType, label, orderIndex)
 fun MealSlotBackupDto.toEntity() = MealSlotEntity(id, mealPlanId, mealType, label, orderIndex)

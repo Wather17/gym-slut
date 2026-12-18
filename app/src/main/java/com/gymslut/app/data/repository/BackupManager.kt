@@ -162,7 +162,8 @@ class RoomBackupRepository internal constructor(
                 mealDaySchedules = snapshot.mealDaySchedules.map { it.toBackupDto() },
                 reminders = snapshot.reminders.map { it.toBackupDto() },
                 userPreferences = userPreferences,
-                cloudBackupSettings = cloudBackupSettings
+                cloudBackupSettings = cloudBackupSettings,
+                metabolicProfile = snapshot.metabolicProfile?.toBackupDto()
             )
             json.encodeToString(BackupPayload.serializer(), payload)
         }
@@ -217,7 +218,8 @@ class RoomBackupRepository internal constructor(
                 mealDaySchedules = snapshot.mealDaySchedules.map { it.toBackupDto() },
                 reminders = snapshot.reminders.map { it.toBackupDto() },
                 userPreferences = userPreferences,
-                cloudBackupSettings = cloudBackupSettings
+                cloudBackupSettings = cloudBackupSettings,
+                metabolicProfile = snapshot.metabolicProfile?.toBackupDto()
             )
             val jsonBytes = json.encodeToString(BackupPayload.serializer(), payload).toByteArray(Charsets.UTF_8)
 
@@ -511,7 +513,8 @@ class RoomBackupRepository internal constructor(
                     shoppingManualItems = payload.shoppingManualItems.map { it.toEntity() },
                     shoppingCheckedStates = payload.shoppingCheckedStates.map { it.toEntity() },
                     mealDaySchedules = payload.mealDaySchedules.map { it.toEntity() },
-                    reminders = payload.reminders.map { it.toEntity() }
+                    reminders = payload.reminders.map { it.toEntity() },
+                    metabolicProfile = payload.metabolicProfile?.toEntity()
                 )
 
                 backupOldMediaDir?.deleteRecursively()
@@ -587,6 +590,16 @@ class RoomBackupRepository internal constructor(
         ) {
             throw BackupValidationException(
                 "Backup inválido: versão ${payload.schemaVersion} não suporta preferências do usuário."
+            )
+        }
+        if (payload.schemaVersion < METABOLIC_PROFILE_BACKUP_SCHEMA_VERSION &&
+            (payload.metabolicProfile != null || payload.mealPlans.any { plan ->
+                plan.targetKcal != null || plan.targetProteinGrams != null ||
+                    plan.targetCarbsGrams != null || plan.targetFatGrams != null
+            })
+        ) {
+            throw BackupValidationException(
+                "Backup inválido: versão ${payload.schemaVersion} não suporta perfil metabólico ou metas nutricionais."
             )
         }
         if (payload.schemaVersion < FOOD_CATALOG_BACKUP_SCHEMA_VERSION && payload.foodItems.isNotEmpty()) {
@@ -880,6 +893,17 @@ class RoomBackupRepository internal constructor(
         if (payload.mealPlans.any { it.name.isBlank() || it.createdAtEpochMs < 0L }) {
             throw BackupValidationException("Backup inválido: plano alimentar sem nome ou data inválida.")
         }
+        if (payload.mealPlans.any { plan ->
+                listOfNotNull(
+                    plan.targetKcal,
+                    plan.targetProteinGrams,
+                    plan.targetCarbsGrams,
+                    plan.targetFatGrams
+                ).any { !it.isFinite() || it < 0.0 }
+            }
+        ) {
+            throw BackupValidationException("Backup inválido: metas nutricionais devem ser finitas e não negativas.")
+        }
         if (payload.mealPlans.count { it.isActive } > 1) {
             throw BackupValidationException("Backup inválido: há mais de um plano alimentar ativo.")
         }
@@ -996,6 +1020,15 @@ class RoomBackupRepository internal constructor(
             }
         ) {
             throw BackupValidationException("Backup inválido: cronograma alimentar sem referência ou com dados inválidos.")
+        }
+
+        payload.metabolicProfile?.let { profile ->
+            if (profile.id != com.gymslut.app.data.local.entity.MetabolicProfileEntity.SINGLETON_ID ||
+                profile.ageYears !in 14..100 || profile.heightCm !in 100..250 ||
+                profile.updatedAtEpochMs < 0L
+            ) {
+                throw BackupValidationException("Backup inválido: perfil metabólico fora dos limites permitidos.")
+            }
         }
     }
 
@@ -1120,6 +1153,7 @@ class RoomBackupRepository internal constructor(
         private const val FOOD_PRICES_BACKUP_SCHEMA_VERSION = 9
         private const val SHOPPING_BACKUP_SCHEMA_VERSION = 10
         private const val MEAL_DAY_SCHEDULES_BACKUP_SCHEMA_VERSION = 12
+        private const val METABOLIC_PROFILE_BACKUP_SCHEMA_VERSION = 16
         private const val BACKUP_JSON_ENTRY = "backup.json"
         private const val MEDIA_ENTRY_PREFIX = "media/"
         private const val IO_BUFFER_SIZE = 8192

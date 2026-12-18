@@ -9,16 +9,23 @@ import com.gymslut.app.data.local.FoodSeedData
 import com.gymslut.app.data.local.GymSlutDatabase
 import com.gymslut.app.data.local.entity.FoodPrepState
 import com.gymslut.app.data.local.entity.FoodUnit
+import com.gymslut.app.data.local.entity.ActivityLevel
+import com.gymslut.app.data.local.entity.BiologicalSex
 import com.gymslut.app.data.local.entity.MealPracticality
 import com.gymslut.app.data.local.entity.MealType
+import com.gymslut.app.data.local.entity.NutritionGoal
+import com.gymslut.app.data.local.entity.MetabolicProfileEntity
 import com.gymslut.app.data.model.ResourceInUseException
 import com.gymslut.app.data.repository.MealOptionItemDraft
 import com.gymslut.app.data.repository.RoomFoodRepository
 import com.gymslut.app.data.repository.RoomMealPlanRepository
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.flow.first
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -165,6 +172,46 @@ class MealPlanRepositoryTest {
 
         mealPlanRepo.replaceOptionItem(optA, chickenItemId, beefId, 160.0, FoodUnit.GRAM, FoodPrepState.PREPARED)
         assertEquals(beefId, mealPlanRepo.getItemsForOption(optA)[1].foodItemId)
+    }
+
+    @Test
+    fun nutritionTargetsAreIndependentPerPlanAndMetabolicProfileIsSavedAsSingleton() = runTest {
+        val cuttingId = mealPlanRepo.createPlan("Cutting")
+        val maintenanceId = mealPlanRepo.createPlan("Manutenção")
+
+        mealPlanRepo.updateNutritionTargets(cuttingId, 2_100.0, 160.0, 210.0, 70.0)
+        mealPlanRepo.updateNutritionTargets(maintenanceId, null, 150.0, null, 80.0)
+        val profile = MetabolicProfileEntity(
+            biologicalSex = BiologicalSex.FEMALE,
+            ageYears = 34,
+            heightCm = 168,
+            activityLevel = ActivityLevel.LIGHT,
+            goal = NutritionGoal.CUTTING,
+            updatedAtEpochMs = 10_000L
+        )
+        mealPlanRepo.saveMetabolicProfile(profile)
+
+        val cutting = mealPlanRepo.getPlanById(cuttingId)!!
+        val maintenance = mealPlanRepo.getPlanById(maintenanceId)!!
+        assertEquals(2_100.0, cutting.targetKcal!!, 0.001)
+        assertEquals(160.0, cutting.targetProteinGrams!!, 0.001)
+        assertEquals(150.0, maintenance.targetProteinGrams!!, 0.001)
+        assertNull(maintenance.targetKcal)
+        assertEquals(profile, mealPlanRepo.observeMetabolicProfile().first())
+
+        mealPlanRepo.saveMetabolicProfile(profile.copy(goal = NutritionGoal.BULKING))
+        assertEquals(NutritionGoal.BULKING, mealPlanRepo.observeMetabolicProfile().first()?.goal)
+
+        try {
+            mealPlanRepo.updateNutritionTargets(cuttingId, Double.NaN, null, null, null)
+            fail("Meta não finita deveria ser rejeitada.")
+        } catch (_: IllegalArgumentException) {
+        }
+        try {
+            mealPlanRepo.saveMetabolicProfile(profile.copy(id = 2))
+            fail("Perfil fora do singleton deveria ser rejeitado.")
+        } catch (_: IllegalArgumentException) {
+        }
     }
 
     @Test

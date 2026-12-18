@@ -3,18 +3,39 @@ package com.gymslut.app.data.local
 import androidx.room.TypeConverter
 import com.gymslut.app.data.local.entity.EquipmentCategory
 import com.gymslut.app.data.local.entity.ExerciseTrackingType
+import com.gymslut.app.data.local.entity.ActivityLevel
+import com.gymslut.app.data.local.entity.BiologicalSex
 import com.gymslut.app.data.local.entity.FoodCategory
 import com.gymslut.app.data.local.entity.FoodPrepState
 import com.gymslut.app.data.local.entity.FoodUnit
 import com.gymslut.app.data.local.entity.MealPracticality
 import com.gymslut.app.data.local.entity.MealType
 import com.gymslut.app.data.local.entity.MuscleGroup
+import com.gymslut.app.data.local.entity.NutritionGoal
 import com.gymslut.app.data.local.entity.ShoppingPriority
 
 /**
  * Conversores de tipos enum para persistência no Room.
  */
 class Converters {
+
+    @TypeConverter
+    fun fromBiologicalSex(value: BiologicalSex): String = value.name
+
+    @TypeConverter
+    fun toBiologicalSex(raw: String): BiologicalSex = BiologicalSex.valueOf(raw)
+
+    @TypeConverter
+    fun fromActivityLevel(value: ActivityLevel): String = value.name
+
+    @TypeConverter
+    fun toActivityLevel(raw: String): ActivityLevel = ActivityLevel.valueOf(raw)
+
+    @TypeConverter
+    fun fromNutritionGoal(value: NutritionGoal): String = value.name
+
+    @TypeConverter
+    fun toNutritionGoal(raw: String): NutritionGoal = NutritionGoal.valueOf(raw)
 
     @TypeConverter
     fun fromEquipmentCategory(value: EquipmentCategory): String = value.name

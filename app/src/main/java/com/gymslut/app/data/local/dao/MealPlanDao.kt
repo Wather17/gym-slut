@@ -10,6 +10,7 @@ import com.gymslut.app.data.local.entity.MealOptionEntity
 import com.gymslut.app.data.local.entity.MealOptionItemEntity
 import com.gymslut.app.data.local.entity.MealDayScheduleEntity
 import com.gymslut.app.data.local.entity.MealPlanEntity
+import com.gymslut.app.data.local.entity.MetabolicProfileEntity
 import com.gymslut.app.data.local.entity.MealSlotEntity
 import kotlinx.coroutines.flow.Flow
 
@@ -36,6 +37,33 @@ interface MealPlanDao {
 
     @Update
     suspend fun updatePlan(plan: MealPlanEntity)
+
+    @Query(
+        """
+        UPDATE meal_plans
+        SET targetKcal = :targetKcal,
+            targetProteinGrams = :targetProteinGrams,
+            targetCarbsGrams = :targetCarbsGrams,
+            targetFatGrams = :targetFatGrams
+        WHERE id = :planId
+        """
+    )
+    suspend fun updatePlanTargets(
+        planId: Long,
+        targetKcal: Double?,
+        targetProteinGrams: Double?,
+        targetCarbsGrams: Double?,
+        targetFatGrams: Double?
+    )
+
+    @Query("SELECT * FROM metabolic_profile WHERE id = 1 LIMIT 1")
+    fun observeMetabolicProfile(): Flow<MetabolicProfileEntity?>
+
+    @Query("SELECT * FROM metabolic_profile WHERE id = 1 LIMIT 1")
+    suspend fun getMetabolicProfile(): MetabolicProfileEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertMetabolicProfile(profile: MetabolicProfileEntity)
 
     @Query("UPDATE meal_plans SET isActive = 0")
     suspend fun clearAllActiveFlags()

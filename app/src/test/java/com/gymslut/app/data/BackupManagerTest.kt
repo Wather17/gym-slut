@@ -135,7 +135,25 @@ class BackupManagerTest {
         )
         val rice = db.foodDao().getById(riceId)!!
         db.foodDao().update(rice.copy(purchaseUnit = com.gymslut.app.data.local.entity.FoodUnit.GRAM, purchasePrepState = com.gymslut.app.data.local.entity.FoodPrepState.RAW))
-        val mealPlanId = db.mealPlanDao().insertPlan(com.gymslut.app.data.local.entity.MealPlanEntity(name = "Dieta"))
+        val mealPlanId = db.mealPlanDao().insertPlan(
+            com.gymslut.app.data.local.entity.MealPlanEntity(
+                name = "Dieta",
+                targetKcal = 2_250.0,
+                targetProteinGrams = 160.0,
+                targetCarbsGrams = 240.0,
+                targetFatGrams = 70.0
+            )
+        )
+        db.mealPlanDao().upsertMetabolicProfile(
+            com.gymslut.app.data.local.entity.MetabolicProfileEntity(
+                biologicalSex = com.gymslut.app.data.local.entity.BiologicalSex.FEMALE,
+                ageYears = 34,
+                heightCm = 168,
+                activityLevel = com.gymslut.app.data.local.entity.ActivityLevel.LIGHT,
+                goal = com.gymslut.app.data.local.entity.NutritionGoal.CUTTING,
+                updatedAtEpochMs = 4_500L
+            )
+        )
         val mealSlotId = db.mealPlanDao().insertSlot(
             com.gymslut.app.data.local.entity.MealSlotEntity(
                 mealPlanId = mealPlanId,
@@ -170,7 +188,7 @@ class BackupManagerTest {
         )
 
         val exportedJson = backupRepo.exportToJson(exportedAtEpochMs = 5_000L)
-        assertTrue(exportedJson.contains("\"schemaVersion\": 15"))
+        assertTrue(exportedJson.contains("\"schemaVersion\": 16"))
         assertTrue(exportedJson.contains("\"bodyWeights\""))
         assertTrue(exportedJson.contains("\"waistMeasurements\""))
         assertTrue(exportedJson.contains("\"restSeconds\": 90"))
@@ -184,6 +202,13 @@ class BackupManagerTest {
         backupRepo.restoreFromJson(exportedJson)
 
         assertEquals(1, db.equipmentDao().getAll().size)
+        val restoredPlan = db.mealPlanDao().getAllPlans().single()
+        assertEquals(2_250.0, restoredPlan.targetKcal!!, 0.001)
+        assertEquals(160.0, restoredPlan.targetProteinGrams!!, 0.001)
+        assertEquals(
+            com.gymslut.app.data.local.entity.NutritionGoal.CUTTING,
+            db.mealPlanDao().getMetabolicProfile()?.goal
+        )
         assertEquals(
             com.gymslut.app.data.local.entity.FoodPrepState.RAW,
             db.foodDao().getById(riceId)?.purchasePrepState
@@ -735,8 +760,6 @@ class BackupManagerTest {
             valid.copy(mealDaySchedules = listOf(schedule, schedule.copy(id = 2L))),
             "cronogramas alimentares duplicados"
         )
-        assertBackupRejected(valid.copy(mealDaySchedules = listOf(schedule, schedule.copy(id = 2L))),
-            "cronogramas alimentares duplicados")
         assertBackupRejected(valid.copy(mealDaySchedules = listOf(schedule.copy(mealPlanId = 999L))),
             "cronograma alimentar sem referência")
         assertBackupRejected(valid.copy(mealDaySchedules = listOf(schedule.copy(mealSlotId = 999L))),
@@ -831,7 +854,8 @@ class BackupManagerTest {
                 shoppingManualItems: List<com.gymslut.app.data.local.entity.ShoppingManualItemEntity>,
                 shoppingCheckedStates: List<com.gymslut.app.data.local.entity.ShoppingCheckedStateEntity>,
                 mealDaySchedules: List<com.gymslut.app.data.local.entity.MealDayScheduleEntity>,
-                reminders: List<com.gymslut.app.data.local.entity.ReminderEntity>
+                reminders: List<com.gymslut.app.data.local.entity.ReminderEntity>,
+                metabolicProfile: com.gymslut.app.data.local.entity.MetabolicProfileEntity?
             ) {
                 throw IllegalStateException("Simulated DB failure")
             }
@@ -1007,9 +1031,22 @@ class BackupManagerTest {
             com.gymslut.app.data.local.entity.MealPlanEntity(
                 name = "Plano alimentar completo",
                 isActive = true,
-                createdAtEpochMs = 1_000L
+                createdAtEpochMs = 1_000L,
+                targetKcal = 2_400.0,
+                targetProteinGrams = 175.0,
+                targetCarbsGrams = 280.0,
+                targetFatGrams = 75.0
             )
         )
+        val metabolicProfile = com.gymslut.app.data.local.entity.MetabolicProfileEntity(
+            biologicalSex = com.gymslut.app.data.local.entity.BiologicalSex.MALE,
+            ageYears = 29,
+            heightCm = 181,
+            activityLevel = com.gymslut.app.data.local.entity.ActivityLevel.INTENSE,
+            goal = com.gymslut.app.data.local.entity.NutritionGoal.BULKING,
+            updatedAtEpochMs = 1_500L
+        )
+        db.mealPlanDao().upsertMetabolicProfile(metabolicProfile)
         val mealSlotId = db.mealPlanDao().insertSlot(
             com.gymslut.app.data.local.entity.MealSlotEntity(
                 mealPlanId = mealPlanId,
@@ -1078,6 +1115,8 @@ class BackupManagerTest {
 
         val exportedJson = backupRepo.exportToJson(exportedAtEpochMs = 4_000L)
         assertEquals(150, backupRepo.validateJson(exportedJson).foodItems.size)
+        assertEquals(metabolicProfile.goal, backupRepo.validateJson(exportedJson).metabolicProfile?.goal)
+        assertEquals(2_400.0, backupRepo.validateJson(exportedJson).mealPlans.single().targetKcal!!, 0.001)
         val preparedJson = backupRepo.prepareRestore(
             ByteArrayInputStream(exportedJson.toByteArray(Charsets.UTF_8))
         )
@@ -1103,6 +1142,9 @@ class BackupManagerTest {
 
         assertEquals(150, db.foodDao().countAll())
         assertEquals(1, db.mealPlanDao().getAllPlans().size)
+        assertEquals(2_400.0, db.mealPlanDao().getPlanById(mealPlanId)!!.targetKcal!!, 0.001)
+        assertEquals(175.0, db.mealPlanDao().getPlanById(mealPlanId)!!.targetProteinGrams!!, 0.001)
+        assertEquals(metabolicProfile, db.mealPlanDao().getMetabolicProfile())
         assertEquals(1, db.mealPlanDao().getItemsForOption(mealOptionId).size)
         assertEquals(mealOptionId, db.backupDao().getAllMealDaySchedules().single().mealOptionId)
         assertEquals(0L, db.foodPriceDao().getByFoodId(foodId)!!.priceCents)
@@ -1121,7 +1163,7 @@ class BackupManagerTest {
         cloudPreferences.current = CloudBackupSettings(false, false, 20)
 
         val json = backupRepo.exportToJson(2_000L)
-        assertTrue(json.contains("\"schemaVersion\": 15"))
+        assertTrue(json.contains("\"schemaVersion\": 16"))
         assertTrue(json.contains("\"themeMode\": \"LIGHT\""))
         assertTrue(json.contains("\"retentionCount\": 20"))
 
@@ -1144,7 +1186,7 @@ class BackupManagerTest {
     @Test
     fun backupValidationRejectsNewSettingsInOldSchemaAndInvalidRetention() = runTest {
         val current = backupRepo.exportToJson(3_000L)
-        val oldVersionWithSettings = current.replaceFirst("\"schemaVersion\": 15", "\"schemaVersion\": 14")
+        val oldVersionWithSettings = current.replaceFirst("\"schemaVersion\": 16", "\"schemaVersion\": 14")
         try {
             backupRepo.validateJson(oldVersionWithSettings)
             fail("v14 não pode conter os novos campos de preferências")
@@ -1260,6 +1302,53 @@ class BackupManagerTest {
                 e.message?.contains(expectedMessage) == true
             )
         }
+    }
+
+    @Test
+    fun validateJson_rejectsMetabolicFieldsBeforeSchema16AndOutOfRangeValues() {
+        val valid = validDietPayload()
+        val plan = valid.mealPlans.single()
+        val profile = com.gymslut.app.data.model.MetabolicProfileBackupDto(
+            biologicalSex = com.gymslut.app.data.local.entity.BiologicalSex.MALE,
+            ageYears = 30,
+            heightCm = 180,
+            activityLevel = com.gymslut.app.data.local.entity.ActivityLevel.MODERATE,
+            goal = com.gymslut.app.data.local.entity.NutritionGoal.MAINTENANCE,
+            updatedAtEpochMs = 0L
+        )
+
+        assertBackupRejected(
+            valid.copy(schemaVersion = 15, metabolicProfile = profile),
+            "não suporta perfil metabólico"
+        )
+        assertBackupRejected(
+            valid.copy(schemaVersion = 15, mealPlans = listOf(plan.copy(targetKcal = 2_000.0))),
+            "não suporta perfil metabólico"
+        )
+        assertBackupRejected(
+            valid.copy(metabolicProfile = profile.copy(id = 2)),
+            "perfil metabólico fora dos limites"
+        )
+        assertBackupRejected(
+            valid.copy(metabolicProfile = profile.copy(ageYears = 13)),
+            "perfil metabólico fora dos limites"
+        )
+        assertBackupRejected(
+            valid.copy(metabolicProfile = profile.copy(heightCm = 251)),
+            "perfil metabólico fora dos limites"
+        )
+        assertBackupRejected(
+            valid.copy(metabolicProfile = profile.copy(updatedAtEpochMs = -1L)),
+            "perfil metabólico fora dos limites"
+        )
+        assertBackupRejected(
+            valid.copy(mealPlans = listOf(plan.copy(targetProteinGrams = -0.1))),
+            "metas nutricionais devem ser finitas"
+        )
+        assertBackupRejected(
+            valid.copy(mealPlans = listOf(plan.copy(targetFatGrams = Double.NaN))),
+            "Arquivo JSON inválido"
+        )
     }
 
     private class FakePreferencesRepository : PreferencesRepository {

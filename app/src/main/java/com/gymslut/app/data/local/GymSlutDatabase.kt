@@ -22,6 +22,7 @@ import com.gymslut.app.data.local.entity.BodyWeightEntity
 import com.gymslut.app.data.local.entity.EquipmentEntity
 import com.gymslut.app.data.local.entity.ExerciseEntity
 import com.gymslut.app.data.local.entity.FoodItemEntity
+import com.gymslut.app.data.local.entity.MetabolicProfileEntity
 import com.gymslut.app.data.local.entity.FoodPriceEntity
 import com.gymslut.app.data.local.entity.FoodShoppingPreferenceEntity
 import com.gymslut.app.data.local.entity.MealOptionEntity
@@ -65,9 +66,10 @@ import com.gymslut.app.data.local.entity.WorkoutTemplateEntity
         FoodShoppingPreferenceEntity::class,
         ShoppingManualItemEntity::class,
         ShoppingCheckedStateEntity::class,
-        ReminderEntity::class
+        ReminderEntity::class,
+        MetabolicProfileEntity::class
     ],
-    version = 16,
+    version = 17,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -380,6 +382,29 @@ abstract class GymSlutDatabase : RoomDatabase() {
         val MIGRATION_15_16 = object : Migration(15, 16) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE `reminders` ADD COLUMN `suppressIfSatisfiedToday` INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
+        val MIGRATION_16_17 = object : Migration(16, 17) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `meal_plans` ADD COLUMN `targetKcal` REAL DEFAULT NULL")
+                db.execSQL("ALTER TABLE `meal_plans` ADD COLUMN `targetProteinGrams` REAL DEFAULT NULL")
+                db.execSQL("ALTER TABLE `meal_plans` ADD COLUMN `targetCarbsGrams` REAL DEFAULT NULL")
+                db.execSQL("ALTER TABLE `meal_plans` ADD COLUMN `targetFatGrams` REAL DEFAULT NULL")
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `metabolic_profile` (
+                        `id` INTEGER NOT NULL,
+                        `biologicalSex` TEXT NOT NULL,
+                        `ageYears` INTEGER NOT NULL,
+                        `heightCm` INTEGER NOT NULL,
+                        `activityLevel` TEXT NOT NULL,
+                        `goal` TEXT NOT NULL,
+                        `updatedAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
             }
         }
     }

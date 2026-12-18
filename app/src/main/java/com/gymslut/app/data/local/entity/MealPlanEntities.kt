@@ -12,7 +12,11 @@ data class MealPlanEntity(
     val name: String,
     val isActive: Boolean = false,
     val notes: String = "",
-    val createdAtEpochMs: Long = System.currentTimeMillis()
+    val createdAtEpochMs: Long = System.currentTimeMillis(),
+    val targetKcal: Double? = null,
+    val targetProteinGrams: Double? = null,
+    val targetCarbsGrams: Double? = null,
+    val targetFatGrams: Double? = null
 )
 
 @Entity(

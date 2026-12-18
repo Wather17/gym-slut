@@ -41,7 +41,7 @@ class SettingsScreenCloudUiTest {
                 SettingsScreenContent(
                     state = SettingsUiState(
                         pendingRestore = PreparedBackupSummary(
-                            schemaVersion = 15,
+                            schemaVersion = 16,
                             isLegacyJson = false,
                             equipmentCount = 1,
                             exerciseCount = 2,

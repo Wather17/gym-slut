@@ -854,6 +854,7 @@ internal fun DebugToolsScreenContent(
                     TableCountPairRow("Cintura", counts.waistMeasurements, "Simul. cintura", state.simulatedWaistState.trackedIds.size)
                     KeyValueMonoRow("Alimentos (food_items)", counts.foodItems.toString())
                     TableCountPairRow("Planos dieta", counts.mealPlans, "Combinações", counts.mealOptions)
+                    KeyValueMonoRow("Perfil metabólico", counts.metabolicProfile.toString())
                     KeyValueMonoRow("Escalas de refeições", counts.mealDaySchedules.toString())
                     KeyValueMonoRow("Lembretes", counts.reminders.toString())
                     GymSlutSecondaryButton(
