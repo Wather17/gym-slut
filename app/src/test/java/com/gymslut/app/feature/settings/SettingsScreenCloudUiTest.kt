@@ -48,7 +48,11 @@ class SettingsScreenCloudUiTest {
                             planCount = 3,
                             sessionCount = 4,
                             customPhotoCount = 0,
-                            includesUserPreferences = true
+                            includesUserPreferences = true,
+                            bodyWeightCount = 5,
+                            waistMeasurementCount = 6,
+                            foodItemCount = 7,
+                            mealPlanCount = 8
                         )
                     ),
                     onSelectThemeMode = {},
@@ -69,6 +73,10 @@ class SettingsScreenCloudUiTest {
             "O tema, as preferências de treino e as políticas de backup na nuvem também serão restaurados.",
             substring = true
         ).assertIsDisplayed()
+        composeRule.onNodeWithText("8 plano(s) alimentar(es) e 7 alimento(s)", substring = true)
+            .assertIsDisplayed()
+        composeRule.onNodeWithText("5 pesagem(ns) e 6 medida(s) de cintura", substring = true)
+            .assertIsDisplayed()
     }
 
     @Test

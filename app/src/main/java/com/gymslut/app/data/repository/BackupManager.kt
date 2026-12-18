@@ -62,7 +62,11 @@ data class PreparedBackupSummary(
     val planCount: Int,
     val sessionCount: Int,
     val customPhotoCount: Int,
-    val includesUserPreferences: Boolean = false
+    val includesUserPreferences: Boolean = false,
+    val bodyWeightCount: Int = 0,
+    val waistMeasurementCount: Int = 0,
+    val foodItemCount: Int = 0,
+    val mealPlanCount: Int = 0
 )
 
 data class PreparedBackup(
@@ -280,7 +284,11 @@ class RoomBackupRepository internal constructor(
                                 sessionCount = sanitizedPayload.workoutSessions.size,
                                 customPhotoCount = 0,
                                 includesUserPreferences = sanitizedPayload.userPreferences != null ||
-                                    sanitizedPayload.cloudBackupSettings != null
+                                    sanitizedPayload.cloudBackupSettings != null,
+                                bodyWeightCount = sanitizedPayload.bodyWeights.size,
+                                waistMeasurementCount = sanitizedPayload.waistMeasurements.size,
+                                foodItemCount = sanitizedPayload.foodItems.size,
+                                mealPlanCount = sanitizedPayload.mealPlans.size
                             )
                         )
                     }
@@ -377,7 +385,11 @@ class RoomBackupRepository internal constructor(
                                 sessionCount = finalPayload.workoutSessions.size,
                                 customPhotoCount = photoCount,
                                 includesUserPreferences = finalPayload.userPreferences != null ||
-                                    finalPayload.cloudBackupSettings != null
+                                    finalPayload.cloudBackupSettings != null,
+                                bodyWeightCount = finalPayload.bodyWeights.size,
+                                waistMeasurementCount = finalPayload.waistMeasurements.size,
+                                foodItemCount = finalPayload.foodItems.size,
+                                mealPlanCount = finalPayload.mealPlans.size
                             )
                         )
                     } catch (e: Exception) {
@@ -575,6 +587,39 @@ class RoomBackupRepository internal constructor(
         ) {
             throw BackupValidationException(
                 "Backup inválido: versão ${payload.schemaVersion} não suporta preferências do usuário."
+            )
+        }
+        if (payload.schemaVersion < FOOD_CATALOG_BACKUP_SCHEMA_VERSION && payload.foodItems.isNotEmpty()) {
+            throw BackupValidationException(
+                "Backup inválido: versão ${payload.schemaVersion} não suporta o catálogo de alimentos."
+            )
+        }
+        if (payload.schemaVersion < MEAL_PLANS_BACKUP_SCHEMA_VERSION &&
+            (payload.mealPlans.isNotEmpty() || payload.mealSlots.isNotEmpty() ||
+                payload.mealOptions.isNotEmpty() || payload.mealOptionItems.isNotEmpty())
+        ) {
+            throw BackupValidationException(
+                "Backup inválido: versão ${payload.schemaVersion} não suporta planos alimentares."
+            )
+        }
+        if (payload.schemaVersion < FOOD_PRICES_BACKUP_SCHEMA_VERSION && payload.foodPrices.isNotEmpty()) {
+            throw BackupValidationException(
+                "Backup inválido: versão ${payload.schemaVersion} não suporta preços de alimentos."
+            )
+        }
+        if (payload.schemaVersion < SHOPPING_BACKUP_SCHEMA_VERSION &&
+            (payload.foodShoppingPreferences.isNotEmpty() || payload.shoppingManualItems.isNotEmpty() ||
+                payload.shoppingCheckedStates.isNotEmpty())
+        ) {
+            throw BackupValidationException(
+                "Backup inválido: versão ${payload.schemaVersion} não suporta dados da lista de compras."
+            )
+        }
+        if (payload.schemaVersion < MEAL_DAY_SCHEDULES_BACKUP_SCHEMA_VERSION &&
+            payload.mealDaySchedules.isNotEmpty()
+        ) {
+            throw BackupValidationException(
+                "Backup inválido: versão ${payload.schemaVersion} não suporta o cronograma alimentar."
             )
         }
         payload.userPreferences?.let { preferences ->
@@ -791,7 +836,167 @@ class RoomBackupRepository internal constructor(
             }
         }
 
+        validateDietAndShopping(payload)
+
         return payload.copy(exercises = normalizedExercises)
+    }
+
+    private fun validateDietAndShopping(payload: BackupPayload) {
+        val foodIds = payload.foodItems.map { it.id }.toSet()
+        if (payload.foodItems.any { it.id <= 0L }) {
+            throw BackupValidationException("Backup inválido: IDs de alimentos devem ser positivos.")
+        }
+        if (foodIds.size != payload.foodItems.size) {
+            throw BackupValidationException("Backup inválido: IDs de alimentos duplicados.")
+        }
+        if (payload.foodItems.any { it.stableKey.isBlank() }) {
+            throw BackupValidationException("Backup inválido: alimento sem chave estável.")
+        }
+        if (payload.foodItems.map { it.stableKey }.toSet().size != payload.foodItems.size) {
+            throw BackupValidationException("Backup inválido: chaves estáveis de alimentos duplicadas.")
+        }
+        if (payload.foodItems.any { it.name.isBlank() }) {
+            throw BackupValidationException("Backup inválido: alimento sem nome.")
+        }
+        if (payload.foodItems.any { food ->
+                !food.referenceQuantity.isFinite() || food.referenceQuantity <= 0.0 ||
+                    listOf(food.kcal, food.proteinGrams, food.carbsGrams, food.fatGrams)
+                        .any { !it.isFinite() || it < 0.0 } ||
+                    listOfNotNull(food.gramsPerUnit, food.gramsPerMl, food.preparedPerRawFactor)
+                        .any { !it.isFinite() || it <= 0.0 } ||
+                    ((food.purchaseUnit == null) != (food.purchasePrepState == null))
+            }
+        ) {
+            throw BackupValidationException("Backup inválido: dados nutricionais ou de conversão do alimento inválidos.")
+        }
+
+        val mealPlanIds = payload.mealPlans.map { it.id }.toSet()
+        if (payload.mealPlans.any { it.id <= 0L }) {
+            throw BackupValidationException("Backup inválido: IDs de planos alimentares devem ser positivos.")
+        }
+        if (mealPlanIds.size != payload.mealPlans.size) {
+            throw BackupValidationException("Backup inválido: IDs de planos alimentares duplicados.")
+        }
+        if (payload.mealPlans.any { it.name.isBlank() || it.createdAtEpochMs < 0L }) {
+            throw BackupValidationException("Backup inválido: plano alimentar sem nome ou data inválida.")
+        }
+        if (payload.mealPlans.count { it.isActive } > 1) {
+            throw BackupValidationException("Backup inválido: há mais de um plano alimentar ativo.")
+        }
+
+        val mealSlotIds = payload.mealSlots.map { it.id }.toSet()
+        val mealSlotsById = payload.mealSlots.associateBy { it.id }
+        if (payload.mealSlots.any { it.id <= 0L }) {
+            throw BackupValidationException("Backup inválido: IDs de refeições devem ser positivos.")
+        }
+        if (mealSlotIds.size != payload.mealSlots.size) {
+            throw BackupValidationException("Backup inválido: IDs de refeições duplicados.")
+        }
+        if (payload.mealSlots.any {
+                it.mealPlanId !in mealPlanIds || it.label.isBlank() || it.orderIndex < 0
+            }
+        ) {
+            throw BackupValidationException("Backup inválido: refeição sem plano ou com dados inválidos.")
+        }
+
+        val mealOptionIds = payload.mealOptions.map { it.id }.toSet()
+        val mealOptionsById = payload.mealOptions.associateBy { it.id }
+        if (payload.mealOptions.any { it.id <= 0L }) {
+            throw BackupValidationException("Backup inválido: IDs de opções alimentares devem ser positivos.")
+        }
+        if (mealOptionIds.size != payload.mealOptions.size) {
+            throw BackupValidationException("Backup inválido: IDs de opções alimentares duplicados.")
+        }
+        if (payload.mealOptions.any { option ->
+                option.mealSlotId !in mealSlotIds || option.name.isBlank() || option.orderIndex < 0 ||
+                    option.occurrencesPerWeek < 0 ||
+                    (option.prepTimeMinutes != null && option.prepTimeMinutes < 0) ||
+                    (option.yieldServings != null &&
+                        (!option.yieldServings.isFinite() || option.yieldServings <= 0.0))
+            }
+        ) {
+            throw BackupValidationException("Backup inválido: opção alimentar sem refeição ou com dados inválidos.")
+        }
+
+        val mealOptionItemIds = payload.mealOptionItems.map { it.id }.toSet()
+        if (payload.mealOptionItems.any { it.id <= 0L }) {
+            throw BackupValidationException("Backup inválido: IDs de ingredientes devem ser positivos.")
+        }
+        if (mealOptionItemIds.size != payload.mealOptionItems.size) {
+            throw BackupValidationException("Backup inválido: IDs de ingredientes duplicados.")
+        }
+        if (payload.mealOptionItems.any {
+                it.mealOptionId !in mealOptionIds || it.foodItemId !in foodIds ||
+                    it.orderIndex < 0 || !it.quantity.isFinite() || it.quantity <= 0.0
+            }
+        ) {
+            throw BackupValidationException("Backup inválido: ingrediente sem referência ou com quantidade inválida.")
+        }
+
+        if (payload.foodPrices.map { it.foodItemId }.toSet().size != payload.foodPrices.size) {
+            throw BackupValidationException("Backup inválido: há mais de um preço para o mesmo alimento.")
+        }
+        if (payload.foodPrices.any {
+                it.foodItemId !in foodIds || it.priceCents < 0L ||
+                    !it.packageQuantity.isFinite() || it.packageQuantity <= 0.0 || it.updatedAtEpochMs < 0L
+            }
+        ) {
+            throw BackupValidationException("Backup inválido: preço sem alimento ou com valores inválidos.")
+        }
+
+        if (payload.foodShoppingPreferences.map { it.foodItemId }.toSet().size !=
+            payload.foodShoppingPreferences.size
+        ) {
+            throw BackupValidationException("Backup inválido: preferências de compra duplicadas para o alimento.")
+        }
+        if (payload.foodShoppingPreferences.any { it.foodItemId !in foodIds }) {
+            throw BackupValidationException("Backup inválido: preferência de compra sem alimento correspondente.")
+        }
+
+        val manualItemIds = payload.shoppingManualItems.map { it.id }.toSet()
+        if (payload.shoppingManualItems.any { it.id <= 0L }) {
+            throw BackupValidationException("Backup inválido: IDs de itens manuais devem ser positivos.")
+        }
+        if (manualItemIds.size != payload.shoppingManualItems.size) {
+            throw BackupValidationException("Backup inválido: IDs de itens manuais duplicados.")
+        }
+        if (payload.shoppingManualItems.any {
+                it.foodItemId !in foodIds ||
+                    (it.quantity != null && (!it.quantity.isFinite() || it.quantity <= 0.0))
+            }
+        ) {
+            throw BackupValidationException("Backup inválido: item manual sem alimento ou com quantidade inválida.")
+        }
+
+        if (payload.shoppingCheckedStates.any { it.entryKey.isBlank() }) {
+            throw BackupValidationException("Backup inválido: chave de item marcado vazia.")
+        }
+        if (payload.shoppingCheckedStates.map { it.entryKey }.toSet().size !=
+            payload.shoppingCheckedStates.size
+        ) {
+            throw BackupValidationException("Backup inválido: chaves de itens marcados duplicadas.")
+        }
+
+        val scheduleKeys = payload.mealDaySchedules.map { it.mealSlotId to it.dayOfWeek }.toSet()
+        val scheduleIds = payload.mealDaySchedules.map { it.id }.toSet()
+        if (payload.mealDaySchedules.any { it.id <= 0L } || scheduleIds.size != payload.mealDaySchedules.size) {
+            throw BackupValidationException("Backup inválido: IDs de cronogramas alimentares vazios ou duplicados.")
+        }
+        if (scheduleKeys.size != payload.mealDaySchedules.size) {
+            throw BackupValidationException("Backup inválido: cronogramas alimentares duplicados para a refeição.")
+        }
+        if (payload.mealDaySchedules.any { schedule ->
+                val slot = mealSlotsById[schedule.mealSlotId]
+                schedule.mealPlanId !in mealPlanIds ||
+                    slot == null ||
+                    slot.mealPlanId != schedule.mealPlanId ||
+                    schedule.dayOfWeek !in 1..7 ||
+                    (schedule.mealOptionId != null &&
+                        mealOptionsById[schedule.mealOptionId]?.mealSlotId != schedule.mealSlotId)
+            }
+        ) {
+            throw BackupValidationException("Backup inválido: cronograma alimentar sem referência ou com dados inválidos.")
+        }
     }
 
     override suspend fun restoreFromJson(jsonString: String) {
@@ -911,6 +1116,10 @@ class RoomBackupRepository internal constructor(
 
     companion object {
         private const val FOOD_CATALOG_BACKUP_SCHEMA_VERSION = 7
+        private const val MEAL_PLANS_BACKUP_SCHEMA_VERSION = 8
+        private const val FOOD_PRICES_BACKUP_SCHEMA_VERSION = 9
+        private const val SHOPPING_BACKUP_SCHEMA_VERSION = 10
+        private const val MEAL_DAY_SCHEDULES_BACKUP_SCHEMA_VERSION = 12
         private const val BACKUP_JSON_ENTRY = "backup.json"
         private const val MEDIA_ENTRY_PREFIX = "media/"
         private const val IO_BUFFER_SIZE = 8192

@@ -436,8 +436,10 @@ internal fun SettingsScreenContent(
             onDismissRequest = onCancelRestore,
             title = "Restaurar backup",
             message = "Esta ação substituirá todos os dados atuais por:\n" +
-                "• ${summary.planCount} plano(s) e ${summary.sessionCount} sessão(ões)\n" +
+                "• ${summary.planCount} plano(s) de treino e ${summary.sessionCount} sessão(ões)\n" +
                 "• ${summary.equipmentCount} aparelho(s) e ${summary.exerciseCount} exercício(s)\n" +
+                "• ${summary.mealPlanCount} plano(s) alimentar(es) e ${summary.foodItemCount} alimento(s)\n" +
+                "• ${summary.bodyWeightCount} pesagem(ns) e ${summary.waistMeasurementCount} medida(s) de cintura\n" +
                 "• ${summary.customPhotoCount} foto(s) customizada(s)$preferencesNote$legacyNote\n\n" +
                 "Deseja continuar?",
             confirmLabel = "Restaurar",
