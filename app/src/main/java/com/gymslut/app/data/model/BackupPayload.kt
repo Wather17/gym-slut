@@ -1,5 +1,8 @@
 package com.gymslut.app.data.model
 
+import com.gymslut.app.core.cloud.CloudBackupSettings
+import com.gymslut.app.core.preferences.ThemeMode
+import com.gymslut.app.core.preferences.WorkoutPreferences
 import com.gymslut.app.data.local.entity.BodyWeightEntity
 import com.gymslut.app.data.local.entity.EquipmentCategory
 import com.gymslut.app.data.local.entity.EquipmentEntity
@@ -56,10 +59,64 @@ data class BackupPayload(
     val shoppingManualItems: List<ShoppingManualItemBackupDto> = emptyList(),
     val shoppingCheckedStates: List<ShoppingCheckedStateBackupDto> = emptyList(),
     val mealDaySchedules: List<MealDayScheduleBackupDto> = emptyList(),
-    val reminders: List<ReminderBackupDto> = emptyList()
+    val reminders: List<ReminderBackupDto> = emptyList(),
+    val userPreferences: UserPreferencesBackupDto? = null,
+    val cloudBackupSettings: CloudBackupSettingsBackupDto? = null
 ) {
     companion object {
-        const val CURRENT_SCHEMA_VERSION = 14
+        const val CURRENT_SCHEMA_VERSION = 15
+    }
+}
+
+@Serializable
+data class UserPreferencesBackupDto(
+    val themeMode: String,
+    val keepScreenOn: Boolean,
+    val hapticFeedbackEnabled: Boolean,
+    val autoStartRestTimer: Boolean,
+    val restTimerVibrationEnabled: Boolean,
+    val workoutNotificationControlEnabled: Boolean
+) {
+    fun toWorkoutPreferences() = WorkoutPreferences(
+        keepScreenOn = keepScreenOn,
+        hapticFeedbackEnabled = hapticFeedbackEnabled,
+        autoStartRestTimer = autoStartRestTimer,
+        restTimerVibrationEnabled = restTimerVibrationEnabled,
+        workoutNotificationControlEnabled = workoutNotificationControlEnabled
+    )
+
+    fun toThemeMode(): ThemeMode = ThemeMode.valueOf(themeMode)
+
+    companion object {
+        fun from(themeMode: ThemeMode, preferences: WorkoutPreferences) = UserPreferencesBackupDto(
+            themeMode = themeMode.name,
+            keepScreenOn = preferences.keepScreenOn,
+            hapticFeedbackEnabled = preferences.hapticFeedbackEnabled,
+            autoStartRestTimer = preferences.autoStartRestTimer,
+            restTimerVibrationEnabled = preferences.restTimerVibrationEnabled,
+            workoutNotificationControlEnabled = preferences.workoutNotificationControlEnabled
+        )
+    }
+}
+
+@Serializable
+data class CloudBackupSettingsBackupDto(
+    val autoBackupEnabled: Boolean,
+    val wifiOnly: Boolean,
+    val retentionCount: Int
+) {
+    fun toSettings() = CloudBackupSettings(
+        autoBackupEnabled = autoBackupEnabled,
+        wifiOnly = wifiOnly,
+        retentionCount = retentionCount
+    )
+
+    companion object {
+        fun from(settings: CloudBackupSettings) = CloudBackupSettingsBackupDto(
+            autoBackupEnabled = settings.autoBackupEnabled,
+            wifiOnly = settings.wifiOnly,
+            retentionCount = settings.retentionCount
+        )
     }
 }
 

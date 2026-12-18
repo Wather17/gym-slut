@@ -18,6 +18,7 @@ import com.gymslut.app.core.cloud.CloudSyncStatus
 import com.gymslut.app.core.cloud.RemoteBackupObject
 import com.gymslut.app.core.designsystem.GymSlutTheme
 import com.gymslut.app.core.preferences.ThemeMode
+import com.gymslut.app.data.repository.PreparedBackupSummary
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -32,6 +33,43 @@ class SettingsScreenCloudUiTest {
 
     @get:Rule
     val composeRule = createComposeRule()
+
+    @Test
+    fun restoreConfirmationExplainsWhenAppPreferencesAreIncluded() {
+        composeRule.setContent {
+            GymSlutTheme(themeMode = ThemeMode.DARK) {
+                SettingsScreenContent(
+                    state = SettingsUiState(
+                        pendingRestore = PreparedBackupSummary(
+                            schemaVersion = 15,
+                            isLegacyJson = false,
+                            equipmentCount = 1,
+                            exerciseCount = 2,
+                            planCount = 3,
+                            sessionCount = 4,
+                            customPhotoCount = 0,
+                            includesUserPreferences = true
+                        )
+                    ),
+                    onSelectThemeMode = {},
+                    onSetKeepScreenOn = {},
+                    onSetHapticFeedbackEnabled = {},
+                    onSetAutoStartRestTimer = {},
+                    onSetRestTimerVibrationEnabled = {},
+                    onExportBackupClick = {},
+                    onRestoreBackupClick = {},
+                    onConfirmRestore = {},
+                    onCancelRestore = {},
+                    onClearFeedback = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithText(
+            "O tema, as preferências de treino e as políticas de backup na nuvem também serão restaurados.",
+            substring = true
+        ).assertIsDisplayed()
+    }
 
     @Test
     fun settingsScreen_switchesThemeAndTriggersCloudToggles() {

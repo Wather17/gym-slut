@@ -308,7 +308,7 @@ internal fun SettingsScreenContent(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "Exporte um pacote .zip com seus aparelhos, exercícios, planos, histórico e fotos customizadas, ou restaure backups .zip e .json antigos.",
+                        text = "Exporte um pacote .zip com seus aparelhos, exercícios, planos, histórico, fotos customizadas e preferências do app, ou restaure backups .zip e .json antigos.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -427,13 +427,18 @@ internal fun SettingsScreenContent(
         } else {
             ""
         }
+        val preferencesNote = if (summary.includesUserPreferences) {
+            "\n• O tema, as preferências de treino e as políticas de backup na nuvem também serão restaurados."
+        } else {
+            ""
+        }
         GymSlutConfirmDialog(
             onDismissRequest = onCancelRestore,
             title = "Restaurar backup",
             message = "Esta ação substituirá todos os dados atuais por:\n" +
                 "• ${summary.planCount} plano(s) e ${summary.sessionCount} sessão(ões)\n" +
                 "• ${summary.equipmentCount} aparelho(s) e ${summary.exerciseCount} exercício(s)\n" +
-                "• ${summary.customPhotoCount} foto(s) customizada(s)$legacyNote\n\n" +
+                "• ${summary.customPhotoCount} foto(s) customizada(s)$preferencesNote$legacyNote\n\n" +
                 "Deseja continuar?",
             confirmLabel = "Restaurar",
             isDestructive = true,

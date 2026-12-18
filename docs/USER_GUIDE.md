@@ -88,7 +88,7 @@ Na aba **Configurações**:
 
 - **Tema:** escolha entre **Escuro** (padrão), **Claro** ou **Seguir o sistema**.
 - **Controle na barra de notificações:** habilite os controles de série durante o treino ou desligue-os. O timer de descanso continua funcionando mesmo com essa opção desligada.
-- **Exportar backup (.zip):** gera um pacote `.zip` completo com catálogo, planos, cronograma, histórico, pesagens, medidas de cintura e fotos customizadas — ideal antes de trocar de celular.
+- **Exportar backup (.zip):** gera um pacote `.zip` completo com catálogo, planos, cronograma, histórico, pesagens, medidas de cintura, fotos customizadas, tema, preferências de treino e políticas de backup na nuvem — ideal antes de trocar de celular. A restauração aplica essas preferências somente quando elas existem no backup; arquivos antigos preservam as preferências atuais do aparelho. Credenciais do R2 e status local de sincronização nunca fazem parte do arquivo.
 - **Lembretes de medidas corporais:** em **Medidas corporais**, abra a aba **Peso** ou **Cintura** e toque em **Configurar** no cartão **Lembrete**. Os dois lembretes começam desativados e são independentes. Escolha horário, recorrência e, se necessário, dias da semana ou intervalo de 1 a 365 dias. Com “Não lembrar se já registrei hoje” ativado, registrar ou editar uma medição para hoje cancela o lembrete pendente daquela medida. No Android 13 ou superior, permita notificações para receber os avisos; negar a permissão não impede o registro manual. O atalho em **Configurações** abre o mesmo hub.
 - **Restaurar backup (.zip ou .json):** importa um arquivo `.zip` ou `.json` legado (`v1`..`v6`) exportado anteriormente, exibindo um resumo antes de aplicar a restauração de forma atômica.
 

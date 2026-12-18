@@ -9,9 +9,16 @@ import com.gymslut.app.core.media.NoOpCatalogMediaStorage
 import com.gymslut.app.core.media.YouTubeLinkHelper
 import com.gymslut.app.core.notification.ReminderScheduler
 import com.gymslut.app.core.notification.ReminderRecurrence
+import com.gymslut.app.core.cloud.CloudBackupPreferencesStore
+import com.gymslut.app.core.cloud.CloudBackupScheduler
+import com.gymslut.app.core.cloud.NoOpCloudBackupScheduler
+import com.gymslut.app.core.preferences.PreferencesRepository
+import com.gymslut.app.core.preferences.ThemeMode
 import com.gymslut.app.data.local.FoodSeedData
 import com.gymslut.app.data.local.dao.BackupDao
 import com.gymslut.app.data.model.BackupPayload
+import com.gymslut.app.data.model.CloudBackupSettingsBackupDto
+import com.gymslut.app.data.model.UserPreferencesBackupDto
 import com.gymslut.app.data.model.toBackupDto
 import com.gymslut.app.data.model.toEntity
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -19,6 +26,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -53,7 +61,8 @@ data class PreparedBackupSummary(
     val exerciseCount: Int,
     val planCount: Int,
     val sessionCount: Int,
-    val customPhotoCount: Int
+    val customPhotoCount: Int,
+    val includesUserPreferences: Boolean = false
 )
 
 data class PreparedBackup(
@@ -81,12 +90,36 @@ interface BackupRepository {
 }
 
 @Singleton
-class RoomBackupRepository @Inject constructor(
+class RoomBackupRepository internal constructor(
     private val backupDao: BackupDao,
     private val mediaStorage: CatalogMediaStorage = NoOpCatalogMediaStorage,
     @ApplicationContext private val context: Context? = null,
-    private val reminderScheduler: ReminderScheduler? = null
+    private val reminderScheduler: ReminderScheduler? = null,
+    private val preferencesRepository: PreferencesRepository? = null,
+    private val cloudBackupPreferencesStore: CloudBackupPreferencesStore? = null,
+    private val cloudBackupScheduler: CloudBackupScheduler = NoOpCloudBackupScheduler,
+    @Suppress("UNUSED_PARAMETER") constructorMarker: Unit = Unit
 ) : BackupRepository {
+
+    @Inject
+    constructor(
+        backupDao: BackupDao,
+        mediaStorage: CatalogMediaStorage,
+        preferencesRepository: PreferencesRepository,
+        cloudBackupPreferencesStore: CloudBackupPreferencesStore,
+        cloudBackupScheduler: CloudBackupScheduler,
+        reminderScheduler: ReminderScheduler,
+        @ApplicationContext context: Context
+    ) : this(
+        backupDao = backupDao,
+        mediaStorage = mediaStorage,
+        context = context,
+        reminderScheduler = reminderScheduler,
+        preferencesRepository = preferencesRepository,
+        cloudBackupPreferencesStore = cloudBackupPreferencesStore,
+        cloudBackupScheduler = cloudBackupScheduler,
+        constructorMarker = Unit
+    )
 
     private val ioMutex = Mutex()
 
@@ -99,6 +132,7 @@ class RoomBackupRepository @Inject constructor(
     override suspend fun exportToJson(exportedAtEpochMs: Long): String = ioMutex.withLock {
         withContext(Dispatchers.IO) {
             val snapshot = backupDao.readFullSnapshot()
+            val (userPreferences, cloudBackupSettings) = readUserAndCloudPreferences()
             val payload = BackupPayload(
                 schemaVersion = BackupPayload.CURRENT_SCHEMA_VERSION,
                 exportedAtEpochMs = exportedAtEpochMs,
@@ -122,7 +156,9 @@ class RoomBackupRepository @Inject constructor(
                 shoppingManualItems = snapshot.shoppingManualItems.map { it.toBackupDto() },
                 shoppingCheckedStates = snapshot.shoppingCheckedStates.map { it.toBackupDto() },
                 mealDaySchedules = snapshot.mealDaySchedules.map { it.toBackupDto() },
-                reminders = snapshot.reminders.map { it.toBackupDto() }
+                reminders = snapshot.reminders.map { it.toBackupDto() },
+                userPreferences = userPreferences,
+                cloudBackupSettings = cloudBackupSettings
             )
             json.encodeToString(BackupPayload.serializer(), payload)
         }
@@ -131,6 +167,7 @@ class RoomBackupRepository @Inject constructor(
     override suspend fun exportToZip(outputStream: OutputStream, exportedAtEpochMs: Long) = ioMutex.withLock {
         withContext(Dispatchers.IO) {
             val snapshot = backupDao.readFullSnapshot()
+            val (userPreferences, cloudBackupSettings) = readUserAndCloudPreferences()
             val mediaFilesToPack = linkedMapOf<String, File>()
 
             val equipmentDtos = snapshot.equipment.map { entity ->
@@ -174,7 +211,9 @@ class RoomBackupRepository @Inject constructor(
                 shoppingManualItems = snapshot.shoppingManualItems.map { it.toBackupDto() },
                 shoppingCheckedStates = snapshot.shoppingCheckedStates.map { it.toBackupDto() },
                 mealDaySchedules = snapshot.mealDaySchedules.map { it.toBackupDto() },
-                reminders = snapshot.reminders.map { it.toBackupDto() }
+                reminders = snapshot.reminders.map { it.toBackupDto() },
+                userPreferences = userPreferences,
+                cloudBackupSettings = cloudBackupSettings
             )
             val jsonBytes = json.encodeToString(BackupPayload.serializer(), payload).toByteArray(Charsets.UTF_8)
 
@@ -197,6 +236,17 @@ class RoomBackupRepository @Inject constructor(
                 }
             }
         }
+    }
+
+    private suspend fun readUserAndCloudPreferences(): Pair<UserPreferencesBackupDto?, CloudBackupSettingsBackupDto?> {
+        val userPreferences = preferencesRepository?.let { repository ->
+            UserPreferencesBackupDto.from(
+                themeMode = repository.themeMode.first(),
+                preferences = repository.workoutPreferences.first()
+            )
+        }
+        val cloudSettings = cloudBackupPreferencesStore?.getSettings()?.let(CloudBackupSettingsBackupDto::from)
+        return userPreferences to cloudSettings
     }
 
     override suspend fun prepareRestore(inputStream: InputStream): PreparedBackup {
@@ -228,7 +278,9 @@ class RoomBackupRepository @Inject constructor(
                                 exerciseCount = sanitizedPayload.exercises.size,
                                 planCount = sanitizedPayload.trainingPlans.size,
                                 sessionCount = sanitizedPayload.workoutSessions.size,
-                                customPhotoCount = 0
+                                customPhotoCount = 0,
+                                includesUserPreferences = sanitizedPayload.userPreferences != null ||
+                                    sanitizedPayload.cloudBackupSettings != null
                             )
                         )
                     }
@@ -323,7 +375,9 @@ class RoomBackupRepository @Inject constructor(
                                 exerciseCount = finalPayload.exercises.size,
                                 planCount = finalPayload.trainingPlans.size,
                                 sessionCount = finalPayload.workoutSessions.size,
-                                customPhotoCount = photoCount
+                                customPhotoCount = photoCount,
+                                includesUserPreferences = finalPayload.userPreferences != null ||
+                                    finalPayload.cloudBackupSettings != null
                             )
                         )
                     } catch (e: Exception) {
@@ -339,6 +393,26 @@ class RoomBackupRepository @Inject constructor(
     override suspend fun confirmRestore(prepared: PreparedBackup) {
         try {
             swapMediaAndReplaceData(prepared.payload, prepared.stagingDir)
+            prepared.payload.userPreferences?.let { restored ->
+                preferencesRepository?.let { repository ->
+                    repository.setThemeMode(restored.toThemeMode())
+                    val workout = restored.toWorkoutPreferences()
+                    repository.setKeepScreenOn(workout.keepScreenOn)
+                    repository.setHapticFeedbackEnabled(workout.hapticFeedbackEnabled)
+                    repository.setAutoStartRestTimer(workout.autoStartRestTimer)
+                    repository.setRestTimerVibrationEnabled(workout.restTimerVibrationEnabled)
+                    repository.setWorkoutNotificationControlEnabled(workout.workoutNotificationControlEnabled)
+                }
+            }
+            prepared.payload.cloudBackupSettings?.let { restored ->
+                cloudBackupPreferencesStore?.let { store ->
+                    val settings = restored.toSettings()
+                    store.setAutoBackupEnabled(settings.autoBackupEnabled)
+                    store.setWifiOnly(settings.wifiOnly)
+                    store.setRetentionCount(settings.retentionCount)
+                    cloudBackupScheduler.syncPeriodicSchedule()
+                }
+            }
             reminderScheduler?.rescheduleAll()
         } finally {
             withContext(Dispatchers.IO) {
@@ -495,6 +569,23 @@ class RoomBackupRepository @Inject constructor(
             throw BackupValidationException(
                 "Backup inválido: versão ${payload.schemaVersion} não suporta registros de cintura."
             )
+        }
+        if (payload.schemaVersion < 15 &&
+            (payload.userPreferences != null || payload.cloudBackupSettings != null)
+        ) {
+            throw BackupValidationException(
+                "Backup inválido: versão ${payload.schemaVersion} não suporta preferências do usuário."
+            )
+        }
+        payload.userPreferences?.let { preferences ->
+            if (ThemeMode.entries.none { it.name == preferences.themeMode }) {
+                throw BackupValidationException("Backup inválido: modo de tema desconhecido.")
+            }
+        }
+        payload.cloudBackupSettings?.let { settings ->
+            if (settings.retentionCount !in 1..50) {
+                throw BackupValidationException("Backup inválido: retenção de backup na nuvem deve estar entre 1 e 50.")
+            }
         }
 
         val equipmentIds = payload.equipment.map { it.id }.toSet()
