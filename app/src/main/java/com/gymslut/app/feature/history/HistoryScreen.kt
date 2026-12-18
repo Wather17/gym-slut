@@ -18,6 +18,7 @@ import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -73,6 +74,7 @@ internal fun HistoryScreenContent(
     val spacing = GymSlutTheme.spacing
     val numeric = GymSlutTheme.numericTypography
     var showExercisePicker by remember { mutableStateOf(false) }
+    var muscleDays by remember { mutableStateOf(7L) }
 
     Column(
         modifier = Modifier
@@ -93,6 +95,55 @@ internal fun HistoryScreenContent(
                 ),
                 onClick = onOpenBodyWeight
             )
+            state.analytics?.let { analytics ->
+                GymSlutCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        Modifier.fillMaxWidth().padding(spacing.md),
+                        verticalArrangement = Arrangement.spacedBy(spacing.xs)
+                    ) {
+                        Text("Resumo de treinos", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            "Esta semana: ${analytics.currentWeek.sessions} treinos · " +
+                                "${analytics.currentWeek.completedSets} séries · " +
+                                "${analytics.currentWeek.durationSeconds / 60} min"
+                        )
+                        val delta = analytics.currentWeek.volumeKg - analytics.previousWeek.volumeKg
+                        Text(
+                            "Volume: ${HistoryFormatters.formatKg(analytics.currentWeek.volumeKg)} " +
+                                "(${if (delta >= 0) "+" else ""}${HistoryFormatters.formatKg(delta)} vs. semana anterior)"
+                        )
+                        Text(
+                            "Últimos 30 dias: ${analytics.last30DaysSessions} treinos · " +
+                                "sequência: ${analytics.activeWeekStreak} sem."
+                        )
+                    }
+                }
+            }
+            GymSlutCard(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    Modifier.fillMaxWidth().padding(spacing.md),
+                    verticalArrangement = Arrangement.spacedBy(spacing.xs)
+                ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(spacing.md)) {
+                        GymSlutTextButton(onClick = { muscleDays = 7 }) { Text("7 dias") }
+                        GymSlutTextButton(onClick = { muscleDays = 30 }) { Text("30 dias") }
+                    }
+                    Text("Séries por grupo muscular", style = MaterialTheme.typography.titleSmall)
+                    val distribution = if (muscleDays == 7L) state.muscleDistribution7d else state.muscleDistribution30d
+                    if (distribution.isEmpty()) {
+                        Text("Sem séries concluídas neste período.", style = MaterialTheme.typography.bodySmall)
+                    } else {
+                        val max = distribution.values.maxOrNull()?.coerceAtLeast(1) ?: 1
+                        distribution.entries.sortedByDescending { it.value }.forEach { (muscle, count) ->
+                            Text("${muscle?.labelPtBr ?: "Outros"} · $count")
+                            LinearProgressIndicator(
+                                progress = { count.toFloat() / max },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    }
+                }
+            }
 
             if (state.catalogExercises.isNotEmpty()) {
                 GymSlutSecondaryButton(

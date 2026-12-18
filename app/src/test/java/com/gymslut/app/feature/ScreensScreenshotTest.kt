@@ -16,6 +16,9 @@ import com.gymslut.app.core.workout.ProgressionSuggestionEngine
 import com.gymslut.app.core.workout.ExerciseHistoryMetric
 import com.gymslut.app.core.workout.ExercisePrRecord
 import com.gymslut.app.core.workout.ExerciseProgressPoint
+import com.gymslut.app.core.workout.WorkoutAnalyticsSummary
+import com.gymslut.app.core.workout.WorkoutPeriodSummary
+import com.gymslut.app.core.workout.SessionComparison
 import com.gymslut.app.data.local.entity.EquipmentCategory
 import com.gymslut.app.data.local.entity.EquipmentEntity
 import com.gymslut.app.data.local.entity.ExerciseEntity
@@ -436,7 +439,16 @@ class ScreensScreenshotTest {
                             )
                         ),
                         bodyWeightSummary = "98,8 kg • Tendência 7d: 99,40 kg",
-                        waistSummary = "93,0 cm • Tendência 7d: 93,50 cm"
+                        waistSummary = "93,0 cm • Tendência 7d: 93,50 cm",
+                        analytics = WorkoutAnalyticsSummary(
+                            currentWeek = WorkoutPeriodSummary(2, 12, 3_240, 4_820.5),
+                            previousWeek = WorkoutPeriodSummary(1, 10, 2_880, 4_370.5),
+                            last30DaysSessions = 8,
+                            activeWeekStreak = 3,
+                            setsByMuscle = mapOf(MuscleGroup.CHEST to 12)
+                        ),
+                        muscleDistribution7d = mapOf(MuscleGroup.CHEST to 12),
+                        muscleDistribution30d = mapOf(MuscleGroup.CHEST to 28, MuscleGroup.BACK to 16)
                     ),
                     onOpenSessionDetail = {},
                     onOpenExerciseHistory = {},
@@ -475,7 +487,10 @@ class ScreensScreenshotTest {
                                 )
                             )
                         ),
-                        totalVolumeKg = 1460.0
+                        totalVolumeKg = 1460.0,
+                        comparison = SessionComparison(320.0, 2),
+                        prExerciseIds = setOf(100L),
+                        prCount = 2
                     ),
                     onOpenExerciseHistory = {},
                     onDeleteSession = {}

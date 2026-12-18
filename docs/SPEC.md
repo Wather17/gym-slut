@@ -190,10 +190,11 @@ Todas as entidades ficam em `com.gymslut.app.data.local.entity`.
    - Segmentos **Exercícios** e **Aparelhos**.
    - Busca por texto e filtros por `MuscleGroup` e `Equipment`.
    - CRUD de aparelhos e exercícios customizados com proteção amigável contra exclusão de itens referenciados.
-4. **`Histórico`** (`HistoryScreen`):
-   - Atalho **Medidas corporais** no topo abrindo `BodyWeightScreen`.
-   - Lista reversa cronológica das sessões concluídas (`finishedAtEpochMs != null`) com data, nome do treino, duração, séries concluídas e volume total (`kg`).
-   - `SessionDetailScreen`: detalhe completo dos exercícios e séries executadas.
+ 4. **`Histórico`** (`HistoryScreen`):
+    - Atalho **Medidas corporais** no topo abrindo `BodyWeightScreen`.
+    - Resumo de treinos da semana ISO (Seg–Dom), comparativo de volume contra a semana anterior, sessões dos últimos 30 dias e sequência de semanas ativas; distribuição de séries concluídas por grupo muscular com janelas de 7/30 dias. Exercícios sem referência atual no catálogo aparecem como **Outros**.
+    - Lista reversa cronológica das sessões concluídas (`finishedAtEpochMs != null`) com data, nome do treino, duração, séries concluídas e volume total (`kg`).
+    - `SessionDetailScreen`: detalhe completo dos exercícios e séries executadas, delta de volume/séries contra a sessão concluída anterior da mesma ficha e indicação dos exercícios que estabeleceram PR na sessão.
    - `ExerciseHistoryScreen`: histórico de sessões e séries com resumo de volume/total e badge `PR`; apresenta recordes pessoais datados para o modo de rastreamento do exercício e gráfico cronológico `Canvas` com seletor de métrica. Com menos de duas sessões, mantém a lista e explica como preencher a evolução.
 
 ### Rotas Secundárias (fora da barra inferior)

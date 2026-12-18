@@ -40,7 +40,8 @@ data class ExercisePrAnalysis(
     val records: List<ExercisePrRecord>,
     val chartMetrics: List<ExerciseHistoryMetric>,
     val pointsByMetric: Map<ExerciseHistoryMetric, List<ExerciseProgressPoint>>,
-    val personalRecordSessionIds: Set<Long>
+    val personalRecordSessionIds: Set<Long>,
+    val personalRecordCountBySessionId: Map<Long, Int>
 ) {
     fun pointsFor(metric: ExerciseHistoryMetric): List<ExerciseProgressPoint> =
         pointsByMetric[metric].orEmpty()
@@ -90,13 +91,15 @@ object ExercisePrCalculator {
                 records = emptyList(),
                 chartMetrics = emptyList(),
                 pointsByMetric = emptyMap(),
-                personalRecordSessionIds = emptySet()
+                personalRecordSessionIds = emptySet(),
+                personalRecordCountBySessionId = emptyMap()
             )
         }
 
         val latestModeMetrics = chartMetricsFor(latestType)
         val records = mutableMapOf<ExerciseHistoryMetric, ExercisePrRecord>()
         val prSessionIds = mutableSetOf<Long>()
+        val prCountBySession = mutableMapOf<Long, Int>()
         val allPoints = mutableMapOf<ExerciseHistoryMetric, MutableList<ExerciseProgressPoint>>()
 
         sessions.forEach { session ->
@@ -117,6 +120,7 @@ object ExercisePrCalculator {
                             achievedAtEpochMs = session.startedAtEpochMs
                         )
                         prSessionIds += session.id
+                        prCountBySession[session.id] = prCountBySession.getOrDefault(session.id, 0) + 1
                     }
                 }
             }
@@ -131,7 +135,8 @@ object ExercisePrCalculator {
             pointsByMetric = latestModeMetrics.associateWith { metric ->
                 allPoints[metric].orEmpty().toList()
             },
-            personalRecordSessionIds = prSessionIds
+            personalRecordSessionIds = prSessionIds,
+            personalRecordCountBySessionId = prCountBySession
         )
     }
 

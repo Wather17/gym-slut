@@ -3,6 +3,9 @@ package com.gymslut.app.feature.history
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gymslut.app.core.workout.ExercisePrCalculator
+import com.gymslut.app.core.workout.WorkoutAnalyticsCalculator
+import com.gymslut.app.data.model.ExerciseHistoryRow
 import com.gymslut.app.data.local.entity.SessionSetEntity
 import com.gymslut.app.data.local.entity.WorkoutSessionEntity
 import com.gymslut.app.data.repository.SessionRepository
@@ -28,7 +31,10 @@ data class SessionDetailUiState(
     val totalVolumeKg: Double = 0.0,
     val hasWeightedVolume: Boolean = true,
     val cardioSummary: String? = null,
-    val completedSetsCount: Int = 0
+    val completedSetsCount: Int = 0,
+    val comparison: com.gymslut.app.core.workout.SessionComparison? = null,
+    val prExerciseIds: Set<Long> = emptySet(),
+    val prCount: Int = 0
 )
 
 @HiltViewModel
@@ -41,8 +47,9 @@ class SessionDetailViewModel @Inject constructor(
 
     val uiState: StateFlow<SessionDetailUiState> = combine(
         sessionRepository.observeSession(sessionId),
-        sessionRepository.observeSetsForSession(sessionId)
-    ) { session, sets ->
+        sessionRepository.observeSetsForSession(sessionId),
+        sessionRepository.observeCompletedSessionsWithSets()
+    ) { session, sets, history ->
         val groups = sets
             .groupBy { it.exerciseOrderIndex }
             .toSortedMap()
@@ -56,13 +63,51 @@ class SessionDetailViewModel @Inject constructor(
                     sets = groupSets.sortedBy { it.setNumber }
                 )
             }
+        val previous = session?.let {
+            WorkoutAnalyticsCalculator.previousComparableSession(it, history.map { entry -> entry.session })
+        }
+        val previousSets = history.firstOrNull { it.session.id == previous?.id }?.sets
+        val prAnalysisByExercise = session?.let {
+            history.flatMap { entry ->
+                entry.sets.asSequence().filter { it.completed && it.exerciseId != null }.map { set ->
+                    set.exerciseId!! to ExerciseHistoryRow(
+                        sessionId = entry.session.id,
+                        workoutNameSnapshot = entry.session.workoutNameSnapshot,
+                        startedAtEpochMs = entry.session.startedAtEpochMs,
+                        finishedAtEpochMs = entry.session.finishedAtEpochMs ?: entry.session.startedAtEpochMs,
+                        exerciseNameSnapshot = set.exerciseNameSnapshot,
+                        equipmentNameSnapshot = set.equipmentNameSnapshot,
+                        setNumber = set.setNumber,
+                        weightKg = set.weightKg,
+                        reps = set.reps,
+                        completed = true,
+                        trackingTypeSnapshot = set.trackingTypeSnapshot,
+                        durationSeconds = set.durationSeconds,
+                        distanceKm = set.distanceKm
+                    )
+                }
+            }.groupBy({ it.first }, { it.second }).mapValues { (_, rows) ->
+                ExercisePrCalculator.calculate(rows)
+            }
+        }.orEmpty()
+        val prExercises = session?.let { current ->
+            prAnalysisByExercise.filterValues { it.personalRecordSessionIds.contains(current.id) }.keys
+        }.orEmpty()
+        val prCount = session?.let { current ->
+            prAnalysisByExercise.values.sumOf { it.personalRecordCountBySessionId[current.id] ?: 0 }
+        } ?: 0
         SessionDetailUiState(
             session = session,
             groups = groups,
             totalVolumeKg = HistoryFormatters.calculateTotalVolumeKg(sets),
             hasWeightedVolume = HistoryFormatters.hasWeightedSets(sets) || sets.isEmpty(),
             cardioSummary = HistoryFormatters.formatCardioSessionSummary(sets),
-            completedSetsCount = sets.count { it.completed }
+            completedSetsCount = sets.count { it.completed },
+            comparison = if (previousSets != null) {
+                WorkoutAnalyticsCalculator.compareSessions(sets, previousSets)
+            } else null,
+            prExerciseIds = prExercises,
+            prCount = prCount
         )
     }.stateIn(
         scope = viewModelScope,

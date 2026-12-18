@@ -117,13 +117,29 @@ internal fun SessionDetailScreenContent(
                                 accent = true
                             )
                         }
-                        state.cardioSummary?.let { cardio ->
+                    state.cardioSummary?.let { cardio ->
                             MetricCell(
                                 label = "CARDIO",
                                 value = cardio,
                                 accent = !state.hasWeightedVolume
                             )
                         }
+                    }
+                    state.comparison?.let { comparison ->
+                        Text(
+                            "Vs. sessão anterior da ficha: " +
+                                "${if (comparison.volumeDeltaKg >= 0) "+" else ""}${HistoryFormatters.formatKg(comparison.volumeDeltaKg)} · " +
+                                "${if (comparison.completedSetsDelta >= 0) "+" else ""}${comparison.completedSetsDelta} séries",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    if (state.prCount > 0) {
+                        Text(
+                            "${state.prCount} PR${if (state.prCount == 1) "" else "s"} nesta sessão",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary
+                        )
                     }
                 }
             }
@@ -143,6 +159,9 @@ internal fun SessionDetailScreenContent(
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurface
                         )
+                        if (group.exerciseId in state.prExerciseIds) {
+                            Text("PR nesta sessão", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                        }
                         Text(
                             text = group.equipmentName,
                             style = MaterialTheme.typography.bodySmall,
