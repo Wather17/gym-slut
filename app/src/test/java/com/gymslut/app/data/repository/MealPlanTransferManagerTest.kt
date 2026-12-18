@@ -81,8 +81,8 @@ class MealPlanTransferManagerTest {
                         "practicalityLevel": "QUICK",
                         "items": [
                           { "foodKey": "tapioca", "foodName": "Tapioca", "quantity": 60, "unit": "GRAM", "prepState": "RAW" },
-                          { "foodName": "Ovo", "quantity": 3, "unit": "UNIT", "prepState": "PREPARED" },
-                          { "foodName": "Whey Isolado", "quantity": 30, "unit": "GRAM", "prepState": "RAW" }
+                          { "foodKey": "ovo", "foodName": "Ovo", "quantity": 3, "unit": "UNIT", "prepState": "PREPARED" },
+                          { "foodName": "Caseína Micelar", "quantity": 30, "unit": "GRAM", "prepState": "RAW" }
                         ]
                       }
                     ]
@@ -91,8 +91,8 @@ class MealPlanTransferManagerTest {
               },
               "foods": [
                 {
-                  "stableKey": "whey_isolado",
-                  "name": "Whey Isolado",
+                  "stableKey": "caseina_micelar",
+                  "name": "Caseína Micelar",
                   "category": "PROTEIN",
                   "referenceQuantity": 30,
                   "referenceUnit": "GRAM",
@@ -125,8 +125,8 @@ class MealPlanTransferManagerTest {
 
         val allFoods = foodRepo.getAllFoods()
         assertEquals(initialFoodCount + 1, allFoods.size)
-        val createdWhey = allFoods.first { it.stableKey == "whey_isolado" }
-        assertEquals(FoodCategory.PROTEIN, createdWhey.category)
+        val createdCasein = allFoods.first { it.stableKey == "caseina_micelar" }
+        assertEquals(FoodCategory.PROTEIN, createdCasein.category)
 
         val slots = mealPlanRepo.getSlotsForPlan(importedId)
         assertEquals(1, slots.size)
@@ -238,7 +238,7 @@ class MealPlanTransferManagerTest {
     fun `ambiguous local food variants require manual resolution before confirm`() = runTest {
         foodRepo.createFood(
             name = "Arroz",
-            variant = "Integral",
+            variant = "Cateto",
             category = FoodCategory.CARB,
             referenceQuantity = 100.0,
             referenceUnit = FoodUnit.GRAM,

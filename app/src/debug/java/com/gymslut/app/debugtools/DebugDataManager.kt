@@ -147,9 +147,9 @@ class DebugDataManager internal constructor(
         }.toSet()
         val candidates = listOf(
             FoodItemEntity(
-                stableKey = "arroz_integral_debug",
+                stableKey = "arroz_vermelho_debug",
                 name = "Arroz",
-                variant = "Integral",
+                variant = "Vermelho",
                 category = FoodCategory.CARB,
                 referenceQuantity = 100.0,
                 referenceUnit = FoodUnit.GRAM,
@@ -162,9 +162,9 @@ class DebugDataManager internal constructor(
                 notes = "Variante de teste Debug"
             ),
             FoodItemEntity(
-                stableKey = "arroz_parboilizado_debug",
+                stableKey = "arroz_negro_debug",
                 name = "Arroz",
-                variant = "Parboilizado",
+                variant = "Negro",
                 category = FoodCategory.CARB,
                 referenceQuantity = 100.0,
                 referenceUnit = FoodUnit.GRAM,
@@ -209,7 +209,7 @@ class DebugDataManager internal constructor(
             id = nextPlanId,
             name = "Plano Alimentar Demo",
             isActive = true,
-            notes = "Combinações baseadas no inventário de 24 itens (Buriti, Açaí e Coca-Cola sem frequência)."
+            notes = "Combinações baseadas no catálogo alimentar base (Buriti, Açaí e Coca-Cola sem frequência)."
         )
 
         val slots = mutableListOf<MealSlotEntity>()

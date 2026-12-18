@@ -638,7 +638,7 @@ internal fun DebugToolsScreenContent(
                         enabled = !state.isBusy,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("Restaurar alimentos base (24 itens)")
+                        Text("Restaurar alimentos base (150 itens)")
                     }
                     GymSlutSecondaryButton(
                         onClick = onAddTestFoodVariants,

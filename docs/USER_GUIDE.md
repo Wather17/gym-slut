@@ -123,7 +123,7 @@ Você pode conectar seu próprio bucket no **Cloudflare R2** (10 GB gratuitos no
 
 Na aba **Dieta**:
 
-- **Alimentos:** catálogo pessoal pré-populado com 24 alimentos base, fatores de conversão/rendimento e editor opcional de preços (`R$`).
+- **Alimentos:** catálogo pessoal pré-populado com 150 alimentos base em 8 categorias, referências nutricionais aproximadas e editáveis, fatores de conversão/rendimento e editor opcional de preços (`R$`).
 - **Planos:** monte planos alimentares com refeições, combinações, porções, frequências semanais (`0..21`), troca rápida de frequência e substituição nutricional equivalente entre alimentos.
 - **Importar JSON:** na seção **Planos**, toque em **Importar JSON** para colar texto (ou abrir arquivo `.json` de até 1 MB) seguindo o contrato versionado v1 documentado em [MEAL_PLAN_JSON_CONTRACT.md](MEAL_PLAN_JSON_CONTRACT.md). A prévia mostra alimentos vinculados automaticamente, novos alimentos em `foods[]` e pendências/ambiguidades para resolução antes da gravação atômica.
 - **Compras e Orçamento:** gere listas de compras consolidadas a partir das frequências reais do plano ativo e acompanhe o custo por combinação, diário, semanal e mensal.

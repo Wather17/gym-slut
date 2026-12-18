@@ -639,7 +639,7 @@ class BackupManagerTest {
         val legacyV6 = """{"schemaVersion":6,"exportedAtEpochMs":1000}"""
         val preparedV6 = backupRepo.prepareRestore(ByteArrayInputStream(legacyV6.toByteArray(Charsets.UTF_8)))
         backupRepo.confirmRestore(preparedV6)
-        assertEquals(24, db.foodDao().countAll())
+        assertEquals(150, db.foodDao().countAll())
     }
 
     @Test
