@@ -1,6 +1,7 @@
 package com.gymslut.app.feature.workout
 
 import com.gymslut.app.core.preferences.WorkoutPreferences
+import com.gymslut.app.core.workout.WorkoutSetProgressionEvaluator
 import com.gymslut.app.data.local.entity.ExerciseTrackingType
 import com.gymslut.app.data.local.entity.MuscleGroup
 import com.gymslut.app.data.local.entity.SessionSetEntity
@@ -18,7 +19,8 @@ data class ActiveExerciseGroup(
     val trackingType: ExerciseTrackingType = ExerciseTrackingType.WEIGHT_REPS,
     val existsInTemplate: Boolean = false,
     val sets: List<SessionSetEntity>,
-    val referenceData: ExerciseReferenceUiData = snapshotReferenceUiData(exerciseName, equipmentName)
+    val referenceData: ExerciseReferenceUiData = snapshotReferenceUiData(exerciseName, equipmentName),
+    val progressionBySetId: Map<Long, WorkoutSetProgressionEvaluator.SetProgression> = emptyMap()
 ) {
     val hasCompletedSets: Boolean get() = sets.any { it.completed }
     val completedSetsCount: Int get() = sets.count { it.completed }

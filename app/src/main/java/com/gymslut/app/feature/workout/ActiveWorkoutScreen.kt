@@ -32,6 +32,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.PlayCircleOutline
 import androidx.compose.material.icons.outlined.SwapHoriz
@@ -108,6 +109,7 @@ fun ActiveWorkoutScreen(
     onFinished: () -> Unit,
     onDiscarded: () -> Unit,
     onNavigateBack: () -> Unit = {},
+    onOpenExerciseHistory: (Long) -> Unit = {},
     viewModel: ActiveWorkoutViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -153,6 +155,7 @@ fun ActiveWorkoutScreen(
     ActiveWorkoutScreenContent(
         state = state,
         timerState = timerState,
+        onOpenExerciseHistory = onOpenExerciseHistory,
         onWeightChange = viewModel::updateSetWeight,
         onRepsChange = viewModel::updateSetReps,
         onDurationSecondsChange = viewModel::updateSetDurationSeconds,
@@ -200,6 +203,7 @@ fun ActiveWorkoutScreen(
 internal fun ActiveWorkoutScreenContent(
     state: ActiveWorkoutUiState,
     timerState: RestTimerState,
+    onOpenExerciseHistory: (Long) -> Unit = {},
     onWeightChange: (SessionSetEntity, String) -> Unit,
     onRepsChange: (SessionSetEntity, String) -> Unit,
     onDurationSecondsChange: (SessionSetEntity, String) -> Unit = { _, _ -> },
@@ -320,6 +324,7 @@ internal fun ActiveWorkoutScreenContent(
                 ActiveExerciseCard(
                     group = group,
                     canDeleteExercise = state.canDeleteExercise,
+                    onOpenExerciseHistory = { exerciseId -> onOpenExerciseHistory(exerciseId) },
                     onWeightChange = onWeightChange,
                     onRepsChange = onRepsChange,
                     onDurationSecondsChange = onDurationSecondsChange,
@@ -681,6 +686,7 @@ private fun AddSessionExerciseConfirmDialog(
 private fun ActiveExerciseCard(
     group: ActiveExerciseGroup,
     canDeleteExercise: Boolean,
+    onOpenExerciseHistory: (Long) -> Unit,
     onWeightChange: (SessionSetEntity, String) -> Unit,
     onRepsChange: (SessionSetEntity, String) -> Unit,
     onDurationSecondsChange: (SessionSetEntity, String) -> Unit,
@@ -738,6 +744,15 @@ private fun ActiveExerciseCard(
                 }
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (group.exerciseId != null) {
+                        IconButton(onClick = { onOpenExerciseHistory(group.exerciseId) }) {
+                            Icon(
+                                imageVector = Icons.Outlined.History,
+                                contentDescription = "Histórico de ${group.exerciseName}",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
                     IconButton(onClick = onInspectReference) {
                         Icon(
                             imageVector = Icons.Outlined.PlayCircleOutline,
@@ -892,6 +907,7 @@ private fun ActiveExerciseCard(
                     ActiveSetRow(
                         set = set,
                         trackingType = group.trackingType,
+                        progression = group.progressionBySetId[set.id],
                         canRemove = canRemove,
                         onWeightChange = { onWeightChange(set, it) },
                         onRepsChange = { onRepsChange(set, it) },
@@ -920,6 +936,7 @@ private fun ActiveExerciseCard(
 private fun ActiveSetRow(
     set: SessionSetEntity,
     trackingType: ExerciseTrackingType,
+    progression: com.gymslut.app.core.workout.WorkoutSetProgressionEvaluator.SetProgression?,
     canRemove: Boolean,
     onWeightChange: (String) -> Unit,
     onRepsChange: (String) -> Unit,
@@ -949,14 +966,18 @@ private fun ActiveSetRow(
         MaterialTheme.colorScheme.surface
     }
 
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .background(rowBackground, MaterialTheme.shapes.small)
             .padding(vertical = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(spacing.xs)
+        verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
+      Row(
+          modifier = Modifier.fillMaxWidth(),
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(spacing.xs)
+      ) {
         Text(
             text = "S${set.setNumber}",
             style = numeric.metricSmall,
@@ -1118,6 +1139,38 @@ private fun ActiveSetRow(
                 )
             }
         }
+      }
+
+      Row(
+          modifier = Modifier
+              .fillMaxWidth()
+              .padding(start = 28.dp, bottom = spacing.xs),
+          horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+          verticalAlignment = Alignment.CenterVertically
+      ) {
+          Text(
+              text = "Ant: ${progression?.previousSummary ?: "—"}",
+              style = MaterialTheme.typography.labelSmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant
+          )
+          progression?.deltaLabel?.let { delta ->
+              Text(
+                  text = delta,
+                  style = MaterialTheme.typography.labelSmall,
+                  color = MaterialTheme.colorScheme.primary
+              )
+          }
+          if (progression?.isPr == true) {
+              Text(
+                  text = "PR${progression.prReasonLabel?.let { " • $it" }.orEmpty()}",
+                  style = MaterialTheme.typography.labelSmall,
+                  color = MaterialTheme.colorScheme.tertiary,
+                  modifier = Modifier.semantics {
+                      contentDescription = "Novo recorde pessoal${progression.prReasonLabel?.let { ": $it" }.orEmpty()}"
+                  }
+              )
+          }
+      }
     }
 }
 

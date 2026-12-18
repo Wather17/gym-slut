@@ -226,7 +226,12 @@ fun GymSlutAppShell(
                 ActiveWorkoutScreen(
                     onFinished = { navController.popBackStack() },
                     onDiscarded = { navController.popBackStack() },
-                    onNavigateBack = { navController.popBackStack() }
+                    onNavigateBack = { navController.popBackStack() },
+                    onOpenExerciseHistory = { exerciseId ->
+                        navController.navigate(AppDestination.ExerciseHistory.createRoute(exerciseId)) {
+                            launchSingleTop = true
+                        }
+                    }
                 )
             }
             composable(AppDestination.Catalog.route) {

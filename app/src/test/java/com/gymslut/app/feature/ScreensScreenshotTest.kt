@@ -11,6 +11,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import com.gymslut.app.core.designsystem.GymSlutTheme
 import com.gymslut.app.core.preferences.ThemeMode
 import com.gymslut.app.core.preferences.WorkoutPreferences
+import com.gymslut.app.core.workout.WorkoutSetProgressionEvaluator
 import com.gymslut.app.data.local.entity.EquipmentCategory
 import com.gymslut.app.data.local.entity.EquipmentEntity
 import com.gymslut.app.data.local.entity.ExerciseEntity
@@ -729,6 +730,16 @@ class ScreensScreenshotTest {
                     SessionSetEntity(1L, 99L, 100L, "Supino reto com barra", "Banco reto + Barra", 0, 1, 100.0, 10, true),
                     SessionSetEntity(2L, 99L, 100L, "Supino reto com barra", "Banco reto + Barra", 0, 2, 122.5, 8, false),
                     SessionSetEntity(3L, 99L, 100L, "Supino reto com barra", "Banco reto + Barra", 0, 3, 122.5, 8, false)
+                ),
+                progressionBySetId = mapOf(
+                    1L to WorkoutSetProgressionEvaluator.SetProgression(
+                        previousSummary = "97,5 kg × 10",
+                        deltaLabel = "+2,5 kg",
+                        isPr = true,
+                        prReasonLabel = "carga"
+                    ),
+                    2L to WorkoutSetProgressionEvaluator.SetProgression("120 kg × 8", null, false, null),
+                    3L to WorkoutSetProgressionEvaluator.SetProgression("115 kg × 8", null, false, null)
                 )
             ),
             ActiveExerciseGroup(
