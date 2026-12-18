@@ -14,10 +14,28 @@ import com.gymslut.app.core.cloud.CloudBackupStatus
 import com.gymslut.app.core.preferences.PreferencesRepository
 import com.gymslut.app.core.preferences.ThemeMode
 import com.gymslut.app.core.preferences.WorkoutPreferences
+import com.gymslut.app.data.local.FoodSeedData
 import com.gymslut.app.data.local.GymSlutDatabase
 import com.gymslut.app.data.local.entity.EquipmentCategory
 import com.gymslut.app.data.local.entity.ExerciseTrackingType
+import com.gymslut.app.data.local.entity.FoodCategory
+import com.gymslut.app.data.local.entity.FoodPrepState
+import com.gymslut.app.data.local.entity.FoodUnit
+import com.gymslut.app.data.local.entity.MealPracticality
+import com.gymslut.app.data.local.entity.MealType
 import com.gymslut.app.data.local.entity.MuscleGroup
+import com.gymslut.app.data.local.entity.ShoppingPriority
+import com.gymslut.app.data.model.BackupPayload
+import com.gymslut.app.data.model.FoodItemBackupDto
+import com.gymslut.app.data.model.FoodPriceBackupDto
+import com.gymslut.app.data.model.FoodShoppingPreferenceBackupDto
+import com.gymslut.app.data.model.MealDayScheduleBackupDto
+import com.gymslut.app.data.model.MealOptionBackupDto
+import com.gymslut.app.data.model.MealOptionItemBackupDto
+import com.gymslut.app.data.model.MealPlanBackupDto
+import com.gymslut.app.data.model.MealSlotBackupDto
+import com.gymslut.app.data.model.ShoppingCheckedStateBackupDto
+import com.gymslut.app.data.model.ShoppingManualItemBackupDto
 import com.gymslut.app.data.repository.BackupValidationException
 import com.gymslut.app.data.repository.RoomBackupRepository
 import com.gymslut.app.data.repository.RoomBodyWeightRepository
@@ -28,6 +46,7 @@ import com.gymslut.app.data.repository.RoomWaistMeasurementRepository
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.serialization.json.Json
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -61,6 +80,7 @@ class BackupManagerTest {
     private lateinit var preferences: FakePreferencesRepository
     private lateinit var cloudPreferences: FakeCloudBackupPreferencesStore
     private lateinit var cloudScheduler: FakeCloudBackupScheduler
+    private val validationJson = Json { allowSpecialFloatingPointValues = true }
 
     @Before
     fun setup() {
@@ -561,6 +581,173 @@ class BackupManagerTest {
     }
 
     @Test
+    fun validateJson_rejectsDietRowsInSchemasThatPrecedeTheirIntroduction() {
+        val valid = validDietPayload()
+        backupRepo.validateJson(encodePayload(valid))
+
+        assertBackupRejected(valid.copy(schemaVersion = 6), "não suporta o catálogo de alimentos")
+        assertBackupRejected(valid.copy(schemaVersion = 7), "não suporta planos alimentares")
+        assertBackupRejected(valid.copy(schemaVersion = 8), "não suporta preços de alimentos")
+        assertBackupRejected(valid.copy(schemaVersion = 9), "não suporta dados da lista de compras")
+        assertBackupRejected(valid.copy(schemaVersion = 11), "não suporta o cronograma alimentar")
+    }
+
+    @Test
+    fun validateJson_rejectsInvalidFoodCatalogAndMealPlanRows() {
+        val valid = validDietPayload()
+        val food = valid.foodItems.single()
+        val plan = valid.mealPlans.single()
+
+        assertBackupRejected(valid.copy(foodItems = listOf(food.copy(id = 0L))), "IDs de alimentos devem ser positivos")
+        assertBackupRejected(valid.copy(foodItems = listOf(food, food.copy(stableKey = "outra"))),
+            "IDs de alimentos duplicados")
+        assertBackupRejected(valid.copy(foodItems = listOf(food.copy(stableKey = "  "))),
+            "chave estável")
+        assertBackupRejected(valid.copy(foodItems = listOf(food, food.copy(id = 2L))),
+            "chaves estáveis de alimentos duplicadas")
+        assertBackupRejected(valid.copy(foodItems = listOf(food.copy(name = ""))), "alimento sem nome")
+        assertBackupRejected(valid.copy(foodItems = listOf(food.copy(referenceQuantity = 0.0))),
+            "dados nutricionais")
+        assertBackupRejected(valid.copy(foodItems = listOf(food.copy(kcal = -1.0))),
+            "dados nutricionais")
+        assertBackupRejected(valid.copy(foodItems = listOf(food.copy(proteinGrams = Double.NaN))),
+            "Arquivo JSON inválido")
+        assertBackupRejected(valid.copy(foodItems = listOf(food.copy(gramsPerUnit = 0.0))),
+            "dados nutricionais")
+        assertBackupRejected(valid.copy(foodItems = listOf(food.copy(preparedPerRawFactor = Double.POSITIVE_INFINITY))),
+            "Arquivo JSON inválido")
+        assertBackupRejected(valid.copy(foodItems = listOf(food.copy(purchaseUnit = FoodUnit.UNIT))),
+            "dados nutricionais")
+
+        assertBackupRejected(valid.copy(mealPlans = listOf(plan.copy(id = 0L))),
+            "IDs de planos alimentares devem ser positivos")
+        assertBackupRejected(valid.copy(mealPlans = listOf(plan, plan.copy(name = "Outro"))),
+            "IDs de planos alimentares duplicados")
+        assertBackupRejected(valid.copy(mealPlans = listOf(plan, plan.copy(name = "Outro", id = 2L))),
+            "mais de um plano alimentar ativo")
+        assertBackupRejected(valid.copy(mealPlans = listOf(plan.copy(name = " "))),
+            "plano alimentar sem nome")
+        assertBackupRejected(valid.copy(mealPlans = listOf(plan.copy(createdAtEpochMs = -1L))),
+            "data inválida")
+    }
+
+    @Test
+    fun validateJson_rejectsInvalidMealSlotsOptionsAndItems() {
+        val valid = validDietPayload()
+        val slot = valid.mealSlots.single()
+        val option = valid.mealOptions.single()
+        val item = valid.mealOptionItems.single()
+
+        assertBackupRejected(valid.copy(mealSlots = listOf(slot.copy(id = 0L))),
+            "IDs de refeições devem ser positivos")
+        assertBackupRejected(valid.copy(mealSlots = listOf(slot, slot.copy(label = "Outra refeição"))),
+            "IDs de refeições duplicados")
+        assertBackupRejected(valid.copy(mealSlots = listOf(slot.copy(mealPlanId = 999L))),
+            "refeição sem plano")
+        assertBackupRejected(valid.copy(mealSlots = listOf(slot.copy(label = ""))), "refeição sem plano")
+        assertBackupRejected(valid.copy(mealSlots = listOf(slot.copy(orderIndex = -1))), "refeição sem plano")
+
+        assertBackupRejected(valid.copy(mealOptions = listOf(option.copy(id = 0L))),
+            "IDs de opções alimentares devem ser positivos")
+        assertBackupRejected(valid.copy(mealOptions = listOf(option, option.copy(name = "Outra opção"))),
+            "IDs de opções alimentares duplicados")
+        assertBackupRejected(valid.copy(mealOptions = listOf(option.copy(mealSlotId = 999L))),
+            "opção alimentar sem refeição")
+        assertBackupRejected(valid.copy(mealOptions = listOf(option.copy(name = ""))),
+            "opção alimentar sem refeição")
+        assertBackupRejected(valid.copy(mealOptions = listOf(option.copy(orderIndex = -1))),
+            "opção alimentar sem refeição")
+        assertBackupRejected(valid.copy(mealOptions = listOf(option.copy(occurrencesPerWeek = -1))),
+            "opção alimentar sem refeição")
+        assertBackupRejected(valid.copy(mealOptions = listOf(option.copy(prepTimeMinutes = -1))),
+            "opção alimentar sem refeição")
+        assertBackupRejected(valid.copy(mealOptions = listOf(option.copy(yieldServings = 0.0))),
+            "opção alimentar sem refeição")
+        assertBackupRejected(valid.copy(mealOptions = listOf(option.copy(yieldServings = Double.NaN))),
+            "Arquivo JSON inválido")
+
+        assertBackupRejected(valid.copy(mealOptionItems = listOf(item.copy(id = 0L))),
+            "IDs de ingredientes devem ser positivos")
+        assertBackupRejected(valid.copy(mealOptionItems = listOf(item, item.copy(quantity = 2.0))),
+            "IDs de ingredientes duplicados")
+        assertBackupRejected(valid.copy(mealOptionItems = listOf(item.copy(mealOptionId = 999L))),
+            "ingrediente sem referência")
+        assertBackupRejected(valid.copy(mealOptionItems = listOf(item.copy(foodItemId = 999L))),
+            "ingrediente sem referência")
+        assertBackupRejected(valid.copy(mealOptionItems = listOf(item.copy(orderIndex = -1))),
+            "ingrediente sem referência")
+        assertBackupRejected(valid.copy(mealOptionItems = listOf(item.copy(quantity = 0.0))),
+            "ingrediente sem referência")
+    }
+
+    @Test
+    fun validateJson_rejectsInvalidPricesAndShoppingRowsButAllowsNullableManualQuantity() {
+        val valid = validDietPayload()
+        val price = valid.foodPrices.single()
+        val preference = valid.foodShoppingPreferences.single()
+        val manualItem = valid.shoppingManualItems.single()
+        val checkedState = valid.shoppingCheckedStates.single()
+
+        assertBackupRejected(valid.copy(foodPrices = listOf(price.copy(foodItemId = 999L))),
+            "preço sem alimento")
+        assertBackupRejected(valid.copy(foodPrices = listOf(price.copy(priceCents = -1L))),
+            "preço sem alimento")
+        assertBackupRejected(valid.copy(foodPrices = listOf(price.copy(packageQuantity = 0.0))),
+            "preço sem alimento")
+        assertBackupRejected(valid.copy(foodPrices = listOf(price.copy(updatedAtEpochMs = -1L))),
+            "preço sem alimento")
+        assertBackupRejected(valid.copy(foodPrices = listOf(price, price.copy(priceCents = 2L))),
+            "mais de um preço")
+
+        assertBackupRejected(valid.copy(foodShoppingPreferences = listOf(preference.copy(foodItemId = 999L))),
+            "preferência de compra sem alimento")
+        assertBackupRejected(valid.copy(foodShoppingPreferences = listOf(preference, preference)),
+            "preferências de compra duplicadas")
+
+        assertBackupRejected(valid.copy(shoppingManualItems = listOf(manualItem.copy(id = 0L))),
+            "IDs de itens manuais devem ser positivos")
+        assertBackupRejected(valid.copy(shoppingManualItems = listOf(manualItem.copy(foodItemId = 999L))),
+            "item manual sem alimento")
+        assertBackupRejected(valid.copy(shoppingManualItems = listOf(manualItem.copy(quantity = 0.0))),
+            "item manual sem alimento")
+        assertBackupRejected(valid.copy(shoppingManualItems = listOf(manualItem, manualItem.copy(quantity = 3.0))),
+            "IDs de itens manuais duplicados")
+        backupRepo.validateJson(encodePayload(valid.copy(
+            shoppingManualItems = listOf(manualItem.copy(quantity = null))
+        )))
+
+        assertBackupRejected(valid.copy(shoppingCheckedStates = listOf(checkedState.copy(entryKey = " "))),
+            "chave de item marcado vazia")
+        assertBackupRejected(valid.copy(shoppingCheckedStates = listOf(checkedState, checkedState.copy(checked = false))),
+            "chaves de itens marcados duplicadas")
+    }
+
+    @Test
+    fun validateJson_rejectsBrokenMealDaySchedulesAndDuplicateScheduleKeys() {
+        val valid = validDietPayload()
+        val schedule = valid.mealDaySchedules.single()
+
+        assertBackupRejected(valid.copy(mealDaySchedules = listOf(schedule.copy(id = 0L))),
+            "IDs de cronogramas alimentares")
+        assertBackupRejected(valid.copy(mealDaySchedules = listOf(schedule, schedule.copy(dayOfWeek = 3))),
+            "IDs de cronogramas alimentares")
+        assertBackupRejected(
+            valid.copy(mealDaySchedules = listOf(schedule, schedule.copy(id = 2L))),
+            "cronogramas alimentares duplicados"
+        )
+        assertBackupRejected(valid.copy(mealDaySchedules = listOf(schedule, schedule.copy(id = 2L))),
+            "cronogramas alimentares duplicados")
+        assertBackupRejected(valid.copy(mealDaySchedules = listOf(schedule.copy(mealPlanId = 999L))),
+            "cronograma alimentar sem referência")
+        assertBackupRejected(valid.copy(mealDaySchedules = listOf(schedule.copy(mealSlotId = 999L))),
+            "cronograma alimentar sem referência")
+        assertBackupRejected(valid.copy(mealDaySchedules = listOf(schedule.copy(mealOptionId = 999L))),
+            "cronograma alimentar sem referência")
+        assertBackupRejected(valid.copy(mealDaySchedules = listOf(schedule.copy(dayOfWeek = 0))),
+            "cronograma alimentar sem referência")
+    }
+
+    @Test
     fun prepareRestore_closesStreamAndDetectsFragmentedZipMagicAndRejectsExcessEntries() = runTest {
         val validZip = ByteArrayOutputStream()
         backupRepo.exportToZip(validZip)
@@ -813,6 +1000,121 @@ class BackupManagerTest {
     }
 
     @Test
+    fun completeDietAndShoppingBackupRoundTripIncludesSeedsAndExpandedRestoreSummary() = runTest {
+        val seededFoodIds = FoodSeedData.defaultFoods.map { db.foodDao().insert(it) }
+        val foodId = seededFoodIds.first()
+        val mealPlanId = db.mealPlanDao().insertPlan(
+            com.gymslut.app.data.local.entity.MealPlanEntity(
+                name = "Plano alimentar completo",
+                isActive = true,
+                createdAtEpochMs = 1_000L
+            )
+        )
+        val mealSlotId = db.mealPlanDao().insertSlot(
+            com.gymslut.app.data.local.entity.MealSlotEntity(
+                mealPlanId = mealPlanId,
+                mealType = MealType.BREAKFAST,
+                label = "Café da manhã",
+                orderIndex = 0
+            )
+        )
+        val mealOptionId = db.mealPlanDao().insertOption(
+            com.gymslut.app.data.local.entity.MealOptionEntity(
+                mealSlotId = mealSlotId,
+                name = "Opção completa",
+                orderIndex = 0,
+                occurrencesPerWeek = 0,
+                prepTimeMinutes = 0,
+                practicalityLevel = MealPracticality.QUICK,
+                yieldServings = 1.0
+            )
+        )
+        db.mealPlanDao().insertOptionItems(
+            listOf(
+                com.gymslut.app.data.local.entity.MealOptionItemEntity(
+                    mealOptionId = mealOptionId,
+                    foodItemId = foodId,
+                    orderIndex = 0,
+                    quantity = 1.0,
+                    unit = FoodUnit.GRAM,
+                    prepState = FoodPrepState.RAW
+                )
+            )
+        )
+        db.mealPlanDao().upsertDaySchedule(
+            com.gymslut.app.data.local.entity.MealDayScheduleEntity(
+                mealPlanId = mealPlanId,
+                mealSlotId = mealSlotId,
+                dayOfWeek = 2,
+                mealOptionId = mealOptionId
+            )
+        )
+        db.foodPriceDao().upsert(
+            com.gymslut.app.data.local.entity.FoodPriceEntity(
+                foodItemId = foodId,
+                priceCents = 0L,
+                packageQuantity = 1.0,
+                packageUnit = FoodUnit.GRAM,
+                updatedAtEpochMs = 1_000L
+            )
+        )
+        db.shoppingDao().upsertPreference(
+            com.gymslut.app.data.local.entity.FoodShoppingPreferenceEntity(
+                foodItemId = foodId,
+                priority = ShoppingPriority.ESSENTIAL
+            )
+        )
+        val manualItemId = db.shoppingDao().insertManualItem(
+            com.gymslut.app.data.local.entity.ShoppingManualItemEntity(foodItemId = foodId)
+        )
+        db.shoppingDao().upsertCheckedState(
+            com.gymslut.app.data.local.entity.ShoppingCheckedStateEntity(
+                entryKey = "food:$foodId",
+                checked = true
+            )
+        )
+        bodyWeightRepo.addWeight(weightKg = 82.5, measuredAtEpochMs = 2_000L)
+        waistRepo.addMeasurement(circumferenceCm = 91.0, measuredAtEpochMs = 3_000L)
+
+        val exportedJson = backupRepo.exportToJson(exportedAtEpochMs = 4_000L)
+        assertEquals(150, backupRepo.validateJson(exportedJson).foodItems.size)
+        val preparedJson = backupRepo.prepareRestore(
+            ByteArrayInputStream(exportedJson.toByteArray(Charsets.UTF_8))
+        )
+        assertEquals(1, preparedJson.summary.bodyWeightCount)
+        assertEquals(1, preparedJson.summary.waistMeasurementCount)
+        assertEquals(150, preparedJson.summary.foodItemCount)
+        assertEquals(1, preparedJson.summary.mealPlanCount)
+        backupRepo.discardPreparedRestore(preparedJson)
+
+        val zipBytes = ByteArrayOutputStream()
+        backupRepo.exportToZip(zipBytes, exportedAtEpochMs = 4_001L)
+        val preparedZip = backupRepo.prepareRestore(ByteArrayInputStream(zipBytes.toByteArray()))
+        assertEquals(1, preparedZip.summary.bodyWeightCount)
+        assertEquals(1, preparedZip.summary.waistMeasurementCount)
+        assertEquals(150, preparedZip.summary.foodItemCount)
+        assertEquals(1, preparedZip.summary.mealPlanCount)
+
+        db.backupDao().replaceAllData(
+            emptyList(), emptyList(), emptyList(), emptyList(),
+            emptyList(), emptyList(), emptyList(), emptyList()
+        )
+        backupRepo.confirmRestore(preparedZip)
+
+        assertEquals(150, db.foodDao().countAll())
+        assertEquals(1, db.mealPlanDao().getAllPlans().size)
+        assertEquals(1, db.mealPlanDao().getItemsForOption(mealOptionId).size)
+        assertEquals(mealOptionId, db.backupDao().getAllMealDaySchedules().single().mealOptionId)
+        assertEquals(0L, db.foodPriceDao().getByFoodId(foodId)!!.priceCents)
+        assertEquals(ShoppingPriority.ESSENTIAL, db.backupDao().getAllFoodShoppingPreferences().single().priority)
+        assertEquals(manualItemId, db.backupDao().getAllShoppingManualItems().single().id)
+        assertNull(db.backupDao().getAllShoppingManualItems().single().quantity)
+        assertEquals("food:$foodId", db.backupDao().getAllShoppingCheckedStates().single().entryKey)
+        assertEquals(1, db.backupDao().getAllBodyWeights().size)
+        assertEquals(1, db.backupDao().getAllWaistMeasurements().size)
+    }
+
+    @Test
     fun portableJsonAndZipRoundTripIncludeUserAndCloudBackupSettings() = runTest {
         preferences.theme = ThemeMode.LIGHT
         preferences.workout = WorkoutPreferences(false, false, false, false, false)
@@ -873,6 +1175,91 @@ class BackupManagerTest {
         assertEquals(WorkoutPreferences(keepScreenOn = false), preferences.workout)
         assertEquals(CloudBackupSettings(false, false, 20), cloudPreferences.current)
         assertEquals(0, cloudScheduler.syncCalls)
+    }
+
+    private fun validDietPayload() = BackupPayload(
+        schemaVersion = BackupPayload.CURRENT_SCHEMA_VERSION,
+        exportedAtEpochMs = 100L,
+        foodItems = listOf(
+            FoodItemBackupDto(
+                id = 1L,
+                stableKey = "arroz",
+                name = "Arroz",
+                category = FoodCategory.CARB,
+                referenceQuantity = 100.0,
+                referenceUnit = FoodUnit.GRAM,
+                referencePrepState = FoodPrepState.RAW,
+                kcal = 360.0,
+                proteinGrams = 7.0,
+                carbsGrams = 78.0,
+                fatGrams = 1.0
+            )
+        ),
+        mealPlans = listOf(MealPlanBackupDto(id = 1L, name = "Plano alimentar", isActive = true, createdAtEpochMs = 0L)),
+        mealSlots = listOf(
+            MealSlotBackupDto(id = 1L, mealPlanId = 1L, mealType = MealType.BREAKFAST, label = "Café", orderIndex = 0)
+        ),
+        mealOptions = listOf(
+            MealOptionBackupDto(
+                id = 1L,
+                mealSlotId = 1L,
+                name = "Opção",
+                orderIndex = 0,
+                occurrencesPerWeek = 0,
+                prepTimeMinutes = 0,
+                practicalityLevel = MealPracticality.QUICK,
+                yieldServings = 1.0
+            )
+        ),
+        mealOptionItems = listOf(
+            MealOptionItemBackupDto(
+                id = 1L,
+                mealOptionId = 1L,
+                foodItemId = 1L,
+                orderIndex = 0,
+                quantity = 100.0,
+                unit = FoodUnit.GRAM,
+                prepState = FoodPrepState.RAW
+            )
+        ),
+        foodPrices = listOf(
+            FoodPriceBackupDto(
+                foodItemId = 1L,
+                priceCents = 0L,
+                packageQuantity = 1.0,
+                packageUnit = FoodUnit.GRAM,
+                updatedAtEpochMs = 0L
+            )
+        ),
+        foodShoppingPreferences = listOf(
+            FoodShoppingPreferenceBackupDto(foodItemId = 1L, priority = ShoppingPriority.ESSENTIAL)
+        ),
+        shoppingManualItems = listOf(ShoppingManualItemBackupDto(id = 1L, foodItemId = 1L, quantity = 2.0)),
+        shoppingCheckedStates = listOf(ShoppingCheckedStateBackupDto(entryKey = "food:1", checked = true)),
+        mealDaySchedules = listOf(
+            MealDayScheduleBackupDto(
+                id = 1L,
+                mealPlanId = 1L,
+                mealSlotId = 1L,
+                dayOfWeek = 2,
+                mealOptionId = 1L
+            )
+        )
+    )
+
+    private fun encodePayload(payload: BackupPayload): String =
+        validationJson.encodeToString(BackupPayload.serializer(), payload)
+
+    private fun assertBackupRejected(payload: BackupPayload, expectedMessage: String) {
+        try {
+            backupRepo.validateJson(encodePayload(payload))
+            fail("Deveria rejeitar o backup: $expectedMessage")
+        } catch (e: BackupValidationException) {
+            assertTrue(
+                "Mensagem inesperada para '$expectedMessage': ${e.message}",
+                e.message?.contains(expectedMessage) == true
+            )
+        }
     }
 
     private class FakePreferencesRepository : PreferencesRepository {
