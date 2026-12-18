@@ -23,6 +23,7 @@ import com.gymslut.app.data.repository.FoodPriceRepository
 import com.gymslut.app.data.repository.FoodRepository
 import com.gymslut.app.data.repository.BodyWeightRepository
 import com.gymslut.app.data.repository.MealPlanRepository
+import com.gymslut.app.data.repository.MealPlanTransferManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -63,6 +64,7 @@ data class MealPlanDetailUiState(
 class MealPlanDetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val mealPlanRepository: MealPlanRepository,
+    private val transferManager: MealPlanTransferManager,
     foodRepository: FoodRepository,
     foodPriceRepository: FoodPriceRepository,
     bodyWeightRepository: BodyWeightRepository,
@@ -71,6 +73,7 @@ class MealPlanDetailViewModel @Inject constructor(
 
     private val mealPlanId: Long = checkNotNull(savedStateHandle["mealPlanId"])
     private val bannerMessage = MutableStateFlow<String?>(null)
+    private var pendingExportJson: String? = null
     private val selectedDay = MutableStateFlow(currentDateProvider.today().dayOfWeek.value)
     private val schedulesFlow = mealPlanRepository.observeDaySchedulesForPlan(mealPlanId)
     private val metabolicDataFlow = combine(
@@ -219,6 +222,44 @@ class MealPlanDetailViewModel @Inject constructor(
                 bannerMessage.value = it.message ?: "Não foi possível salvar o perfil metabólico."
             }
         }
+    }
+
+    fun exportPlanJson(onReady: (json: String, suggestedFileName: String) -> Unit) {
+        viewModelScope.launch {
+            runCatching { transferManager.exportPlanToJson(mealPlanId) }
+                .onSuccess { json ->
+                    val planName = uiState.value.plan?.name ?: "plano"
+                    pendingExportJson = json
+                    onReady(json, MealPlanTransferManager.suggestExportFileName(planName))
+                }
+                .onFailure {
+                    bannerMessage.value = it.message ?: "Não foi possível exportar o plano alimentar."
+                }
+        }
+    }
+
+    fun consumePendingExportJson(): String? {
+        val json = pendingExportJson
+        pendingExportJson = null
+        return json
+    }
+
+    fun clearPendingExportJson() {
+        pendingExportJson = null
+    }
+
+    fun notifyJsonCopied() {
+        pendingExportJson = null
+        bannerMessage.value = "JSON do plano alimentar copiado para a área de transferência."
+    }
+
+    fun notifyJsonSaved() {
+        bannerMessage.value = "Plano alimentar exportado em JSON."
+    }
+
+    fun notifyJsonSaveFailed(errorMessage: String?) {
+        bannerMessage.value = errorMessage?.takeIf { it.isNotBlank() }
+            ?: "Não foi possível salvar o arquivo JSON."
     }
 
     fun selectDay(dayOfWeek: Int) {

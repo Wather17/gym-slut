@@ -1,5 +1,8 @@
 package com.gymslut.app.feature.meals
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,10 +14,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
@@ -40,6 +45,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -136,6 +142,8 @@ fun MealsHubScreen(
                     }
                 },
                 onClearImportState = mealPlansViewModel::clearImportState,
+                onBuildAiPrompt = mealPlansViewModel::buildAiPrompt,
+                onNotifyPromptCopied = mealPlansViewModel::notifyPromptCopied,
                 modifier = Modifier.weight(1f)
                 )
             }
@@ -174,14 +182,25 @@ internal fun MealPlansListContent(
     onBackToImportInput: () -> Unit = {},
     onConfirmImport: (() -> Unit) -> Unit = {},
     onClearImportState: () -> Unit = {},
+    onBuildAiPrompt: ((String) -> Unit) -> Unit = {},
+    onNotifyPromptCopied: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val spacing = GymSlutTheme.spacing
+    val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
     var editingPlan by remember { mutableStateOf<MealPlanEntity?>(null) }
     var showEditor by remember { mutableStateOf(false) }
     var showImportDialog by remember { mutableStateOf(false) }
     var pendingDeletePlan by remember { mutableStateOf<MealPlanEntity?>(null) }
+
+    fun copyAiPrompt() {
+        onBuildAiPrompt { prompt ->
+            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            clipboard.setPrimaryClip(ClipData.newPlainText("Prompt alimentar Gym Slut", prompt))
+            onNotifyPromptCopied()
+        }
+    }
 
     LaunchedEffect(state.bannerMessage) {
         state.bannerMessage?.let { msg ->
@@ -232,14 +251,25 @@ internal fun MealPlansListContent(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(modifier = Modifier.height(spacing.sm))
-                    GymSlutSecondaryButton(
-                        onClick = {
-                            onClearImportState()
-                            showImportDialog = true
+                    Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                        GymSlutSecondaryButton(
+                            onClick = {
+                                onClearImportState()
+                                showImportDialog = true
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(Icons.Outlined.FileUpload, contentDescription = null)
+                            Text(" Importar JSON")
                         }
-                    ) {
-                        Icon(Icons.Outlined.FileUpload, contentDescription = null)
-                        Text(" Importar JSON")
+                        GymSlutSecondaryButton(
+                            onClick = ::copyAiPrompt,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(Icons.Outlined.AutoAwesome, contentDescription = "Prompt para IA")
+                            Spacer(modifier = Modifier.width(spacing.xs))
+                            Text("Prompt para IA")
+                        }
                     }
                 }
             }
@@ -255,16 +285,25 @@ internal fun MealPlansListContent(
                 item(key = "import_header") {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End
+                        horizontalArrangement = Arrangement.spacedBy(spacing.sm)
                     ) {
                         GymSlutSecondaryButton(
                             onClick = {
                                 onClearImportState()
                                 showImportDialog = true
-                            }
+                            },
+                            modifier = Modifier.weight(1f)
                         ) {
                             Icon(Icons.Outlined.FileUpload, contentDescription = null)
                             Text(" Importar JSON")
+                        }
+                        GymSlutSecondaryButton(
+                            onClick = ::copyAiPrompt,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(Icons.Outlined.AutoAwesome, contentDescription = "Prompt para IA")
+                            Spacer(modifier = Modifier.width(spacing.xs))
+                            Text("Prompt para IA")
                         }
                     }
                 }

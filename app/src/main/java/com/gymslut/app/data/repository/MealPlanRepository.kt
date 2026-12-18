@@ -6,13 +6,13 @@ import com.gymslut.app.data.local.dao.MealPlanDao
 import com.gymslut.app.data.local.entity.FoodItemEntity
 import com.gymslut.app.data.local.entity.FoodPrepState
 import com.gymslut.app.data.local.entity.FoodUnit
+import com.gymslut.app.data.local.entity.MealDayScheduleEntity
 import com.gymslut.app.data.local.entity.MealOptionEntity
 import com.gymslut.app.data.local.entity.MealOptionItemEntity
 import com.gymslut.app.data.local.entity.MealPlanEntity
 import com.gymslut.app.data.local.entity.MetabolicProfileEntity
 import com.gymslut.app.data.local.entity.MealPracticality
 import com.gymslut.app.data.local.entity.MealSlotEntity
-import com.gymslut.app.data.local.entity.MealDayScheduleEntity
 import com.gymslut.app.data.local.entity.MealType
 import com.gymslut.app.data.model.DuplicateResourceException
 import com.gymslut.app.data.model.normalizePtBrUniqueKey
@@ -51,6 +51,9 @@ interface MealPlanRepository {
     suspend fun getPlanById(planId: Long): MealPlanEntity?
     suspend fun getSlotById(slotId: Long): MealSlotEntity?
     suspend fun getSlotsForPlan(planId: Long): List<MealSlotEntity>
+    suspend fun getOptionsForSlot(slotId: Long): List<MealOptionEntity> =
+        error("Leitura de combinações não suportada por este repositório.")
+    suspend fun getDaySchedulesForPlan(planId: Long): List<MealDayScheduleEntity> = emptyList()
     suspend fun getOptionById(optionId: Long): MealOptionEntity?
     suspend fun getItemsForOption(optionId: Long): List<MealOptionItemEntity>
     suspend fun assignOptionToDay(slotId: Long, dayOfWeek: Int, optionId: Long?): Unit =
@@ -162,6 +165,10 @@ class RoomMealPlanRepository @Inject constructor(
     override suspend fun getPlanById(planId: Long): MealPlanEntity? = mealPlanDao.getPlanById(planId)
     override suspend fun getSlotById(slotId: Long): MealSlotEntity? = mealPlanDao.getSlotById(slotId)
     override suspend fun getSlotsForPlan(planId: Long): List<MealSlotEntity> = mealPlanDao.getSlotsForPlan(planId)
+    override suspend fun getOptionsForSlot(slotId: Long): List<MealOptionEntity> =
+        mealPlanDao.getOptionsForSlot(slotId)
+    override suspend fun getDaySchedulesForPlan(planId: Long): List<MealDayScheduleEntity> =
+        mealPlanDao.getDaySchedulesForPlan(planId)
     override suspend fun getOptionById(optionId: Long): MealOptionEntity? = mealPlanDao.getOptionById(optionId)
     override suspend fun getItemsForOption(optionId: Long): List<MealOptionItemEntity> = mealPlanDao.getItemsForOption(optionId)
 
@@ -693,7 +700,11 @@ class RoomMealPlanRepository @Inject constructor(
                     name = cleanPlanName,
                     isActive = activate,
                     notes = preview.planNotes.trim(),
-                    createdAtEpochMs = createdAtEpochMs
+                    createdAtEpochMs = createdAtEpochMs,
+                    targetKcal = preview.targetKcal,
+                    targetProteinGrams = preview.targetProteinGrams,
+                    targetCarbsGrams = preview.targetCarbsGrams,
+                    targetFatGrams = preview.targetFatGrams
                 )
             )
 
