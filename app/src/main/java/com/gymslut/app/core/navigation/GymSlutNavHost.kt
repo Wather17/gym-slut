@@ -180,6 +180,15 @@ fun GymSlutAppShell(
                             restoreState = true
                         }
                     },
+                    onNavigateToMeals = {
+                        navController.navigate(AppDestination.Meals.route) {
+                            popUpTo(navController.graph.findStartDestination().id) {
+                                saveState = true
+                            }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    },
                     onOpenActiveSession = { sessionId ->
                         navController.navigate(AppDestination.ActiveWorkout.createRoute(sessionId)) {
                             launchSingleTop = true

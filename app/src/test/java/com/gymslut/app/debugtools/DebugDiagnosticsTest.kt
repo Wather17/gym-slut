@@ -494,6 +494,9 @@ class DebugDiagnosticsTest {
         override suspend fun getAllMealPlans() = emptyList<com.gymslut.app.data.local.entity.MealPlanEntity>()
         override suspend fun getAllMealSlots() = emptyList<com.gymslut.app.data.local.entity.MealSlotEntity>()
         override suspend fun getAllMealOptions() = emptyList<com.gymslut.app.data.local.entity.MealOptionEntity>()
+        override suspend fun getAllMealDaySchedules() = emptyList<com.gymslut.app.data.local.entity.MealDayScheduleEntity>()
+        override suspend fun clearMealDaySchedules() = Unit
+        override suspend fun insertMealDaySchedules(items: List<com.gymslut.app.data.local.entity.MealDayScheduleEntity>) = Unit
         override suspend fun getAllMealOptionItems() = emptyList<com.gymslut.app.data.local.entity.MealOptionItemEntity>()
         override suspend fun getAllFoodPrices() = emptyList<com.gymslut.app.data.local.entity.FoodPriceEntity>()
         override suspend fun getAllFoodShoppingPreferences() = emptyList<com.gymslut.app.data.local.entity.FoodShoppingPreferenceEntity>()

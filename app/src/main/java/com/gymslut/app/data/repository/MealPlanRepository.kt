@@ -11,6 +11,7 @@ import com.gymslut.app.data.local.entity.MealOptionItemEntity
 import com.gymslut.app.data.local.entity.MealPlanEntity
 import com.gymslut.app.data.local.entity.MealPracticality
 import com.gymslut.app.data.local.entity.MealSlotEntity
+import com.gymslut.app.data.local.entity.MealDayScheduleEntity
 import com.gymslut.app.data.local.entity.MealType
 import com.gymslut.app.data.model.DuplicateResourceException
 import com.gymslut.app.data.model.normalizePtBrUniqueKey
@@ -32,12 +33,18 @@ interface MealPlanRepository {
     fun observeSlotsForPlan(planId: Long): Flow<List<MealSlotEntity>>
     fun observeOptionsForPlan(planId: Long): Flow<List<MealOptionEntity>>
     fun observeItemsForPlan(planId: Long): Flow<List<MealOptionItemEntity>>
+    fun observeDaySchedulesForPlan(planId: Long): Flow<List<MealDayScheduleEntity>> =
+        kotlinx.coroutines.flow.flowOf(emptyList())
 
     suspend fun getPlanById(planId: Long): MealPlanEntity?
     suspend fun getSlotById(slotId: Long): MealSlotEntity?
     suspend fun getSlotsForPlan(planId: Long): List<MealSlotEntity>
     suspend fun getOptionById(optionId: Long): MealOptionEntity?
     suspend fun getItemsForOption(optionId: Long): List<MealOptionItemEntity>
+    suspend fun assignOptionToDay(slotId: Long, dayOfWeek: Int, optionId: Long?): Unit =
+        error("Cardápio semanal não suportado por este repositório.")
+    suspend fun autoDistributeSlotOptions(slotId: Long): Unit =
+        error("Cardápio semanal não suportado por este repositório.")
 
     suspend fun createPlan(
         name: String,
@@ -109,12 +116,106 @@ class RoomMealPlanRepository @Inject constructor(
     override fun observeSlotsForPlan(planId: Long): Flow<List<MealSlotEntity>> = mealPlanDao.observeSlotsForPlan(planId)
     override fun observeOptionsForPlan(planId: Long): Flow<List<MealOptionEntity>> = mealPlanDao.observeOptionsForPlan(planId)
     override fun observeItemsForPlan(planId: Long): Flow<List<MealOptionItemEntity>> = mealPlanDao.observeItemsForPlan(planId)
+    override fun observeDaySchedulesForPlan(planId: Long): Flow<List<MealDayScheduleEntity>> =
+        mealPlanDao.observeDaySchedulesForPlan(planId)
 
     override suspend fun getPlanById(planId: Long): MealPlanEntity? = mealPlanDao.getPlanById(planId)
     override suspend fun getSlotById(slotId: Long): MealSlotEntity? = mealPlanDao.getSlotById(slotId)
     override suspend fun getSlotsForPlan(planId: Long): List<MealSlotEntity> = mealPlanDao.getSlotsForPlan(planId)
     override suspend fun getOptionById(optionId: Long): MealOptionEntity? = mealPlanDao.getOptionById(optionId)
     override suspend fun getItemsForOption(optionId: Long): List<MealOptionItemEntity> = mealPlanDao.getItemsForOption(optionId)
+
+    override suspend fun assignOptionToDay(slotId: Long, dayOfWeek: Int, optionId: Long?) {
+        require(dayOfWeek in 1..7)
+        transactionRunner.runInTransaction {
+            val slot = mealPlanDao.getSlotById(slotId) ?: error("Refeição não encontrada.")
+            if (optionId != null) {
+                val option = mealPlanDao.getOptionById(optionId) ?: error("Combinação não encontrada.")
+                require(option.mealSlotId == slotId) { "A combinação não pertence a esta refeição." }
+            }
+            mealPlanDao.clearDaySchedule(slotId, dayOfWeek)
+            mealPlanDao.upsertDaySchedule(
+                MealDayScheduleEntity(
+                    mealPlanId = slot.mealPlanId,
+                    mealSlotId = slotId,
+                    dayOfWeek = dayOfWeek,
+                    mealOptionId = optionId
+                )
+            )
+            syncSlotOccurrences(slotId)
+        }
+    }
+
+    override suspend fun autoDistributeSlotOptions(slotId: Long) {
+        transactionRunner.runInTransaction {
+            val slot = mealPlanDao.getSlotById(slotId) ?: error("Refeição não encontrada.")
+            val options = mealPlanDao.getOptionsForSlot(slotId)
+            // Recreate deterministically: options in display order occupy their requested number of days.
+            val schedules = mutableListOf<MealDayScheduleEntity>()
+            var day = 1
+            options.forEach { option ->
+                repeat(option.occurrencesPerWeek.coerceIn(0, 7).coerceAtMost(7 - day + 1)) {
+                    schedules += MealDayScheduleEntity(
+                        mealPlanId = slot.mealPlanId,
+                        mealSlotId = slotId,
+                        dayOfWeek = day++,
+                        mealOptionId = option.id
+                    )
+                }
+            }
+            // Ensure the slot now has a complete 7-day grid, including explicit free days.
+            while (day <= 7) {
+                schedules += MealDayScheduleEntity(
+                    mealPlanId = slot.mealPlanId,
+                    mealSlotId = slotId,
+                    dayOfWeek = day++,
+                    mealOptionId = null
+                )
+            }
+            mealPlanDao.deleteDaySchedulesForSlot(slotId)
+            mealPlanDao.insertDaySchedules(schedules)
+            syncSlotOccurrences(slotId)
+        }
+    }
+
+    private suspend fun syncSlotOccurrences(slotId: Long) {
+        val counts = mealPlanDao.getDaySchedulesForSlot(slotId)
+            .mapNotNull { it.mealOptionId }
+            .groupingBy { it }.eachCount()
+        mealPlanDao.getOptionsForSlot(slotId).forEach { option ->
+            mealPlanDao.updateOption(option.copy(occurrencesPerWeek = counts[option.id] ?: 0))
+        }
+    }
+
+    private suspend fun rebuildSlotSchedules(slotId: Long) {
+        val slot = mealPlanDao.getSlotById(slotId) ?: return
+        val options = mealPlanDao.getOptionsForSlot(slotId)
+        require(options.sumOf { it.occurrencesPerWeek } <= 7) {
+            "As combinações da refeição somam mais de 7 dias e não cabem no cardápio semanal."
+        }
+        val rows = mutableListOf<MealDayScheduleEntity>()
+        var day = 1
+        options.forEach { option ->
+            repeat(option.occurrencesPerWeek.coerceAtLeast(0)) {
+                rows += MealDayScheduleEntity(
+                    mealPlanId = slot.mealPlanId,
+                    mealSlotId = slotId,
+                    dayOfWeek = day++,
+                    mealOptionId = option.id
+                )
+            }
+        }
+        while (day <= 7) {
+            rows += MealDayScheduleEntity(
+                mealPlanId = slot.mealPlanId,
+                mealSlotId = slotId,
+                dayOfWeek = day++,
+                mealOptionId = null
+            )
+        }
+        mealPlanDao.deleteDaySchedulesForSlot(slotId)
+        mealPlanDao.insertDaySchedules(rows)
+    }
 
     override suspend fun createPlan(
         name: String,
@@ -292,6 +393,9 @@ class RoomMealPlanRepository @Inject constructor(
                 )
             }
             mealPlanDao.replaceOptionItems(savedOptionId, entities)
+            if (mealPlanDao.getDaySchedulesForSlot(mealSlotId).isNotEmpty()) {
+                syncSlotOccurrences(mealSlotId)
+            }
             savedOptionId
         }
     }
@@ -301,7 +405,13 @@ class RoomMealPlanRepository @Inject constructor(
         transactionRunner.runInTransaction {
             val current = mealPlanDao.getOptionById(optionId)
                 ?: throw IllegalArgumentException("Combinação não encontrada.")
+            if (mealPlanDao.getDaySchedulesForSlot(current.mealSlotId).isNotEmpty()) {
+                require(occurrencesPerWeek <= 7) { "Uma combinação do cardápio pode ocupar no máximo 7 dias." }
+            }
             mealPlanDao.updateOption(current.copy(occurrencesPerWeek = occurrencesPerWeek))
+            if (mealPlanDao.getDaySchedulesForSlot(current.mealSlotId).isNotEmpty()) {
+                rebuildSlotSchedules(current.mealSlotId)
+            }
         }
     }
 
@@ -324,6 +434,9 @@ class RoomMealPlanRepository @Inject constructor(
             }
             mealPlanDao.updateOption(from.copy(occurrencesPerWeek = from.occurrencesPerWeek - count))
             mealPlanDao.updateOption(to.copy(occurrencesPerWeek = to.occurrencesPerWeek + count))
+            if (mealPlanDao.getDaySchedulesForSlot(from.mealSlotId).isNotEmpty()) {
+                rebuildSlotSchedules(from.mealSlotId)
+            }
         }
     }
 
@@ -363,7 +476,11 @@ class RoomMealPlanRepository @Inject constructor(
 
     override suspend fun deleteOption(optionId: Long) {
         transactionRunner.runInTransaction {
+            val slotId = mealPlanDao.getOptionById(optionId)?.mealSlotId
             mealPlanDao.deleteOptionById(optionId)
+            if (slotId != null && mealPlanDao.getDaySchedulesForSlot(slotId).isNotEmpty()) {
+                syncSlotOccurrences(slotId)
+            }
         }
     }
 
@@ -549,6 +666,8 @@ class RoomMealPlanRepository @Inject constructor(
                         orderIndex = mealIdx
                     )
                 )
+                val hasAssignedDays = meal.options.any { it.assignedDays != null }
+                val assignedOptionByDay = mutableMapOf<Int, Long>()
                 meal.options.forEachIndexed { optIdx, option ->
                     val validItems = option.items.filter {
                         it.action is MealPlanImportItemAction.UseLocalFood ||
@@ -562,13 +681,16 @@ class RoomMealPlanRepository @Inject constructor(
                             mealSlotId = slotId,
                             name = option.name.trim(),
                             orderIndex = optIdx,
-                            occurrencesPerWeek = option.occurrencesPerWeek,
+                            occurrencesPerWeek = if (hasAssignedDays) option.assignedDays.orEmpty().size else option.occurrencesPerWeek,
                             prepTimeMinutes = option.prepTimeMinutes,
                             practicalityLevel = option.practicalityLevel,
                             yieldServings = option.yieldServings,
                             notes = option.notes.trim()
                         )
                     )
+                    option.assignedDays.orEmpty().forEach { day ->
+                        assignedOptionByDay[day] = optionId
+                    }
                     val entities = validItems.mapIndexed { itemIdx, item ->
                         val foodId = when (val action = item.action) {
                             is MealPlanImportItemAction.UseLocalFood -> action.food.id
@@ -592,6 +714,16 @@ class RoomMealPlanRepository @Inject constructor(
                         )
                     }
                     mealPlanDao.insertOptionItems(entities)
+                }
+                if (hasAssignedDays) {
+                    mealPlanDao.insertDaySchedules((1..7).map { day ->
+                        MealDayScheduleEntity(
+                            mealPlanId = planId,
+                            mealSlotId = slotId,
+                            dayOfWeek = day,
+                            mealOptionId = assignedOptionByDay[day]
+                        )
+                    })
                 }
             }
 

@@ -8,9 +8,13 @@ import com.gymslut.app.core.meals.MealNutritionCalculator
 import com.gymslut.app.core.meals.MealOptionBudget
 import com.gymslut.app.core.meals.MealOptionNutrition
 import com.gymslut.app.core.meals.MealWeeklyAverage
+import com.gymslut.app.core.meals.MealDailyMenu
+import com.gymslut.app.core.meals.MealDailyMenuCalculator
+import com.gymslut.app.core.time.CurrentDateProvider
 import com.gymslut.app.data.local.entity.MealOptionEntity
 import com.gymslut.app.data.local.entity.MealPlanEntity
 import com.gymslut.app.data.local.entity.MealSlotEntity
+import com.gymslut.app.data.local.entity.MealDayScheduleEntity
 import com.gymslut.app.data.local.entity.MealType
 import com.gymslut.app.data.repository.FoodPriceRepository
 import com.gymslut.app.data.repository.FoodRepository
@@ -40,6 +44,9 @@ data class MealPlanDetailUiState(
     val plan: MealPlanEntity? = null,
     val slots: List<MealSlotDetailUi> = emptyList(),
     val planWeeklyAverage: MealWeeklyAverage? = null,
+    val dailyMenu: MealDailyMenu? = null,
+    val daySchedules: List<MealDayScheduleEntity> = emptyList(),
+    val selectedDay: Int = 1,
     val bannerMessage: String? = null
 )
 
@@ -48,11 +55,14 @@ class MealPlanDetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val mealPlanRepository: MealPlanRepository,
     foodRepository: FoodRepository,
-    foodPriceRepository: FoodPriceRepository
+    foodPriceRepository: FoodPriceRepository,
+    private val currentDateProvider: CurrentDateProvider = com.gymslut.app.core.time.SystemCurrentDateProvider()
 ) : ViewModel() {
 
     private val mealPlanId: Long = checkNotNull(savedStateHandle["mealPlanId"])
     private val bannerMessage = MutableStateFlow<String?>(null)
+    private val selectedDay = MutableStateFlow(currentDateProvider.today().dayOfWeek.value)
+    private val schedulesFlow = mealPlanRepository.observeDaySchedulesForPlan(mealPlanId)
 
     private val planContentFlow = combine(
         combine(
@@ -105,9 +115,19 @@ class MealPlanDetailViewModel @Inject constructor(
 
     val uiState: StateFlow<MealPlanDetailUiState> = combine(
         planContentFlow,
+        schedulesFlow,
+        selectedDay,
         bannerMessage
-    ) { content, banner ->
-        content.copy(bannerMessage = banner)
+    ) { content, schedules, day, banner ->
+        val allOptions = content.slots.flatMap { it.options }
+        val dailyMenu = MealDailyMenuCalculator.calculate(
+            dayOfWeek = day,
+            slots = content.slots.map { it.slot },
+            schedules = schedules,
+            optionsById = allOptions.associate { it.option.id to it.option },
+            nutritionByOptionId = allOptions.associate { it.option.id to it.nutrition }
+        )
+        content.copy(dailyMenu = dailyMenu, daySchedules = schedules, selectedDay = day, bannerMessage = banner)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
@@ -116,6 +136,24 @@ class MealPlanDetailViewModel @Inject constructor(
 
     fun consumeBannerMessage() {
         bannerMessage.value = null
+    }
+
+    fun selectDay(dayOfWeek: Int) {
+        if (dayOfWeek in 1..7) selectedDay.value = dayOfWeek
+    }
+
+    fun assignOptionToDay(slotId: Long, optionId: Long?) {
+        viewModelScope.launch {
+            runCatching { mealPlanRepository.assignOptionToDay(slotId, selectedDay.value, optionId) }
+                .onFailure { bannerMessage.value = it.message ?: "Não foi possível atualizar o cardápio." }
+        }
+    }
+
+    fun distributeWeek(slotId: Long) {
+        viewModelScope.launch {
+            runCatching { mealPlanRepository.autoDistributeSlotOptions(slotId) }
+                .onFailure { bannerMessage.value = it.message ?: "Não foi possível distribuir a semana." }
+        }
     }
 
     fun addSlot(mealType: MealType, label: String) {
@@ -141,7 +179,8 @@ class MealPlanDetailViewModel @Inject constructor(
         val next = (option.occurrencesPerWeek + delta).coerceIn(0, 21)
         if (next == option.occurrencesPerWeek) return
         viewModelScope.launch {
-            mealPlanRepository.updateOptionOccurrences(option.id, next)
+            runCatching { mealPlanRepository.updateOptionOccurrences(option.id, next) }
+                .onFailure { bannerMessage.value = it.message ?: "Não foi possível atualizar a frequência." }
         }
     }
 

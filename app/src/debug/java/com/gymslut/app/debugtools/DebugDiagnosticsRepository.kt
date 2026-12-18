@@ -43,6 +43,7 @@ data class DebugTableCounts(
     val foodItems: Int = 0,
     val mealPlans: Int = 0,
     val mealOptions: Int = 0,
+    val mealDaySchedules: Int = 0,
     val foodPrices: Int = 0,
     val shoppingPreferences: Int = 0,
     val shoppingManualItems: Int = 0
@@ -146,6 +147,7 @@ data class DebugDiagnosticsSnapshot(
         appendLine("  food_items=${tableCounts.foodItems}")
         appendLine("  meal_plans=${tableCounts.mealPlans}")
         appendLine("  meal_options=${tableCounts.mealOptions}")
+        appendLine("  meal_day_schedules=${tableCounts.mealDaySchedules}")
         appendLine("  food_prices=${tableCounts.foodPrices}")
         appendLine("  shopping_preferences=${tableCounts.shoppingPreferences}")
         appendLine("  shopping_manual_items=${tableCounts.shoppingManualItems}")
@@ -258,6 +260,7 @@ class DebugDiagnosticsRepository internal constructor(
                 foodItems = db.foodItems.size,
                 mealPlans = db.mealPlans.size,
                 mealOptions = db.mealOptions.size,
+                mealDaySchedules = db.mealDaySchedules.size,
                 foodPrices = db.foodPrices.size,
                 shoppingPreferences = db.foodShoppingPreferences.size,
                 shoppingManualItems = db.shoppingManualItems.size

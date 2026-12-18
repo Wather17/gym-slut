@@ -852,6 +852,7 @@ internal fun DebugToolsScreenContent(
                     TableCountPairRow("Cintura", counts.waistMeasurements, "Simul. cintura", state.simulatedWaistState.trackedIds.size)
                     KeyValueMonoRow("Alimentos (food_items)", counts.foodItems.toString())
                     TableCountPairRow("Planos dieta", counts.mealPlans, "Combinações", counts.mealOptions)
+                    KeyValueMonoRow("Escalas de refeições", counts.mealDaySchedules.toString())
                     KeyValueMonoRow("Preços (food_prices)", counts.foodPrices.toString())
                     TableCountPairRow("Pref. compras", counts.shoppingPreferences, "Manuais compras", counts.shoppingManualItems)
                     TableCountPairRow("Fotos aparelhos", diag.media.equipmentWithCustomPhoto, "Fotos exercícios", diag.media.exercisesWithCustomPhoto)

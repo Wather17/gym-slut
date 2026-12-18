@@ -13,6 +13,7 @@ import com.gymslut.app.data.local.entity.FoodPriceEntity
 import com.gymslut.app.data.local.entity.FoodShoppingPreferenceEntity
 import com.gymslut.app.data.local.entity.MealOptionEntity
 import com.gymslut.app.data.local.entity.MealOptionItemEntity
+import com.gymslut.app.data.local.entity.MealDayScheduleEntity
 import com.gymslut.app.data.local.entity.MealPlanEntity
 import com.gymslut.app.data.local.entity.MealSlotEntity
 import com.gymslut.app.data.local.entity.SessionSetEntity
@@ -44,7 +45,8 @@ data class DatabaseBackupSnapshot(
     val foodPrices: List<FoodPriceEntity> = emptyList(),
     val foodShoppingPreferences: List<FoodShoppingPreferenceEntity> = emptyList(),
     val shoppingManualItems: List<ShoppingManualItemEntity> = emptyList(),
-    val shoppingCheckedStates: List<ShoppingCheckedStateEntity> = emptyList()
+    val shoppingCheckedStates: List<ShoppingCheckedStateEntity> = emptyList(),
+    val mealDaySchedules: List<MealDayScheduleEntity> = emptyList()
 )
 
 @Dao
@@ -70,7 +72,8 @@ interface BackupDao {
         foodPrices = getAllFoodPrices(),
         foodShoppingPreferences = getAllFoodShoppingPreferences(),
         shoppingManualItems = getAllShoppingManualItems(),
-        shoppingCheckedStates = getAllShoppingCheckedStates()
+        shoppingCheckedStates = getAllShoppingCheckedStates(),
+        mealDaySchedules = getAllMealDaySchedules()
     )
 
     @Query("SELECT * FROM equipment ORDER BY id ASC")
@@ -117,6 +120,12 @@ interface BackupDao {
 
     @Query("SELECT * FROM meal_option_items ORDER BY id ASC")
     suspend fun getAllMealOptionItems(): List<MealOptionItemEntity>
+
+    @Query("SELECT * FROM meal_day_schedules ORDER BY id ASC")
+    suspend fun getAllMealDaySchedules(): List<MealDayScheduleEntity>
+
+    @Query("DELETE FROM meal_day_schedules")
+    suspend fun clearMealDaySchedules()
 
     @Query("SELECT * FROM food_prices ORDER BY foodItemId ASC")
     suspend fun getAllFoodPrices(): List<FoodPriceEntity>
@@ -239,6 +248,9 @@ interface BackupDao {
     suspend fun insertMealOptionItems(items: List<MealOptionItemEntity>)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertMealDaySchedules(items: List<MealDayScheduleEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertFoodPrices(items: List<FoodPriceEntity>)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -270,12 +282,14 @@ interface BackupDao {
         foodPrices: List<FoodPriceEntity> = emptyList(),
         foodShoppingPreferences: List<FoodShoppingPreferenceEntity> = emptyList(),
         shoppingManualItems: List<ShoppingManualItemEntity> = emptyList(),
-        shoppingCheckedStates: List<ShoppingCheckedStateEntity> = emptyList()
+        shoppingCheckedStates: List<ShoppingCheckedStateEntity> = emptyList(),
+        mealDaySchedules: List<MealDayScheduleEntity> = emptyList()
     ) {
         clearShoppingCheckedStates()
         clearShoppingManualItems()
         clearFoodShoppingPreferences()
         clearFoodPrices()
+        clearMealDaySchedules()
         clearMealOptionItems()
         clearMealOptions()
         clearMealSlots()
@@ -307,6 +321,7 @@ interface BackupDao {
         insertMealSlots(mealSlots)
         insertMealOptions(mealOptions)
         insertMealOptionItems(mealOptionItems)
+        insertMealDaySchedules(mealDaySchedules)
         insertFoodPrices(foodPrices)
         insertFoodShoppingPreferences(foodShoppingPreferences)
         insertShoppingManualItems(shoppingManualItems)

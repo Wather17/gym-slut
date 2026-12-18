@@ -166,4 +166,31 @@ class MealPlanRepositoryTest {
         mealPlanRepo.replaceOptionItem(optA, chickenItemId, beefId, 160.0, FoodUnit.GRAM, FoodPrepState.PREPARED)
         assertEquals(beefId, mealPlanRepo.getItemsForOption(optA)[1].foodItemId)
     }
+
+    @Test
+    fun weeklyAssignmentSynchronizesOccurrencesAndDistributionIsDeterministic() = runTest {
+        val riceId = db.foodDao().insert(FoodSeedData.defaultFoods.first { it.stableKey == "arroz" })
+        val planId = mealPlanRepo.createPlan("Cardápio")
+        val slot = mealPlanRepo.getSlotsForPlan(planId).first()
+        val optionA = mealPlanRepo.saveOption(
+            null, slot.id, "A", 3, null, null, null, "",
+            listOf(MealOptionItemDraft(riceId, 100.0, FoodUnit.GRAM, FoodPrepState.RAW))
+        )
+        val optionB = mealPlanRepo.saveOption(
+            null, slot.id, "B", 2, null, null, null, "",
+            listOf(MealOptionItemDraft(riceId, 150.0, FoodUnit.GRAM, FoodPrepState.RAW))
+        )
+        mealPlanRepo.autoDistributeSlotOptions(slot.id)
+        assertEquals(3, mealPlanRepo.getOptionById(optionA)!!.occurrencesPerWeek)
+        assertEquals(2, mealPlanRepo.getOptionById(optionB)!!.occurrencesPerWeek)
+        assertEquals(3, db.mealPlanDao().getDaySchedulesForSlot(slot.id).count { it.mealOptionId == optionA })
+        mealPlanRepo.assignOptionToDay(slot.id, 2, optionA)
+        assertEquals(3, mealPlanRepo.getOptionById(optionA)!!.occurrencesPerWeek)
+        mealPlanRepo.assignOptionToDay(slot.id, 2, null)
+        assertEquals(2, mealPlanRepo.getOptionById(optionA)!!.occurrencesPerWeek)
+        assertEquals(2, mealPlanRepo.getOptionById(optionB)!!.occurrencesPerWeek)
+        val schedules = db.mealPlanDao().getDaySchedulesForSlot(slot.id)
+        assertEquals((1..7).toList(), schedules.map { it.dayOfWeek })
+        assertEquals(listOf(optionA, optionA, optionB, optionB), schedules.mapNotNull { it.mealOptionId })
+    }
 }

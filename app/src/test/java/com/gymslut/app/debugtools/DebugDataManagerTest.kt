@@ -460,6 +460,7 @@ class DebugDataManagerTest {
         assertEquals(1, dao.getAllMealPlans().size)
         assertEquals(5, dao.getAllMealSlots().size)
         assertTrue(dao.getAllMealOptions().size >= 8)
+        assertTrue(dao.getAllMealDaySchedules().size >= 35)
 
         val priceCount = manager.populateSampleFoodPrices()
         assertEquals(10, priceCount)
@@ -497,6 +498,7 @@ class DebugDataManagerTest {
         private var mealSlots = emptyList<com.gymslut.app.data.local.entity.MealSlotEntity>()
         private var mealOptions = emptyList<com.gymslut.app.data.local.entity.MealOptionEntity>()
         private var mealOptionItems = emptyList<com.gymslut.app.data.local.entity.MealOptionItemEntity>()
+        private var mealDaySchedules = emptyList<com.gymslut.app.data.local.entity.MealDayScheduleEntity>()
         private var foodPrices = emptyList<com.gymslut.app.data.local.entity.FoodPriceEntity>()
         private var shoppingPrefs = emptyList<com.gymslut.app.data.local.entity.FoodShoppingPreferenceEntity>()
         private var shoppingManuals = emptyList<com.gymslut.app.data.local.entity.ShoppingManualItemEntity>()
@@ -516,6 +518,9 @@ class DebugDataManagerTest {
         override suspend fun getAllMealPlans() = mealPlans
         override suspend fun getAllMealSlots() = mealSlots
         override suspend fun getAllMealOptions() = mealOptions
+        override suspend fun getAllMealDaySchedules() = mealDaySchedules
+        override suspend fun clearMealDaySchedules() { mealDaySchedules = emptyList() }
+        override suspend fun insertMealDaySchedules(items: List<com.gymslut.app.data.local.entity.MealDayScheduleEntity>) { mealDaySchedules = items }
         override suspend fun getAllMealOptionItems() = mealOptionItems
         override suspend fun getAllFoodPrices() = foodPrices
         override suspend fun getAllFoodShoppingPreferences() = shoppingPrefs

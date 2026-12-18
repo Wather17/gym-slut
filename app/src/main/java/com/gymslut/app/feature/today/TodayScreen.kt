@@ -61,18 +61,25 @@ import com.gymslut.app.data.local.entity.WorkoutSessionEntity
 import com.gymslut.app.data.local.entity.WorkoutTemplateEntity
 import com.gymslut.app.feature.bodyweight.BodyWeightFormatters
 import com.gymslut.app.feature.bodyweight.BodyWeightShortcutCard
+import com.gymslut.app.feature.meals.MealTodaySummaryCard
+import com.gymslut.app.feature.meals.MealTodaySummaryState
+import com.gymslut.app.feature.meals.MealTodaySummaryViewModel
 
 @Composable
 fun TodayScreen(
     onNavigateToPlans: () -> Unit,
+    onNavigateToMeals: () -> Unit = onNavigateToPlans,
     onOpenActiveSession: (Long) -> Unit,
     onOpenBodyWeight: () -> Unit = {},
-    viewModel: TodayViewModel = hiltViewModel()
+    viewModel: TodayViewModel = hiltViewModel(),
+    mealTodaySummaryViewModel: MealTodaySummaryViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val todayDietState by mealTodaySummaryViewModel.uiState.collectAsStateWithLifecycle()
 
     LifecycleResumeEffect(Unit) {
         viewModel.refreshDate()
+        mealTodaySummaryViewModel.refreshDate()
         onPauseOrDispose {}
     }
 
@@ -81,6 +88,8 @@ fun TodayScreen(
         onNavigateToPlans = onNavigateToPlans,
         onOpenActiveSession = onOpenActiveSession,
         onOpenBodyWeight = onOpenBodyWeight,
+        todayDietState = todayDietState,
+        onOpenMeals = onNavigateToMeals,
         onStartWorkout = { templateId ->
             viewModel.startWorkout(templateId, onOpenActiveSession)
         },
@@ -100,6 +109,8 @@ internal fun TodayScreenContent(
     onNavigateToPlans: () -> Unit,
     onOpenActiveSession: (Long) -> Unit,
     onOpenBodyWeight: () -> Unit = {},
+    todayDietState: MealTodaySummaryState = MealTodaySummaryState(),
+    onOpenMeals: () -> Unit = {},
     onStartWorkout: (Long) -> Unit,
     onDiscardAndStartWorkout: (openSessionId: Long, newTemplateId: Long) -> Unit,
     onDiscardInProgressSession: (Long) -> Unit,
@@ -147,8 +158,11 @@ internal fun TodayScreenContent(
             description = "Crie ou ative um plano de treino para organizar seu cronograma semanal.",
             modifier = Modifier.background(MaterialTheme.colorScheme.background),
             action = {
-                GymSlutPrimaryButton(onClick = onNavigateToPlans) {
-                    Text("Ir para Planos")
+                Column(verticalArrangement = Arrangement.spacedBy(GymSlutTheme.spacing.md)) {
+                    GymSlutPrimaryButton(onClick = onNavigateToPlans) {
+                        Text("Ir para Planos")
+                    }
+                    MealTodaySummaryCard(todayDietState, onOpenMeals)
                 }
             }
         )
@@ -480,6 +494,9 @@ internal fun TodayScreenContent(
                 ),
                 onClick = onOpenBodyWeight
             )
+        }
+        item {
+            MealTodaySummaryCard(todayDietState, onOpenMeals)
         }
     }
     }
