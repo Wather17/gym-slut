@@ -30,11 +30,11 @@ class WorkoutNotificationRestoreWorker @AssistedInject constructor(
         val preferences = preferencesRepository.workoutPreferences.first()
         if (session == null || !preferences.workoutNotificationControlEnabled) return Result.success()
 
-        controller.start()
         controller.awaitInitialState()
         val state = controller.renderState.value
         if (state is WorkoutNotificationRenderState.Inactive || !notificationsAllowed()) return Result.success()
 
+        controller.start()
         if (!controller.ensureActiveNotificationNow()) {
             publishFallback(state)
         }
