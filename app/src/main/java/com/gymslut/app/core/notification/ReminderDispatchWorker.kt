@@ -79,6 +79,11 @@ class ReminderDispatchWorker @AssistedInject constructor(
 object ReminderNotifier {
     const val CHANNEL_ID = "reminders_channel"
     fun show(context: Context, reminder: ReminderConfig) {
+        if (
+            Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) return
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= 26) manager.createNotificationChannel(
             NotificationChannel(CHANNEL_ID, context.getString(R.string.reminders_channel_name), NotificationManager.IMPORTANCE_DEFAULT)
@@ -115,7 +120,9 @@ object ReminderNotifier {
                 }
             }
             .build()
-        NotificationManagerCompat.from(context).notify(reminder.id.hashCode(), notification)
+        runCatching {
+            NotificationManagerCompat.from(context).notify(reminder.id.hashCode(), notification)
+        }
     }
 
     fun cancelById(id: String, context: Context) {
