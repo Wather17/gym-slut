@@ -2,6 +2,7 @@ package com.gymslut.app.feature.history
 
 import androidx.lifecycle.SavedStateHandle
 import com.gymslut.app.core.time.CurrentDateProvider
+import com.gymslut.app.core.workout.ExerciseHistoryMetric
 import com.gymslut.app.data.local.entity.BodyWeightEntity
 import com.gymslut.app.data.local.entity.EquipmentCategory
 import com.gymslut.app.data.local.entity.EquipmentEntity
@@ -124,6 +125,21 @@ class HistoryViewModelTest {
 
         assertEquals("Supino Reto", exVm.uiState.value.exerciseName)
         assertEquals(2, exVm.uiState.value.entries.size)
+        assertEquals(100.0, exVm.uiState.value.personalRecords.single {
+            it.metric == ExerciseHistoryMetric.MAX_LOAD
+        }.value, 0.001)
+        assertEquals(
+            listOf(10L, 20L),
+            exVm.uiState.value.chartPoints.map { it.sessionId }
+        )
+        assertEquals(
+            listOf(80.0, 100.0),
+            exVm.uiState.value.chartPoints.map { it.value }
+        )
+        exVm.selectChartMetric(ExerciseHistoryMetric.SESSION_VOLUME)
+        advanceUntilIdle()
+        assertEquals(ExerciseHistoryMetric.SESSION_VOLUME, exVm.uiState.value.selectedChartMetric)
+        assertEquals(listOf(800.0, 1000.0), exVm.uiState.value.chartPoints.map { it.value })
 
         var deleted = false
         detailVm.deleteSession { deleted = true }

@@ -194,7 +194,7 @@ Todas as entidades ficam em `com.gymslut.app.data.local.entity`.
    - Atalho **Medidas corporais** no topo abrindo `BodyWeightScreen`.
    - Lista reversa cronológica das sessões concluídas (`finishedAtEpochMs != null`) com data, nome do treino, duração, séries concluídas e volume total (`kg`).
    - `SessionDetailScreen`: detalhe completo dos exercícios e séries executadas.
-   - `ExerciseHistoryScreen`: histórico de datas, séries, cargas e repetições para um exercício específico.
+   - `ExerciseHistoryScreen`: histórico de sessões e séries com resumo de volume/total e badge `PR`; apresenta recordes pessoais datados para o modo de rastreamento do exercício e gráfico cronológico `Canvas` com seletor de métrica. Com menos de duas sessões, mantém a lista e explica como preencher a evolução.
 
 ### Rotas Secundárias (fora da barra inferior)
 - **`BodyWeightScreen` (Hub Medidas Corporais)**: alternância clara entre **Peso (`kg`)** e **Cintura (`cm`)** via seletor segmentado (com suporte opcional à navegação direta `body_weight/{tab}`), registro manual com vírgula ou ponto, seleção manual de data/hora (padrão `CurrentDateProvider.today()` + hora atual), orientação de medição padronizada para peso e cintura, edição e exclusão com confirmação, série diária baseada na 1ª medição cronológica do dia, média móvel de 7 dias (`[D-6 .. D]`, sem preencher lacunas, exibida a partir de 2 dias válidos na janela, limitada à data efetiva de `CurrentDateProvider.today()`), destaque de variação recente/acumulada na série e gráfico compartilhado em Compose `Canvas`.
