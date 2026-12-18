@@ -35,6 +35,7 @@ import com.gymslut.app.data.repository.BodyWeightRepository
 import com.gymslut.app.data.repository.FoodRepository
 import com.gymslut.app.data.repository.MealOptionItemDraft
 import com.gymslut.app.data.repository.MealPlanRepository
+import com.gymslut.app.data.repository.MealPlanTransferManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -115,17 +116,28 @@ class MealPlanUiAndViewModelTest {
         advanceUntilIdle()
         assertEquals(true, savedOption)
 
+        val foodPriceRepo = object : com.gymslut.app.data.repository.FoodPriceRepository {
+            override fun observeAllPrices(): Flow<List<com.gymslut.app.data.local.entity.FoodPriceEntity>> =
+                MutableStateFlow(emptyList())
+            override suspend fun getAllPrices() = emptyList<com.gymslut.app.data.local.entity.FoodPriceEntity>()
+            override suspend fun getPriceForFood(foodItemId: Long): com.gymslut.app.data.local.entity.FoodPriceEntity? = null
+            override suspend fun upsertPrice(
+                foodItemId: Long,
+                priceCents: Long,
+                packageQuantity: Double,
+                packageUnit: FoodUnit,
+                packagePrepState: FoodPrepState,
+                updatedAtEpochMs: Long
+            ) = Unit
+            override suspend fun removePrice(foodItemId: Long) = Unit
+        }
+        val transferManager = MealPlanTransferManager(foodRepo, planRepo, foodPriceRepo)
         val detailVm = MealPlanDetailViewModel(
             SavedStateHandle(mapOf("mealPlanId" to createdId)),
             planRepo,
+            transferManager,
             foodRepo,
-            object : com.gymslut.app.data.repository.FoodPriceRepository {
-                override fun observeAllPrices(): Flow<List<com.gymslut.app.data.local.entity.FoodPriceEntity>> = MutableStateFlow(emptyList())
-                override suspend fun getAllPrices() = emptyList<com.gymslut.app.data.local.entity.FoodPriceEntity>()
-                override suspend fun getPriceForFood(foodItemId: Long): com.gymslut.app.data.local.entity.FoodPriceEntity? = null
-                override suspend fun upsertPrice(foodItemId: Long, priceCents: Long, packageQuantity: Double, packageUnit: FoodUnit, packagePrepState: FoodPrepState, updatedAtEpochMs: Long) = Unit
-                override suspend fun removePrice(foodItemId: Long) = Unit
-            },
+            foodPriceRepo,
             bodyWeightRepo
         )
         val detailJob = launch { detailVm.uiState.collect() }
@@ -203,6 +215,7 @@ class MealPlanUiAndViewModelTest {
 
     @Test
     fun mealPlansListContent_displaysPlansAndOpensDialog() {
+        var promptCopied = false
         val state = MealPlansUiState(
             plans = listOf(
                 MealPlanEntity(
@@ -224,13 +237,17 @@ class MealPlanUiAndViewModelTest {
                     onConsumeBanner = {},
                     onSavePlan = { _, _, _, _, _ -> },
                     onActivatePlan = {},
-                    onDeletePlan = {}
+                    onDeletePlan = {},
+                    onBuildAiPrompt = { onReady -> onReady("prompt alimentar de teste") },
+                    onNotifyPromptCopied = { promptCopied = true }
                 )
             }
         }
         composeRule.onNodeWithText("Plano Hipertrofia").assertIsDisplayed()
         composeRule.onNodeWithText("Ativo").assertIsDisplayed()
         composeRule.onNodeWithText("Meta: 2300 kcal • 165g P").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Prompt para IA").performClick()
+        assertEquals(true, promptCopied)
         composeRule.onNodeWithContentDescription("Novo plano alimentar").performClick()
         composeRule.onNodeWithText("Novo plano alimentar").assertIsDisplayed()
     }
@@ -257,6 +274,7 @@ class MealPlanUiAndViewModelTest {
         var swapped = false
         var duplicated = false
         var addedSlot = false
+        var exportCopied = false
 
         composeRule.setContent {
             GymSlutTheme(themeMode = ThemeMode.DARK) {
@@ -286,7 +304,11 @@ class MealPlanUiAndViewModelTest {
                     onAdjustOccurrences = { _, _ -> },
                     onSwapOccurrence = { _, _ -> swapped = true },
                     onDuplicateOption = { _, _ -> duplicated = true },
-                    onDeleteOption = {}
+                    onDeleteOption = {},
+                    onRequestExportJson = { onReady ->
+                        onReady("""{"schemaVersion":1}""", "plano.json")
+                    },
+                    onNotifyJsonCopied = { exportCopied = true }
                 )
             }
         }
@@ -294,6 +316,10 @@ class MealPlanUiAndViewModelTest {
         composeRule.onNodeWithText("Plano Demo").assertIsDisplayed()
         composeRule.onNodeWithText("Metas diárias").assertIsDisplayed()
         composeRule.onNodeWithText("Energia: 2000 / 2300 kcal (-300)").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Exportar JSON").performClick()
+        composeRule.onNodeWithText("Salvar arquivo .json").assertIsDisplayed()
+        composeRule.onNodeWithText("Copiar JSON").performClick()
+        assertEquals(true, exportCopied)
         composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Parcial / Indisponível"))
         composeRule.onNodeWithText("Parcial / Indisponível").assertIsDisplayed()
         composeRule.onAllNodesWithContentDescription("Trocar ocorrência").onFirst().performClick()

@@ -1,6 +1,6 @@
 # Contrato JSON de Planos Alimentares (`MealPlanTransferPayload` v1)
 
-Este documento define o contrato JSON portável utilizado pelo **Gym Slut** para importar planos alimentares na aba **Dieta → Planos → Importar JSON**.
+Este documento define o contrato JSON portável utilizado pelo **Gym Slut** para importar e exportar planos alimentares na aba **Dieta → Planos**. O botão **Prompt para IA** também gera uma instrução com este contrato e o catálogo local compacto.
 
 ## 1. Política de Versionamento e Compatibilidade
 
@@ -11,6 +11,7 @@ Este documento define o contrato JSON portável utilizado pelo **Gym Slut** para
   - Aceita JSON puro ou bloco cercado por markdown (```` ```json ... ``` ````).
   - Limite máximo de entrada: **1 MB** (`1.048.576` bytes UTF-8).
   - Chaves desconhecidas são ignoradas (`ignoreUnknownKeys = true`), mantendo parsing estrito (`isLenient = false`).
+- **Metas por plano:** os quatro campos nutricionais são opcionais e independentes; JSONs v1 antigos que não os incluem continuam importáveis como planos sem metas.
 
 ---
 
@@ -29,6 +30,10 @@ Este documento define o contrato JSON portável utilizado pelo **Gym Slut** para
 | `name` | `String` | Sim | Nome não vazio do plano alimentar (editável na prévia). |
 | `notes` | `String?` | Não | Observações gerais do plano. |
 | `meals` | `List<MealPlanTransferMealDto>` | Sim | Ao menos 1 refeição. |
+| `targetKcal` | `Double?` | Não | Meta diária de energia (`>= 0`), preservada na exportação/importação. |
+| `targetProteinGrams` | `Double?` | Não | Meta diária de proteína em gramas (`>= 0`). |
+| `targetCarbsGrams` | `Double?` | Não | Meta diária de carboidratos em gramas (`>= 0`). |
+| `targetFatGrams` | `Double?` | Não | Meta diária de gordura em gramas (`>= 0`). |
 
 ### `meals[]`
 | Campo | Tipo | Obrigatório | Descrição |
@@ -75,6 +80,8 @@ Permite enviar definições nutricionais completas para alimentos que ainda não
 | `gramsPerUnit`, `gramsPerMl`, `preparedPerRawFactor` | `Double?` | Não | Fatores de conversão (`> 0`). |
 | `notes` | `String?` | Não | Observações do alimento. |
 
+Ao exportar um plano, o app inclui em `foods[]` a definição completa de cada alimento referenciado pelas combinações. Isso permite restaurar o plano em outro dispositivo mesmo quando o alimento ainda não existe no catálogo local.
+
 ---
 
 Exemplo de escala semanal no slot de café da manhã:
@@ -91,6 +98,8 @@ Exemplo de escala semanal no slot de café da manhã:
 ```
 
 `assignedDays` é opcional para manter compatibilidade retroativa da v1; valores fora de `1..7` e dias atribuídos a mais de uma opção da mesma refeição são rejeitados antes de salvar.
+
+As metas são aceitas apenas como números finitos maiores ou iguais a zero. O botão **Prompt para IA** lista o catálogo local agrupado por categoria com `stableKey`, porção de referência, macros e preço da embalagem quando cadastrado; ele também inclui o perfil metabólico e as metas do plano ativo, quando disponíveis. O exemplo compacto dentro do prompt usa um alimento novo em `foods[]`; nas respostas, prefira `foodKey` para itens que já existem no catálogo.
 
 ## 3. Resolução Determinística (`FoodCatalogMatcher`)
 

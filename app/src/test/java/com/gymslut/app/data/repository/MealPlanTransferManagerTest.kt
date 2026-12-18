@@ -9,9 +9,15 @@ import com.gymslut.app.data.local.FoodSeedData
 import com.gymslut.app.data.local.GymSlutDatabase
 import com.gymslut.app.data.local.entity.FoodCategory
 import com.gymslut.app.data.local.entity.FoodPrepState
+import com.gymslut.app.data.local.entity.ActivityLevel
+import com.gymslut.app.data.local.entity.BiologicalSex
 import com.gymslut.app.data.local.entity.FoodUnit
+import com.gymslut.app.data.local.entity.MetabolicProfileEntity
+import com.gymslut.app.data.local.entity.MealOptionEntity
+import com.gymslut.app.data.local.entity.MealPlanEntity
 import com.gymslut.app.data.local.entity.MealPracticality
 import com.gymslut.app.data.local.entity.MealType
+import com.gymslut.app.data.local.entity.NutritionGoal
 import com.gymslut.app.data.model.DuplicateResourceException
 import com.gymslut.app.data.model.MealPlanTransferValidationException
 import kotlinx.coroutines.test.runTest
@@ -31,6 +37,7 @@ class MealPlanTransferManagerTest {
 
     private lateinit var db: GymSlutDatabase
     private lateinit var foodRepo: RoomFoodRepository
+    private lateinit var foodPriceRepo: RoomFoodPriceRepository
     private lateinit var mealPlanRepo: RoomMealPlanRepository
     private lateinit var manager: MealPlanTransferManager
 
@@ -45,8 +52,9 @@ class MealPlanTransferManagerTest {
                 db.withTransaction { block() }
         }
         foodRepo = RoomFoodRepository(db.foodDao(), txRunner)
+        foodPriceRepo = RoomFoodPriceRepository(db.foodPriceDao(), db.foodDao(), txRunner)
         mealPlanRepo = RoomMealPlanRepository(db.mealPlanDao(), db.foodDao(), txRunner)
-        manager = MealPlanTransferManager(foodRepo, mealPlanRepo)
+        manager = MealPlanTransferManager(foodRepo, mealPlanRepo, foodPriceRepo)
 
         FoodSeedData.defaultFoods.forEach { db.foodDao().insert(it) }
     }
@@ -432,5 +440,205 @@ class MealPlanTransferManagerTest {
 
         assertEquals(initialFoods, foodRepo.getAllFoods().size)
         assertEquals(initialPlans, db.mealPlanDao().getAllPlans().size)
+    }
+
+    @Test
+    fun `export import round trip preserves plan targets weekly assignments and custom foods`() = runTest {
+        val planId = mealPlanRepo.createPlan("Plano portátil", notes = "Round-trip", activate = true)
+        mealPlanRepo.updateNutritionTargets(planId, 2_050.0, 155.0, 230.0, 65.0)
+        val slotId = mealPlanRepo.addSlot(planId, MealType.BREAKFAST, "Café da manhã")
+        val customFoodId = foodRepo.createFood(
+            name = "Queijo coalho",
+            variant = "Artesanal",
+            category = FoodCategory.PROTEIN,
+            referenceQuantity = 100.0,
+            referenceUnit = FoodUnit.GRAM,
+            referencePrepState = FoodPrepState.RAW,
+            kcal = 321.0,
+            proteinGrams = 22.0,
+            carbsGrams = 2.0,
+            fatGrams = 25.0,
+            gramsPerUnit = 30.0,
+            notes = "Alimento customizado exportado"
+        )
+        val seedEgg = foodRepo.getAllFoods().first { it.stableKey == "ovo" }
+        val cheeseOptionId = mealPlanRepo.saveOption(
+            optionId = null,
+            mealSlotId = slotId,
+            name = "Queijo na frigideira",
+            occurrencesPerWeek = 0,
+            prepTimeMinutes = 5,
+            practicalityLevel = MealPracticality.QUICK,
+            yieldServings = 1.0,
+            notes = "Opção customizada",
+            items = listOf(MealOptionItemDraft(customFoodId, 60.0, FoodUnit.GRAM, FoodPrepState.PREPARED))
+        )
+        val eggOptionId = mealPlanRepo.saveOption(
+            optionId = null,
+            mealSlotId = slotId,
+            name = "Ovos cozidos",
+            occurrencesPerWeek = 0,
+            prepTimeMinutes = null,
+            practicalityLevel = null,
+            yieldServings = null,
+            notes = "",
+            items = listOf(MealOptionItemDraft(seedEgg.id, 2.0, FoodUnit.UNIT, FoodPrepState.PREPARED))
+        )
+        mealPlanRepo.assignOptionToDay(slotId, 1, cheeseOptionId)
+        mealPlanRepo.assignOptionToDay(slotId, 2, eggOptionId)
+
+        val exportedJson = manager.exportPlanToJson(planId)
+        val payload = manager.parseAndValidate(exportedJson)
+        assertEquals(1, payload.schemaVersion)
+        assertEquals("Round-trip", payload.plan.notes)
+        assertEquals(2_050.0, payload.plan.targetKcal!!, 0.001)
+        assertEquals(155.0, payload.plan.targetProteinGrams!!, 0.001)
+        assertEquals(230.0, payload.plan.targetCarbsGrams!!, 0.001)
+        assertEquals(65.0, payload.plan.targetFatGrams!!, 0.001)
+        val exportedCheese = payload.foods.single { it.name == "Queijo coalho" }
+        assertEquals("Artesanal", exportedCheese.variant)
+        assertEquals(FoodCategory.PROTEIN, exportedCheese.category)
+        assertEquals(321.0, exportedCheese.kcal, 0.001)
+        assertEquals(30.0, exportedCheese.gramsPerUnit!!, 0.001)
+        assertEquals("Alimento customizado exportado", exportedCheese.notes)
+        assertEquals("Café da manhã", payload.plan.meals.single().label)
+        assertEquals(MealType.BREAKFAST, payload.plan.meals.single().mealType)
+        assertEquals("Queijo na frigideira", payload.plan.meals.single().options[0].name)
+        assertEquals(5, payload.plan.meals.single().options[0].prepTimeMinutes)
+        assertEquals(MealPracticality.QUICK, payload.plan.meals.single().options[0].practicalityLevel)
+        assertEquals("Opção customizada", payload.plan.meals.single().options[0].notes)
+        assertEquals(listOf(1), payload.plan.meals.single().options[0].assignedDays)
+        assertEquals(listOf(2), payload.plan.meals.single().options[1].assignedDays)
+        assertEquals("gym-slut-dieta-plano-portatil.json", MealPlanTransferManager.suggestExportFileName("Plano portátil"))
+
+        mealPlanRepo.deletePlan(planId)
+        foodRepo.deleteFood(customFoodId)
+        val preview = manager.analyzeJson(exportedJson)
+        assertEquals(2_050.0, preview.targetKcal!!, 0.001)
+        assertEquals(2, preview.meals.single().options.size)
+        assertEquals(listOf(1), preview.meals.single().options[0].assignedDays)
+        assertEquals(listOf(2), preview.meals.single().options[1].assignedDays)
+        assertTrue(preview.allItems.any { it.action is MealPlanImportItemAction.CreateNewFood })
+
+        val importedPlanId = manager.commitImport(
+            preview.copy(planName = "Plano portátil restaurado"),
+            activateOnImport = false
+        )
+        val importedPlan = mealPlanRepo.getPlanById(importedPlanId)!!
+        assertEquals(2_050.0, importedPlan.targetKcal!!, 0.001)
+        assertEquals(155.0, importedPlan.targetProteinGrams!!, 0.001)
+        assertEquals(230.0, importedPlan.targetCarbsGrams!!, 0.001)
+        assertEquals(65.0, importedPlan.targetFatGrams!!, 0.001)
+        val importedSlot = mealPlanRepo.getSlotsForPlan(importedPlanId).single()
+        val importedOptions = mealPlanRepo.getOptionsForSlot(importedSlot.id)
+        assertEquals("Café da manhã", importedSlot.label)
+        assertEquals(MealType.BREAKFAST, importedSlot.mealType)
+        assertEquals("Queijo na frigideira", importedOptions[0].name)
+        assertEquals(1, importedOptions[0].occurrencesPerWeek)
+        assertEquals(1, importedOptions[1].occurrencesPerWeek)
+        assertEquals("Opção customizada", importedOptions[0].notes)
+        assertEquals(listOf(1, 2), mealPlanRepo.getDaySchedulesForPlan(importedPlanId)
+            .filter { it.mealOptionId != null }
+            .map { it.dayOfWeek }
+            .sorted())
+        val importedCheeseItem = mealPlanRepo.getItemsForOption(importedOptions[0].id).single()
+        val importedCheese = foodRepo.getFoodById(importedCheeseItem.foodItemId)!!
+        assertEquals("Queijo coalho", importedCheese.name)
+        assertEquals("Artesanal", importedCheese.variant)
+        assertEquals(FoodCategory.PROTEIN, importedCheese.category)
+        assertEquals(321.0, importedCheese.kcal, 0.001)
+        assertEquals(30.0, importedCheese.gramsPerUnit!!, 0.001)
+    }
+
+    @Test
+    fun `export rejects missing plans empty meals and empty options`() = runTest {
+        val missingPlan = runCatching { manager.exportPlanToJson(999L) }.exceptionOrNull()
+        assertTrue(missingPlan is IllegalArgumentException)
+        assertTrue(missingPlan?.message.orEmpty().contains("não encontrado"))
+
+        val planId = db.mealPlanDao().insertPlan(MealPlanEntity(name = "Plano sem refeições"))
+        val noMeals = runCatching { manager.exportPlanToJson(planId) }.exceptionOrNull()
+        assertTrue(noMeals is IllegalArgumentException)
+        assertTrue(noMeals?.message.orEmpty().contains("não possui refeições"))
+
+        val planWithEmptySlots = mealPlanRepo.createPlan("Plano sem combinações")
+        val noOptions = runCatching { manager.exportPlanToJson(planWithEmptySlots) }.exceptionOrNull()
+        assertTrue(noOptions is IllegalArgumentException)
+        assertTrue(noOptions?.message.orEmpty().contains("não possui combinações com alimentos"))
+
+        val slotId = mealPlanRepo.getSlotsForPlan(planWithEmptySlots).first { it.mealType == MealType.LUNCH }.id
+        db.mealPlanDao().insertOption(
+            MealOptionEntity(
+                mealSlotId = slotId,
+                name = "Combinação sem itens",
+                orderIndex = 0
+            )
+        )
+        val noItems = runCatching { manager.exportPlanToJson(planWithEmptySlots) }.exceptionOrNull()
+        assertTrue(noItems is IllegalArgumentException)
+        assertTrue(noItems?.message.orEmpty().contains("não possui alimentos"))
+    }
+
+    @Test
+    fun `prompt uses active plan targets profile prices and returns an importable v1 example`() = runTest {
+        val activePlanId = mealPlanRepo.createPlan("Plano ativo", activate = true)
+        mealPlanRepo.updateNutritionTargets(activePlanId, 2_100.0, 160.0, 240.0, 70.0)
+        mealPlanRepo.saveMetabolicProfile(
+            MetabolicProfileEntity(
+                biologicalSex = BiologicalSex.MALE,
+                ageYears = 30,
+                heightCm = 175,
+                activityLevel = ActivityLevel.MODERATE,
+                goal = NutritionGoal.MAINTENANCE,
+                updatedAtEpochMs = 123L
+            )
+        )
+        val oats = foodRepo.getAllFoods().first { it.stableKey == "aveia" }
+        foodPriceRepo.upsertPrice(
+            foodItemId = oats.id,
+            priceCents = 1_299L,
+            packageQuantity = 500.0,
+            packageUnit = FoodUnit.GRAM
+        )
+
+        val prompt = manager.buildAiPrompt()
+        assertTrue(prompt.contains("Plano ativo: Plano ativo"))
+        assertTrue(prompt.contains("2100 kcal"))
+        assertTrue(prompt.contains("objetivo: Manutenção"))
+        assertTrue(prompt.contains("R$ 12,99/500 g Cru"))
+        val example = manager.parseAndValidate(prompt)
+        assertEquals(1, example.schemaVersion)
+        assertEquals("Plano semanal sugerido", example.plan.name)
+        assertEquals(2_000.0, example.plan.targetKcal!!, 0.001)
+    }
+
+    @Test
+    fun `import rejects negative optional nutrition targets`() {
+        val json = """
+            {
+              "schemaVersion": 1,
+              "plan": {
+                "name": "Plano inválido",
+                "targetProteinGrams": -1,
+                "meals": [{
+                  "mealType": "SNACK",
+                  "label": "Lanche",
+                  "options": [{
+                    "name": "Opção",
+                    "items": [{
+                      "foodName": "Aveia",
+                      "quantity": 30,
+                      "unit": "GRAM",
+                      "prepState": "RAW"
+                    }]
+                  }]
+                }]
+              }
+            }
+        """.trimIndent()
+
+        val failure = runCatching { manager.parseAndValidate(json) }.exceptionOrNull()
+        assertTrue(failure is MealPlanTransferValidationException)
+        assertTrue(failure?.message.orEmpty().contains("metas nutricionais"))
     }
 }

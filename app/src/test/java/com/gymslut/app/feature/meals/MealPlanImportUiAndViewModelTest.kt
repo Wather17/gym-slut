@@ -19,6 +19,7 @@ import com.gymslut.app.data.local.GymSlutDatabase
 import com.gymslut.app.data.repository.MealPlanImportItemAction
 import com.gymslut.app.data.repository.MealPlanTransferManager
 import com.gymslut.app.data.repository.RoomFoodRepository
+import com.gymslut.app.data.repository.RoomFoodPriceRepository
 import com.gymslut.app.data.repository.RoomMealPlanRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -69,8 +70,9 @@ class MealPlanImportUiAndViewModelTest {
                 db.withTransaction { block() }
         }
         foodRepo = RoomFoodRepository(db.foodDao(), txRunner)
+        val foodPriceRepo = RoomFoodPriceRepository(db.foodPriceDao(), db.foodDao(), txRunner)
         mealPlanRepo = RoomMealPlanRepository(db.mealPlanDao(), db.foodDao(), txRunner)
-        transferManager = MealPlanTransferManager(foodRepo, mealPlanRepo)
+        transferManager = MealPlanTransferManager(foodRepo, mealPlanRepo, foodPriceRepo)
         FoodSeedData.defaultFoods.forEach { db.foodDao().insert(it) }
     }
 

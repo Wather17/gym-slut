@@ -22,7 +22,11 @@ data class MealPlanTransferPayload(
 data class MealPlanTransferPlanDto(
     val name: String,
     val notes: String? = null,
-    val meals: List<MealPlanTransferMealDto>
+    val meals: List<MealPlanTransferMealDto>,
+    val targetKcal: Double? = null,
+    val targetProteinGrams: Double? = null,
+    val targetCarbsGrams: Double? = null,
+    val targetFatGrams: Double? = null
 )
 
 @Serializable

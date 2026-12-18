@@ -1,5 +1,11 @@
 package com.gymslut.app.feature.meals
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import java.io.IOException
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,6 +26,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material3.Icon
@@ -35,11 +42,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -64,6 +73,9 @@ import com.gymslut.app.core.time.WeekdayLabels
 import com.gymslut.app.data.local.entity.MealOptionEntity
 import com.gymslut.app.data.local.entity.MealSlotEntity
 import com.gymslut.app.data.local.entity.MealType
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.Locale
 
 @Composable
@@ -86,7 +98,13 @@ fun MealPlanDetailScreen(
         onAssignOptionToDay = viewModel::assignOptionToDay,
         onDistributeWeek = viewModel::distributeWeek,
         onSaveNutritionTargets = viewModel::saveNutritionTargets,
-        onSaveMetabolicProfile = viewModel::saveMetabolicProfile
+        onSaveMetabolicProfile = viewModel::saveMetabolicProfile,
+        onRequestExportJson = viewModel::exportPlanJson,
+        onConsumePendingExportJson = viewModel::consumePendingExportJson,
+        onClearPendingExportJson = viewModel::clearPendingExportJson,
+        onNotifyJsonCopied = viewModel::notifyJsonCopied,
+        onNotifyJsonSaved = viewModel::notifyJsonSaved,
+        onNotifyJsonSaveFailed = viewModel::notifyJsonSaveFailed
     )
 }
 
@@ -106,10 +124,18 @@ internal fun MealPlanDetailScreenContent(
     onAssignOptionToDay: (Long, Long?) -> Unit = { _, _ -> },
     onDistributeWeek: (Long) -> Unit = {},
     onSaveNutritionTargets: (Double?, Double?, Double?, Double?) -> Unit = { _, _, _, _ -> },
-    onSaveMetabolicProfile: (MetabolicProfileEntity) -> Unit = {}
+    onSaveMetabolicProfile: (MetabolicProfileEntity) -> Unit = {},
+    onRequestExportJson: ((String, String) -> Unit) -> Unit = {},
+    onConsumePendingExportJson: () -> String? = { null },
+    onClearPendingExportJson: () -> Unit = {},
+    onNotifyJsonCopied: () -> Unit = {},
+    onNotifyJsonSaved: () -> Unit = {},
+    onNotifyJsonSaveFailed: (String?) -> Unit = {}
 ) {
     val spacing = GymSlutTheme.spacing
     val numeric = GymSlutTheme.numericTypography
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     var showAddSlotDialog by remember { mutableStateOf(false) }
     var pendingDeleteSlot by remember { mutableStateOf<MealSlotEntity?>(null) }
@@ -118,6 +144,33 @@ internal fun MealPlanDetailScreenContent(
     var duplicateSource by remember { mutableStateOf<MealOptionEntity?>(null) }
     var showingMenu by remember { mutableStateOf(false) }
     var showTargetsDialog by remember { mutableStateOf(false) }
+    var showExportDialog by remember { mutableStateOf(false) }
+
+    val createDocumentLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        val json = onConsumePendingExportJson()
+        if (uri == null) {
+            onClearPendingExportJson()
+            return@rememberLauncherForActivityResult
+        }
+        if (json == null) {
+            onNotifyJsonSaveFailed("Conteúdo de exportação indisponível.")
+            return@rememberLauncherForActivityResult
+        }
+        coroutineScope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    val output = context.contentResolver.openOutputStream(uri)
+                        ?: throw IOException("Não foi possível abrir o arquivo de destino.")
+                    output.use { it.write(json.toByteArray(Charsets.UTF_8)) }
+                }
+                onNotifyJsonSaved()
+            } catch (error: Exception) {
+                onNotifyJsonSaveFailed(error.message)
+            }
+        }
+    }
 
     LaunchedEffect(state.bannerMessage) {
         state.bannerMessage?.let { msg ->
@@ -159,8 +212,12 @@ internal fun MealPlanDetailScreenContent(
                             Text(
                                 text = plan.name,
                                 style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.weight(1f)
                             )
+                            IconButton(onClick = { showExportDialog = true }) {
+                                Icon(Icons.Outlined.FileDownload, contentDescription = "Exportar JSON")
+                            }
                             if (plan.isActive) {
                                 GymSlutStatusBadge(text = "Ativo")
                             }
@@ -555,6 +612,54 @@ internal fun MealPlanDetailScreenContent(
             onConfirm = {
                 pendingDeleteOption = null
                 onDeleteOption(opt.id)
+            }
+        )
+    }
+
+    if (showExportDialog) {
+        GymSlutDialog(
+            onDismissRequest = { showExportDialog = false },
+            title = "Exportar plano alimentar em JSON",
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                    Text(
+                        "Copie o JSON ou salve um arquivo portátil com refeições, cardápio, metas e alimentos usados.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    GymSlutSecondaryButton(
+                        onClick = {
+                            onRequestExportJson { json, _ ->
+                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                clipboard.setPrimaryClip(
+                                    ClipData.newPlainText("Plano alimentar Gym Slut JSON", json)
+                                )
+                                onNotifyJsonCopied()
+                                showExportDialog = false
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Copiar JSON")
+                    }
+                    GymSlutSecondaryButton(
+                        onClick = {
+                            onRequestExportJson { _, fileName ->
+                                showExportDialog = false
+                                createDocumentLauncher.launch(fileName)
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Salvar arquivo .json")
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                GymSlutTextButton(onClick = { showExportDialog = false }) {
+                    Text("Fechar", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         )
     }

@@ -4,13 +4,21 @@ import com.gymslut.app.data.local.entity.FoodItemEntity
 import com.gymslut.app.data.local.entity.FoodPrepState
 import com.gymslut.app.data.local.entity.FoodUnit
 import com.gymslut.app.data.local.entity.MealPracticality
+import com.gymslut.app.data.local.entity.MealPlanEntity
 import com.gymslut.app.data.local.entity.MealType
 import com.gymslut.app.data.model.MealPlanTransferFoodDto
+import com.gymslut.app.data.model.MealPlanTransferItemDto
+import com.gymslut.app.data.model.MealPlanTransferMealDto
+import com.gymslut.app.data.model.MealPlanTransferOptionDto
 import com.gymslut.app.data.model.MealPlanTransferPayload
+import com.gymslut.app.data.model.MealPlanTransferPlanDto
 import com.gymslut.app.data.model.MealPlanTransferValidationException
 import com.gymslut.app.data.model.normalizePtBrUniqueKey
+import kotlinx.coroutines.flow.first
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import java.text.Normalizer
+import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -53,7 +61,11 @@ data class MealPlanImportMealPreview(
 data class MealPlanImportPreview(
     val planName: String,
     val planNotes: String,
-    val meals: List<MealPlanImportMealPreview>
+    val meals: List<MealPlanImportMealPreview>,
+    val targetKcal: Double? = null,
+    val targetProteinGrams: Double? = null,
+    val targetCarbsGrams: Double? = null,
+    val targetFatGrams: Double? = null
 ) {
     val allItems: List<MealPlanImportItemPreview>
         get() = meals.flatMap { meal -> meal.options.flatMap { it.items } }
@@ -177,11 +189,17 @@ object FoodCatalogMatcher {
 @Singleton
 class MealPlanTransferManager @Inject constructor(
     private val foodRepository: FoodRepository,
-    private val mealPlanRepository: MealPlanRepository
+    private val mealPlanRepository: MealPlanRepository,
+    private val foodPriceRepository: FoodPriceRepository
 ) {
     private val parserJson = Json {
         ignoreUnknownKeys = true
         isLenient = false
+    }
+
+    private val exportJson = Json {
+        prettyPrint = true
+        encodeDefaults = false
     }
 
     private val fencedBlockRegex = Regex("```([a-zA-Z0-9_-]*)\\s*([\\s\\S]*?)```")
@@ -338,6 +356,17 @@ class MealPlanTransferManager @Inject constructor(
         if (plan.name.trim().isEmpty()) {
             throw MealPlanTransferValidationException("O nome do plano alimentar não pode estar vazio.")
         }
+        if (listOf(
+                plan.targetKcal,
+                plan.targetProteinGrams,
+                plan.targetCarbsGrams,
+                plan.targetFatGrams
+            ).filterNotNull().any { !it.isFinite() || it < 0.0 }
+        ) {
+            throw MealPlanTransferValidationException(
+                "As metas nutricionais devem ser valores finitos e maiores ou iguais a zero."
+            )
+        }
         if (plan.meals.isEmpty()) {
             throw MealPlanTransferValidationException("O plano deve conter ao menos 1 refeição em \"meals\".")
         }
@@ -463,13 +492,105 @@ class MealPlanTransferManager @Inject constructor(
         return MealPlanImportPreview(
             planName = payload.plan.name.trim(),
             planNotes = (payload.plan.notes ?: "").trim(),
-            meals = mealPreviews
+            meals = mealPreviews,
+            targetKcal = payload.plan.targetKcal,
+            targetProteinGrams = payload.plan.targetProteinGrams,
+            targetCarbsGrams = payload.plan.targetCarbsGrams,
+            targetFatGrams = payload.plan.targetFatGrams
         )
     }
 
     suspend fun analyzeJson(rawInput: String): MealPlanImportPreview {
         val localFoods = foodRepository.getAllFoods()
         return buildPreview(rawInput, localFoods)
+    }
+
+    suspend fun exportPlanToJson(mealPlanId: Long): String {
+        val plan = mealPlanRepository.getPlanById(mealPlanId)
+            ?: throw IllegalArgumentException("Plano alimentar não encontrado.")
+        val slots = mealPlanRepository.getSlotsForPlan(mealPlanId)
+        require(slots.isNotEmpty()) {
+            "O plano alimentar não possui refeições para exportar."
+        }
+        val localFoodsById = foodRepository.getAllFoods().associateBy { it.id }
+        val schedulesBySlot = mealPlanRepository.getDaySchedulesForPlan(mealPlanId)
+            .groupBy { it.mealSlotId }
+        val usedFoods = linkedMapOf<Long, FoodItemEntity>()
+
+        val meals = slots.mapNotNull { slot ->
+            val options = mealPlanRepository.getOptionsForSlot(slot.id)
+            if (options.isEmpty()) return@mapNotNull null
+            val slotSchedules = schedulesBySlot[slot.id].orEmpty()
+            val transferOptions = options.map { option ->
+                val items = mealPlanRepository.getItemsForOption(option.id)
+                require(items.isNotEmpty()) {
+                    "A combinação \"${option.name}\" não possui alimentos e não pode ser exportada."
+                }
+                val transferItems = items.map { item ->
+                    val food = localFoodsById[item.foodItemId]
+                        ?: throw IllegalArgumentException(
+                            "O alimento da combinação \"${option.name}\" não existe mais no catálogo."
+                        )
+                    usedFoods[food.id] = food
+                    MealPlanTransferItemDto(
+                        foodKey = food.stableKey,
+                        foodName = food.name,
+                        foodVariant = food.variant.takeIf { it.isNotBlank() },
+                        quantity = item.quantity,
+                        unit = item.unit,
+                        prepState = item.prepState
+                    )
+                }
+                MealPlanTransferOptionDto(
+                    name = option.name,
+                    occurrencesPerWeek = option.occurrencesPerWeek,
+                    prepTimeMinutes = option.prepTimeMinutes,
+                    practicalityLevel = option.practicalityLevel,
+                    yieldServings = option.yieldServings,
+                    notes = option.notes.takeIf { it.isNotBlank() },
+                    assignedDays = slotSchedules.takeIf { it.isNotEmpty() }
+                        ?.filter { it.mealOptionId == option.id }
+                        ?.map { it.dayOfWeek }
+                        ?.sorted(),
+                    items = transferItems
+                )
+            }
+            MealPlanTransferMealDto(
+                mealType = slot.mealType,
+                label = slot.label,
+                options = transferOptions
+            )
+        }
+        require(meals.isNotEmpty()) {
+            "O plano alimentar não possui combinações com alimentos para exportar."
+        }
+
+        val payload = MealPlanTransferPayload(
+            schemaVersion = MealPlanTransferPayload.CURRENT_SCHEMA_VERSION,
+            plan = MealPlanTransferPlanDto(
+                name = plan.name,
+                notes = plan.notes.takeIf { it.isNotBlank() },
+                meals = meals,
+                targetKcal = plan.targetKcal,
+                targetProteinGrams = plan.targetProteinGrams,
+                targetCarbsGrams = plan.targetCarbsGrams,
+                targetFatGrams = plan.targetFatGrams
+            ),
+            foods = usedFoods.values.map { it.toTransferFoodDto() }
+        )
+        return exportJson.encodeToString(MealPlanTransferPayload.serializer(), payload)
+    }
+
+    suspend fun buildAiPrompt(): String {
+        val plan = mealPlanRepository.observeAllPlans().first().firstOrNull { it.isActive }
+        val profile = mealPlanRepository.observeMetabolicProfile().first()
+        val prices = foodPriceRepository.getAllPrices().associateBy { it.foodItemId }
+        return MealPlanAiPromptBuilder.buildPrompt(
+            localFoods = foodRepository.getAllFoods(),
+            pricesByFoodId = prices,
+            metabolicProfile = profile,
+            activePlan = plan
+        )
     }
 
     suspend fun commitImport(preview: MealPlanImportPreview, activateOnImport: Boolean): Long {
@@ -486,5 +607,34 @@ class MealPlanTransferManager @Inject constructor(
 
     companion object {
         const val MAX_IMPORT_BYTES = 1_048_576
+
+        fun suggestExportFileName(planName: String): String {
+            val slug = Normalizer.normalize(planName.trim().lowercase(Locale.ROOT), Normalizer.Form.NFD)
+                .replace(Regex("\\p{Mn}+"), "")
+                .replace(Regex("[^a-z0-9]+"), "-")
+                .trim('-')
+                .take(64)
+                .trim('-')
+                .ifEmpty { "plano" }
+            return "gym-slut-dieta-$slug.json"
+        }
     }
 }
+
+private fun FoodItemEntity.toTransferFoodDto() = MealPlanTransferFoodDto(
+    stableKey = stableKey,
+    name = name,
+    variant = variant.takeIf { it.isNotBlank() },
+    category = category,
+    referenceQuantity = referenceQuantity,
+    referenceUnit = referenceUnit,
+    referencePrepState = referencePrepState,
+    kcal = kcal,
+    proteinGrams = proteinGrams,
+    carbsGrams = carbsGrams,
+    fatGrams = fatGrams,
+    gramsPerUnit = gramsPerUnit,
+    gramsPerMl = gramsPerMl,
+    preparedPerRawFactor = preparedPerRawFactor,
+    notes = notes.takeIf { it.isNotBlank() }
+)

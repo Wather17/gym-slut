@@ -202,6 +202,21 @@ class MealPlansViewModel private constructor(
         importState.value = ImportUiSlice()
     }
 
+    fun buildAiPrompt(onPromptReady: (String) -> Unit) {
+        val manager = transferManager ?: return
+        viewModelScope.launch {
+            runCatching { manager.buildAiPrompt() }
+                .onSuccess(onPromptReady)
+                .onFailure {
+                    bannerMessage.value = it.message ?: "Não foi possível gerar o prompt alimentar."
+                }
+        }
+    }
+
+    fun notifyPromptCopied() {
+        bannerMessage.value = "Prompt alimentar copiado para a área de transferência."
+    }
+
     fun confirmImport(onImported: (Long) -> Unit = {}) {
         val manager = transferManager ?: return
         val currentSlice = importState.value
