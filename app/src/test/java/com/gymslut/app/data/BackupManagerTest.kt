@@ -7,6 +7,13 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.gymslut.app.core.media.AndroidCatalogMediaStorage
 import com.gymslut.app.core.media.MediaKind
+import com.gymslut.app.core.cloud.CloudBackupPreferencesStore
+import com.gymslut.app.core.cloud.CloudBackupScheduler
+import com.gymslut.app.core.cloud.CloudBackupSettings
+import com.gymslut.app.core.cloud.CloudBackupStatus
+import com.gymslut.app.core.preferences.PreferencesRepository
+import com.gymslut.app.core.preferences.ThemeMode
+import com.gymslut.app.core.preferences.WorkoutPreferences
 import com.gymslut.app.data.local.GymSlutDatabase
 import com.gymslut.app.data.local.entity.EquipmentCategory
 import com.gymslut.app.data.local.entity.ExerciseTrackingType
@@ -19,6 +26,8 @@ import com.gymslut.app.data.repository.RoomPlanRepository
 import com.gymslut.app.data.repository.RoomSessionRepository
 import com.gymslut.app.data.repository.RoomWaistMeasurementRepository
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -49,6 +58,9 @@ class BackupManagerTest {
     private lateinit var bodyWeightRepo: RoomBodyWeightRepository
     private lateinit var waistRepo: RoomWaistMeasurementRepository
     private lateinit var backupRepo: RoomBackupRepository
+    private lateinit var preferences: FakePreferencesRepository
+    private lateinit var cloudPreferences: FakeCloudBackupPreferencesStore
+    private lateinit var cloudScheduler: FakeCloudBackupScheduler
 
     @Before
     fun setup() {
@@ -63,7 +75,17 @@ class BackupManagerTest {
         sessionRepo = RoomSessionRepository(db.sessionDao(), db.planDao())
         bodyWeightRepo = RoomBodyWeightRepository(db.bodyWeightDao())
         waistRepo = RoomWaistMeasurementRepository(db.waistMeasurementDao())
-        backupRepo = RoomBackupRepository(db.backupDao(), mediaStorage, context)
+        preferences = FakePreferencesRepository()
+        cloudPreferences = FakeCloudBackupPreferencesStore()
+        cloudScheduler = FakeCloudBackupScheduler()
+        backupRepo = RoomBackupRepository(
+            backupDao = db.backupDao(),
+            mediaStorage = mediaStorage,
+            context = context,
+            preferencesRepository = preferences,
+            cloudBackupPreferencesStore = cloudPreferences,
+            cloudBackupScheduler = cloudScheduler
+        )
     }
 
     @After
@@ -128,7 +150,7 @@ class BackupManagerTest {
         )
 
         val exportedJson = backupRepo.exportToJson(exportedAtEpochMs = 5_000L)
-        assertTrue(exportedJson.contains("\"schemaVersion\": 14"))
+        assertTrue(exportedJson.contains("\"schemaVersion\": 15"))
         assertTrue(exportedJson.contains("\"bodyWeights\""))
         assertTrue(exportedJson.contains("\"waistMeasurements\""))
         assertTrue(exportedJson.contains("\"restSeconds\": 90"))
@@ -630,10 +652,16 @@ class BackupManagerTest {
         val failingRepo = RoomBackupRepository(
             backupDao = failingDao,
             mediaStorage = mediaStorage,
-            context = ApplicationProvider.getApplicationContext()
+            context = ApplicationProvider.getApplicationContext(),
+            preferencesRepository = preferences,
+            cloudBackupPreferencesStore = cloudPreferences,
+            cloudBackupScheduler = cloudScheduler
         )
         val prepared = failingRepo.prepareRestore(ByteArrayInputStream(validZip.toByteArray()))
         val stagingDir = prepared.stagingDir!!
+        val themeBeforeFailure = preferences.theme
+        val workoutBeforeFailure = preferences.workout
+        val cloudSettingsBeforeFailure = cloudPreferences.current
 
         try {
             failingRepo.confirmRestore(prepared)
@@ -644,6 +672,10 @@ class BackupManagerTest {
         assertFalse(stagingDir.exists())
         assertNotNull(mediaStorage.resolveFile(existingPath))
         assertEquals(1, mediaStorage.inspectStats().fileCount)
+        assertEquals(themeBeforeFailure, preferences.theme)
+        assertEquals(workoutBeforeFailure, preferences.workout)
+        assertEquals(cloudSettingsBeforeFailure, cloudPreferences.current)
+        assertEquals(0, cloudScheduler.syncCalls)
     }
 
     @Test
@@ -778,5 +810,123 @@ class BackupManagerTest {
         assertEquals(1, db.mealPlanDao().getItemsForOption(optionId).size)
         assertEquals(2400L, db.foodPriceDao().getByFoodId(foodId)!!.priceCents)
         assertEquals(1, db.backupDao().getAllFoodShoppingPreferences().size)
+    }
+
+    @Test
+    fun portableJsonAndZipRoundTripIncludeUserAndCloudBackupSettings() = runTest {
+        preferences.theme = ThemeMode.LIGHT
+        preferences.workout = WorkoutPreferences(false, false, false, false, false)
+        cloudPreferences.current = CloudBackupSettings(false, false, 20)
+
+        val json = backupRepo.exportToJson(2_000L)
+        assertTrue(json.contains("\"schemaVersion\": 15"))
+        assertTrue(json.contains("\"themeMode\": \"LIGHT\""))
+        assertTrue(json.contains("\"retentionCount\": 20"))
+
+        val zipBytes = ByteArrayOutputStream()
+        backupRepo.exportToZip(zipBytes, 2_001L)
+        preferences.theme = ThemeMode.DARK
+        preferences.workout = WorkoutPreferences()
+        cloudPreferences.current = CloudBackupSettings()
+
+        val prepared = backupRepo.prepareRestore(ByteArrayInputStream(zipBytes.toByteArray()))
+        assertTrue(prepared.summary.includesUserPreferences)
+        backupRepo.confirmRestore(prepared)
+
+        assertEquals(ThemeMode.LIGHT, preferences.theme)
+        assertEquals(WorkoutPreferences(false, false, false, false, false), preferences.workout)
+        assertEquals(CloudBackupSettings(false, false, 20), cloudPreferences.current)
+        assertEquals(1, cloudScheduler.syncCalls)
+    }
+
+    @Test
+    fun backupValidationRejectsNewSettingsInOldSchemaAndInvalidRetention() = runTest {
+        val current = backupRepo.exportToJson(3_000L)
+        val oldVersionWithSettings = current.replaceFirst("\"schemaVersion\": 15", "\"schemaVersion\": 14")
+        try {
+            backupRepo.validateJson(oldVersionWithSettings)
+            fail("v14 não pode conter os novos campos de preferências")
+        } catch (_: BackupValidationException) {
+        }
+
+        val invalidRetention = current.replace("\"retentionCount\": 5", "\"retentionCount\": 51")
+        try {
+            backupRepo.validateJson(invalidRetention)
+            fail("retenção fora do limite deve ser rejeitada")
+        } catch (_: BackupValidationException) {
+        }
+    }
+
+    @Test
+    fun restoringLegacyBackupPreservesCurrentUserAndCloudSettings() = runTest {
+        preferences.theme = ThemeMode.LIGHT
+        preferences.workout = WorkoutPreferences(keepScreenOn = false)
+        cloudPreferences.current = CloudBackupSettings(false, false, 20)
+
+        val prepared = backupRepo.prepareRestore(
+            ByteArrayInputStream("""{"schemaVersion":14,"exportedAtEpochMs":4}""".toByteArray())
+        )
+        assertFalse(prepared.summary.includesUserPreferences)
+        backupRepo.confirmRestore(prepared)
+
+        assertEquals(ThemeMode.LIGHT, preferences.theme)
+        assertEquals(WorkoutPreferences(keepScreenOn = false), preferences.workout)
+        assertEquals(CloudBackupSettings(false, false, 20), cloudPreferences.current)
+        assertEquals(0, cloudScheduler.syncCalls)
+    }
+
+    private class FakePreferencesRepository : PreferencesRepository {
+        var theme = ThemeMode.SYSTEM
+        var workout = WorkoutPreferences()
+        override val themeMode: Flow<ThemeMode> get() = flowOf(theme)
+        override val workoutPreferences: Flow<WorkoutPreferences> get() = flowOf(workout)
+        override suspend fun setThemeMode(mode: ThemeMode) {
+            theme = mode
+        }
+        override suspend fun setKeepScreenOn(enabled: Boolean) {
+            workout = workout.copy(keepScreenOn = enabled)
+        }
+        override suspend fun setHapticFeedbackEnabled(enabled: Boolean) {
+            workout = workout.copy(hapticFeedbackEnabled = enabled)
+        }
+        override suspend fun setAutoStartRestTimer(enabled: Boolean) {
+            workout = workout.copy(autoStartRestTimer = enabled)
+        }
+        override suspend fun setRestTimerVibrationEnabled(enabled: Boolean) {
+            workout = workout.copy(restTimerVibrationEnabled = enabled)
+        }
+        override suspend fun setWorkoutNotificationControlEnabled(enabled: Boolean) {
+            workout = workout.copy(workoutNotificationControlEnabled = enabled)
+        }
+    }
+
+    private class FakeCloudBackupPreferencesStore : CloudBackupPreferencesStore {
+        var current = CloudBackupSettings()
+        override val settings: Flow<CloudBackupSettings> get() = flowOf(current)
+        override val status: Flow<CloudBackupStatus> = flowOf(CloudBackupStatus())
+        override suspend fun getSettings() = current
+        override suspend fun setAutoBackupEnabled(enabled: Boolean) {
+            current = current.copy(autoBackupEnabled = enabled)
+        }
+        override suspend fun setWifiOnly(wifiOnly: Boolean) {
+            current = current.copy(wifiOnly = wifiOnly)
+        }
+        override suspend fun setRetentionCount(count: Int) {
+            current = current.copy(retentionCount = count)
+        }
+        override suspend fun updateStatus(status: CloudBackupStatus) = Unit
+        override suspend fun clearStatus() = Unit
+        override suspend fun resetToDefaults() {
+            current = CloudBackupSettings()
+        }
+    }
+
+    private class FakeCloudBackupScheduler : CloudBackupScheduler {
+        var syncCalls = 0
+        override suspend fun schedulePostWorkoutBackup() = false
+        override suspend fun syncPeriodicSchedule() {
+            syncCalls++
+        }
+        override fun cancelAll() = Unit
     }
 }
