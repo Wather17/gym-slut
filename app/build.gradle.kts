@@ -194,6 +194,7 @@ val verifyCoreDataCoverageDebug = tasks.register<Exec>("verifyCoreDataCoverageDe
     dependsOn("koverXmlReportDebug")
     commandLine(
         "python3",
+        "-B",
         rootProject.file("scripts/verify_kover_core_data.py").absolutePath,
         layout.buildDirectory.file("reports/kover/reportDebug.xml").get().asFile.absolutePath
     )
@@ -203,6 +204,7 @@ tasks.register<Exec>("testKoverCoreDataVerifier") {
     workingDir(rootProject.projectDir)
     commandLine(
         "python3",
+        "-B",
         "-m",
         "unittest",
         "discover",
