@@ -106,6 +106,8 @@ class FoodCatalogViewModel @Inject constructor(
         rawGramsPerMl: String,
         rawPreparedPerRawFactor: String,
         notes: String,
+        purchaseUnit: FoodUnit? = null,
+        purchasePrepState: FoodPrepState? = null,
         onSaved: () -> Unit
     ) {
         val refQty = parseDecimal(rawReferenceQuantity)
@@ -127,6 +129,7 @@ class FoodCatalogViewModel @Inject constructor(
             gramsPerUnit.isInvalidPositive(rawGramsPerUnit) -> "Gramas por unidade deve ser maior que zero."
             gramsPerMl.isInvalidPositive(rawGramsPerMl) -> "Densidade (g/ml) deve ser maior que zero."
             prepFactor.isInvalidPositive(rawPreparedPerRawFactor) -> "Rendimento deve ser maior que zero."
+            (purchaseUnit == null) != (purchasePrepState == null) -> "Informe unidade e estado da forma de compra."
             else -> null
         }
 
@@ -152,7 +155,9 @@ class FoodCatalogViewModel @Inject constructor(
                         gramsPerUnit = gramsPerUnit,
                         gramsPerMl = gramsPerMl,
                         preparedPerRawFactor = prepFactor,
-                        notes = notes
+                        notes = notes,
+                        purchaseUnit = purchaseUnit,
+                        purchasePrepState = purchasePrepState
                     )
                     bannerMessage.value = "Alimento adicionado ao catálogo."
                 } else {
@@ -171,7 +176,9 @@ class FoodCatalogViewModel @Inject constructor(
                             gramsPerUnit = gramsPerUnit,
                             gramsPerMl = gramsPerMl,
                             preparedPerRawFactor = prepFactor,
-                            notes = notes
+                            notes = notes,
+                            purchaseUnit = purchaseUnit,
+                            purchasePrepState = purchasePrepState
                         )
                     )
                     bannerMessage.value = "Alimento atualizado."

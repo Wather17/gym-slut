@@ -88,9 +88,14 @@ class BackupManagerTest {
         sessionRepo.finishSession(sessionId, finishedAtEpochMs = 2_000L)
         bodyWeightRepo.addWeight(weightKg = 84.5, measuredAtEpochMs = 3_000L)
         waistRepo.addMeasurement(circumferenceCm = 93.2, measuredAtEpochMs = 4_000L)
+        val riceId = db.foodDao().insert(
+            com.gymslut.app.data.local.FoodSeedData.defaultFoods.first { it.stableKey == "arroz" }
+        )
+        val rice = db.foodDao().getById(riceId)!!
+        db.foodDao().update(rice.copy(purchaseUnit = com.gymslut.app.data.local.entity.FoodUnit.GRAM, purchasePrepState = com.gymslut.app.data.local.entity.FoodPrepState.RAW))
 
         val exportedJson = backupRepo.exportToJson(exportedAtEpochMs = 5_000L)
-        assertTrue(exportedJson.contains("\"schemaVersion\": 10"))
+        assertTrue(exportedJson.contains("\"schemaVersion\": 11"))
         assertTrue(exportedJson.contains("\"bodyWeights\""))
         assertTrue(exportedJson.contains("\"waistMeasurements\""))
         assertTrue(exportedJson.contains("\"restSeconds\": 90"))
@@ -104,6 +109,14 @@ class BackupManagerTest {
         backupRepo.restoreFromJson(exportedJson)
 
         assertEquals(1, db.equipmentDao().getAll().size)
+        assertEquals(
+            com.gymslut.app.data.local.entity.FoodPrepState.RAW,
+            db.foodDao().getById(riceId)?.purchasePrepState
+        )
+        assertEquals(
+            com.gymslut.app.data.local.entity.FoodUnit.GRAM,
+            db.foodDao().getById(riceId)?.purchaseUnit
+        )
         assertEquals(1, db.exerciseDao().getAll().size)
         assertEquals(1, db.backupDao().getAllPlans().size)
         assertEquals(1, db.backupDao().getAllTemplates().size)

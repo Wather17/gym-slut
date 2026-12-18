@@ -9,6 +9,7 @@ import com.gymslut.app.data.local.entity.FoodItemEntity
 import com.gymslut.app.data.local.entity.FoodPrepState
 import com.gymslut.app.data.local.entity.FoodUnit
 import com.gymslut.app.data.local.entity.ShoppingPriority
+import com.gymslut.app.data.repository.FoodPriceRepository
 import com.gymslut.app.data.repository.FoodRepository
 import com.gymslut.app.data.repository.MealPlanRepository
 import com.gymslut.app.data.repository.ShoppingRepository
@@ -45,6 +46,7 @@ data class ShoppingListUiState(
 class ShoppingListViewModel @Inject constructor(
     private val mealPlanRepository: MealPlanRepository,
     foodRepository: FoodRepository,
+    foodPriceRepository: FoodPriceRepository,
     private val shoppingRepository: ShoppingRepository
 ) : ViewModel() {
 
@@ -71,6 +73,7 @@ class ShoppingListViewModel @Inject constructor(
     val uiState: StateFlow<ShoppingListUiState> = combine(
         planDataFlow,
         foodRepository.observeAllFoods(),
+        foodPriceRepository.observeAllPrices(),
         combine(
             shoppingRepository.observePreferences(),
             shoppingRepository.observeManualItems(),
@@ -79,7 +82,7 @@ class ShoppingListViewModel @Inject constructor(
         combine(periodWeeks, pickerSearch, pickerCategory, bannerMessage) { p, s, c, b ->
             listOf(p, s, c, b)
         }
-    ) { (planName, options, itemsByOption), foods, (prefs, manuals, checks), uiInputs ->
+    ) { (planName, options, itemsByOption), foods, prices, (prefs, manuals, checks), uiInputs ->
         val period = uiInputs[0] as Int
         val search = uiInputs[1] as String
         val category = uiInputs[2] as FoodCategory?
@@ -88,6 +91,10 @@ class ShoppingListViewModel @Inject constructor(
         val foodsById = foods.associateBy { it.id }
         val prefsMap = prefs.associate { it.foodItemId to it.priority }
         val checksMap = checks.associate { it.entryKey to it.checked }
+        val pricesByFoodId = prices.associateBy { it.foodItemId }
+        val purchaseForms = foods.associate { food ->
+            food.id to ShoppingListGenerator.resolvePurchaseForm(food, pricesByFoodId[food.id])
+        }
 
         val generated = ShoppingListGenerator.generate(
             options = options,
@@ -96,7 +103,8 @@ class ShoppingListViewModel @Inject constructor(
             preferencesByFoodId = prefsMap,
             manualItems = manuals,
             checkedByKey = checksMap,
-            periodWeeks = period
+            periodWeeks = period,
+            purchaseFormsByFoodId = purchaseForms
         )
 
         val cleanSearch = search.trim().lowercase()

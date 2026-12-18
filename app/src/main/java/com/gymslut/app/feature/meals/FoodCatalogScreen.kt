@@ -110,6 +110,8 @@ internal fun FoodCatalogScreenContent(
         rawGramsPerMl: String,
         rawPreparedPerRawFactor: String,
         notes: String,
+        purchaseUnit: FoodUnit?,
+        purchasePrepState: FoodPrepState?,
         onSaved: () -> Unit
     ) -> Unit,
     onDeleteFood: (FoodItemEntity) -> Unit,
@@ -298,7 +300,7 @@ internal fun FoodCatalogScreenContent(
                 showEditor = false
                 onClearEditorError()
             },
-            onSave = { name, variant, category, refQty, refUnit, refPrep, kcal, p, c, f, gUnit, gMl, prepFactor, notes ->
+            onSave = { name, variant, category, refQty, refUnit, refPrep, kcal, p, c, f, gUnit, gMl, prepFactor, notes, purchaseUnit, purchasePrep ->
                 onSaveFood(
                     editingFood,
                     name,
@@ -314,7 +316,9 @@ internal fun FoodCatalogScreenContent(
                     gUnit,
                     gMl,
                     prepFactor,
-                    notes
+                    notes,
+                    purchaseUnit,
+                    purchasePrep
                 ) {
                     showEditor = false
                 }
@@ -679,7 +683,9 @@ private fun FoodEditorDialog(
         rawGramsPerUnit: String,
         rawGramsPerMl: String,
         rawPreparedPerRawFactor: String,
-        notes: String
+        notes: String,
+        purchaseUnit: FoodUnit?,
+        purchasePrepState: FoodPrepState?
     ) -> Unit
 ) {
     val spacing = GymSlutTheme.spacing
@@ -705,6 +711,13 @@ private fun FoodEditorDialog(
         mutableStateOf(initialFood?.preparedPerRawFactor?.let { formatNumber(it) } ?: "")
     }
     var notes by remember(initialFood) { mutableStateOf(initialFood?.notes ?: "") }
+    var hasCustomPurchaseForm by remember(initialFood) {
+        mutableStateOf(initialFood?.purchaseUnit != null && initialFood.purchasePrepState != null)
+    }
+    var purchaseUnit by remember(initialFood) { mutableStateOf(initialFood?.purchaseUnit ?: FoodUnit.GRAM) }
+    var purchasePrep by remember(initialFood) {
+        mutableStateOf(initialFood?.purchasePrepState ?: FoodPrepState.RAW)
+    }
 
     GymSlutDialog(
         onDismissRequest = onDismiss,
@@ -815,6 +828,37 @@ private fun FoodEditorDialog(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth()
                 )
+                Text("Forma de compra (opcional)", style = MaterialTheme.typography.labelMedium)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                    GymSlutFilterChip(
+                        selected = !hasCustomPurchaseForm,
+                        onClick = { hasCustomPurchaseForm = false },
+                        label = "Usar padrão aplicável"
+                    )
+                    GymSlutFilterChip(
+                        selected = hasCustomPurchaseForm,
+                        onClick = { hasCustomPurchaseForm = true },
+                        label = "Configurar"
+                    )
+                }
+                if (hasCustomPurchaseForm) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                        FoodUnit.entries.forEach { unit ->
+                            GymSlutFilterChip(
+                                selected = purchaseUnit == unit,
+                                onClick = { purchaseUnit = unit },
+                                label = unit.symbolPtBr
+                            )
+                        }
+                        FoodPrepState.entries.forEach { prep ->
+                            GymSlutFilterChip(
+                                selected = purchasePrep == prep,
+                                onClick = { purchasePrep = prep },
+                                label = prep.labelPtBr
+                            )
+                        }
+                    }
+                }
                 GymSlutTextField(
                     value = notes,
                     onValueChange = { notes = it },
@@ -841,7 +885,9 @@ private fun FoodEditorDialog(
                         gramsPerUnit,
                         gramsPerMl,
                         prepFactor,
-                        notes
+                        notes,
+                        purchaseUnit.takeIf { hasCustomPurchaseForm },
+                        purchasePrep.takeIf { hasCustomPurchaseForm }
                     )
                 }
             ) {

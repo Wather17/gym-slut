@@ -9,6 +9,7 @@ import com.gymslut.app.core.meals.ShoppingListGenerator
 import com.gymslut.app.core.preferences.ThemeMode
 import com.gymslut.app.data.local.FoodSeedData
 import com.gymslut.app.data.local.entity.FoodPrepState
+import com.gymslut.app.data.local.entity.FoodPriceEntity
 import com.gymslut.app.data.local.entity.FoodShoppingPreferenceEntity
 import com.gymslut.app.data.local.entity.FoodUnit
 import com.gymslut.app.data.local.entity.MealOptionEntity
@@ -21,6 +22,7 @@ import com.gymslut.app.data.local.entity.ShoppingCheckedStateEntity
 import com.gymslut.app.data.local.entity.ShoppingManualItemEntity
 import com.gymslut.app.data.local.entity.ShoppingPriority
 import com.gymslut.app.data.repository.FoodRepository
+import com.gymslut.app.data.repository.FoodPriceRepository
 import com.gymslut.app.data.repository.MealOptionItemDraft
 import com.gymslut.app.data.repository.MealPlanRepository
 import com.gymslut.app.data.repository.ShoppingRepository
@@ -77,10 +79,21 @@ class ShoppingListUiAndViewModelTest {
                 name: String, variant: String, category: com.gymslut.app.data.local.entity.FoodCategory,
                 referenceQuantity: Double, referenceUnit: FoodUnit, referencePrepState: FoodPrepState,
                 kcal: Double, proteinGrams: Double, carbsGrams: Double, fatGrams: Double,
-                gramsPerUnit: Double?, gramsPerMl: Double?, preparedPerRawFactor: Double?, notes: String
+                gramsPerUnit: Double?, gramsPerMl: Double?, preparedPerRawFactor: Double?,
+                purchaseUnit: FoodUnit?, purchasePrepState: FoodPrepState?, notes: String
             ) = 0L
             override suspend fun updateFood(food: com.gymslut.app.data.local.entity.FoodItemEntity) = Unit
             override suspend fun deleteFood(id: Long) = Unit
+        }
+        val priceRepo = object : FoodPriceRepository {
+            override fun observeAllPrices(): Flow<List<FoodPriceEntity>> = MutableStateFlow(emptyList())
+            override suspend fun getAllPrices() = emptyList<FoodPriceEntity>()
+            override suspend fun getPriceForFood(foodItemId: Long): FoodPriceEntity? = null
+            override suspend fun upsertPrice(
+                foodItemId: Long, priceCents: Long, packageQuantity: Double,
+                packageUnit: FoodUnit, packagePrepState: FoodPrepState, updatedAtEpochMs: Long
+            ) = Unit
+            override suspend fun removePrice(foodItemId: Long) = Unit
         }
         val planRepo = object : MealPlanRepository {
             private val plan = MutableStateFlow<MealPlanEntity?>(MealPlanEntity(1L, "Demo", isActive = true))
@@ -121,7 +134,7 @@ class ShoppingListUiAndViewModelTest {
             ): Long = 0L
         }
         val shopRepo = FakeShoppingRepo()
-        val vm = ShoppingListViewModel(planRepo, foodRepo, shopRepo)
+        val vm = ShoppingListViewModel(planRepo, foodRepo, priceRepo, shopRepo)
         val job = launch { vm.uiState.collect() }
         advanceUntilIdle()
 

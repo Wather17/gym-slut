@@ -50,7 +50,7 @@ class FoodCatalogScreenTest {
                     onSelectCategory = {},
                     onClearEditorError = { clearedError++ },
                     onConsumeBanner = {},
-                    onSaveFood = { _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _ -> },
+                    onSaveFood = { _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _ -> },
                     onDeleteFood = {}
                 )
             }
@@ -91,7 +91,7 @@ class FoodCatalogScreenTest {
                     onSelectCategory = {},
                     onClearEditorError = {},
                     onConsumeBanner = {},
-                    onSaveFood = { _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _ -> },
+                    onSaveFood = { _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _ -> },
                     onDeleteFood = {},
                     initialFoodId = potato.id,
                     onInitialFoodOpened = { opened++ }
@@ -122,7 +122,7 @@ class FoodCatalogScreenTest {
                     onSelectCategory = {},
                     onClearEditorError = {},
                     onConsumeBanner = {},
-                    onSaveFood = { _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _ -> },
+                    onSaveFood = { _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _ -> },
                     onDeleteFood = { deletedFoodName = it.name }
                 )
             }
@@ -159,7 +159,7 @@ class FoodCatalogScreenTest {
                     onSelectCategory = {},
                     onClearEditorError = {},
                     onConsumeBanner = {},
-                    onSaveFood = { _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _ -> },
+                    onSaveFood = { _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _ -> },
                     onDeleteFood = {},
                     onRemovePrice = { removedId = it }
                 )

@@ -30,5 +30,7 @@ data class FoodItemEntity(
     val gramsPerUnit: Double? = null,
     val gramsPerMl: Double? = null,
     val preparedPerRawFactor: Double? = null,
-    val notes: String = ""
+    val notes: String = "",
+    val purchaseUnit: FoodUnit? = null,
+    val purchasePrepState: FoodPrepState? = null
 )
