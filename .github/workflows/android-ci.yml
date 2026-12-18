@@ -14,14 +14,14 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
-  build-and-test:
+  tests-and-coverage:
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          fetch-depth: 1
 
       - name: Set up JDK 21
         uses: actions/setup-java@v4
@@ -39,18 +39,49 @@ jobs:
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
+        with:
+          # Keep one cache writer on main; PRs and parallel jobs only consume it.
+          cache-read-only: ${{ github.ref != 'refs/heads/main' || github.job != 'tests-and-coverage' }}
 
       - name: Run unit tests and Kover coverage gate
         run: ./gradlew testDebugUnitTest koverVerifyDebug koverLogDebug --stacktrace
 
-      - name: Verify Roborazzi screenshots
-        run: ./gradlew verifyRoborazziDebug --stacktrace
+      - name: Verify Roborazzi screenshot tests
+        run: ./gradlew verifyRoborazziDebug --tests '*ScreenshotTest' --stacktrace
 
-      - name: Run Android Lint
-        run: ./gradlew lintDebug --stacktrace
+      - name: Upload test and coverage reports on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-ci-test-reports
+          path: |
+            app/build/reports/tests/
+            app/build/reports/kover/
+          if-no-files-found: ignore
+          retention-days: 7
 
-      - name: Build Debug APK
-        run: ./gradlew assembleDebug --stacktrace
+  lint-and-debug-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: ${{ github.ref != 'refs/heads/main' || github.job != 'tests-and-coverage' }}
+
+      - name: Run Android Lint and build Debug APK
+        run: ./gradlew lintDebug assembleDebug --stacktrace
 
       - name: Upload Debug APK artifact for PR review
         if: github.event_name == 'pull_request'
@@ -60,6 +91,36 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 7
+
+      - name: Upload lint report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-ci-lint-report
+          path: app/build/reports/lint-results-debug.html
+          if-no-files-found: ignore
+          retention-days: 7
+
+  release-r8-check:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          # This is the only job that diffs against the PR base branch.
+          fetch-depth: 0
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: ${{ github.ref != 'refs/heads/main' || github.job != 'tests-and-coverage' }}
 
       - name: Build Release APK (R8 check without signing)
         run: ./gradlew assembleRelease --stacktrace
@@ -81,14 +142,32 @@ jobs:
         if: github.event_name == 'pull_request' && steps.packaging_changes.outputs.run == 'true'
         run: bash scripts/test-release-packaging.sh
 
-      - name: Upload test and lint reports on failure
+      - name: Upload release reports on failure
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: android-ci-reports
-          path: |
-            app/build/reports/tests/
-            app/build/reports/kover/
-            app/build/reports/lint-results-debug.html
+          name: android-ci-release-reports
+          path: app/build/reports/
           if-no-files-found: ignore
           retention-days: 7
+
+  build-and-test:
+    name: build-and-test
+    needs: [ tests-and-coverage, lint-and-debug-apk, release-r8-check ]
+    if: always()
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Require every CI job to succeed
+        env:
+          TESTS_RESULT: ${{ needs.tests-and-coverage.result }}
+          LINT_RESULT: ${{ needs.lint-and-debug-apk.result }}
+          RELEASE_RESULT: ${{ needs.release-r8-check.result }}
+        run: |
+          if [[ "$TESTS_RESULT" != "success" || \
+                "$LINT_RESULT" != "success" || \
+                "$RELEASE_RESULT" != "success" ]]; then
+            echo "::error::Required Android CI jobs did not all succeed (tests=$TESTS_RESULT, lint=$LINT_RESULT, release=$RELEASE_RESULT)."
+            exit 1
+          fi
+          echo "All required Android CI jobs succeeded."
