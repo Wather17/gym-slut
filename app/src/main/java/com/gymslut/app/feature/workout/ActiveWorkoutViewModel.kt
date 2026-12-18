@@ -10,6 +10,7 @@ import com.gymslut.app.core.media.NoOpCatalogMediaStorage
 import com.gymslut.app.core.notification.WorkoutSetCompletionHandler
 import com.gymslut.app.core.notification.ActiveWorkoutNotificationController
 import com.gymslut.app.core.workout.ExerciseMetricsFormatter
+import com.gymslut.app.core.workout.ProgressionSuggestionEngine
 import com.gymslut.app.core.preferences.PreferencesRepository
 import com.gymslut.app.core.workout.DefaultRestTimerDurationResolver
 import com.gymslut.app.core.workout.RestTimerDurationResolver
@@ -70,6 +71,7 @@ class ActiveWorkoutViewModel @Inject constructor(
 
     private val pickerSearchQuery = MutableStateFlow("")
     private val pickerMuscleFilter = MutableStateFlow<MuscleGroup?>(null)
+    private val dismissedProgressionExerciseIds = MutableStateFlow<Set<Long>>(emptySet())
 
     private fun filterTimerState(state: RestTimerState): RestTimerState =
         if (state.ownerSessionId != null && state.ownerSessionId != sessionId) {
@@ -159,6 +161,9 @@ class ActiveWorkoutViewModel @Inject constructor(
                 val existsInTemplate = session?.workoutTemplateId != null &&
                     first.exerciseId != null &&
                     first.exerciseId in templateExerciseIds
+                val prescription = templateDetails.firstOrNull {
+                    it.orderIndex == orderIndex && it.exerciseId == first.exerciseId
+                }
                 val referenceData = first.exerciseId
                     ?.let { catalogBundle.byId[it]?.toReferenceUiData() }
                     ?: snapshotReferenceUiData(
@@ -175,7 +180,11 @@ class ActiveWorkoutViewModel @Inject constructor(
                     trackingType = first.trackingTypeSnapshot,
                     existsInTemplate = existsInTemplate,
                     sets = orderedSets,
-                    referenceData = referenceData
+                    referenceData = referenceData,
+                    targetSets = prescription?.targetSets ?: orderedSets.size,
+                    targetReps = prescription?.targetReps ?: orderedSets.firstOrNull()?.reps ?: 10,
+                    targetRepsMin = prescription?.targetRepsMin,
+                    targetDurationSeconds = prescription?.targetDurationSeconds
                 )
             }
 
@@ -191,19 +200,59 @@ class ActiveWorkoutViewModel @Inject constructor(
 
     val uiState: StateFlow<ActiveWorkoutUiState> = combine(
         baseUiState,
-        exerciseHistoryFlow
-    ) { state, historyByExerciseId ->
+        exerciseHistoryFlow,
+        dismissedProgressionExerciseIds
+    ) { state, historyByExerciseId, dismissedExerciseIds ->
         val session = state.session
         state.copy(
             exerciseGroups = state.exerciseGroups.map { group ->
                 val history = group.exerciseId?.let(historyByExerciseId::get).orEmpty()
+                val latestSessionId = history
+                    .firstOrNull {
+                        it.sessionId != (session?.id ?: sessionId) &&
+                            it.trackingTypeSnapshot == group.trackingType
+                    }
+                    ?.sessionId
+                val previousHistory = history.filter {
+                    it.sessionId == latestSessionId &&
+                        it.trackingTypeSnapshot == group.trackingType
+                }
+                val previousSets = previousHistory.map { row ->
+                    SessionSetEntity(
+                        sessionId = row.sessionId,
+                        exerciseId = group.exerciseId,
+                        exerciseNameSnapshot = row.exerciseNameSnapshot,
+                        equipmentNameSnapshot = row.equipmentNameSnapshot,
+                        exerciseOrderIndex = group.exerciseOrderIndex,
+                        setNumber = row.setNumber,
+                        weightKg = row.weightKg,
+                        reps = row.reps,
+                        completed = row.completed,
+                        trackingTypeSnapshot = row.trackingTypeSnapshot,
+                        durationSeconds = row.durationSeconds,
+                        distanceKm = row.distanceKm
+                    )
+                }
                 group.copy(
                     progressionBySetId = WorkoutSetProgressionEvaluator.evaluate(
                         currentSessionId = session?.id ?: sessionId,
                         trackingType = group.trackingType,
                         currentSets = group.sets,
                         history = history
-                    )
+                    ),
+                    progressionSuggestion = if (group.exerciseId?.let(dismissedExerciseIds::contains) == true) {
+                        null
+                    } else {
+                        ProgressionSuggestionEngine.evaluate(
+                            trackingType = group.trackingType,
+                            targetSets = group.targetSets,
+                            targetReps = group.targetReps,
+                            targetRepsMin = group.targetRepsMin,
+                            targetDurationSeconds = group.targetDurationSeconds,
+                            previousSets = previousSets
+                        )
+                    },
+                    previousSessionSets = previousHistory
                 )
             }
         )
@@ -217,6 +266,31 @@ class ActiveWorkoutViewModel @Inject constructor(
         val parsed = parseWeight(rawWeight) ?: return
         viewModelScope.launch {
             sessionRepository.updateSetWeight(set.id, parsed)
+        }
+    }
+
+    fun keepPreviousProgression(exerciseOrderIndex: Int) {
+        val group = uiState.value.exerciseGroups.firstOrNull {
+            it.exerciseOrderIndex == exerciseOrderIndex
+        } ?: return
+        group.exerciseId?.let { exerciseId ->
+            dismissedProgressionExerciseIds.value =
+                dismissedProgressionExerciseIds.value + exerciseId
+        }
+        val previousBySetNumber = group.previousSessionSets.associateBy { it.setNumber }
+        val restoredSets = group.sets
+            .filterNot { it.completed }
+            .mapNotNull { current ->
+                val previous = previousBySetNumber[current.setNumber] ?: return@mapNotNull null
+                current.copy(
+                    weightKg = previous.weightKg,
+                    reps = previous.reps,
+                    durationSeconds = previous.durationSeconds,
+                    distanceKm = previous.distanceKm
+                )
+            }
+        viewModelScope.launch {
+            sessionRepository.updateSets(restoredSets)
         }
     }
 

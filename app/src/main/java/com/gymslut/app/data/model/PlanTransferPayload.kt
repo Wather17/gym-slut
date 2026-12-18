@@ -30,7 +30,8 @@ data class PlanTransferExerciseDto(
     val durationSeconds: Int? = null,
     val durationMinutes: Int? = null,
     val distanceKm: Double? = null,
-    val restSeconds: Int? = null
+    val restSeconds: Int? = null,
+    val repsMin: Int? = null
 )
 
 class PlanTransferValidationException(message: String) : IllegalArgumentException(message)

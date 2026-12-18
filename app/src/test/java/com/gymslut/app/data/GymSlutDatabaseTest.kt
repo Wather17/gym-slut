@@ -661,6 +661,42 @@ class GymSlutDatabaseTest {
     }
 
     @Test
+    fun sessionRepository_appliesDoubleProgressionAndStartsRepRangeAtFloor() = runTest {
+        val equipmentId = catalogRepo.createEquipment("Barra Progressão", EquipmentCategory.BENCH_RACK)
+        val exerciseId = catalogRepo.createExercise(
+            "Agachamento Progressão",
+            MuscleGroup.QUADS,
+            null,
+            equipmentId
+        )
+        val planId = planRepo.createPlan("Progressão")
+        val templateId = planRepo.createWorkoutTemplate(planId, "Treino A")
+        planRepo.addExerciseToWorkout(
+            workoutTemplateId = templateId,
+            exerciseId = exerciseId,
+            targetSets = 2,
+            targetReps = 12,
+            restSeconds = 90,
+            targetRepsMin = 8
+        )
+
+        val previousSessionId = sessionRepo.startWorkoutSession(templateId, startedAtEpochMs = 1_000L)
+        val previousSets = sessionRepo.observeSetsForSession(previousSessionId).first()
+        previousSets.forEach { set ->
+            sessionRepo.updateSetWeight(set.id, 39.5)
+            sessionRepo.updateSetReps(set.id, 12)
+            sessionRepo.updateSetCompleted(set.id, true, 2_000L + set.setNumber)
+        }
+        sessionRepo.finishSession(previousSessionId, finishedAtEpochMs = 3_000L)
+
+        val nextSessionId = sessionRepo.startWorkoutSession(templateId, startedAtEpochMs = 4_000L)
+        val nextSets = sessionRepo.observeSetsForSession(nextSessionId).first()
+        assertEquals(listOf(41.5, 41.5), nextSets.map { it.weightKg })
+        assertEquals(listOf(8, 8), nextSets.map { it.reps })
+        assertTrue(nextSets.none { it.completed })
+    }
+
+    @Test
     fun sessionRepository_mixedTrackingModesPrefillAndSetUpdates() = runTest {
         val bwEq = catalogRepo.createEquipment("Peso Corporal", EquipmentCategory.BODYWEIGHT)
         val bwEx = catalogRepo.createExercise(
@@ -700,11 +736,11 @@ class GymSlutDatabaseTest {
         s1Sets.forEach { sessionRepo.updateSetCompleted(it.id, true, 2_000L) }
         sessionRepo.finishSession(s1, finishedAtEpochMs = 2_500L)
 
-        // Nova sessão s2 herda valores da última sessão concluída compatível
+        // Nova sessão s2 sugere progressão de peso corporal e duração; cardio apenas herda a última sessão
         val s2 = sessionRepo.startWorkoutSession(tplId, startedAtEpochMs = 5_000L)
         val s2Sets = sessionRepo.observeSetsForSession(s2).first()
-        assertEquals(20, s2Sets[0].reps)
-        assertEquals(60, s2Sets[2].durationSeconds)
+        assertEquals(16, s2Sets[0].reps)
+        assertEquals(50, s2Sets[2].durationSeconds)
         assertEquals(1500, s2Sets[4].durationSeconds)
         assertEquals(3.1, s2Sets[4].distanceKm!!, 0.001)
 

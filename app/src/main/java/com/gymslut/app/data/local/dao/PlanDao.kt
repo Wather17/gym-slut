@@ -128,7 +128,8 @@ interface PlanDao {
         SELECT we.id, we.workoutTemplateId, we.exerciseId, we.orderIndex,
                we.targetSets, we.targetReps, we.restSeconds,
                e.name AS exerciseName, eq.name AS equipmentName,
-               e.trackingType AS trackingType, we.targetDurationSeconds, we.targetDistanceKm
+               e.trackingType AS trackingType, we.targetDurationSeconds, we.targetDistanceKm,
+               we.targetRepsMin
         FROM workout_exercises we
         INNER JOIN exercises e ON we.exerciseId = e.id
         INNER JOIN equipment eq ON e.equipmentId = eq.id
@@ -143,7 +144,8 @@ interface PlanDao {
         SELECT we.id, we.workoutTemplateId, we.exerciseId, we.orderIndex,
                we.targetSets, we.targetReps, we.restSeconds,
                e.name AS exerciseName, eq.name AS equipmentName,
-               e.trackingType AS trackingType, we.targetDurationSeconds, we.targetDistanceKm
+               e.trackingType AS trackingType, we.targetDurationSeconds, we.targetDistanceKm,
+               we.targetRepsMin
         FROM workout_exercises we
         INNER JOIN exercises e ON we.exerciseId = e.id
         INNER JOIN equipment eq ON e.equipmentId = eq.id
@@ -240,7 +242,8 @@ interface PlanDao {
                         targetReps = ex.targetReps,
                         restSeconds = ex.restSeconds,
                         targetDurationSeconds = ex.targetDurationSeconds,
-                        targetDistanceKm = ex.targetDistanceKm
+                        targetDistanceKm = ex.targetDistanceKm,
+                        targetRepsMin = ex.targetRepsMin
                     )
                 )
             }
@@ -270,5 +273,6 @@ data class ImportExerciseDraft(
     val targetReps: Int,
     val restSeconds: Int,
     val targetDurationSeconds: Int? = null,
-    val targetDistanceKm: Double? = null
+    val targetDistanceKm: Double? = null,
+    val targetRepsMin: Int? = null
 )

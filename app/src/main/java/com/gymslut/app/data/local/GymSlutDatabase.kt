@@ -62,7 +62,7 @@ import com.gymslut.app.data.local.entity.WorkoutTemplateEntity
         ShoppingManualItemEntity::class,
         ShoppingCheckedStateEntity::class
     ],
-    version = 11,
+    version = 12,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -303,6 +303,14 @@ abstract class GymSlutDatabase : RoomDatabase() {
                         PRIMARY KEY(`entryKey`)
                     )
                     """.trimIndent()
+                )
+            }
+        }
+
+        val MIGRATION_11_12 = object : Migration(11, 12) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE `workout_exercises` ADD COLUMN `targetRepsMin` INTEGER DEFAULT NULL"
                 )
             }
         }

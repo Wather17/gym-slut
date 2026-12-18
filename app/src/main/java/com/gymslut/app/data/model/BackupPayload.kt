@@ -111,7 +111,8 @@ data class WorkoutExerciseBackupDto(
     val targetReps: Int,
     val restSeconds: Int,
     val targetDurationSeconds: Int? = null,
-    val targetDistanceKm: Double? = null
+    val targetDistanceKm: Double? = null,
+    val targetRepsMin: Int? = null
 )
 
 @Serializable
@@ -183,10 +184,16 @@ fun WorkoutTemplateEntity.toBackupDto() = WorkoutTemplateBackupDto(id, planId, n
 fun WorkoutTemplateBackupDto.toEntity() = WorkoutTemplateEntity(id, planId, name, orderIndex)
 
 fun WorkoutExerciseEntity.toBackupDto() =
-    WorkoutExerciseBackupDto(id, workoutTemplateId, exerciseId, orderIndex, targetSets, targetReps, restSeconds, targetDurationSeconds, targetDistanceKm)
+    WorkoutExerciseBackupDto(
+        id, workoutTemplateId, exerciseId, orderIndex, targetSets, targetReps, restSeconds,
+        targetDurationSeconds, targetDistanceKm, targetRepsMin
+    )
 
 fun WorkoutExerciseBackupDto.toEntity() =
-    WorkoutExerciseEntity(id, workoutTemplateId, exerciseId, orderIndex, targetSets, targetReps, restSeconds, targetDurationSeconds, targetDistanceKm)
+    WorkoutExerciseEntity(
+        id, workoutTemplateId, exerciseId, orderIndex, targetSets, targetReps, restSeconds,
+        targetDurationSeconds, targetDistanceKm, targetRepsMin
+    )
 
 fun WeeklyScheduleEntity.toBackupDto() = WeeklyScheduleBackupDto(planId, dayOfWeek, workoutTemplateId)
 fun WeeklyScheduleBackupDto.toEntity() = WeeklyScheduleEntity(planId, dayOfWeek, workoutTemplateId)

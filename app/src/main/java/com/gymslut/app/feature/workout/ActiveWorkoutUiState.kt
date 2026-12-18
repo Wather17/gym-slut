@@ -1,12 +1,14 @@
 package com.gymslut.app.feature.workout
 
 import com.gymslut.app.core.preferences.WorkoutPreferences
+import com.gymslut.app.core.workout.ProgressionSuggestionEngine
 import com.gymslut.app.core.workout.WorkoutSetProgressionEvaluator
 import com.gymslut.app.data.local.entity.ExerciseTrackingType
 import com.gymslut.app.data.local.entity.MuscleGroup
 import com.gymslut.app.data.local.entity.SessionSetEntity
 import com.gymslut.app.data.local.entity.WorkoutSessionEntity
 import com.gymslut.app.data.model.ExerciseWithEquipment
+import com.gymslut.app.data.model.ExerciseHistoryRow
 import com.gymslut.app.feature.catalog.ExerciseReferenceUiData
 import com.gymslut.app.feature.catalog.snapshotReferenceUiData
 
@@ -20,7 +22,13 @@ data class ActiveExerciseGroup(
     val existsInTemplate: Boolean = false,
     val sets: List<SessionSetEntity>,
     val referenceData: ExerciseReferenceUiData = snapshotReferenceUiData(exerciseName, equipmentName),
-    val progressionBySetId: Map<Long, WorkoutSetProgressionEvaluator.SetProgression> = emptyMap()
+    val progressionBySetId: Map<Long, WorkoutSetProgressionEvaluator.SetProgression> = emptyMap(),
+    val targetSets: Int = sets.size,
+    val targetReps: Int = 10,
+    val targetRepsMin: Int? = null,
+    val targetDurationSeconds: Int? = null,
+    val progressionSuggestion: ProgressionSuggestionEngine.Suggestion? = null,
+    val previousSessionSets: List<ExerciseHistoryRow> = emptyList()
 ) {
     val hasCompletedSets: Boolean get() = sets.any { it.completed }
     val completedSetsCount: Int get() = sets.count { it.completed }

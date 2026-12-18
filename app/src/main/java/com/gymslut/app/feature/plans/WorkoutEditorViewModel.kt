@@ -110,6 +110,7 @@ class WorkoutEditorViewModel @Inject constructor(
         targetSetsRaw: String,
         targetRepsRaw: String,
         restSecondsRaw: String,
+        targetRepsMinRaw: String = "",
         trackingType: ExerciseTrackingType = ExerciseTrackingType.WEIGHT_REPS,
         targetDurationRaw: String = "",
         targetDistanceKmRaw: String = "",
@@ -120,6 +121,7 @@ class WorkoutEditorViewModel @Inject constructor(
             trackingType = trackingType,
             targetSetsRaw = targetSetsRaw,
             targetRepsRaw = targetRepsRaw,
+            targetRepsMinRaw = targetRepsMinRaw,
             restSecondsRaw = restSecondsRaw,
             targetDurationRaw = targetDurationRaw,
             targetDistanceKmRaw = targetDistanceKmRaw
@@ -132,6 +134,7 @@ class WorkoutEditorViewModel @Inject constructor(
                     exerciseId = exerciseId,
                     targetSets = validated.sets,
                     targetReps = validated.reps,
+                    targetRepsMin = validated.repsMin,
                     restSeconds = validated.restSeconds,
                     targetDurationSeconds = validated.targetDurationSeconds,
                     targetDistanceKm = validated.targetDistanceKm
@@ -152,6 +155,7 @@ class WorkoutEditorViewModel @Inject constructor(
         targetSetsRaw: String,
         targetRepsRaw: String,
         restSecondsRaw: String,
+        targetRepsMinRaw: String = "",
         trackingType: ExerciseTrackingType = ExerciseTrackingType.WEIGHT_REPS,
         targetDurationRaw: String = "",
         targetDistanceKmRaw: String = "",
@@ -162,6 +166,7 @@ class WorkoutEditorViewModel @Inject constructor(
             trackingType = trackingType,
             targetSetsRaw = targetSetsRaw,
             targetRepsRaw = targetRepsRaw,
+            targetRepsMinRaw = targetRepsMinRaw,
             restSecondsRaw = restSecondsRaw,
             targetDurationRaw = targetDurationRaw,
             targetDistanceKmRaw = targetDistanceKmRaw
@@ -173,6 +178,7 @@ class WorkoutEditorViewModel @Inject constructor(
                     id = workoutExerciseId,
                     targetSets = validated.sets,
                     targetReps = validated.reps,
+                    targetRepsMin = validated.repsMin,
                     restSeconds = validated.restSeconds,
                     targetDurationSeconds = validated.targetDurationSeconds,
                     targetDistanceKm = validated.targetDistanceKm
@@ -205,6 +211,7 @@ class WorkoutEditorViewModel @Inject constructor(
         trackingType: ExerciseTrackingType,
         targetSetsRaw: String,
         targetRepsRaw: String,
+        targetRepsMinRaw: String,
         restSecondsRaw: String,
         targetDurationRaw: String,
         targetDistanceKmRaw: String
@@ -227,7 +234,16 @@ class WorkoutEditorViewModel @Inject constructor(
                     formError.value = "Informe um número de repetições válido (1..${com.gymslut.app.data.repository.PlanTransferManager.MAX_REPS})."
                     return null
                 }
-                PrescriptionValues(sets = sets, reps = reps, restSeconds = rest)
+                val repsMin = if (targetRepsMinRaw.isBlank()) {
+                    null
+                } else {
+                    targetRepsMinRaw.trim().toIntOrNull()?.takeIf { it in 1..reps }
+                        ?: run {
+                            formError.value = "Informe o mínimo de repetições entre 1 e $reps."
+                            return null
+                        }
+                }
+                PrescriptionValues(sets = sets, reps = reps, restSeconds = rest, repsMin = repsMin)
             }
 
             ExerciseTrackingType.DURATION -> {
@@ -276,7 +292,8 @@ class WorkoutEditorViewModel @Inject constructor(
         val reps: Int,
         val restSeconds: Int,
         val targetDurationSeconds: Int? = null,
-        val targetDistanceKm: Double? = null
+        val targetDistanceKm: Double? = null,
+        val repsMin: Int? = null
     )
 
     private data class FilterMeta(

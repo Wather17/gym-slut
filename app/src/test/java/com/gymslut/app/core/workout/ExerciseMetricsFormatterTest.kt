@@ -21,6 +21,19 @@ class ExerciseMetricsFormatterTest {
         )
         assertEquals("3×12", ExerciseMetricsFormatter.formatPrescription(weight, includeRest = false))
         assertEquals("3×12 • 60s", ExerciseMetricsFormatter.formatPrescription(weight, includeRest = true))
+        assertEquals(
+            "3×8–12",
+            ExerciseMetricsFormatter.formatPrescription(
+                trackingType = ExerciseTrackingType.WEIGHT_REPS,
+                targetSets = 3,
+                targetReps = 12,
+                restSeconds = 60,
+                targetDurationSeconds = null,
+                targetDistanceKm = null,
+                includeRest = false,
+                targetRepsMin = 8
+            )
+        )
 
         val duration = weight.copy(
             trackingType = ExerciseTrackingType.DURATION,

@@ -17,6 +17,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import com.gymslut.app.core.designsystem.GymSlutTheme
 import com.gymslut.app.core.preferences.ThemeMode
+import com.gymslut.app.core.workout.ProgressionSuggestionEngine
 import com.gymslut.app.core.workout.WorkoutSetProgressionEvaluator
 import com.gymslut.app.data.local.entity.EquipmentCategory
 import com.gymslut.app.data.local.entity.ExerciseEntity
@@ -85,6 +86,49 @@ class ActiveWorkoutScreenTest {
         composeRule.onNodeWithContentDescription("Novo recorde pessoal: carga").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Histórico de Supino Reto").performClick()
         assertEquals(11L, openedExerciseId)
+    }
+
+    @Test
+    fun progressionBannerExplainsLoadIncreaseAndAllowsKeepingPreviousValues() {
+        var keptPrevious = false
+        val group = sampleGroup(orderIndex = 0, name = "Supino Reto", existsInTemplate = true).copy(
+            targetSets = 3,
+            targetReps = 12,
+            targetRepsMin = 8,
+            progressionSuggestion = ProgressionSuggestionEngine.Suggestion(
+                suggestedWeightKg = 82.5,
+                suggestedReps = 8,
+                guidance = ProgressionSuggestionEngine.Suggestion.Guidance.INCREASE_LOAD
+            )
+        )
+
+        composeRule.setContent {
+            GymSlutTheme(themeMode = ThemeMode.DARK) {
+                ActiveWorkoutScreenContent(
+                    state = ActiveWorkoutUiState(
+                        session = WorkoutSessionEntity(1L, 1L, 10L, "Treino A", 1_000L),
+                        exerciseGroups = listOf(group)
+                    ),
+                    timerState = RestTimerState(),
+                    onWeightChange = { _, _ -> },
+                    onRepsChange = { _, _ -> },
+                    onToggleCompleted = { _, _ -> },
+                    onAddExtraSet = {},
+                    onRemoveSet = {},
+                    onKeepPreviousProgression = { keptPrevious = true },
+                    onSubtractTimer15s = {},
+                    onAddTimer15s = {},
+                    onToggleTimerPause = {},
+                    onSkipTimer = {},
+                    onConfirmFinish = {},
+                    onConfirmDiscard = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Meta 3×8–12 batida • Sugestão: 82,5 kg (8–12 reps)").assertIsDisplayed()
+        composeRule.onNodeWithText("Manter anterior").performClick()
+        assertTrue(keptPrevious)
     }
 
     @Test

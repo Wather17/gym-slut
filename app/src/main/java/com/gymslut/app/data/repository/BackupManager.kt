@@ -568,6 +568,7 @@ class RoomBackupRepository @Inject constructor(
                     it.orderIndex < 0 ||
                     it.targetSets < 1 ||
                     it.targetReps < 1 ||
+                    (it.targetRepsMin != null && it.targetRepsMin !in 1..it.targetReps) ||
                     it.restSeconds < 0 ||
                     (it.targetDurationSeconds != null && it.targetDurationSeconds < 1) ||
                     (it.targetDistanceKm != null && (!it.targetDistanceKm.isFinite() || it.targetDistanceKm < 0.0))

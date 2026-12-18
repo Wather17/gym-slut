@@ -274,7 +274,8 @@ internal fun PlanImportDialog(
                                             restSeconds = item.effectiveRestSeconds,
                                             targetDurationSeconds = item.durationSeconds,
                                             targetDistanceKm = item.distanceKm,
-                                            includeRest = true
+                                            includeRest = true,
+                                            targetRepsMin = item.repsMin
                                         )
                                         Text(
                                             text = summary,

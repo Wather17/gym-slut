@@ -39,5 +39,6 @@ data class WorkoutExerciseEntity(
     val targetReps: Int,
     val restSeconds: Int,
     val targetDurationSeconds: Int? = null,
-    val targetDistanceKm: Double? = null
+    val targetDistanceKm: Double? = null,
+    val targetRepsMin: Int? = null
 )

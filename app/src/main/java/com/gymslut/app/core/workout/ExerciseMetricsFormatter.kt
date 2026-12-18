@@ -25,6 +25,8 @@ object ExerciseMetricsFormatter {
         return decimalFormat(2).format(distanceKm)
     }
 
+    fun formatWeightKg(weightKg: Double): String = decimalFormat(2).format(weightKg)
+
     fun formatDistanceKm(distanceKm: Double): String = "${formatDistanceNumber(distanceKm)} km"
 
     /**
@@ -64,6 +66,7 @@ object ExerciseMetricsFormatter {
             trackingType = detail.trackingType,
             targetSets = detail.targetSets,
             targetReps = detail.targetReps,
+            targetRepsMin = detail.targetRepsMin,
             restSeconds = detail.restSeconds,
             targetDurationSeconds = detail.targetDurationSeconds,
             targetDistanceKm = detail.targetDistanceKm,
@@ -77,11 +80,15 @@ object ExerciseMetricsFormatter {
         restSeconds: Int,
         targetDurationSeconds: Int?,
         targetDistanceKm: Double?,
-        includeRest: Boolean
+        includeRest: Boolean,
+        targetRepsMin: Int? = null
     ): String {
         val core = when (trackingType) {
             ExerciseTrackingType.WEIGHT_REPS,
-            ExerciseTrackingType.BODYWEIGHT_REPS -> "${targetSets}×$targetReps"
+            ExerciseTrackingType.BODYWEIGHT_REPS -> {
+                val min = targetRepsMin?.takeIf { it in 1 until targetReps }
+                if (min == null) "${targetSets}×$targetReps" else "${targetSets}×$min–$targetReps"
+            }
 
             ExerciseTrackingType.DURATION -> {
                 val secs = targetDurationSeconds ?: 45

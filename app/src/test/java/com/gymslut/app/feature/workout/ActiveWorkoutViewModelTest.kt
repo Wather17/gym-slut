@@ -6,6 +6,7 @@ import com.gymslut.app.core.notification.RestTimerServiceController
 import com.gymslut.app.core.preferences.PreferencesRepository
 import com.gymslut.app.core.preferences.ThemeMode
 import com.gymslut.app.core.preferences.WorkoutPreferences
+import com.gymslut.app.core.workout.ProgressionSuggestionEngine
 import com.gymslut.app.core.workout.RestTimerDurationResolver
 import com.gymslut.app.data.local.entity.EquipmentCategory
 import com.gymslut.app.data.local.entity.EquipmentEntity
@@ -141,6 +142,51 @@ class ActiveWorkoutViewModelTest {
         assertEquals(6L, replacedGroup.exerciseId)
         assertEquals("60 kg × 12", replacedGroup.progressionBySetId.values.first().previousSummary)
         assertEquals(listOf(5L, 6L), sessionRepo.historyObservations)
+        job.cancel()
+    }
+
+    @Test
+    fun progressionSuggestionCanBeRevertedOnlyForPendingSets() = runTest(testDispatcher) {
+        planRepo.exercises = listOf(planRepo.exercises.single().copy(targetRepsMin = 8))
+        sessionRepo.setsFlow.value = listOf(
+            SessionSetEntity(1L, 1L, 5L, "Supino Reto", "Supino Reto", 0, 1, 82.5, 8),
+            SessionSetEntity(2L, 1L, 5L, "Supino Reto", "Supino Reto", 0, 2, 90.0, 5, completed = true)
+        )
+        sessionRepo.historyFor(5L).value = listOf(
+            historyRow(20L, 2_000L, "Supino Reto", 80.0, 12, setNumber = 1),
+            historyRow(20L, 2_000L, "Supino Reto", 80.0, 12, setNumber = 2)
+        )
+        val timerManager = RestTimerSessionManager(
+            ElapsedTimeProvider { nowMs },
+            prefsRepo,
+            notifier,
+            serviceController,
+            backgroundScope
+        )
+        val vm = ActiveWorkoutViewModel(
+            SavedStateHandle(mapOf("sessionId" to 1L)),
+            sessionRepo,
+            planRepo,
+            catalogRepo,
+            prefsRepo,
+            timerManager
+        )
+        val job = launch { vm.uiState.collect() }
+        advanceUntilIdle()
+
+        val group = vm.uiState.value.exerciseGroups.single()
+        assertEquals(ProgressionSuggestionEngine.Suggestion.Guidance.INCREASE_LOAD, group.progressionSuggestion?.guidance)
+        assertEquals(82.5, group.progressionSuggestion?.suggestedWeightKg ?: 0.0, 0.0)
+
+        vm.keepPreviousProgression(group.exerciseOrderIndex)
+        advanceUntilIdle()
+        val restored = vm.uiState.value.exerciseGroups.single().sets
+        assertNull(vm.uiState.value.exerciseGroups.single().progressionSuggestion)
+        assertEquals(80.0, restored[0].weightKg, 0.0)
+        assertEquals(12, restored[0].reps)
+        assertEquals(90.0, restored[1].weightKg, 0.0)
+        assertEquals(5, restored[1].reps)
+        assertTrue(restored[1].completed)
         job.cancel()
     }
 
@@ -959,8 +1005,8 @@ class ActiveWorkoutViewModelTest {
         override suspend fun renameWorkoutTemplate(templateId: Long, newName: String) = Unit
         override suspend fun deleteWorkoutTemplate(templateId: Long) = Unit
         override suspend fun moveWorkoutTemplate(planId: Long, templateId: Long, moveUp: Boolean) = Unit
-        override suspend fun addExerciseToWorkout(workoutTemplateId: Long, exerciseId: Long, targetSets: Int, targetReps: Int, restSeconds: Int, targetDurationSeconds: Int?, targetDistanceKm: Double?) = 0L
-        override suspend fun updateWorkoutExercise(id: Long, targetSets: Int, targetReps: Int, restSeconds: Int, targetDurationSeconds: Int?, targetDistanceKm: Double?) = Unit
+        override suspend fun addExerciseToWorkout(workoutTemplateId: Long, exerciseId: Long, targetSets: Int, targetReps: Int, restSeconds: Int, targetDurationSeconds: Int?, targetDistanceKm: Double?, targetRepsMin: Int?) = 0L
+        override suspend fun updateWorkoutExercise(id: Long, targetSets: Int, targetReps: Int, restSeconds: Int, targetDurationSeconds: Int?, targetDistanceKm: Double?, targetRepsMin: Int?) = Unit
         override suspend fun removeWorkoutExercise(id: Long) = Unit
         override suspend fun moveWorkoutExercise(workoutTemplateId: Long, workoutExerciseId: Long, moveUp: Boolean) = Unit
         override suspend fun setScheduleDay(planId: Long, dayOfWeek: Int, workoutTemplateId: Long?) = Unit
@@ -987,7 +1033,8 @@ class ActiveWorkoutViewModelTest {
             finishedAt: Long,
             exerciseName: String,
             weight: Double,
-            reps: Int
+            reps: Int,
+            setNumber: Int = 1
         ) = ExerciseHistoryRow(
             sessionId = sessionId,
             workoutNameSnapshot = "Treino anterior",
@@ -995,7 +1042,7 @@ class ActiveWorkoutViewModelTest {
             finishedAtEpochMs = finishedAt,
             exerciseNameSnapshot = exerciseName,
             equipmentNameSnapshot = "Aparelho",
-            setNumber = 1,
+            setNumber = setNumber,
             weightKg = weight,
             reps = reps,
             completed = true

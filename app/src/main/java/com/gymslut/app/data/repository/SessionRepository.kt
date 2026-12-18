@@ -1,5 +1,6 @@
 package com.gymslut.app.data.repository
 
+import com.gymslut.app.core.workout.ProgressionSuggestionEngine
 import com.gymslut.app.data.local.DatabaseTransactionRunner
 import com.gymslut.app.data.local.dao.PlanDao
 import com.gymslut.app.data.local.dao.SessionDao
@@ -30,6 +31,9 @@ interface SessionRepository {
     ): Long
 
     suspend fun updateSet(set: SessionSetEntity)
+    suspend fun updateSets(sets: List<SessionSetEntity>) {
+        sets.forEach { updateSet(it) }
+    }
     suspend fun updateSetWeight(setId: Long, weightKg: Double)
     suspend fun updateSetReps(setId: Long, reps: Int)
     suspend fun updateSetDurationSeconds(setId: Long, durationSeconds: Int?)
@@ -151,11 +155,19 @@ class RoomSessionRepository @Inject constructor(
                 detail.exerciseId,
                 detail.trackingType
             )
+            val progression = ProgressionSuggestionEngine.evaluate(
+                trackingType = detail.trackingType,
+                targetSets = detail.targetSets,
+                targetReps = detail.targetReps,
+                targetRepsMin = detail.targetRepsMin,
+                targetDurationSeconds = detail.targetDurationSeconds,
+                previousSets = previousSets
+            )
             val fallbackLastSet = previousSets.lastOrNull()
 
             for (setNumber in 1..detail.targetSets) {
                 val suggested = previousSets.firstOrNull { it.setNumber == setNumber } ?: fallbackLastSet
-                setsToInsert += buildSuggestedSet(
+                val suggestedSet = buildSuggestedSet(
                     sessionId = 0L,
                     exerciseId = detail.exerciseId,
                     exerciseName = detail.exerciseName,
@@ -169,6 +181,20 @@ class RoomSessionRepository @Inject constructor(
                     fallbackDistanceKm = detail.targetDistanceKm,
                     restSeconds = detail.restSeconds
                 )
+                setsToInsert += when (progression?.guidance) {
+                    ProgressionSuggestionEngine.Suggestion.Guidance.INCREASE_LOAD ->
+                        suggestedSet.copy(
+                            weightKg = progression.suggestedWeightKg ?: suggestedSet.weightKg,
+                            reps = progression.suggestedReps ?: suggestedSet.reps
+                        )
+                    ProgressionSuggestionEngine.Suggestion.Guidance.INCREASE_REPS ->
+                        suggestedSet.copy(reps = progression.suggestedReps ?: suggestedSet.reps)
+                    ProgressionSuggestionEngine.Suggestion.Guidance.INCREASE_DURATION ->
+                        suggestedSet.copy(
+                            durationSeconds = progression.suggestedDurationSeconds ?: suggestedSet.durationSeconds
+                        )
+                    else -> suggestedSet
+                }
             }
         }
 
@@ -186,6 +212,12 @@ class RoomSessionRepository @Inject constructor(
 
     override suspend fun updateSet(set: SessionSetEntity) {
         sessionDao.updateSet(set)
+    }
+
+    override suspend fun updateSets(sets: List<SessionSetEntity>) {
+        transactionRunner.runInTransaction {
+            if (sets.isNotEmpty()) sessionDao.updateSets(sets)
+        }
     }
 
     override suspend fun updateSetWeight(setId: Long, weightKg: Double) {

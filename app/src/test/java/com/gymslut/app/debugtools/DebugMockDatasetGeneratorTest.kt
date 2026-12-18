@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.gymslut.app.data.local.CatalogSeedData
+import com.gymslut.app.core.workout.ProgressionSuggestionEngine
+import com.gymslut.app.data.local.entity.ExerciseTrackingType
 import com.gymslut.app.data.local.GymSlutDatabase
 import com.gymslut.app.data.repository.RoomBackupRepository
 import kotlinx.coroutines.test.runTest
@@ -97,6 +99,33 @@ class DebugMockDatasetGeneratorTest {
         assertTrue(openSets.any { it.completed })
         assertTrue(openSets.any { !it.completed })
         assertTrue(openSets.any { it.weightKg == 122.5 })
+
+        val previousSessionId = snapshot.sessions
+            .filter { it.finishedAtEpochMs != null && it.workoutTemplateId == openSessions.single().workoutTemplateId }
+            .maxOf { it.id }
+        val previousSets = snapshot.sessionSets.filter { it.sessionId == previousSessionId }
+        val readySets = previousSets.filter { it.exerciseNameSnapshot == "Supino Reto com Barra" }
+        val notReadySets = previousSets.filter { it.exerciseNameSnapshot == "Supino Inclinado com Halteres" }
+        assertEquals(
+            ProgressionSuggestionEngine.Suggestion.Guidance.INCREASE_LOAD,
+            ProgressionSuggestionEngine.evaluate(
+                trackingType = ExerciseTrackingType.WEIGHT_REPS,
+                targetSets = 4,
+                targetReps = 8,
+                targetRepsMin = 6,
+                previousSets = readySets
+            )?.guidance
+        )
+        assertEquals(
+            ProgressionSuggestionEngine.Suggestion.Guidance.KEEP_WORKING,
+            ProgressionSuggestionEngine.evaluate(
+                trackingType = ExerciseTrackingType.WEIGHT_REPS,
+                targetSets = 3,
+                targetReps = 10,
+                targetRepsMin = 8,
+                previousSets = notReadySets
+            )?.guidance
+        )
     }
 
     @Test
