@@ -22,6 +22,7 @@ data class ReminderConfig(
     val intervalDays: Int = 1,
     val enabled: Boolean = true,
     val snoozeEnabled: Boolean = false,
+    val suppressIfSatisfiedToday: Boolean = false,
     val snoozedUntilEpochMs: Long? = null,
     val lastNotifiedDate: LocalDate? = null
 ) {

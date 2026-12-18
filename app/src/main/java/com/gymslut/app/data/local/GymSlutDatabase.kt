@@ -67,7 +67,7 @@ import com.gymslut.app.data.local.entity.WorkoutTemplateEntity
         ShoppingCheckedStateEntity::class,
         ReminderEntity::class
     ],
-    version = 15,
+    version = 16,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -374,6 +374,12 @@ abstract class GymSlutDatabase : RoomDatabase() {
                     )
                     """.trimIndent()
                 )
+            }
+        }
+
+        val MIGRATION_15_16 = object : Migration(15, 16) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `reminders` ADD COLUMN `suppressIfSatisfiedToday` INTEGER NOT NULL DEFAULT 0")
             }
         }
     }

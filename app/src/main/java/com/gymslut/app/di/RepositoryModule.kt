@@ -6,6 +6,9 @@ import com.gymslut.app.core.notification.AndroidRestTimerNotifier
 import com.gymslut.app.core.notification.AndroidRestTimerServiceController
 import com.gymslut.app.core.notification.AlarmManagerReminderScheduler
 import com.gymslut.app.core.notification.ReminderScheduler
+import com.gymslut.app.core.notification.BodyWeightReminderEligibilityChecker
+import com.gymslut.app.core.notification.WaistReminderEligibilityChecker
+import com.gymslut.app.core.notification.ReminderEligibilityChecker
 import com.gymslut.app.core.notification.RestAlertNotifier
 import com.gymslut.app.core.notification.RestTimerServiceController
 import com.gymslut.app.core.preferences.DataStorePreferencesRepository
@@ -38,6 +41,7 @@ import dagger.Binds
 import dagger.Module
 import dagger.Provides
 import dagger.multibindings.Multibinds
+import dagger.multibindings.IntoSet
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
@@ -47,6 +51,18 @@ import javax.inject.Singleton
 abstract class RepositoryModule {
     @Multibinds
     abstract fun reminderEligibilityCheckers(): Set<com.gymslut.app.core.notification.ReminderEligibilityChecker>
+
+    @Binds
+    @IntoSet
+    abstract fun bindBodyWeightReminderEligibilityChecker(
+        impl: BodyWeightReminderEligibilityChecker
+    ): ReminderEligibilityChecker
+
+    @Binds
+    @IntoSet
+    abstract fun bindWaistReminderEligibilityChecker(
+        impl: WaistReminderEligibilityChecker
+    ): ReminderEligibilityChecker
 
     @Binds
     @Singleton

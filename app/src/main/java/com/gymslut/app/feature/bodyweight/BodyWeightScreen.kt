@@ -1,5 +1,11 @@
 package com.gymslut.app.feature.bodyweight
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -25,6 +31,9 @@ import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Switch
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -52,6 +61,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
+import com.gymslut.app.core.notification.ReminderConfig
+import com.gymslut.app.core.notification.ReminderManager
+import com.gymslut.app.core.notification.ReminderRecurrence
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -70,6 +84,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneOffset
+import java.time.ZoneId
 
 private data class MeasurementEntryRowModel(
     val id: Long,
@@ -81,6 +96,143 @@ private data class MeasurementEntryRowModel(
     val isDayRepresentative: Boolean,
     val hasMultipleOnSameDay: Boolean
 )
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ReminderSettingsDialog(
+    reminder: ReminderConfig,
+    onDismiss: () -> Unit,
+    onSave: (ReminderConfig) -> Unit
+) {
+    var enabled by remember(reminder.id) { mutableStateOf(reminder.enabled) }
+    var recurrence by remember(reminder.id) { mutableStateOf(reminder.recurrence) }
+    var localTime by remember(reminder.id) { mutableStateOf(reminder.localTime) }
+    var anchorDate by remember(reminder.id) { mutableStateOf(reminder.anchorDate) }
+    var interval by remember(reminder.id) { mutableStateOf(reminder.intervalDays.toString()) }
+    var weekdays by remember(reminder.id) { mutableStateOf(reminder.weekdays) }
+    var suppress by remember(reminder.id) { mutableStateOf(reminder.suppressIfSatisfiedToday) }
+    var showTimePicker by remember { mutableStateOf(false) }
+    var showDatePicker by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val timePickerState = rememberTimePickerState(localTime.hour, localTime.minute, is24Hour = true)
+    val datePickerState = rememberDatePickerState(
+        initialSelectedDateMillis = anchorDate.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+    )
+    val recurrenceOptions = listOf(
+        ReminderRecurrence.ONCE to "Única",
+        ReminderRecurrence.DAILY to "Diária",
+        ReminderRecurrence.WEEKLY_DAYS to "Dias da semana",
+        ReminderRecurrence.EVERY_N_DAYS to "A cada N dias"
+    )
+    GymSlutDialog(
+        onDismissRequest = onDismiss,
+        title = "Lembrete de ${if (reminder.id == ReminderManager.BODY_WEIGHT_ID) "peso" else "cintura"}",
+        text = {
+            Column(
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Ativar lembrete", modifier = Modifier.weight(1f))
+                    Switch(checked = enabled, onCheckedChange = { enabled = it })
+                }
+                Text("Recorrência", style = MaterialTheme.typography.titleSmall)
+                recurrenceOptions.forEach { (option, label) ->
+                    FilterChip(
+                        selected = recurrence == option,
+                        onClick = { recurrence = option },
+                        label = { Text(label) }
+                    )
+                }
+                if (recurrence == ReminderRecurrence.WEEKLY_DAYS) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        listOf("S", "T", "Q", "Q", "S", "S", "D").forEachIndexed { index, label ->
+                            FilterChip(
+                                selected = index + 1 in weekdays,
+                                onClick = {
+                                    weekdays = if (index + 1 in weekdays) weekdays - (index + 1)
+                                    else weekdays + (index + 1)
+                                },
+                                label = { Text(label) }
+                            )
+                        }
+                    }
+                }
+                if (recurrence == ReminderRecurrence.EVERY_N_DAYS) {
+                    GymSlutTextField(
+                        value = interval,
+                        onValueChange = { interval = it.filter(Char::isDigit).take(3) },
+                        label = { Text("Intervalo em dias (1–365)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true
+                    )
+                }
+                GymSlutSecondaryButton(onClick = { showTimePicker = true }) {
+                    Text("Horário: %02d:%02d".format(localTime.hour, localTime.minute))
+                }
+                GymSlutSecondaryButton(onClick = { showDatePicker = true }) {
+                    Text("Data inicial: $anchorDate")
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = suppress, onCheckedChange = { suppress = it })
+                    Text("Não lembrar se já registrei hoje")
+                }
+                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            }
+        },
+        confirmButton = {
+            GymSlutPrimaryButton(onClick = {
+                val days = interval.toIntOrNull()
+                error = when {
+                    recurrence == ReminderRecurrence.EVERY_N_DAYS && (days == null || days !in 1..365) ->
+                        "O intervalo deve estar entre 1 e 365 dias."
+                    recurrence == ReminderRecurrence.WEEKLY_DAYS && weekdays.isEmpty() ->
+                        "Selecione pelo menos um dia da semana."
+                    else -> null
+                }
+                if (error == null) onSave(
+                    reminder.copy(
+                        enabled = enabled,
+                        recurrence = recurrence,
+                        localTime = localTime,
+                        anchorDate = anchorDate,
+                        intervalDays = days ?: reminder.intervalDays,
+                        weekdays = if (recurrence == ReminderRecurrence.WEEKLY_DAYS) weekdays else reminder.weekdays,
+                        suppressIfSatisfiedToday = suppress
+                    )
+                )
+            }) { Text("Salvar") }
+        },
+        dismissButton = { GymSlutTextButton(onClick = onDismiss) { Text("Cancelar") } }
+    )
+    if (showTimePicker) {
+        GymSlutDialog(
+            onDismissRequest = { showTimePicker = false },
+            title = "Horário do lembrete",
+            text = { TimePicker(state = timePickerState) },
+            confirmButton = {
+                GymSlutPrimaryButton(onClick = {
+                    localTime = LocalTime.of(timePickerState.hour, timePickerState.minute)
+                    showTimePicker = false
+                }) { Text("OK") }
+            }
+        )
+    }
+    if (showDatePicker) {
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                GymSlutPrimaryButton(onClick = {
+                    datePickerState.selectedDateMillis?.let {
+                        anchorDate = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()
+                    }
+                    showDatePicker = false
+                }) { Text("OK") }
+            },
+            dismissButton = { GymSlutTextButton(onClick = { showDatePicker = false }) { Text("Cancelar") } }
+        ) { DatePicker(state = datePickerState) }
+    }
+}
 
 private data class MeasurementTabRenderModel(
     val currentValueTitle: String,
@@ -115,6 +267,27 @@ fun BodyWeightScreen(
     viewModel: BodyWeightViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    var pendingReminder by remember { mutableStateOf<ReminderConfig?>(null) }
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        pendingReminder?.let { reminder ->
+            viewModel.saveReminder(if (granted) reminder else reminder.copy(enabled = false))
+            if (!granted) viewModel.reportReminderPermissionDenied()
+        }
+        pendingReminder = null
+    }
+    val saveReminder: (ReminderConfig) -> Unit = { reminder ->
+        if (reminder.enabled && Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            pendingReminder = reminder
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            viewModel.saveReminder(reminder)
+        }
+    }
 
     LifecycleResumeEffect(Unit) {
         viewModel.refreshDate()
@@ -130,7 +303,9 @@ fun BodyWeightScreen(
         onSaveWaist = viewModel::saveWaist,
         onDeleteWaist = viewModel::deleteWaist,
         onClearFormError = viewModel::clearFormError,
-        onClearFeedbackMessage = viewModel::clearFeedbackMessage
+        onClearFeedbackMessage = viewModel::clearFeedbackMessage,
+        onSaveReminder = saveReminder,
+        nextOccurrenceLabel = viewModel::reminderNextOccurrence
     )
 }
 
@@ -144,7 +319,9 @@ internal fun BodyWeightScreenContent(
     onSaveWaist: (editingId: Long?, waistInput: String, date: LocalDate, time: LocalTime, onSuccess: () -> Unit) -> Unit = { _, _, _, _, _ -> },
     onDeleteWaist: (Long) -> Unit = {},
     onClearFormError: () -> Unit,
-    onClearFeedbackMessage: () -> Unit
+    onClearFeedbackMessage: () -> Unit,
+    onSaveReminder: (ReminderConfig) -> Unit = {},
+    nextOccurrenceLabel: (ReminderConfig) -> String = { if (it.enabled) "Ativo" else "Desativado" }
 ) {
     val spacing = GymSlutTheme.spacing
     val numeric = GymSlutTheme.numericTypography
@@ -153,6 +330,10 @@ internal fun BodyWeightScreenContent(
     var showFormDialog by remember(state.selectedTab) { mutableStateOf(false) }
     var editingEntry by remember(state.selectedTab) { mutableStateOf<MeasurementEntryRowModel?>(null) }
     var deletingEntry by remember(state.selectedTab) { mutableStateOf<MeasurementEntryRowModel?>(null) }
+    var showReminderDialog by remember(state.selectedTab) { mutableStateOf(false) }
+    val reminderId = if (state.selectedTab == BodyMeasurementTab.WEIGHT) ReminderManager.BODY_WEIGHT_ID
+    else ReminderManager.WAIST_MEASUREMENT_ID
+    val currentReminder = state.reminders.firstOrNull { it.id == reminderId }
 
     val activeRenderModel = remember(state) { state.toActiveRenderModel() }
 
@@ -305,6 +486,30 @@ internal fun BodyWeightScreenContent(
             }
 
             item {
+                currentReminder?.let { reminder ->
+                    GymSlutCard(modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(spacing.lg),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(spacing.md)
+                        ) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                                Text("Lembrete", style = MaterialTheme.typography.titleSmall)
+                                Text(
+                                    text = if (reminder.enabled) "Próximo: ${nextOccurrenceLabel(reminder)}" else "Desativado",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            GymSlutSecondaryButton(onClick = { showReminderDialog = true }) {
+                                Text("Configurar")
+                            }
+                        }
+                    }
+                }
+            }
+
+            item {
                 GymSlutCard(modifier = Modifier.fillMaxWidth()) {
                     MeasurementTrendChart(
                         title = "Evolução e tendência (7 dias)",
@@ -451,6 +656,17 @@ internal fun BodyWeightScreenContent(
                         showFormDialog = false
                     }
                 }
+            }
+        )
+    }
+
+    if (showReminderDialog && currentReminder != null) {
+        ReminderSettingsDialog(
+            reminder = currentReminder,
+            onDismiss = { showReminderDialog = false },
+            onSave = { reminder ->
+                onSaveReminder(reminder)
+                showReminderDialog = false
             }
         )
     }

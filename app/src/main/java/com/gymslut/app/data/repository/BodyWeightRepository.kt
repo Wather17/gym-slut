@@ -12,6 +12,7 @@ import javax.inject.Singleton
 interface BodyWeightRepository {
     fun observeWeights(): Flow<List<BodyWeightEntity>>
     suspend fun getWeightById(id: Long): BodyWeightEntity?
+    suspend fun hasMeasurementInRange(startInclusiveEpochMs: Long, endExclusiveEpochMs: Long): Boolean = false
     suspend fun addWeight(weightKg: Double, measuredAtEpochMs: Long): Long
     suspend fun addWeights(entries: List<BodyWeightEntity>): List<Long>
     suspend fun updateWeight(id: Long, weightKg: Double, measuredAtEpochMs: Long)
@@ -27,6 +28,8 @@ class RoomBodyWeightRepository @Inject constructor(
     override fun observeWeights(): Flow<List<BodyWeightEntity>> = bodyWeightDao.observeAll()
 
     override suspend fun getWeightById(id: Long): BodyWeightEntity? = bodyWeightDao.getById(id)
+    override suspend fun hasMeasurementInRange(startInclusiveEpochMs: Long, endExclusiveEpochMs: Long): Boolean =
+        bodyWeightDao.existsInRange(startInclusiveEpochMs, endExclusiveEpochMs)
 
     override suspend fun addWeight(weightKg: Double, measuredAtEpochMs: Long): Long {
         validateMeasurement(weightKg, measuredAtEpochMs)

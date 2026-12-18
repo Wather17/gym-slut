@@ -346,6 +346,11 @@ fun GymSlutAppShell(
                         navController.navigate(AppDestination.DebugTools.route) {
                             launchSingleTop = true
                         }
+                    },
+                    onOpenBodyMeasurementReminders = {
+                        navController.navigate(AppDestination.BodyWeight.route) {
+                            launchSingleTop = true
+                        }
                     }
                 )
             }

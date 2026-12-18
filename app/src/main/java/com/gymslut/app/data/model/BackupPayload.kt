@@ -59,7 +59,7 @@ data class BackupPayload(
     val reminders: List<ReminderBackupDto> = emptyList()
 ) {
     companion object {
-        const val CURRENT_SCHEMA_VERSION = 13
+        const val CURRENT_SCHEMA_VERSION = 14
     }
 }
 
@@ -77,18 +77,19 @@ data class ReminderBackupDto(
     val intervalDays: Int = 1,
     val enabled: Boolean = true,
     val snoozeEnabled: Boolean = false,
+    val suppressIfSatisfiedToday: Boolean = false,
     val snoozedUntilEpochMs: Long? = null,
     val lastNotifiedDateEpochDay: Long? = null
 )
 
 fun ReminderEntity.toBackupDto() = ReminderBackupDto(
     id, title, message, domainKey, route, recurrence, anchorDateEpochDay, localTime,
-    weekdays, intervalDays, enabled, snoozeEnabled, snoozedUntilEpochMs, lastNotifiedDateEpochDay
+    weekdays, intervalDays, enabled, snoozeEnabled, suppressIfSatisfiedToday, snoozedUntilEpochMs, lastNotifiedDateEpochDay
 )
 
 fun ReminderBackupDto.toEntity() = ReminderEntity(
     id, title, message, domainKey, route, recurrence, anchorDateEpochDay, localTime,
-    weekdays, intervalDays, enabled, snoozeEnabled, snoozedUntilEpochMs, lastNotifiedDateEpochDay
+    weekdays, intervalDays, enabled, snoozeEnabled, suppressIfSatisfiedToday, snoozedUntilEpochMs, lastNotifiedDateEpochDay
 )
 
 @Serializable

@@ -4,6 +4,10 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gymslut.app.core.time.CurrentDateProvider
+import com.gymslut.app.core.notification.ReminderConfig
+import com.gymslut.app.core.notification.ReminderManager
+import com.gymslut.app.core.notification.ReminderRecurrence
+import com.gymslut.app.core.notification.ReminderScheduleCalculator
 import com.gymslut.app.data.repository.BodyWeightRepository
 import com.gymslut.app.data.repository.WaistMeasurementRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -12,6 +16,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -73,7 +78,8 @@ data class BodyWeightUiState(
     val waistSeriesDeltaLabel: String? = null,
     val waistValidDaysCount: Int = 0,
     val formError: String? = null,
-    val feedbackMessage: String? = null
+    val feedbackMessage: String? = null,
+    val reminders: List<ReminderConfig> = emptyList()
 )
 
 @HiltViewModel
@@ -83,7 +89,8 @@ class BodyWeightViewModel internal constructor(
     private val currentDateProvider: CurrentDateProvider,
     private val zoneIdProvider: () -> ZoneId,
     private val currentTimeProvider: () -> LocalTime,
-    initialTab: BodyMeasurementTab = BodyMeasurementTab.WEIGHT
+    initialTab: BodyMeasurementTab = BodyMeasurementTab.WEIGHT,
+    private val reminderManager: ReminderManager? = null
 ) : ViewModel() {
 
     internal constructor(
@@ -92,14 +99,16 @@ class BodyWeightViewModel internal constructor(
         currentDateProvider: CurrentDateProvider,
         zoneId: ZoneId,
         currentTimeProvider: () -> LocalTime,
-        initialTab: BodyMeasurementTab = BodyMeasurementTab.WEIGHT
+        initialTab: BodyMeasurementTab = BodyMeasurementTab.WEIGHT,
+        reminderManager: ReminderManager? = null
     ) : this(
         bodyWeightRepository = bodyWeightRepository,
         waistMeasurementRepository = waistMeasurementRepository,
         currentDateProvider = currentDateProvider,
         zoneIdProvider = { zoneId },
         currentTimeProvider = currentTimeProvider,
-        initialTab = initialTab
+        initialTab = initialTab,
+        reminderManager = reminderManager
     )
 
     @Inject
@@ -107,14 +116,16 @@ class BodyWeightViewModel internal constructor(
         savedStateHandle: SavedStateHandle,
         bodyWeightRepository: BodyWeightRepository,
         waistMeasurementRepository: WaistMeasurementRepository,
-        currentDateProvider: CurrentDateProvider
+        currentDateProvider: CurrentDateProvider,
+        reminderManager: ReminderManager? = null
     ) : this(
         bodyWeightRepository = bodyWeightRepository,
         waistMeasurementRepository = waistMeasurementRepository,
         currentDateProvider = currentDateProvider,
         zoneIdProvider = { ZoneId.systemDefault() },
         currentTimeProvider = { LocalTime.now().withSecond(0).withNano(0) },
-        initialTab = BodyMeasurementTab.fromRouteArg(savedStateHandle["tab"])
+        initialTab = BodyMeasurementTab.fromRouteArg(savedStateHandle["tab"]),
+        reminderManager = reminderManager
     )
 
     private val selectedTab = MutableStateFlow(initialTab)
@@ -122,6 +133,13 @@ class BodyWeightViewModel internal constructor(
     private val formError = MutableStateFlow<String?>(null)
     private val feedbackMessage = MutableStateFlow<String?>(null)
     private var isSaving = false
+    private val remindersFlow = reminderManager?.observeAll() ?: flowOf(emptyList())
+
+    init {
+        viewModelScope.launch {
+            reminderManager?.ensureBodyMeasurementDefaults(currentDateProvider.today())
+        }
+    }
 
     private data class ControlState(
         val selectedTab: BodyMeasurementTab,
@@ -147,8 +165,9 @@ class BodyWeightViewModel internal constructor(
     val uiState: StateFlow<BodyWeightUiState> = combine(
         bodyWeightRepository.observeWeights(),
         waistMeasurementRepository.observeMeasurements(),
+        remindersFlow,
         controlFlow
-    ) { rawWeights, rawWaists, control ->
+    ) { rawWeights, rawWaists, reminders, control ->
         val zoneId = zoneIdProvider()
         val today = control.referenceDate
         val weightAnalysis = BodyWeightTrendCalculator.calculate(
@@ -217,7 +236,8 @@ class BodyWeightViewModel internal constructor(
             waistSeriesDeltaLabel = waistAnalysis.deltaFromStart?.let { BodyWeightFormatters.formatDeltaCm(it) },
             waistValidDaysCount = waistAnalysis.dailyPoints.size,
             formError = control.formError,
-            feedbackMessage = control.feedbackMessage
+            feedbackMessage = control.feedbackMessage,
+            reminders = reminders
         )
     }.stateIn(
         scope = viewModelScope,
@@ -233,6 +253,26 @@ class BodyWeightViewModel internal constructor(
             selectedTab.value = tab
             formError.value = null
         }
+    }
+
+    fun reminderFor(tab: BodyMeasurementTab = selectedTab.value): ReminderConfig? {
+        val id = if (tab == BodyMeasurementTab.WEIGHT) ReminderManager.BODY_WEIGHT_ID
+        else ReminderManager.WAIST_MEASUREMENT_ID
+        return uiState.value.reminders.firstOrNull { it.id == id }
+    }
+
+    fun saveReminder(reminder: ReminderConfig) {
+        viewModelScope.launch {
+            runCatching { reminderManager?.save(reminder) }
+                .onFailure { feedbackMessage.value = it.message ?: "Não foi possível salvar o lembrete." }
+        }
+    }
+
+    fun reminderNextOccurrence(reminder: ReminderConfig): String {
+        if (!reminder.enabled) return "Desativado"
+        val instant = ReminderScheduleCalculator.nextOccurrence(reminder, Instant.now(), zoneIdProvider())
+            ?: return "Sem próximas ocorrências"
+        return BodyWeightFormatters.formatEpochDateTime(instant.toEpochMilli(), zoneIdProvider())
     }
 
     fun refreshDate() {
@@ -260,6 +300,7 @@ class BodyWeightViewModel internal constructor(
             parser = BodyWeightFormatters::parseWeightKgInput,
             onInsert = bodyWeightRepository::addWeight,
             onUpdate = bodyWeightRepository::updateWeight,
+            onMeasurementSavedToday = { reminderManager?.measurementSatisfiedToday(ReminderManager.BODY_WEIGHT_ID, currentDateProvider.today()) },
             onSuccess = onSuccess
         )
     }
@@ -280,6 +321,7 @@ class BodyWeightViewModel internal constructor(
             parser = BodyWeightFormatters::parseWaistCmInput,
             onInsert = waistMeasurementRepository::addMeasurement,
             onUpdate = waistMeasurementRepository::updateMeasurement,
+            onMeasurementSavedToday = { reminderManager?.measurementSatisfiedToday(ReminderManager.WAIST_MEASUREMENT_ID, currentDateProvider.today()) },
             onSuccess = onSuccess
         )
     }
@@ -293,6 +335,7 @@ class BodyWeightViewModel internal constructor(
         parser: (String) -> BodyWeightInputResult,
         onInsert: suspend (Double, Long) -> Long,
         onUpdate: suspend (Long, Double, Long) -> Unit,
+        onMeasurementSavedToday: suspend () -> Unit,
         onSuccess: () -> Unit
     ) {
         if (isSaving) return
@@ -323,6 +366,7 @@ class BodyWeightViewModel internal constructor(
                                 "$nounLabel atualizada."
                             }
                         }
+                        if (date == today) onMeasurementSavedToday()
                         formError.value = null
                         onSuccess()
                     } catch (e: IllegalArgumentException) {
@@ -355,5 +399,9 @@ class BodyWeightViewModel internal constructor(
 
     fun clearFeedbackMessage() {
         feedbackMessage.value = null
+    }
+
+    fun reportReminderPermissionDenied() {
+        feedbackMessage.value = "Notificações desativadas. Ative a permissão nas configurações do app para receber lembretes; você ainda pode registrar medidas normalmente."
     }
 }

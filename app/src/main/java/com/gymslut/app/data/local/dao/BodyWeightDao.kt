@@ -21,6 +21,9 @@ interface BodyWeightDao {
     @Query("SELECT * FROM body_weights WHERE id = :id")
     suspend fun getById(id: Long): BodyWeightEntity?
 
+    @Query("SELECT EXISTS(SELECT 1 FROM body_weights WHERE measuredAtEpochMs >= :startInclusiveEpochMs AND measuredAtEpochMs < :endExclusiveEpochMs)")
+    suspend fun existsInRange(startInclusiveEpochMs: Long, endExclusiveEpochMs: Long): Boolean
+
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(entry: BodyWeightEntity): Long
 
