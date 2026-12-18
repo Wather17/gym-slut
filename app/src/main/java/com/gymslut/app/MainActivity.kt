@@ -84,7 +84,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        workoutNotificationController.start()
+        workoutNotificationController.ensureActiveNotification()
     }
 
     override fun onNewIntent(intent: android.content.Intent) {

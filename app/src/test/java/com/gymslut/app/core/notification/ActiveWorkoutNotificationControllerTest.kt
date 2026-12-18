@@ -25,6 +25,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.awaitAll
 import org.junit.After
@@ -200,6 +202,27 @@ class ActiveWorkoutNotificationControllerTest {
         assertTrue(fixture.serviceController.stopCalls >= 1)
     }
 
+    @Test
+    fun controllerRetriesTransientForegroundServiceStartFailure() = runTest {
+        val fixture = fixture(
+            backgroundScope,
+            WorkoutPreferences(
+                autoStartRestTimer = false,
+                workoutNotificationControlEnabled = true
+            )
+        )
+        fixture.serviceController.failuresRemaining = 1
+        fixture.controller.awaitInitialState()
+        assertTrue(fixture.controller.renderState.value is WorkoutNotificationRenderState.PendingSet)
+        fixture.controller.ensureActiveNotification()
+        runCurrent()
+        advanceTimeBy(1_500L)
+        runCurrent()
+
+        assertEquals(2, fixture.serviceController.startCalls)
+        assertEquals(1, fixture.controller.serviceDiagnostics.value.startFailures)
+    }
+
     private suspend fun TestScope.fixture(
         scope: kotlinx.coroutines.CoroutineScope,
         preferences: WorkoutPreferences,
@@ -301,8 +324,17 @@ class ActiveWorkoutNotificationControllerTest {
     private class RecordingRestTimerServiceController : RestTimerServiceController {
         var startCalls = 0
         var stopCalls = 0
+        var failuresRemaining = 0
         override fun start() {
             startCalls++
+        }
+        override fun tryStart(): Boolean {
+            startCalls++
+            if (failuresRemaining > 0) {
+                failuresRemaining--
+                return false
+            }
+            return true
         }
         override fun stop() {
             stopCalls++

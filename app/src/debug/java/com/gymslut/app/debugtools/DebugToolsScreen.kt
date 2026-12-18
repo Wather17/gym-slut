@@ -82,6 +82,8 @@ fun DebugToolsScreen(
         onCancelActiveTimer = viewModel::cancelActiveTimer,
         onSimulateNotificationCompleteSet = viewModel::simulateNotificationCompleteSet,
         onSimulateNotificationNextExercise = viewModel::simulateNotificationNextExercise,
+        onSimulateNotificationDelete = viewModel::simulateNotificationDelete,
+        onTestNotificationRestore = viewModel::testNotificationRestore,
         onNotificationQuickReplyChange = viewModel::updateNotificationQuickReplyInput,
         onSimulateNotificationQuickReply = viewModel::simulateNotificationQuickReply,
         onInsertQuickWeight = viewModel::insertQuickWeight,
@@ -134,6 +136,8 @@ internal fun DebugToolsScreenContent(
     onCancelActiveTimer: () -> Unit,
     onSimulateNotificationCompleteSet: () -> Unit = {},
     onSimulateNotificationNextExercise: () -> Unit = {},
+    onSimulateNotificationDelete: () -> Unit = {},
+    onTestNotificationRestore: () -> Unit = {},
     onNotificationQuickReplyChange: (String) -> Unit = {},
     onSimulateNotificationQuickReply: () -> Unit = {},
     onInsertQuickWeight: (String) -> Unit,
@@ -350,6 +354,27 @@ internal fun DebugToolsScreenContent(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    Text(
+                        text = "Serviço=${state.diagnostics.workoutNotification.isServiceRunning}, " +
+                            "tentativas=${state.diagnostics.workoutNotification.startAttempts}, " +
+                            "falhas=${state.diagnostics.workoutNotification.startFailures}, " +
+                            "republicações=${state.diagnostics.workoutNotification.repostCount}" +
+                            state.diagnostics.workoutNotification.lastFailureReason?.let { " • $it" }.orEmpty(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    GymSlutSecondaryButton(
+                        onClick = onSimulateNotificationDelete,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Simular descarte (deleteIntent)")
+                    }
+                    GymSlutSecondaryButton(
+                        onClick = onTestNotificationRestore,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Testar restauração pós-boot")
+                    }
                     GymSlutSecondaryButton(
                         onClick = onSimulateNotificationCompleteSet,
                         enabled = focusedSet != null,

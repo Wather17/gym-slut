@@ -1,7 +1,12 @@
 package com.gymslut.app.debugtools
 
+import android.content.Context
+import android.content.Intent
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
 import com.gymslut.app.core.cloud.CloudBackupManager
 import com.gymslut.app.core.cloud.CloudBackupScheduler
 import com.gymslut.app.core.cloud.R2Config
@@ -9,12 +14,15 @@ import com.gymslut.app.core.cloud.R2CredentialsStore
 import com.gymslut.app.core.notification.ActiveWorkoutNotificationController
 import com.gymslut.app.core.notification.RestAlertNotifier
 import com.gymslut.app.core.notification.WorkoutNotificationRenderState
+import com.gymslut.app.core.notification.WorkoutNotificationDeleteReceiver
+import com.gymslut.app.core.notification.WorkoutNotificationRestoreWorker
 import com.gymslut.app.core.preferences.PreferencesRepository
 import com.gymslut.app.feature.bodyweight.BodyWeightFormatters
 import com.gymslut.app.feature.bodyweight.BodyWeightInputResult
 import com.gymslut.app.feature.workout.RestTimerSessionManager
 import com.gymslut.app.feature.workout.RestTimerState
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -62,7 +70,8 @@ class DebugToolsViewModel internal constructor(
     private val cloudBackupManager: CloudBackupManager? = null,
     private val cloudBackupScheduler: CloudBackupScheduler? = null,
     private val workoutNotificationController: ActiveWorkoutNotificationController? = null,
-    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val appContext: Context? = null
 ) : ViewModel() {
 
     @Inject
@@ -82,7 +91,8 @@ class DebugToolsViewModel internal constructor(
         r2CredentialsStore: R2CredentialsStore?,
         cloudBackupManager: CloudBackupManager?,
         cloudBackupScheduler: CloudBackupScheduler?,
-        workoutNotificationController: ActiveWorkoutNotificationController
+        workoutNotificationController: ActiveWorkoutNotificationController,
+        @ApplicationContext appContext: Context
     ) : this(
         diagnosticsRepository = diagnosticsRepository,
         debugDataManager = debugDataManager,
@@ -100,7 +110,8 @@ class DebugToolsViewModel internal constructor(
         cloudBackupManager = cloudBackupManager,
         cloudBackupScheduler = cloudBackupScheduler,
         workoutNotificationController = workoutNotificationController,
-        ioDispatcher = Dispatchers.IO
+        ioDispatcher = Dispatchers.IO,
+        appContext = appContext
     )
 
     private val _uiState = MutableStateFlow(
@@ -292,6 +303,26 @@ class DebugToolsViewModel internal constructor(
             }
             refreshDiagnostics()
         }
+    }
+
+    fun simulateNotificationDelete() {
+        val context = appContext ?: return
+        context.sendBroadcast(
+            Intent(context, WorkoutNotificationDeleteReceiver::class.java)
+                .setAction(com.gymslut.app.core.notification.RestTimerOngoingNotificationBuilder.ACTION_NOTIFICATION_DELETED)
+        )
+        _uiState.update { it.copy(feedbackMessage = "Simulação de descarte da notificação enviada.") }
+    }
+
+    fun testNotificationRestore() {
+        val context = appContext ?: return
+        val request = OneTimeWorkRequestBuilder<WorkoutNotificationRestoreWorker>().build()
+        WorkManager.getInstance(context).enqueueUniqueWork(
+            WorkoutNotificationRestoreWorker.UNIQUE_WORK_NAME,
+            ExistingWorkPolicy.REPLACE,
+            request
+        )
+        _uiState.update { it.copy(feedbackMessage = "Teste de restauração pós-boot enfileirado.") }
     }
 
     fun applyPreset(preset: DebugMockPreset) {

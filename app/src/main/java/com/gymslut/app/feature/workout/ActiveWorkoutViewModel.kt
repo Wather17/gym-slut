@@ -8,6 +8,7 @@ import com.gymslut.app.core.cloud.NoOpCloudBackupScheduler
 import com.gymslut.app.core.media.CatalogMediaStorage
 import com.gymslut.app.core.media.NoOpCatalogMediaStorage
 import com.gymslut.app.core.notification.WorkoutSetCompletionHandler
+import com.gymslut.app.core.notification.ActiveWorkoutNotificationController
 import com.gymslut.app.core.workout.ExerciseMetricsFormatter
 import com.gymslut.app.core.preferences.PreferencesRepository
 import com.gymslut.app.core.workout.DefaultRestTimerDurationResolver
@@ -50,8 +51,13 @@ class ActiveWorkoutViewModel @Inject constructor(
     private val restTimerDurationResolver: RestTimerDurationResolver = DefaultRestTimerDurationResolver(),
     private val mediaStorage: CatalogMediaStorage = NoOpCatalogMediaStorage,
     private val cloudBackupScheduler: CloudBackupScheduler = NoOpCloudBackupScheduler,
-    private val workoutSetCompletionHandler: WorkoutSetCompletionHandler? = null
+    private val workoutSetCompletionHandler: WorkoutSetCompletionHandler? = null,
+    private val workoutNotificationController: ActiveWorkoutNotificationController? = null
 ) : ViewModel() {
+
+    fun ensureActiveWorkoutNotification() {
+        workoutNotificationController?.ensureActiveNotification()
+    }
 
     fun resolveMediaFile(relativePath: String?): File? = mediaStorage.resolveFile(relativePath)
 

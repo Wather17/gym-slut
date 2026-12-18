@@ -58,7 +58,7 @@ com.gymslut.app
 │   ├── designsystem        # GymSlutTheme, Color, Typography, componentes comuns
 │   ├── navigation          # Rotas tipadas, BottomNavBar (4 abas) e NavHost
 │   ├── preferences         # ThemeMode (DARK, LIGHT, SYSTEM) e PreferencesRepository (DataStore)
-│   └── notification        # Canal e helper de notificação + vibração do timer
+│   └── notification        # Controle resiliente do treino, timer, repost anti-loop e restauração pós-boot
 ├── data
 │   ├── local
 │   │   ├── GymSlutDatabase.kt
