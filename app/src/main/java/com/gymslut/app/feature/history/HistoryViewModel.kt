@@ -2,6 +2,8 @@ package com.gymslut.app.feature.history
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gymslut.app.core.workout.WorkoutAnalyticsCalculator
+import com.gymslut.app.core.workout.WorkoutAnalyticsSummary
 import com.gymslut.app.core.time.CurrentDateProvider
 import com.gymslut.app.data.model.ExerciseWithEquipment
 import com.gymslut.app.data.repository.BodyWeightRepository
@@ -14,6 +16,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import java.time.ZoneId
 import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
 
@@ -34,7 +37,10 @@ data class HistoryUiState(
     val sessions: List<CompletedSessionCard> = emptyList(),
     val catalogExercises: List<ExerciseWithEquipment> = emptyList(),
     val bodyWeightSummary: String? = null,
-    val waistSummary: String? = null
+    val waistSummary: String? = null,
+    val analytics: WorkoutAnalyticsSummary? = null,
+    val muscleDistribution7d: Map<com.gymslut.app.data.local.entity.MuscleGroup?, Int> = emptyMap(),
+    val muscleDistribution30d: Map<com.gymslut.app.data.local.entity.MuscleGroup?, Int> = emptyMap()
 )
 
 @HiltViewModel
@@ -79,11 +85,20 @@ class HistoryViewModel @Inject constructor(
         }
         val weightSummary = BodyWeightFormatters.formatCompactSummary(weights, today)
         val waistSummary = BodyWeightFormatters.formatCompactWaistSummary(waists, today)
+        val muscles = catalog.associate { it.exercise.id to it.exercise.primaryMuscle }
+        val zone = ZoneId.systemDefault()
         HistoryUiState(
             sessions = cards,
             catalogExercises = catalog,
             bodyWeightSummary = weightSummary,
-            waistSummary = waistSummary
+            waistSummary = waistSummary,
+            analytics = WorkoutAnalyticsCalculator.calculate(sessionsWithSets, muscles, today, zone),
+            muscleDistribution7d = WorkoutAnalyticsCalculator.muscleDistribution(
+                sessionsWithSets, muscles, today, zone, 7
+            ),
+            muscleDistribution30d = WorkoutAnalyticsCalculator.muscleDistribution(
+                sessionsWithSets, muscles, today, zone, 30
+            )
         )
     }.stateIn(
         scope = viewModelScope,

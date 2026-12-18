@@ -28,6 +28,8 @@ class ExercisePrCalculatorTest {
         assertEquals(840.0, result.recordFor(ExerciseHistoryMetric.SESSION_VOLUME)?.value ?: 0.0, 0.001)
         assertEquals(3L, result.recordFor(ExerciseHistoryMetric.MAX_LOAD)?.sessionId)
         assertEquals(setOf(1L, 3L), result.personalRecordSessionIds)
+        assertEquals(4, result.personalRecordCountBySessionId[1L])
+        assertEquals(4, result.personalRecordCountBySessionId[3L])
         assertEquals(listOf(1L, 2L, 3L, 4L), result.pointsFor(ExerciseHistoryMetric.MAX_LOAD).map { it.sessionId })
         assertFalse(result.pointsFor(ExerciseHistoryMetric.ESTIMATED_ONE_REP_MAX).any { it.sessionId == 4L })
     }
