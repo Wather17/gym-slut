@@ -35,6 +35,8 @@ interface FoodRepository {
         gramsPerUnit: Double? = null,
         gramsPerMl: Double? = null,
         preparedPerRawFactor: Double? = null,
+        purchaseUnit: FoodUnit? = null,
+        purchasePrepState: FoodPrepState? = null,
         notes: String = ""
     ): Long
 
@@ -68,6 +70,8 @@ class RoomFoodRepository @Inject constructor(
         gramsPerUnit: Double?,
         gramsPerMl: Double?,
         preparedPerRawFactor: Double?,
+        purchaseUnit: FoodUnit?,
+        purchasePrepState: FoodPrepState?,
         notes: String
     ): Long {
         val cleanName = name.trim()
@@ -84,6 +88,7 @@ class RoomFoodRepository @Inject constructor(
             gramsPerMl = gramsPerMl,
             preparedPerRawFactor = preparedPerRawFactor
         )
+        validatePurchaseForm(purchaseUnit, purchasePrepState)
 
         return transactionRunner.runInTransaction {
             val existing = foodDao.getAll()
@@ -109,7 +114,9 @@ class RoomFoodRepository @Inject constructor(
                     gramsPerUnit = gramsPerUnit,
                     gramsPerMl = gramsPerMl,
                     preparedPerRawFactor = preparedPerRawFactor,
-                    notes = cleanNotes
+                    notes = cleanNotes,
+                    purchaseUnit = purchaseUnit,
+                    purchasePrepState = purchasePrepState
                 )
             )
         }
@@ -130,6 +137,7 @@ class RoomFoodRepository @Inject constructor(
             gramsPerMl = food.gramsPerMl,
             preparedPerRawFactor = food.preparedPerRawFactor
         )
+        validatePurchaseForm(food.purchaseUnit, food.purchasePrepState)
 
         transactionRunner.runInTransaction {
             val current = foodDao.getById(food.id)
@@ -197,6 +205,12 @@ class RoomFoodRepository @Inject constructor(
         }
         if (preparedPerRawFactor != null && (!preparedPerRawFactor.isFinite() || preparedPerRawFactor <= 0.0)) {
             throw IllegalArgumentException("O rendimento (cru → preparado) deve ser maior que zero.")
+        }
+    }
+
+    private fun validatePurchaseForm(unit: FoodUnit?, prepState: FoodPrepState?) {
+        require((unit == null) == (prepState == null)) {
+            "Unidade e estado da forma de compra devem ser configurados juntos."
         }
     }
 

@@ -128,6 +128,21 @@ class FoodRepositoryTest {
 
         assertTrue(runCatching {
             repo.createFood(
+                name = "Forma incompleta",
+                category = FoodCategory.OTHER,
+                referenceQuantity = 100.0,
+                referenceUnit = FoodUnit.GRAM,
+                referencePrepState = FoodPrepState.RAW,
+                kcal = 10.0,
+                proteinGrams = 1.0,
+                carbsGrams = 1.0,
+                fatGrams = 1.0,
+                purchaseUnit = FoodUnit.GRAM
+            )
+        }.exceptionOrNull() is IllegalArgumentException)
+
+        assertTrue(runCatching {
+            repo.createFood(
                 name = "Item",
                 category = FoodCategory.OTHER,
                 referenceQuantity = 0.0,

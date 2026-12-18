@@ -7,12 +7,15 @@ import com.gymslut.app.data.local.entity.MealOptionEntity
 import com.gymslut.app.data.local.entity.MealOptionItemEntity
 import com.gymslut.app.data.local.entity.ShoppingManualItemEntity
 import com.gymslut.app.data.local.entity.ShoppingPriority
+import com.gymslut.app.data.local.entity.FoodPriceEntity
 
 data class ShoppingPortion(
     val quantity: Double,
     val unit: FoodUnit,
     val prepState: FoodPrepState
 )
+
+data class ShoppingPurchaseForm(val unit: FoodUnit, val prepState: FoodPrepState)
 
 data class ShoppingListItem(
     val entryKey: String,
@@ -43,6 +46,12 @@ data class ShoppingListResult(
  */
 object ShoppingListGenerator {
 
+    fun resolvePurchaseForm(food: FoodItemEntity, price: FoodPriceEntity?): ShoppingPurchaseForm {
+        val unit = food.purchaseUnit ?: price?.packageUnit ?: food.referenceUnit
+        val prep = food.purchasePrepState ?: price?.packagePrepState ?: food.referencePrepState
+        return ShoppingPurchaseForm(unit, prep)
+    }
+
     fun generate(
         options: List<MealOptionEntity>,
         itemsByOption: Map<Long, List<MealOptionItemEntity>>,
@@ -50,7 +59,8 @@ object ShoppingListGenerator {
         preferencesByFoodId: Map<Long, ShoppingPriority>,
         manualItems: List<ShoppingManualItemEntity>,
         checkedByKey: Map<String, Boolean>,
-        periodWeeks: Int
+        periodWeeks: Int,
+        purchaseFormsByFoodId: Map<Long, ShoppingPurchaseForm> = emptyMap()
     ): ShoppingListResult {
         require(periodWeeks in listOf(1, 2, 4)) {
             "Período de compras deve ser 1, 2 ou 4 semanas."
@@ -74,7 +84,11 @@ object ShoppingListGenerator {
 
         val plannedItems = rawPortionsByFoodId.mapNotNull { (foodId, rawList) ->
             val food = foodsById[foodId] ?: return@mapNotNull null
-            val (consolidated, pendingConversion) = consolidatePortions(food, rawList)
+            val (consolidated, pendingConversion) = consolidatePortions(
+                food,
+                rawList,
+                purchaseFormsByFoodId[foodId] ?: resolvePurchaseForm(food, null)
+            )
             val entryKey = "food_$foodId"
             ShoppingListItem(
                 entryKey = entryKey,
@@ -102,18 +116,11 @@ object ShoppingListGenerator {
 
     private fun consolidatePortions(
         food: FoodItemEntity,
-        rawList: List<ShoppingPortion>
+        rawList: List<ShoppingPortion>,
+        target: ShoppingPurchaseForm
     ): Pair<List<ShoppingPortion>, Boolean> {
-        // Se todas as parcelas já compartilham exatamente a mesma (unit, prepState), soma direto
-        val distinctPairs = rawList.map { it.unit to it.prepState }.distinct()
-        if (distinctPairs.size == 1) {
-            val (u, p) = distinctPairs.first()
-            return listOf(ShoppingPortion(rawList.sumOf { it.quantity }, u, p)) to false
-        }
-
-        // Caso contrário, tenta consolidar para (food.referenceUnit, food.referencePrepState)
-        var refTotal = 0.0
-        var hasRefPortion = false
+        var targetTotal = 0.0
+        var hasTargetPortion = false
         val unconverted = linkedMapOf<Pair<FoodUnit, FoodPrepState>, Double>()
         var pending = false
 
@@ -124,13 +131,13 @@ object ShoppingListGenerator {
                     quantity = portion.quantity,
                     fromUnit = portion.unit,
                     fromPrepState = portion.prepState,
-                    toUnit = food.referenceUnit,
-                    toPrepState = food.referencePrepState
+                    toUnit = target.unit,
+                    toPrepState = target.prepState
                 )
             ) {
                 is FoodConversionResult.Success -> {
-                    refTotal += res.quantity
-                    hasRefPortion = true
+                    targetTotal += res.quantity
+                    hasTargetPortion = true
                 }
                 is FoodConversionResult.Unavailable -> {
                     pending = true
@@ -141,8 +148,8 @@ object ShoppingListGenerator {
         }
 
         val result = mutableListOf<ShoppingPortion>()
-        if (hasRefPortion) {
-            result += ShoppingPortion(refTotal, food.referenceUnit, food.referencePrepState)
+        if (hasTargetPortion) {
+            result += ShoppingPortion(targetTotal, target.unit, target.prepState)
         }
         unconverted.forEach { (unitPrep, qty) ->
             result += ShoppingPortion(qty, unitPrep.first, unitPrep.second)

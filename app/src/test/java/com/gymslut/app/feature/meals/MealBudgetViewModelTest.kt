@@ -90,7 +90,8 @@ class MealBudgetViewModelTest {
                 name: String, variant: String, category: FoodCategory, referenceQuantity: Double,
                 referenceUnit: FoodUnit, referencePrepState: FoodPrepState, kcal: Double,
                 proteinGrams: Double, carbsGrams: Double, fatGrams: Double,
-                gramsPerUnit: Double?, gramsPerMl: Double?, preparedPerRawFactor: Double?, notes: String
+                gramsPerUnit: Double?, gramsPerMl: Double?, preparedPerRawFactor: Double?,
+                purchaseUnit: FoodUnit?, purchasePrepState: FoodPrepState?, notes: String
             ) = 0L
             override suspend fun updateFood(food: FoodItemEntity) = Unit
             override suspend fun deleteFood(id: Long) = Unit

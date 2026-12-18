@@ -55,7 +55,7 @@ data class BackupPayload(
     val shoppingCheckedStates: List<ShoppingCheckedStateBackupDto> = emptyList()
 ) {
     companion object {
-        const val CURRENT_SCHEMA_VERSION = 10
+        const val CURRENT_SCHEMA_VERSION = 11
     }
 }
 
@@ -239,7 +239,9 @@ data class FoodItemBackupDto(
     val gramsPerUnit: Double? = null,
     val gramsPerMl: Double? = null,
     val preparedPerRawFactor: Double? = null,
-    val notes: String = ""
+    val notes: String = "",
+    val purchaseUnit: FoodUnit? = null,
+    val purchasePrepState: FoodPrepState? = null
 )
 
 fun FoodItemEntity.toBackupDto() = FoodItemBackupDto(
@@ -258,27 +260,36 @@ fun FoodItemEntity.toBackupDto() = FoodItemBackupDto(
     gramsPerUnit = gramsPerUnit,
     gramsPerMl = gramsPerMl,
     preparedPerRawFactor = preparedPerRawFactor,
-    notes = notes
+    notes = notes,
+    purchaseUnit = purchaseUnit,
+    purchasePrepState = purchasePrepState
 )
 
-fun FoodItemBackupDto.toEntity() = FoodItemEntity(
-    id = id,
-    stableKey = stableKey,
-    name = name,
-    variant = variant,
-    category = category,
-    referenceQuantity = referenceQuantity,
-    referenceUnit = referenceUnit,
-    referencePrepState = referencePrepState,
-    kcal = kcal,
-    proteinGrams = proteinGrams,
-    carbsGrams = carbsGrams,
-    fatGrams = fatGrams,
-    gramsPerUnit = gramsPerUnit,
-    gramsPerMl = gramsPerMl,
-    preparedPerRawFactor = preparedPerRawFactor,
-    notes = notes
-)
+fun FoodItemBackupDto.toEntity(): FoodItemEntity {
+    require((purchaseUnit == null) == (purchasePrepState == null)) {
+        "Unidade e estado da forma de compra devem ser restaurados juntos."
+    }
+    return FoodItemEntity(
+        id = id,
+        stableKey = stableKey,
+        name = name,
+        variant = variant,
+        category = category,
+        referenceQuantity = referenceQuantity,
+        referenceUnit = referenceUnit,
+        referencePrepState = referencePrepState,
+        kcal = kcal,
+        proteinGrams = proteinGrams,
+        carbsGrams = carbsGrams,
+        fatGrams = fatGrams,
+        gramsPerUnit = gramsPerUnit,
+        gramsPerMl = gramsPerMl,
+        preparedPerRawFactor = preparedPerRawFactor,
+        notes = notes,
+        purchaseUnit = purchaseUnit,
+        purchasePrepState = purchasePrepState
+    )
+}
 
 @Serializable
 data class MealPlanBackupDto(

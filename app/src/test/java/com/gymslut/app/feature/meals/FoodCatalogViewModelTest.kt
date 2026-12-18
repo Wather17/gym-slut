@@ -179,6 +179,59 @@ class FoodCatalogViewModelTest {
         job.cancel()
     }
 
+    @Test
+    fun saveFoodPurchaseFormCanBeConfiguredAndRemovedWithoutPrice() = runTest(testDispatcher) {
+        val vm = FoodCatalogViewModel(fakeRepo, fakePriceRepo)
+        val job = launch { vm.uiState.collect() }
+        advanceUntilIdle()
+        val rice = vm.uiState.value.allFoods.first { it.stableKey == "arroz" }
+        vm.saveFood(
+            editingFood = rice,
+            name = rice.name,
+            variant = rice.variant,
+            category = rice.category,
+            rawReferenceQuantity = rice.referenceQuantity.toString(),
+            referenceUnit = rice.referenceUnit,
+            referencePrepState = rice.referencePrepState,
+            rawKcal = rice.kcal.toString(),
+            rawProtein = rice.proteinGrams.toString(),
+            rawCarbs = rice.carbsGrams.toString(),
+            rawFat = rice.fatGrams.toString(),
+            rawGramsPerUnit = "",
+            rawGramsPerMl = "",
+            rawPreparedPerRawFactor = rice.preparedPerRawFactor.toString(),
+            notes = rice.notes,
+            purchaseUnit = FoodUnit.GRAM,
+            purchasePrepState = FoodPrepState.RAW
+        ) {}
+        advanceUntilIdle()
+        assertEquals(FoodUnit.GRAM, vm.uiState.value.allFoods.first { it.id == rice.id }.purchaseUnit)
+        assertNull(vm.uiState.value.pricesByFoodId[rice.id])
+
+        val configured = vm.uiState.value.allFoods.first { it.id == rice.id }
+        vm.saveFood(
+            editingFood = configured,
+            name = configured.name,
+            variant = configured.variant,
+            category = configured.category,
+            rawReferenceQuantity = configured.referenceQuantity.toString(),
+            referenceUnit = configured.referenceUnit,
+            referencePrepState = configured.referencePrepState,
+            rawKcal = configured.kcal.toString(),
+            rawProtein = configured.proteinGrams.toString(),
+            rawCarbs = configured.carbsGrams.toString(),
+            rawFat = configured.fatGrams.toString(),
+            rawGramsPerUnit = "",
+            rawGramsPerMl = "",
+            rawPreparedPerRawFactor = configured.preparedPerRawFactor.toString(),
+            notes = configured.notes
+        ) {}
+        advanceUntilIdle()
+        assertNull(vm.uiState.value.allFoods.first { it.id == rice.id }.purchaseUnit)
+        assertNull(vm.uiState.value.allFoods.first { it.id == rice.id }.purchasePrepState)
+        job.cancel()
+    }
+
     private class FakeFoodRepository : FoodRepository {
         private val items = MutableStateFlow(
             FoodSeedData.defaultFoods.mapIndexed { idx, f -> f.copy(id = idx + 1L) }
@@ -203,6 +256,8 @@ class FoodCatalogViewModelTest {
             gramsPerUnit: Double?,
             gramsPerMl: Double?,
             preparedPerRawFactor: Double?,
+            purchaseUnit: FoodUnit?,
+            purchasePrepState: FoodPrepState?,
             notes: String
         ): Long {
             if (items.value.any { it.name.equals(name.trim(), ignoreCase = true) && it.variant.equals(variant.trim(), ignoreCase = true) }) {
@@ -225,7 +280,9 @@ class FoodCatalogViewModelTest {
                 gramsPerUnit = gramsPerUnit,
                 gramsPerMl = gramsPerMl,
                 preparedPerRawFactor = preparedPerRawFactor,
-                notes = notes.trim()
+                notes = notes.trim(),
+                purchaseUnit = purchaseUnit,
+                purchasePrepState = purchasePrepState
             )
             return nextId
         }

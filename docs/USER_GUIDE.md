@@ -123,7 +123,7 @@ Você pode conectar seu próprio bucket no **Cloudflare R2** (10 GB gratuitos no
 
 Na aba **Dieta**:
 
-- **Alimentos:** catálogo pessoal pré-populado com 150 alimentos base em 8 categorias, referências nutricionais aproximadas e editáveis, fatores de conversão/rendimento e editor opcional de preços (`R$`).
+- **Alimentos:** catálogo pessoal pré-populado com 150 alimentos base em 8 categorias, referências nutricionais aproximadas e editáveis, fatores de conversão/rendimento e editor opcional de preços (`R$`). No editor, **Forma de compra** pode ser definida sem preço; se não configurada, usa primeiro a embalagem do preço cadastrado e, na ausência dela, a unidade/estado de referência do catálogo.
 - **Planos:** monte planos alimentares com refeições, combinações, porções, frequências semanais (`0..21`), troca rápida de frequência e substituição nutricional equivalente entre alimentos.
 - **Importar JSON:** na seção **Planos**, toque em **Importar JSON** para colar texto (ou abrir arquivo `.json` de até 1 MB) seguindo o contrato versionado v1 documentado em [MEAL_PLAN_JSON_CONTRACT.md](MEAL_PLAN_JSON_CONTRACT.md). A prévia mostra alimentos vinculados automaticamente, novos alimentos em `foods[]` e pendências/ambiguidades para resolução antes da gravação atômica.
-- **Compras e Orçamento:** gere listas de compras consolidadas a partir das frequências reais do plano ativo e acompanhe o custo por combinação, diário, semanal e mensal.
+- **Compras e Orçamento:** gere listas de compras consolidadas a partir das frequências reais do plano ativo e acompanhe o custo por combinação, diário, semanal e mensal. As parcelas são convertidas para a forma de compra; quando faltar rendimento ou fator de unidade, a quantidade original fica visível separadamente com **Conversão pendente**. Exemplo: 250 g de arroz preparado, 4 vezes na semana, com rendimento 2,5 resulta em 400 g crus para uma semana, mesmo sem preço cadastrado.
