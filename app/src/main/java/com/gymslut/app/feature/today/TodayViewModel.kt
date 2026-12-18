@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -43,7 +44,8 @@ class TodayViewModel @Inject constructor(
         val bundle: PlanBundle,
         val exercises: List<WorkoutExerciseDetail>,
         val inProgress: com.gymslut.app.data.local.entity.WorkoutSessionEntity?,
-        val today: java.time.LocalDate
+        val today: java.time.LocalDate,
+        val selectedDayOfWeek: Int
     )
 
     private data class PlanBundle(
@@ -53,7 +55,11 @@ class TodayViewModel @Inject constructor(
     )
 
     private val currentDate = MutableStateFlow(currentDateProvider.today())
+    private val selectedDayOverride = MutableStateFlow<Int?>(null)
     private val errorMessage = MutableStateFlow<String?>(null)
+    private val selectedDayOfWeek = combine(currentDate, selectedDayOverride) { date, override ->
+        override ?: date.dayOfWeek.value
+    }.distinctUntilChanged()
 
     private val activePlanBundle: Flow<PlanBundle> =
         planRepository.observeActivePlan().flatMapLatest { activePlan ->
@@ -70,9 +76,8 @@ class TodayViewModel @Inject constructor(
         }
 
     private val scheduledExercisesFlow: Flow<List<WorkoutExerciseDetail>> =
-        combine(activePlanBundle, currentDate) { bundle, date ->
-            val todayDay = date.dayOfWeek.value
-            bundle.schedule.firstOrNull { it.dayOfWeek == todayDay }?.workoutTemplateId
+        combine(activePlanBundle, selectedDayOfWeek) { bundle, selectedDay ->
+            bundle.schedule.firstOrNull { it.dayOfWeek == selectedDay }?.workoutTemplateId
         }.flatMapLatest { templateId ->
             if (templateId == null) {
                 flowOf(emptyList())
@@ -99,9 +104,10 @@ class TodayViewModel @Inject constructor(
         activePlanBundle,
         scheduledExercisesFlow,
         sessionRepository.observeInProgressSession(),
-        currentDate
-    ) { bundle, exercises, inProgress, date ->
-        TodayCoreSnapshot(bundle, exercises, inProgress, date)
+        currentDate,
+        selectedDayOfWeek
+    ) { bundle, exercises, inProgress, date, selectedDay ->
+        TodayCoreSnapshot(bundle, exercises, inProgress, date, selectedDay)
     }
 
     val uiState: StateFlow<TodayUiState> = combine(
@@ -116,10 +122,11 @@ class TodayViewModel @Inject constructor(
         val inProgress = core.inProgress
         val date = core.today
         val todayDay = date.dayOfWeek.value
+        val selectedDay = core.selectedDayOfWeek
         val templatesById = bundle.templates.associateBy { it.id }
         val scheduleByDay = bundle.schedule.associateBy { it.dayOfWeek }
-        val todayTemplateId = scheduleByDay[todayDay]?.workoutTemplateId
-        val scheduledTemplate = todayTemplateId?.let { templatesById[it] }
+        val selectedTemplateId = scheduleByDay[selectedDay]?.workoutTemplateId
+        val scheduledTemplate = selectedTemplateId?.let { templatesById[it] }
 
         val weekDays = (1..7).map { day ->
             val assignedTemplateId = scheduleByDay[day]?.workoutTemplateId
@@ -127,7 +134,8 @@ class TodayViewModel @Inject constructor(
                 dayOfWeek = day,
                 shortLabel = WeekdayLabels.shortName(day),
                 isToday = day == todayDay,
-                workoutName = assignedTemplateId?.let { templatesById[it]?.name }
+                workoutName = assignedTemplateId?.let { templatesById[it]?.name },
+                isSelected = day == selectedDay
             )
         }
 
@@ -137,6 +145,7 @@ class TodayViewModel @Inject constructor(
         TodayUiState(
             activePlan = bundle.plan,
             todayDayOfWeek = todayDay,
+            selectedDayOfWeek = selectedDay,
             weekDays = weekDays,
             scheduledTemplate = scheduledTemplate,
             scheduledExercises = exercises,
@@ -159,6 +168,17 @@ class TodayViewModel @Inject constructor(
         if (currentDate.value != latest) {
             currentDate.value = latest
         }
+    }
+
+    fun selectDayOfWeek(dayOfWeek: Int) {
+        if (dayOfWeek !in 1..7) return
+        selectedDayOverride.value = dayOfWeek.takeUnless {
+            it == currentDate.value.dayOfWeek.value
+        }
+    }
+
+    fun resetToToday() {
+        selectedDayOverride.value = null
     }
 
     fun clearError() {

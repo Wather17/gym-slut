@@ -38,7 +38,8 @@ Na aba **Planos**:
 
 Na aba **Hoje**:
 
-- O app mostra o treino agendado para o dia da semana atual.
+- A faixa **Seg–Dom** abre a prévia do treino ou descanso de cada dia. Em outro dia, a prévia é somente leitura e não inicia o treino; use **Voltar para hoje** ou toque no dia atual para voltar.
+- O dia atual acompanha a data do dispositivo automaticamente, e a prévia atualiza quando o plano ativo ou o cronograma mudar.
 - Se quiser treinar outra ficha fora da ordem do cronograma, basta escolhê-la na lista e iniciar normalmente.
 
 Durante o **Treino Ativo**:

@@ -5,6 +5,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -36,6 +38,107 @@ class TodayScreenTest {
     val composeRule = createComposeRule()
 
     @Test
+    fun weekDaysAreClickableAndOtherWorkoutIsReadOnlyPreview() {
+        var selectedDay: Int? = null
+        var returnedToToday = false
+        val weekDays = (1..7).map { day ->
+            WeekDaySummary(
+                dayOfWeek = day,
+                shortLabel = listOf("", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom")[day],
+                isToday = day == 3,
+                workoutName = if (day == 1) "Treino A" else null,
+                isSelected = day == 1
+            )
+        }
+        val state = TodayUiState(
+            isLoading = false,
+            activePlan = TrainingPlanEntity(1L, "ABC", isActive = true, createdAtEpochMs = 1_000L),
+            todayDayOfWeek = 3,
+            selectedDayOfWeek = 1,
+            weekDays = weekDays,
+            scheduledTemplate = WorkoutTemplateEntity(10L, 1L, "Treino A", 0),
+            scheduledExercises = listOf(
+                WorkoutExerciseDetail(1L, 10L, 1L, 0, 3, 12, 90, "Supino Reto", "Barra")
+            ),
+            allTemplates = listOf(WorkoutTemplateEntity(10L, 1L, "Treino A", 0))
+        )
+
+        composeRule.setContent {
+            GymSlutTheme(themeMode = ThemeMode.DARK) {
+                TodayScreenContent(
+                    state = state,
+                    onNavigateToPlans = {},
+                    onOpenActiveSession = {},
+                    onStartWorkout = {},
+                    onDiscardAndStartWorkout = { _, _ -> },
+                    onDiscardInProgressSession = {},
+                    onSelectDay = { selectedDay = it },
+                    onResetToToday = { returnedToToday = true }
+                )
+            }
+        }
+
+        val dayNames = listOf(
+            "Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira",
+            "Sexta-feira", "Sábado", "Domingo"
+        )
+        dayNames.forEachIndexed { index, name ->
+            val suffix = when (index + 1) {
+                1 -> ", selecionado, Treino A"
+                3 -> ", hoje, Descanso"
+                else -> ", Descanso"
+            }
+            composeRule.onNodeWithContentDescription(name + suffix).assertHasClickAction()
+        }
+        composeRule.onNodeWithContentDescription(
+            "Segunda-feira, selecionado, Treino A"
+        ).assertIsSelected()
+        composeRule.onNodeWithText("PRÉVIA • SEGUNDA-FEIRA").assertIsDisplayed()
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("3×12"))
+        composeRule.onNodeWithText("Supino Reto").assertIsDisplayed()
+        composeRule.onNodeWithText("3×12").assertIsDisplayed()
+        composeRule.onNodeWithText("Iniciar treino").assertDoesNotExist()
+        composeRule.onNodeWithText("Voltar para hoje").performClick()
+        assertTrue(returnedToToday)
+        composeRule.onNodeWithContentDescription("Sexta-feira, Descanso").performClick()
+        assertEquals(5, selectedDay)
+    }
+
+    @Test
+    fun otherRestDayPreviewHasNoStartActionAndCanReturnToToday() {
+        var returnedToToday = false
+        val state = TodayUiState(
+            isLoading = false,
+            activePlan = TrainingPlanEntity(1L, "ABC", isActive = true, createdAtEpochMs = 1_000L),
+            todayDayOfWeek = 3,
+            selectedDayOfWeek = 2,
+            weekDays = listOf(
+                WeekDaySummary(2, "Ter", false, null, isSelected = true),
+                WeekDaySummary(3, "Qua", true, "Treino B")
+            ),
+            allTemplates = listOf(WorkoutTemplateEntity(11L, 1L, "Treino B", 1))
+        )
+        composeRule.setContent {
+            GymSlutTheme(themeMode = ThemeMode.DARK) {
+                TodayScreenContent(
+                    state = state,
+                    onNavigateToPlans = {},
+                    onOpenActiveSession = {},
+                    onStartWorkout = {},
+                    onDiscardAndStartWorkout = { _, _ -> },
+                    onDiscardInProgressSession = {},
+                    onResetToToday = { returnedToToday = true }
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("DESCANSO • TERÇA-FEIRA").assertIsDisplayed()
+        composeRule.onNodeWithText("Iniciar treino").assertDoesNotExist()
+        composeRule.onNodeWithText("Voltar para hoje").performClick()
+        assertTrue(returnedToToday)
+    }
+
+    @Test
     fun weeklyStrip_exposesConsolidatedAccessibleDayDescriptions() {
         composeRule.setContent {
             GymSlutTheme(themeMode = ThemeMode.DARK) {
@@ -63,7 +166,7 @@ class TodayScreenTest {
             }
         }
 
-        composeRule.onNodeWithContentDescription("Segunda-feira, hoje, Treino A").assertExists()
+        composeRule.onNodeWithContentDescription("Segunda-feira, hoje, selecionado, Treino A").assertExists()
         composeRule.onNodeWithContentDescription("Terça-feira, Descanso").assertExists()
         composeRule.onNodeWithText("Seg").assertDoesNotExist()
         composeRule.onNodeWithText("•").assertDoesNotExist()
