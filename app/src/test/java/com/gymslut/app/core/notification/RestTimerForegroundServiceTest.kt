@@ -146,6 +146,11 @@ class RestTimerForegroundServiceTest {
         assertEquals(Notification.CATEGORY_WORKOUT, notification.category)
         assertEquals(Notification.VISIBILITY_PUBLIC, notification.visibility)
         assertTrue(notification.flags and Notification.FLAG_ONGOING_EVENT != 0)
+        assertNotNull(notification.deleteIntent)
+        assertEquals(
+            WorkoutNotificationDeleteReceiver::class.java.name,
+            shadowOf(notification.deleteIntent).savedIntent.component?.className
+        )
         assertEquals(3, notification.actions.size)
         assertEquals("Concluir", notification.actions[0].title.toString())
         assertEquals("Editar", notification.actions[1].title.toString())

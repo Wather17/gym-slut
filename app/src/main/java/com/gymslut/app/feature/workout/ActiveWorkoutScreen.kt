@@ -131,7 +131,9 @@ fun ActiveWorkoutScreen(
     }
     val notificationLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
-    ) { }
+    ) { granted ->
+        if (granted) viewModel.ensureActiveWorkoutNotification()
+    }
 
     LaunchedEffect(state.workoutPreferences.workoutNotificationControlEnabled) {
         if (state.workoutPreferences.workoutNotificationControlEnabled && !askedNotificationPermission &&

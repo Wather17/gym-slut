@@ -23,6 +23,8 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.CompletableDeferred
@@ -38,22 +40,33 @@ class ActiveWorkoutNotificationController internal constructor(
     private val restTimerSessionManager: RestTimerSessionManager,
     private val completionHandler: WorkoutSetCompletionHandler,
     private val serviceController: RestTimerServiceController,
-    private val scope: CoroutineScope
+    private val scope: CoroutineScope,
+    private val repostGuard: WorkoutNotificationRepostGuard? = null
 ) {
+    data class ServiceDiagnostics(
+        val isServiceRunning: Boolean = false,
+        val startAttempts: Int = 0,
+        val startFailures: Int = 0,
+        val repostCount: Int = 0,
+        val lastFailureReason: String? = null
+    )
+
     @Inject
     constructor(
         sessionRepository: SessionRepository,
         preferencesRepository: PreferencesRepository,
         restTimerSessionManager: RestTimerSessionManager,
         completionHandler: WorkoutSetCompletionHandler,
-        serviceController: RestTimerServiceController
+        serviceController: RestTimerServiceController,
+        repostGuard: WorkoutNotificationRepostGuard
     ) : this(
         sessionRepository,
         preferencesRepository,
         restTimerSessionManager,
         completionHandler,
         serviceController,
-        CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        CoroutineScope(SupervisorJob() + Dispatchers.Default),
+        repostGuard
     )
 
     private data class Inputs(
@@ -65,10 +78,14 @@ class ActiveWorkoutNotificationController internal constructor(
     )
 
     private val mutex = Mutex()
+    private val serviceStartMutex = Mutex()
     private val initialStateReady = CompletableDeferred<Unit>()
     private val focusedExerciseOrderIndex = kotlinx.coroutines.flow.MutableStateFlow<Pair<Long, Int>?>(null)
     private val lastInputError = kotlinx.coroutines.flow.MutableStateFlow<Pair<Long, String>?>(null)
     private var serviceObservation: Job? = null
+    @Volatile private var serviceStartAccepted = false
+    private val mutableServiceDiagnostics = MutableStateFlow(ServiceDiagnostics())
+    val serviceDiagnostics: StateFlow<ServiceDiagnostics> = mutableServiceDiagnostics
 
     private val inputFlow = combine(
         sessionRepository.observeInProgressSession(),
@@ -116,6 +133,9 @@ class ActiveWorkoutNotificationController internal constructor(
         .onEach { initialStateReady.complete(Unit) }
         .stateIn(scope, SharingStarted.Eagerly, WorkoutNotificationRenderState.Inactive)
 
+    val isInitialStateReady: Boolean
+        get() = initialStateReady.isCompleted
+
     /** Inicia uma única observação da sessão e sincroniza o ciclo de vida do serviço. */
     fun start() {
         if (serviceObservation?.isActive == true) return
@@ -125,9 +145,63 @@ class ActiveWorkoutNotificationController internal constructor(
                 .map { it !is WorkoutNotificationRenderState.Inactive }
                 .distinctUntilChanged()
                 .collect { shouldRun ->
-                    if (shouldRun) serviceController.start() else serviceController.stop()
+                    if (shouldRun) tryStartWithRetry() else {
+                        serviceController.stop()
+                        serviceStartAccepted = false
+                        mutableServiceDiagnostics.value = mutableServiceDiagnostics.value.copy(isServiceRunning = false)
+                    }
                 }
         }
+    }
+
+    /** Reavalia a publicação após retorno ao foreground ou concessão tardia da permissão. */
+    fun ensureActiveNotification() {
+        start()
+        scope.launch { ensureActiveNotificationNow() }
+    }
+
+    suspend fun ensureActiveNotificationNow(): Boolean {
+        repostGuard?.guard?.reset()
+        initialStateReady.await()
+        if (renderState.value is WorkoutNotificationRenderState.Inactive) return false
+        return tryStartWithRetry()
+    }
+
+    fun recordNotificationRepost() {
+        mutableServiceDiagnostics.value = mutableServiceDiagnostics.value.copy(
+            repostCount = repostGuard?.guard?.repostCount()
+                ?: (mutableServiceDiagnostics.value.repostCount + 1)
+        )
+    }
+
+    fun markServiceRunning(isRunning: Boolean) {
+        serviceStartAccepted = isRunning
+        mutableServiceDiagnostics.value = mutableServiceDiagnostics.value.copy(isServiceRunning = isRunning)
+    }
+
+    private suspend fun tryStartWithRetry(): Boolean = serviceStartMutex.withLock {
+        if (serviceStartAccepted || mutableServiceDiagnostics.value.isServiceRunning) return@withLock true
+        repeat(3) { attempt ->
+            mutableServiceDiagnostics.value = mutableServiceDiagnostics.value.copy(
+                startAttempts = mutableServiceDiagnostics.value.startAttempts + 1
+            )
+            if (serviceController.tryStart()) {
+                serviceStartAccepted = true
+                mutableServiceDiagnostics.value = mutableServiceDiagnostics.value.copy(
+                    lastFailureReason = null,
+                    repostCount = repostGuard?.guard?.repostCount() ?: 0
+                )
+                return@withLock true
+            }
+            mutableServiceDiagnostics.value = mutableServiceDiagnostics.value.copy(
+                isServiceRunning = false,
+                startFailures = mutableServiceDiagnostics.value.startFailures + 1,
+                lastFailureReason = "startForegroundService foi bloqueado pelo sistema"
+            )
+            serviceStartAccepted = false
+            if (attempt < 2) delay(500L * (attempt + 1))
+        }
+        false
     }
 
     suspend fun awaitInitialState() {
@@ -138,6 +212,7 @@ class ActiveWorkoutNotificationController internal constructor(
         val state = renderState.value as? WorkoutNotificationRenderState.PendingSet
             ?: return@withLock false
         if (state.sessionId != sessionId || state.set.id != setId) return@withLock false
+        repostGuard?.guard?.reset()
         lastInputError.value = null
         val completed = completionHandler.complete(sessionId, setId)
         if (completed) advanceFocusAfterCompletion(state)
@@ -148,6 +223,7 @@ class ActiveWorkoutNotificationController internal constructor(
         val state = renderState.value as? WorkoutNotificationRenderState.PendingSet
             ?: return@withLock false
         if (state.sessionId != sessionId || state.set.id != setId) return@withLock false
+        repostGuard?.guard?.reset()
         when (val result = WorkoutNotificationQuickReplyParser.parse(state.set.trackingTypeSnapshot, reply)) {
             is WorkoutQuickReplyResult.Invalid -> {
                 lastInputError.value = setId to result.message
@@ -168,6 +244,7 @@ class ActiveWorkoutNotificationController internal constructor(
         val state = renderState.value as? WorkoutNotificationRenderState.PendingSet
             ?: return@withLock false
         if (state.sessionId != sessionId || state.pendingExerciseOrderIndexes.size < 2) return@withLock false
+        repostGuard?.guard?.reset()
         val currentIndex = state.set.exerciseOrderIndex
         val currentPosition = state.pendingExerciseOrderIndexes.indexOf(currentIndex).coerceAtLeast(0)
         val nextPosition = (currentPosition + 1) % state.pendingExerciseOrderIndexes.size
@@ -178,12 +255,14 @@ class ActiveWorkoutNotificationController internal constructor(
 
     fun addRestSeconds(deltaSeconds: Int) {
         if (renderState.value is WorkoutNotificationRenderState.RestTimer) {
+            repostGuard?.guard?.reset()
             restTimerSessionManager.addSeconds(deltaSeconds)
         }
     }
 
     fun skipRest() {
         if (renderState.value is WorkoutNotificationRenderState.RestTimer) {
+            repostGuard?.guard?.reset()
             restTimerSessionManager.skip()
         }
     }

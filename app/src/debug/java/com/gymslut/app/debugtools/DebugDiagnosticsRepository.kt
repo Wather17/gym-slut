@@ -82,7 +82,12 @@ data class DebugWorkoutNotificationDiagnostics(
     val sessionId: Long? = null,
     val exerciseName: String? = null,
     val exerciseOrderIndex: Int? = null,
-    val setNumber: Int? = null
+    val setNumber: Int? = null,
+    val isServiceRunning: Boolean = false,
+    val startAttempts: Int = 0,
+    val startFailures: Int = 0,
+    val lastFailureReason: String? = null,
+    val repostCount: Int = 0
 )
 
 data class DebugDiagnosticsSnapshot(
@@ -114,6 +119,11 @@ data class DebugDiagnosticsSnapshot(
         appendLine(
             "Notificação de treino: mode=${workoutNotification.mode}, " +
                 "permission=${workoutNotification.permissionGranted}, " +
+                "serviceRunning=${workoutNotification.isServiceRunning}, " +
+                "startAttempts=${workoutNotification.startAttempts}, " +
+                "startFailures=${workoutNotification.startFailures}, " +
+                "reposts=${workoutNotification.repostCount}, " +
+                "lastFailure=${workoutNotification.lastFailureReason ?: "-"}, " +
                 "session=${workoutNotification.sessionId ?: "-"}, " +
                 "exercise=${workoutNotification.exerciseName ?: "-"}, " +
                 "set=${workoutNotification.setNumber ?: "-"}"
@@ -280,9 +290,16 @@ class DebugDiagnosticsRepository internal constructor(
         val permissionGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || context?.let {
             ContextCompat.checkSelfPermission(it, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
         } == true
+        val service = notificationController?.serviceDiagnostics?.value
+            ?: ActiveWorkoutNotificationController.ServiceDiagnostics()
         return when (state) {
             WorkoutNotificationRenderState.Inactive -> DebugWorkoutNotificationDiagnostics(
-                permissionGranted = permissionGranted
+                permissionGranted = permissionGranted,
+                isServiceRunning = service.isServiceRunning,
+                startAttempts = service.startAttempts,
+                startFailures = service.startFailures,
+                lastFailureReason = service.lastFailureReason,
+                repostCount = service.repostCount
             )
             is WorkoutNotificationRenderState.RestTimer -> DebugWorkoutNotificationDiagnostics(
                 permissionGranted = permissionGranted,
@@ -290,7 +307,12 @@ class DebugDiagnosticsRepository internal constructor(
                 sessionId = state.sessionId,
                 exerciseName = state.timer.exerciseName,
                 exerciseOrderIndex = state.timer.ownerExerciseOrderIndex,
-                setNumber = state.nextSetNumber
+                setNumber = state.nextSetNumber,
+                isServiceRunning = service.isServiceRunning,
+                startAttempts = service.startAttempts,
+                startFailures = service.startFailures,
+                lastFailureReason = service.lastFailureReason,
+                repostCount = service.repostCount
             )
             is WorkoutNotificationRenderState.PendingSet -> DebugWorkoutNotificationDiagnostics(
                 permissionGranted = permissionGranted,
@@ -298,13 +320,23 @@ class DebugDiagnosticsRepository internal constructor(
                 sessionId = state.sessionId,
                 exerciseName = state.set.exerciseNameSnapshot,
                 exerciseOrderIndex = state.set.exerciseOrderIndex,
-                setNumber = state.set.setNumber
+                setNumber = state.set.setNumber,
+                isServiceRunning = service.isServiceRunning,
+                startAttempts = service.startAttempts,
+                startFailures = service.startFailures,
+                lastFailureReason = service.lastFailureReason,
+                repostCount = service.repostCount
             )
             is WorkoutNotificationRenderState.AllSetsCompleted -> DebugWorkoutNotificationDiagnostics(
                 permissionGranted = permissionGranted,
                 mode = state.mode,
                 sessionId = state.sessionId,
-                exerciseName = state.workoutName
+                exerciseName = state.workoutName,
+                isServiceRunning = service.isServiceRunning,
+                startAttempts = service.startAttempts,
+                startFailures = service.startFailures,
+                lastFailureReason = service.lastFailureReason,
+                repostCount = service.repostCount
             )
         }
     }
