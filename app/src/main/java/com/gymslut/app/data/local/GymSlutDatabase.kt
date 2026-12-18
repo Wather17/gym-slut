@@ -17,6 +17,7 @@ import com.gymslut.app.data.local.dao.ScheduleDao
 import com.gymslut.app.data.local.dao.SessionDao
 import com.gymslut.app.data.local.dao.ShoppingDao
 import com.gymslut.app.data.local.dao.WaistMeasurementDao
+import com.gymslut.app.data.local.dao.ReminderDao
 import com.gymslut.app.data.local.entity.BodyWeightEntity
 import com.gymslut.app.data.local.entity.EquipmentEntity
 import com.gymslut.app.data.local.entity.ExerciseEntity
@@ -33,6 +34,7 @@ import com.gymslut.app.data.local.entity.ShoppingCheckedStateEntity
 import com.gymslut.app.data.local.entity.ShoppingManualItemEntity
 import com.gymslut.app.data.local.entity.TrainingPlanEntity
 import com.gymslut.app.data.local.entity.WaistMeasurementEntity
+import com.gymslut.app.data.local.entity.ReminderEntity
 import com.gymslut.app.data.local.entity.WeeklyScheduleEntity
 import com.gymslut.app.data.local.entity.WorkoutExerciseEntity
 import com.gymslut.app.data.local.entity.WorkoutSessionEntity
@@ -62,9 +64,10 @@ import com.gymslut.app.data.local.entity.WorkoutTemplateEntity
         FoodPriceEntity::class,
         FoodShoppingPreferenceEntity::class,
         ShoppingManualItemEntity::class,
-        ShoppingCheckedStateEntity::class
+        ShoppingCheckedStateEntity::class,
+        ReminderEntity::class
     ],
-    version = 14,
+    version = 15,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -81,6 +84,7 @@ abstract class GymSlutDatabase : RoomDatabase() {
     abstract fun mealPlanDao(): MealPlanDao
     abstract fun shoppingDao(): ShoppingDao
     abstract fun backupDao(): BackupDao
+    abstract fun reminderDao(): ReminderDao
 
     companion object {
         val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -344,6 +348,32 @@ abstract class GymSlutDatabase : RoomDatabase() {
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_meal_day_schedules_mealPlanId` ON `meal_day_schedules` (`mealPlanId`)")
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_meal_day_schedules_mealSlotId` ON `meal_day_schedules` (`mealSlotId`)")
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_meal_day_schedules_mealOptionId` ON `meal_day_schedules` (`mealOptionId`)")
+            }
+        }
+
+        val MIGRATION_14_15 = object : Migration(14, 15) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `reminders` (
+                        `id` TEXT NOT NULL,
+                        `title` TEXT NOT NULL,
+                        `message` TEXT NOT NULL,
+                        `domainKey` TEXT NOT NULL,
+                        `route` TEXT NOT NULL,
+                        `recurrence` TEXT NOT NULL,
+                        `anchorDateEpochDay` INTEGER NOT NULL,
+                        `localTime` TEXT NOT NULL,
+                        `weekdays` TEXT NOT NULL,
+                        `intervalDays` INTEGER NOT NULL,
+                        `enabled` INTEGER NOT NULL,
+                        `snoozeEnabled` INTEGER NOT NULL,
+                        `snoozedUntilEpochMs` INTEGER,
+                        `lastNotifiedDateEpochDay` INTEGER,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
             }
         }
     }

@@ -499,6 +499,7 @@ class DebugDataManagerTest {
         private var mealOptions = emptyList<com.gymslut.app.data.local.entity.MealOptionEntity>()
         private var mealOptionItems = emptyList<com.gymslut.app.data.local.entity.MealOptionItemEntity>()
         private var mealDaySchedules = emptyList<com.gymslut.app.data.local.entity.MealDayScheduleEntity>()
+        private var reminders = emptyList<com.gymslut.app.data.local.entity.ReminderEntity>()
         private var foodPrices = emptyList<com.gymslut.app.data.local.entity.FoodPriceEntity>()
         private var shoppingPrefs = emptyList<com.gymslut.app.data.local.entity.FoodShoppingPreferenceEntity>()
         private var shoppingManuals = emptyList<com.gymslut.app.data.local.entity.ShoppingManualItemEntity>()
@@ -519,6 +520,9 @@ class DebugDataManagerTest {
         override suspend fun getAllMealSlots() = mealSlots
         override suspend fun getAllMealOptions() = mealOptions
         override suspend fun getAllMealDaySchedules() = mealDaySchedules
+        override suspend fun getAllReminders() = reminders
+        override suspend fun clearReminders() { reminders = emptyList() }
+        override suspend fun insertReminders(items: List<com.gymslut.app.data.local.entity.ReminderEntity>) { reminders = items }
         override suspend fun clearMealDaySchedules() { mealDaySchedules = emptyList() }
         override suspend fun insertMealDaySchedules(items: List<com.gymslut.app.data.local.entity.MealDayScheduleEntity>) { mealDaySchedules = items }
         override suspend fun getAllMealOptionItems() = mealOptionItems

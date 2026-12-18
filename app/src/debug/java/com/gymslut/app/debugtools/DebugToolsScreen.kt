@@ -69,6 +69,7 @@ fun DebugToolsScreen(
     DebugToolsScreenContent(
         state = state,
         onRefreshDiagnostics = viewModel::refreshDiagnostics,
+        onCheckRemindersNow = viewModel::checkRemindersNow,
         onCopyDiagnostics = {
             clipboardManager.setText(AnnotatedString(viewModel.buildClipboardReport()))
             viewModel.reportCopiedToClipboard()
@@ -126,6 +127,7 @@ fun DebugToolsScreen(
 internal fun DebugToolsScreenContent(
     state: DebugToolsUiState,
     onRefreshDiagnostics: () -> Unit,
+    onCheckRemindersNow: () -> Unit = {},
     onCopyDiagnostics: () -> Unit,
     onSelectDayOfWeek: (Int) -> Unit,
     onShiftDateDays: (Long) -> Unit,
@@ -853,6 +855,13 @@ internal fun DebugToolsScreenContent(
                     KeyValueMonoRow("Alimentos (food_items)", counts.foodItems.toString())
                     TableCountPairRow("Planos dieta", counts.mealPlans, "Combinações", counts.mealOptions)
                     KeyValueMonoRow("Escalas de refeições", counts.mealDaySchedules.toString())
+                    KeyValueMonoRow("Lembretes", counts.reminders.toString())
+                    GymSlutSecondaryButton(
+                        onClick = onCheckRemindersNow,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Verificar lembretes agora")
+                    }
                     KeyValueMonoRow("Preços (food_prices)", counts.foodPrices.toString())
                     TableCountPairRow("Pref. compras", counts.shoppingPreferences, "Manuais compras", counts.shoppingManualItems)
                     TableCountPairRow("Fotos aparelhos", diag.media.equipmentWithCustomPhoto, "Fotos exercícios", diag.media.exercisesWithCustomPhoto)

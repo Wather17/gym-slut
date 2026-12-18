@@ -7,6 +7,8 @@ import com.gymslut.app.core.media.CatalogMediaPaths
 import com.gymslut.app.core.media.CatalogMediaStorage
 import com.gymslut.app.core.media.NoOpCatalogMediaStorage
 import com.gymslut.app.core.media.YouTubeLinkHelper
+import com.gymslut.app.core.notification.ReminderScheduler
+import com.gymslut.app.core.notification.ReminderRecurrence
 import com.gymslut.app.data.local.FoodSeedData
 import com.gymslut.app.data.local.dao.BackupDao
 import com.gymslut.app.data.model.BackupPayload
@@ -33,6 +35,8 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.io.PushbackInputStream
 import java.util.UUID
+import java.time.LocalDate
+import java.time.LocalTime
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
@@ -80,7 +84,8 @@ interface BackupRepository {
 class RoomBackupRepository @Inject constructor(
     private val backupDao: BackupDao,
     private val mediaStorage: CatalogMediaStorage = NoOpCatalogMediaStorage,
-    @ApplicationContext private val context: Context? = null
+    @ApplicationContext private val context: Context? = null,
+    private val reminderScheduler: ReminderScheduler? = null
 ) : BackupRepository {
 
     private val ioMutex = Mutex()
@@ -116,7 +121,8 @@ class RoomBackupRepository @Inject constructor(
                 foodShoppingPreferences = snapshot.foodShoppingPreferences.map { it.toBackupDto() },
                 shoppingManualItems = snapshot.shoppingManualItems.map { it.toBackupDto() },
                 shoppingCheckedStates = snapshot.shoppingCheckedStates.map { it.toBackupDto() },
-                mealDaySchedules = snapshot.mealDaySchedules.map { it.toBackupDto() }
+                mealDaySchedules = snapshot.mealDaySchedules.map { it.toBackupDto() },
+                reminders = snapshot.reminders.map { it.toBackupDto() }
             )
             json.encodeToString(BackupPayload.serializer(), payload)
         }
@@ -167,7 +173,8 @@ class RoomBackupRepository @Inject constructor(
                 foodShoppingPreferences = snapshot.foodShoppingPreferences.map { it.toBackupDto() },
                 shoppingManualItems = snapshot.shoppingManualItems.map { it.toBackupDto() },
                 shoppingCheckedStates = snapshot.shoppingCheckedStates.map { it.toBackupDto() },
-                mealDaySchedules = snapshot.mealDaySchedules.map { it.toBackupDto() }
+                mealDaySchedules = snapshot.mealDaySchedules.map { it.toBackupDto() },
+                reminders = snapshot.reminders.map { it.toBackupDto() }
             )
             val jsonBytes = json.encodeToString(BackupPayload.serializer(), payload).toByteArray(Charsets.UTF_8)
 
@@ -332,6 +339,7 @@ class RoomBackupRepository @Inject constructor(
     override suspend fun confirmRestore(prepared: PreparedBackup) {
         try {
             swapMediaAndReplaceData(prepared.payload, prepared.stagingDir)
+            reminderScheduler?.rescheduleAll()
         } finally {
             withContext(Dispatchers.IO) {
                 discardPreparedRestore(prepared)
@@ -416,7 +424,8 @@ class RoomBackupRepository @Inject constructor(
                     foodShoppingPreferences = payload.foodShoppingPreferences.map { it.toEntity() },
                     shoppingManualItems = payload.shoppingManualItems.map { it.toEntity() },
                     shoppingCheckedStates = payload.shoppingCheckedStates.map { it.toEntity() },
-                    mealDaySchedules = payload.mealDaySchedules.map { it.toEntity() }
+                    mealDaySchedules = payload.mealDaySchedules.map { it.toEntity() },
+                    reminders = payload.reminders.map { it.toEntity() }
                 )
 
                 backupOldMediaDir?.deleteRecursively()
@@ -665,6 +674,30 @@ class RoomBackupRepository @Inject constructor(
             }
         ) {
             throw BackupValidationException("Backup inválido: registro de medida de cintura inválido.")
+        }
+
+        val reminderIds = payload.reminders.map { it.id }
+        if (reminderIds.any(String::isBlank) || reminderIds.toSet().size != reminderIds.size) {
+            throw BackupValidationException("Backup inválido: IDs de lembretes vazios ou duplicados.")
+        }
+        payload.reminders.forEach { reminder ->
+            val recurrence = runCatching { ReminderRecurrence.valueOf(reminder.recurrence) }.getOrNull()
+            val weekdays = reminder.weekdays.split(',').filter(String::isNotBlank).mapNotNull(String::toIntOrNull)
+            val validDateAndTime = runCatching {
+                LocalDate.ofEpochDay(reminder.anchorDateEpochDay)
+                LocalTime.parse(reminder.localTime)
+            }.isSuccess
+            if (
+                recurrence == null || !validDateAndTime || reminder.title.isBlank() ||
+                reminder.domainKey.isBlank() || reminder.route.isBlank() || reminder.intervalDays < 1 ||
+                weekdays.any { it !in 1..7 } ||
+                (recurrence == ReminderRecurrence.WEEKLY_DAYS && weekdays.isEmpty()) ||
+                (reminder.snoozedUntilEpochMs != null && reminder.snoozedUntilEpochMs < 0L) ||
+                (reminder.lastNotifiedDateEpochDay != null &&
+                    runCatching { LocalDate.ofEpochDay(reminder.lastNotifiedDateEpochDay) }.isFailure)
+            ) {
+                throw BackupValidationException("Backup inválido: configuração do lembrete \"${reminder.id}\" inválida.")
+            }
         }
 
         return payload.copy(exercises = normalizedExercises)

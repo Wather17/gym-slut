@@ -113,9 +113,22 @@ class BackupManagerTest {
                 mealOptionId = mealOptionId
             )
         )
+        db.reminderDao().upsert(
+            com.gymslut.app.data.local.entity.ReminderEntity(
+                id = "daily-weight",
+                title = "Registrar peso",
+                message = "Hoje é dia de medir",
+                domainKey = "bodyweight.weight",
+                route = "body_weight/WEIGHT",
+                recurrence = "DAILY",
+                anchorDateEpochDay = 20_000L,
+                localTime = "06:00",
+                enabled = true
+            )
+        )
 
         val exportedJson = backupRepo.exportToJson(exportedAtEpochMs = 5_000L)
-        assertTrue(exportedJson.contains("\"schemaVersion\": 12"))
+        assertTrue(exportedJson.contains("\"schemaVersion\": 13"))
         assertTrue(exportedJson.contains("\"bodyWeights\""))
         assertTrue(exportedJson.contains("\"waistMeasurements\""))
         assertTrue(exportedJson.contains("\"restSeconds\": 90"))
@@ -150,6 +163,7 @@ class BackupManagerTest {
         assertEquals(1, db.backupDao().getAllWaistMeasurements().size)
         assertEquals(93.2, db.backupDao().getAllWaistMeasurements().first().circumferenceCm, 0.001)
         assertEquals(mealOptionId, db.backupDao().getAllMealDaySchedules().single().mealOptionId)
+        assertEquals("daily-weight", db.backupDao().getAllReminders().single().id)
 
         // Backup legado schemaVersion = 3 (sem waistMeasurements, com restSeconds)
         val v3Json = """
@@ -607,7 +621,8 @@ class BackupManagerTest {
                 foodShoppingPreferences: List<com.gymslut.app.data.local.entity.FoodShoppingPreferenceEntity>,
                 shoppingManualItems: List<com.gymslut.app.data.local.entity.ShoppingManualItemEntity>,
                 shoppingCheckedStates: List<com.gymslut.app.data.local.entity.ShoppingCheckedStateEntity>,
-                mealDaySchedules: List<com.gymslut.app.data.local.entity.MealDayScheduleEntity>
+                mealDaySchedules: List<com.gymslut.app.data.local.entity.MealDayScheduleEntity>,
+                reminders: List<com.gymslut.app.data.local.entity.ReminderEntity>
             ) {
                 throw IllegalStateException("Simulated DB failure")
             }

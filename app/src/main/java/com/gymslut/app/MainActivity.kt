@@ -18,6 +18,7 @@ import com.gymslut.app.core.designsystem.GymSlutTheme
 import com.gymslut.app.core.navigation.GymSlutAppShell
 import com.gymslut.app.core.notification.ActiveWorkoutNotificationController
 import com.gymslut.app.core.notification.WorkoutNotificationIntentContract
+import com.gymslut.app.core.notification.AlarmManagerReminderScheduler
 import com.gymslut.app.core.preferences.PreferencesRepository
 import com.gymslut.app.core.preferences.ThemeMode
 import dagger.hilt.android.AndroidEntryPoint
@@ -39,6 +40,7 @@ class MainActivity : ComponentActivity() {
     lateinit var workoutNotificationController: ActiveWorkoutNotificationController
 
     private var notificationSessionId by mutableStateOf<Long?>(null)
+    private var reminderRoute by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
@@ -47,6 +49,7 @@ class MainActivity : ComponentActivity() {
             WorkoutNotificationIntentContract.EXTRA_OPEN_ACTIVE_WORKOUT_SESSION_ID,
             -1L
         ).takeIf { it >= 0L }
+        reminderRoute = intent.getStringExtra(AlarmManagerReminderScheduler.EXTRA_DEEP_LINK_ROUTE)
         enableEdgeToEdge()
         setContent {
             val themeMode by preferencesRepository.themeMode.collectAsStateWithLifecycle(
@@ -76,7 +79,9 @@ class MainActivity : ComponentActivity() {
                 GymSlutAppShell(
                     debugToolsEntry = debugToolsEntry,
                     openActiveWorkoutSessionId = notificationSessionId,
-                    onActiveWorkoutNavigationConsumed = ::consumeNotificationNavigation
+                    onActiveWorkoutNavigationConsumed = ::consumeNotificationNavigation,
+                    openReminderRoute = reminderRoute,
+                    onReminderNavigationConsumed = ::consumeReminderNavigation
                 )
             }
         }
@@ -94,12 +99,20 @@ class MainActivity : ComponentActivity() {
             WorkoutNotificationIntentContract.EXTRA_OPEN_ACTIVE_WORKOUT_SESSION_ID,
             -1L
         ).takeIf { it >= 0L }
+        reminderRoute = intent.getStringExtra(AlarmManagerReminderScheduler.EXTRA_DEEP_LINK_ROUTE)
     }
 
     private fun consumeNotificationNavigation(sessionId: Long) {
         if (notificationSessionId == sessionId) {
             notificationSessionId = null
             intent?.removeExtra(WorkoutNotificationIntentContract.EXTRA_OPEN_ACTIVE_WORKOUT_SESSION_ID)
+        }
+    }
+
+    private fun consumeReminderNavigation(route: String) {
+        if (reminderRoute == route) {
+            reminderRoute = null
+            intent?.removeExtra(AlarmManagerReminderScheduler.EXTRA_DEEP_LINK_ROUTE)
         }
     }
 }
