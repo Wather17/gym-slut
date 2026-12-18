@@ -53,11 +53,11 @@ class FoodCatalogViewModelTest {
         val job = launch { vm.uiState.collect() }
         advanceUntilIdle()
 
-        assertEquals(24, vm.uiState.value.filteredFoods.size)
+        assertEquals(150, vm.uiState.value.filteredFoods.size)
 
         vm.selectCategory(FoodCategory.FRUIT)
         advanceUntilIdle()
-        assertEquals(3, vm.uiState.value.filteredFoods.size)
+        assertEquals(20, vm.uiState.value.filteredFoods.size)
 
         vm.updateSearchQuery("ban")
         advanceUntilIdle()
@@ -107,7 +107,7 @@ class FoodCatalogViewModelTest {
         advanceUntilIdle()
         assertEquals(true, savedCalled)
         assertNull(vm.uiState.value.editorError)
-        assertEquals(25, vm.uiState.value.allFoods.size)
+        assertEquals(151, vm.uiState.value.allFoods.size)
 
         // Exclusão protegida exibe banner
         fakeRepo.inUseIds += 1L

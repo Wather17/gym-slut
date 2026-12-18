@@ -375,7 +375,7 @@ class DebugToolsViewModel internal constructor(
     }
 
     fun restoreDefaultFoods() {
-        runDataAction(successMessage = "Alimentos base (24 itens) restaurados sem duplicar existentes.") {
+        runDataAction(successMessage = "Alimentos base (150 itens) restaurados sem duplicar existentes.") {
             debugDataManager.restoreDefaultFoods()
         }
     }

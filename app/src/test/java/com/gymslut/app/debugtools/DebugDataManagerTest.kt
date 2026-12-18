@@ -450,10 +450,10 @@ class DebugDataManagerTest {
             ioDispatcher = testDispatcher
         )
 
-        assertEquals(24, manager.restoreDefaultFoods())
+        assertEquals(150, manager.restoreDefaultFoods())
         assertEquals(0, manager.restoreDefaultFoods())
         assertEquals(2, manager.addTestFoodVariants())
-        assertEquals(26, dao.getAllFoodItems().size)
+        assertEquals(152, dao.getAllFoodItems().size)
 
         val planId = manager.loadDemoMealPlan()
         assertTrue(planId > 0L)
