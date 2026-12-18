@@ -9,12 +9,14 @@ data class WeekDaySummary(
     val dayOfWeek: Int,
     val shortLabel: String,
     val isToday: Boolean,
-    val workoutName: String?
+    val workoutName: String?,
+    val isSelected: Boolean = isToday
 )
 
 data class TodayUiState(
     val activePlan: TrainingPlanEntity? = null,
     val todayDayOfWeek: Int = 1,
+    val selectedDayOfWeek: Int = todayDayOfWeek,
     val weekDays: List<WeekDaySummary> = emptyList(),
     val scheduledTemplate: WorkoutTemplateEntity? = null,
     val scheduledExercises: List<WorkoutExerciseDetail> = emptyList(),
@@ -25,4 +27,7 @@ data class TodayUiState(
     val waistSummary: String? = null,
     val isLoading: Boolean = true,
     val errorMessage: String? = null
-)
+) {
+    val isPreviewingOtherDay: Boolean
+        get() = selectedDayOfWeek != todayDayOfWeek
+}

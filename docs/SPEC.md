@@ -9,7 +9,7 @@
 ### Objetivos do MVP v1
 1. **Catálogo de aparelhos e exercícios**: banco local pré-populado em PT-BR com aparelhos/equipamentos e exercícios vinculados, permitindo busca, filtros e CRUD completo de itens customizados.
 2. **Planos de treino e fichas**: suporte a múltiplos planos salvos com exatamente 1 plano ativo por vez, contendo treinos (A, B, C...) e prescrição minimalista por exercício.
-3. **Cronograma semanal com flexibilidade**: associação fixa de dias da semana (`Seg`–`Dom`) a um treino do plano ativo ou `Descanso`, permitindo iniciar qualquer outro treino do plano na tela **Hoje** para compensar faltas.
+3. **Cronograma semanal com prévia**: associação fixa de dias da semana (`Seg`–`Dom`) a um treino do plano ativo ou `Descanso`; a faixa da tela **Hoje** permite pré-visualizar qualquer dia sem iniciar acidentalmente e mantém a opção de escolher outro treino para compensações.
 4. **Execução ágil na academia**: registro de carga (`kg`) e repetições reais série a série, pré-preenchidos com os valores da sessão concluída mais recente daquele exercício, além de timer de descanso automático por exercício com vibração, notificação e controles rápidos.
 5. **Histórico de sessões, cargas e medidas corporais**: listagem cronológica de sessões concluídas, detalhe da sessão, histórico de cargas por exercício usando snapshots imutáveis e acompanhamento de **Peso corporal** (`kg`) e **Cintura** (`cm`) com média móvel de 7 dias em gráfico `Canvas`.
 6. **Persistência offline e backup portátil**: armazenamento 100% local em Room/SQLite com exportação e restauração atômica em arquivo JSON versionado (`schemaVersion = 4`, retrocompatível com `v1`, `v2` e `v3`) e seleção de tema (`Escuro` padrão, `Claro`, `Sistema`).
@@ -28,7 +28,7 @@
 - **Identidade e Idioma**: nome do app `Gym Slut`, `applicationId = "com.gymslut.app"`, pacote raiz `com.gymslut.app`, interface 100% em PT-BR.
 - **Prescrição e dupla progressão**: cada exercício define `targetSets`, `targetReps` (alvo/teto de reps), `restSeconds` e, opcionalmente, `targetRepsMin` para uma faixa inclusiva `mínimo–teto`. Ao iniciar uma sessão, o app avalia as séries prescritas da última sessão concluída: ao atingir o teto em todas, sugere progressão de carga e inicia no piso da faixa; caso contrário, mantém a carga anterior e orienta continuar buscando o teto. A sugestão é reversível por exercício nas séries ainda não concluídas. Durante a execução, cada série registra os valores reais e permite adicionar ou remover séries extras sem deixar que séries extras influenciem a decisão de progressão das séries prescritas.
 - **Múltiplos Planos com 1 Ativo**: o usuário pode manter várias divisões salvas (ex.: `ABC`, `Upper/Lower`) e alternar o plano ativo em transação atômica sem perder as fichas antigas.
-- **Cronograma Seg–Dom + Liberdade na Tela Hoje**: cada plano mapeia os 7 dias da semana (`1 = Segunda` a `7 = Domingo` segundo ISO-8601) para um `WorkoutTemplate` ou `Descanso` (`null`). Na tela **Hoje**, o treino agendado para o dia atual aparece em destaque, mas o usuário pode iniciar qualquer outro treino do plano ativo.
+- **Cronograma Seg–Dom + Prévia na Tela Hoje**: cada plano mapeia os 7 dias da semana (`1 = Segunda` a `7 = Domingo` segundo ISO-8601) para um `WorkoutTemplate` ou `Descanso` (`null`). Na tela **Hoje**, o dia atual vem selecionado; tocar em outro dia mostra a ficha, exercícios e prescrições ou o descanso em modo somente leitura. **Voltar para hoje** e a seleção do dia atual retomam o fluxo normal de início. A seção **Escolher outro treino** permanece disponível.
 - **Sugestão da Última Sessão**: ao iniciar um treino, cada série recebe como sugestão `weightKg` e `reps` do último registro concluído daquele `exerciseId` (ou `0.0 kg` e `targetReps` quando não houver histórico prévio).
 - **Timer de Descanso Automático**: ao marcar uma série como concluída (e `restSeconds > 0`), o timer inicia automaticamente com o tempo do exercício, usa timestamp alvo em relógio de parede (mantendo contagem precisa se o app for para segundo plano), oferece controles `-15s`, `+15s`, pausar/retomar e pular, e dispara vibração + notificação ao zerar.
 - **Imutabilidade do Histórico**: `workout_sessions` e `session_sets` gravam snapshots de nome do treino, nome do exercício e nome do aparelho para que renomeações ou exclusões futuras no catálogo/fichas não corrompam o histórico.
@@ -176,9 +176,9 @@ Todas as entidades ficam em `com.gymslut.app.data.local.entity`.
 ### Barra de Navegação Inferior (4 abas principais)
 1. **`Hoje`** (`TodayScreen`):
    - Cabeçalho com nome do plano ativo e ícone de engrenagem para `Settings`.
-   - Faixa de 7 dias (`Seg`–`Dom`) destacando o dia atual.
+   - Faixa clicável de 7 dias (`Seg`–`Dom`) distinguindo o dia atual do dia selecionado; outro dia abre uma prévia somente leitura com ação **Voltar para hoje**.
    - Banner de retomada caso exista uma `WorkoutSession` em andamento (`finishedAtEpochMs == null`).
-   - Card principal do treino agendado para hoje (ou estado de `Descanso`) com lista resumida dos exercícios (`séries x reps`) e botão **Iniciar treino**.
+   - Card principal do dia selecionado: no dia atual exibe treino/descanso e permite iniciar; nos demais dias mostra prévia da ficha e exercícios ou descanso, sem botão para iniciar.
    - Seletor secundário **Escolher outro treino** listando todos os treinos do plano ativo para compensar faltas.
    - Card compacto **Medidas corporais** com acesso direto ao hub de peso e cintura com resumo da última medida/tendência.
    - Estado vazio orientando a criar/ativar um plano quando não houver plano ativo.

@@ -2,6 +2,7 @@ package com.gymslut.app.feature.today
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,8 +33,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -83,7 +88,9 @@ fun TodayScreen(
             viewModel.discardAndStartWorkout(openSessionId, newTemplateId, onOpenActiveSession)
         },
         onDiscardInProgressSession = viewModel::discardInProgressSession,
-        onClearError = viewModel::clearError
+        onClearError = viewModel::clearError,
+        onSelectDay = viewModel::selectDayOfWeek,
+        onResetToToday = viewModel::resetToToday
     )
 }
 
@@ -96,7 +103,9 @@ internal fun TodayScreenContent(
     onStartWorkout: (Long) -> Unit,
     onDiscardAndStartWorkout: (openSessionId: Long, newTemplateId: Long) -> Unit,
     onDiscardInProgressSession: (Long) -> Unit,
-    onClearError: () -> Unit = {}
+    onClearError: () -> Unit = {},
+    onSelectDay: (Int) -> Unit = {},
+    onResetToToday: () -> Unit = {}
 ) {
     val spacing = GymSlutTheme.spacing
     val numeric = GymSlutTheme.numericTypography
@@ -120,6 +129,7 @@ internal fun TodayScreenContent(
     }
 
     val activePlan = state.activePlan
+    val isPreviewingOtherDay = state.isPreviewingOtherDay
     if (state.isLoading && activePlan == null) {
         Box(
             modifier = Modifier
@@ -179,12 +189,12 @@ internal fun TodayScreenContent(
                 horizontalArrangement = Arrangement.spacedBy(spacing.xs)
             ) {
                 state.weekDays.forEach { day ->
-                    val containerColor = if (day.isToday) {
+                    val containerColor = if (day.isSelected) {
                         MaterialTheme.colorScheme.primaryContainer
                     } else {
                         MaterialTheme.colorScheme.surface
                     }
-                    val borderColor = if (day.isToday) {
+                    val borderColor = if (day.isToday || day.isSelected) {
                         MaterialTheme.colorScheme.primary
                     } else {
                         MaterialTheme.colorScheme.outlineVariant
@@ -202,13 +212,26 @@ internal fun TodayScreenContent(
                     val dayDescription = buildString {
                         append(fullDayName)
                         if (day.isToday) append(", hoje")
+                        if (day.isSelected) append(", selecionado")
                         append(", ")
                         append(day.workoutName ?: "Descanso")
                     }
                     Surface(
                         modifier = Modifier
                             .weight(1f)
-                            .clearAndSetSemantics { contentDescription = dayDescription },
+                            .heightIn(min = 48.dp)
+                            .clickable(role = Role.RadioButton) {
+                                onSelectDay(day.dayOfWeek)
+                            }
+                            .clearAndSetSemantics {
+                                contentDescription = dayDescription
+                                selected = day.isSelected
+                                role = Role.RadioButton
+                                onClick(label = "Selecionar dia") {
+                                    onSelectDay(day.dayOfWeek)
+                                    true
+                                }
+                            },
                         shape = MaterialTheme.shapes.small,
                         color = containerColor,
                         border = BorderStroke(spacing.hairline, borderColor)
@@ -223,8 +246,8 @@ internal fun TodayScreenContent(
                             Text(
                                 text = day.shortLabel,
                                 style = MaterialTheme.typography.labelSmall,
-                                fontWeight = if (day.isToday) FontWeight.Bold else FontWeight.Medium,
-                                color = if (day.isToday) {
+                                fontWeight = if (day.isToday || day.isSelected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (day.isSelected) {
                                     MaterialTheme.colorScheme.onPrimaryContainer
                                 } else {
                                     MaterialTheme.colorScheme.onSurfaceVariant
@@ -235,7 +258,7 @@ internal fun TodayScreenContent(
                                 text = if (day.workoutName != null) "•" else "—",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = if (day.workoutName != null) {
-                                    if (day.isToday) {
+                                    if (day.isSelected) {
                                         MaterialTheme.colorScheme.onPrimaryContainer
                                     } else {
                                         MaterialTheme.colorScheme.primary
@@ -309,7 +332,11 @@ internal fun TodayScreenContent(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "TREINO DE HOJE",
+                                text = if (isPreviewingOtherDay) {
+                                    "PRÉVIA • ${WeekdayLabels.fullName(state.selectedDayOfWeek).uppercase()}"
+                                } else {
+                                    "TREINO DE HOJE"
+                                },
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.primary
                             )
@@ -362,12 +389,21 @@ internal fun TodayScreenContent(
                             }
                         }
                         Spacer(modifier = Modifier.height(spacing.xs))
-                        GymSlutPrimaryButton(
-                            onClick = { handleStartTemplate(scheduled) },
-                            enabled = state.scheduledExercises.isNotEmpty(),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text("Iniciar treino")
+                        if (isPreviewingOtherDay) {
+                            GymSlutTextButton(
+                                onClick = onResetToToday,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("Voltar para hoje")
+                            }
+                        } else {
+                            GymSlutPrimaryButton(
+                                onClick = { handleStartTemplate(scheduled) },
+                                enabled = state.scheduledExercises.isNotEmpty(),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("Iniciar treino")
+                            }
                         }
                     }
                 }
@@ -380,7 +416,11 @@ internal fun TodayScreenContent(
                         verticalArrangement = Arrangement.spacedBy(spacing.sm)
                     ) {
                         Text(
-                            text = "DESCANSO PROGRAMADO",
+                            text = if (isPreviewingOtherDay) {
+                                "DESCANSO • ${WeekdayLabels.fullName(state.selectedDayOfWeek).uppercase()}"
+                            } else {
+                                "DESCANSO PROGRAMADO"
+                            },
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -390,10 +430,22 @@ internal fun TodayScreenContent(
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "Hoje está marcado como descanso no cronograma. Se quiser compensar uma falta, você pode iniciar qualquer outro treino do plano.",
+                            text = if (isPreviewingOtherDay) {
+                                "Este dia está marcado como descanso no cronograma. Você pode voltar para hoje ou escolher outro treino abaixo."
+                            } else {
+                                "Hoje está marcado como descanso no cronograma. Se quiser compensar uma falta, você pode iniciar qualquer outro treino do plano."
+                            },
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        if (isPreviewingOtherDay) {
+                            GymSlutTextButton(
+                                onClick = onResetToToday,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("Voltar para hoje")
+                            }
+                        }
                     }
                 }
             }

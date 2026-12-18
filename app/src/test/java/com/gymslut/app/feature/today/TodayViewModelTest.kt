@@ -113,6 +113,7 @@ class TodayViewModelTest {
         vmWednesday.refreshDate()
         advanceUntilIdle()
         assertEquals(4, vmWednesday.uiState.value.todayDayOfWeek)
+        assertEquals(4, vmWednesday.uiState.value.selectedDayOfWeek)
         assertNull(vmWednesday.uiState.value.scheduledTemplate)
         assertEquals(0, vmWednesday.uiState.value.scheduledExercises.size)
         job1.cancel()
@@ -153,6 +154,66 @@ class TodayViewModelTest {
         advanceUntilIdle()
         assertNull(vmThursday.uiState.value.errorMessage)
         job2.cancel()
+    }
+
+    @Test
+    fun selectingWeekDayShowsItsScheduleAndResetTracksTodayAndScheduleChanges() = runTest(testDispatcher) {
+        val planId = planRepo.createPlan("ABC")
+        val mondayTemplateId = planRepo.createWorkoutTemplate(planId, "Treino A")
+        val wednesdayTemplateId = planRepo.createWorkoutTemplate(planId, "Treino B")
+        planRepo.addExerciseToWorkout(mondayTemplateId, 1L, 3, 10, 60)
+        planRepo.addExerciseToWorkout(wednesdayTemplateId, 2L, 4, 8, 90)
+        planRepo.setScheduleDay(planId, 1, mondayTemplateId)
+        planRepo.setScheduleDay(planId, 3, wednesdayTemplateId)
+        planRepo.setScheduleDay(planId, 4, null)
+
+        val vm = TodayViewModel(
+            planRepo,
+            sessionRepo,
+            bodyWeightRepo,
+            waistRepo,
+            CurrentDateProvider { fixedDate }
+        )
+        val job = launch { vm.uiState.collect() }
+        advanceUntilIdle()
+        assertEquals(3, vm.uiState.value.selectedDayOfWeek)
+        assertEquals("Treino B", vm.uiState.value.scheduledTemplate?.name)
+
+        vm.selectDayOfWeek(1)
+        advanceUntilIdle()
+        assertEquals(1, vm.uiState.value.selectedDayOfWeek)
+        assertTrue(vm.uiState.value.isPreviewingOtherDay)
+        assertTrue(vm.uiState.value.weekDays.single { it.dayOfWeek == 1 }.isSelected)
+        assertEquals("Treino A", vm.uiState.value.scheduledTemplate?.name)
+        assertEquals(1, vm.uiState.value.scheduledExercises.single().exerciseId)
+
+        vm.selectDayOfWeek(2)
+        advanceUntilIdle()
+        assertNull(vm.uiState.value.scheduledTemplate)
+        assertTrue(vm.uiState.value.scheduledExercises.isEmpty())
+
+        vm.selectDayOfWeek(1)
+        planRepo.setScheduleDay(planId, 1, wednesdayTemplateId)
+        advanceUntilIdle()
+        assertEquals("Treino B", vm.uiState.value.scheduledTemplate?.name)
+        assertEquals(2, vm.uiState.value.scheduledExercises.single().exerciseId)
+
+        vm.resetToToday()
+        advanceUntilIdle()
+        assertEquals(3, vm.uiState.value.selectedDayOfWeek)
+        assertEquals("Treino B", vm.uiState.value.scheduledTemplate?.name)
+
+        fixedDate = LocalDate.of(2026, 11, 26)
+        vm.refreshDate()
+        advanceUntilIdle()
+        assertEquals(4, vm.uiState.value.todayDayOfWeek)
+        assertEquals(4, vm.uiState.value.selectedDayOfWeek)
+        assertNull(vm.uiState.value.scheduledTemplate)
+
+        vm.selectDayOfWeek(8)
+        advanceUntilIdle()
+        assertEquals(4, vm.uiState.value.selectedDayOfWeek)
+        job.cancel()
     }
 
     @Test
