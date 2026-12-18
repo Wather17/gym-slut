@@ -29,6 +29,7 @@ import com.gymslut.app.data.local.entity.WeeklyScheduleEntity
 import com.gymslut.app.data.local.entity.WorkoutExerciseEntity
 import com.gymslut.app.data.local.entity.WorkoutSessionEntity
 import com.gymslut.app.data.local.entity.WorkoutTemplateEntity
+import com.gymslut.app.data.local.entity.ReminderEntity
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -54,12 +55,41 @@ data class BackupPayload(
     val foodShoppingPreferences: List<FoodShoppingPreferenceBackupDto> = emptyList(),
     val shoppingManualItems: List<ShoppingManualItemBackupDto> = emptyList(),
     val shoppingCheckedStates: List<ShoppingCheckedStateBackupDto> = emptyList(),
-    val mealDaySchedules: List<MealDayScheduleBackupDto> = emptyList()
+    val mealDaySchedules: List<MealDayScheduleBackupDto> = emptyList(),
+    val reminders: List<ReminderBackupDto> = emptyList()
 ) {
     companion object {
-        const val CURRENT_SCHEMA_VERSION = 12
+        const val CURRENT_SCHEMA_VERSION = 13
     }
 }
+
+@Serializable
+data class ReminderBackupDto(
+    val id: String,
+    val title: String,
+    val message: String,
+    val domainKey: String,
+    val route: String,
+    val recurrence: String,
+    val anchorDateEpochDay: Long,
+    val localTime: String,
+    val weekdays: String = "",
+    val intervalDays: Int = 1,
+    val enabled: Boolean = true,
+    val snoozeEnabled: Boolean = false,
+    val snoozedUntilEpochMs: Long? = null,
+    val lastNotifiedDateEpochDay: Long? = null
+)
+
+fun ReminderEntity.toBackupDto() = ReminderBackupDto(
+    id, title, message, domainKey, route, recurrence, anchorDateEpochDay, localTime,
+    weekdays, intervalDays, enabled, snoozeEnabled, snoozedUntilEpochMs, lastNotifiedDateEpochDay
+)
+
+fun ReminderBackupDto.toEntity() = ReminderEntity(
+    id, title, message, domainKey, route, recurrence, anchorDateEpochDay, localTime,
+    weekdays, intervalDays, enabled, snoozeEnabled, snoozedUntilEpochMs, lastNotifiedDateEpochDay
+)
 
 @Serializable
 data class EquipmentBackupDto(

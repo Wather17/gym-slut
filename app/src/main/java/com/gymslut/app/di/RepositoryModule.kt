@@ -4,6 +4,8 @@ import com.gymslut.app.core.media.AndroidCatalogMediaStorage
 import com.gymslut.app.core.media.CatalogMediaStorage
 import com.gymslut.app.core.notification.AndroidRestTimerNotifier
 import com.gymslut.app.core.notification.AndroidRestTimerServiceController
+import com.gymslut.app.core.notification.AlarmManagerReminderScheduler
+import com.gymslut.app.core.notification.ReminderScheduler
 import com.gymslut.app.core.notification.RestAlertNotifier
 import com.gymslut.app.core.notification.RestTimerServiceController
 import com.gymslut.app.core.preferences.DataStorePreferencesRepository
@@ -30,8 +32,12 @@ import com.gymslut.app.data.repository.RoomWaistMeasurementRepository
 import com.gymslut.app.data.repository.SessionRepository
 import com.gymslut.app.data.repository.ShoppingRepository
 import com.gymslut.app.data.repository.WaistMeasurementRepository
+import com.gymslut.app.data.repository.ReminderRepository
+import com.gymslut.app.data.repository.RoomReminderRepository
 import dagger.Binds
 import dagger.Module
+import dagger.Provides
+import dagger.multibindings.Multibinds
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
@@ -39,6 +45,8 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class RepositoryModule {
+    @Multibinds
+    abstract fun reminderEligibilityCheckers(): Set<com.gymslut.app.core.notification.ReminderEligibilityChecker>
 
     @Binds
     @Singleton
@@ -123,6 +131,14 @@ abstract class RepositoryModule {
     abstract fun bindBackupRepository(
         impl: RoomBackupRepository
     ): BackupRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindReminderRepository(impl: RoomReminderRepository): ReminderRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindReminderScheduler(impl: AlarmManagerReminderScheduler): ReminderScheduler
 
     @Binds
     @Singleton

@@ -6,6 +6,7 @@ import com.gymslut.app.core.cloud.R2CredentialsStore
 import com.gymslut.app.core.media.CatalogMediaStorage
 import com.gymslut.app.core.media.NoOpCatalogMediaStorage
 import com.gymslut.app.core.preferences.PreferencesRepository
+import com.gymslut.app.core.notification.ReminderManager
 import com.gymslut.app.core.time.CurrentDateProvider
 import com.gymslut.app.data.local.FoodSeedData
 import com.gymslut.app.data.local.dao.BackupDao
@@ -46,7 +47,8 @@ class DebugDataManager internal constructor(
     private val r2CredentialsStore: R2CredentialsStore? = null,
     private val cloudBackupPreferencesStore: CloudBackupPreferencesStore? = null,
     private val cloudBackupScheduler: CloudBackupScheduler? = null,
-    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val reminderManager: ReminderManager? = null
 ) {
 
     @Inject
@@ -62,7 +64,8 @@ class DebugDataManager internal constructor(
         debugCloudBackupClient: DebugCloudBackupClient?,
         r2CredentialsStore: R2CredentialsStore?,
         cloudBackupPreferencesStore: CloudBackupPreferencesStore?,
-        cloudBackupScheduler: CloudBackupScheduler?
+        cloudBackupScheduler: CloudBackupScheduler?,
+        reminderManager: ReminderManager
     ) : this(
         backupDao = backupDao,
         preferencesRepository = preferencesRepository,
@@ -76,11 +79,13 @@ class DebugDataManager internal constructor(
         r2CredentialsStore = r2CredentialsStore,
         cloudBackupPreferencesStore = cloudBackupPreferencesStore,
         cloudBackupScheduler = cloudBackupScheduler,
-        ioDispatcher = Dispatchers.IO
+        ioDispatcher = Dispatchers.IO,
+        reminderManager = reminderManager
     )
 
     suspend fun applyPreset(preset: DebugMockPreset) {
         restTimerSessionManager.cancel()
+        reminderManager?.clearAll()
         val snapshot = datasetGenerator.generate(
             preset = preset,
             referenceDate = currentDateProvider.today()

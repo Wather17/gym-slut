@@ -55,7 +55,9 @@ internal fun shouldNavigateToActiveWorkout(
 fun GymSlutAppShell(
     debugToolsEntry: DebugToolsEntry = NoOpDebugToolsEntry,
     openActiveWorkoutSessionId: Long? = null,
-    onActiveWorkoutNavigationConsumed: (Long) -> Unit = {}
+    onActiveWorkoutNavigationConsumed: (Long) -> Unit = {},
+    openReminderRoute: String? = null,
+    onReminderNavigationConsumed: (String) -> Unit = {}
 ) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -75,6 +77,16 @@ fun GymSlutAppShell(
             }
         }
         onActiveWorkoutNavigationConsumed(sessionId)
+    }
+
+    LaunchedEffect(openReminderRoute) {
+        val route = openReminderRoute ?: return@LaunchedEffect
+        runCatching {
+            if (navController.currentDestination?.route != route) {
+                navController.navigate(route) { launchSingleTop = true }
+            }
+        }
+        onReminderNavigationConsumed(route)
     }
 
     val topBarTitle = when (currentRoute) {

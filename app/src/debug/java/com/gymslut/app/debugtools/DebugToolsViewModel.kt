@@ -12,6 +12,7 @@ import com.gymslut.app.core.cloud.CloudBackupScheduler
 import com.gymslut.app.core.cloud.R2Config
 import com.gymslut.app.core.cloud.R2CredentialsStore
 import com.gymslut.app.core.notification.ActiveWorkoutNotificationController
+import com.gymslut.app.core.notification.ReminderManager
 import com.gymslut.app.core.notification.RestAlertNotifier
 import com.gymslut.app.core.notification.WorkoutNotificationRenderState
 import com.gymslut.app.core.notification.WorkoutNotificationDeleteReceiver
@@ -71,7 +72,8 @@ class DebugToolsViewModel internal constructor(
     private val cloudBackupScheduler: CloudBackupScheduler? = null,
     private val workoutNotificationController: ActiveWorkoutNotificationController? = null,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
-    private val appContext: Context? = null
+    private val appContext: Context? = null,
+    private val reminderManager: ReminderManager? = null
 ) : ViewModel() {
 
     @Inject
@@ -92,7 +94,8 @@ class DebugToolsViewModel internal constructor(
         cloudBackupManager: CloudBackupManager?,
         cloudBackupScheduler: CloudBackupScheduler?,
         workoutNotificationController: ActiveWorkoutNotificationController,
-        @ApplicationContext appContext: Context
+        @ApplicationContext appContext: Context,
+        reminderManager: ReminderManager
     ) : this(
         diagnosticsRepository = diagnosticsRepository,
         debugDataManager = debugDataManager,
@@ -111,7 +114,8 @@ class DebugToolsViewModel internal constructor(
         cloudBackupScheduler = cloudBackupScheduler,
         workoutNotificationController = workoutNotificationController,
         ioDispatcher = Dispatchers.IO,
-        appContext = appContext
+        appContext = appContext,
+        reminderManager = reminderManager
     )
 
     private val _uiState = MutableStateFlow(
@@ -199,6 +203,16 @@ class DebugToolsViewModel internal constructor(
                     )
                 }
             }
+        }
+    }
+
+    fun checkRemindersNow() {
+        viewModelScope.launch {
+            runCatching { reminderManager?.checkAllNow() }
+                .onSuccess { _uiState.update { it.copy(feedbackMessage = "Verificação dos lembretes enfileirada.") } }
+                .onFailure { error ->
+                    _uiState.update { it.copy(feedbackMessage = error.message ?: "Falha ao verificar lembretes.") }
+                }
         }
     }
 

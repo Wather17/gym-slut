@@ -20,6 +20,7 @@ import com.gymslut.app.data.local.dao.ScheduleDao
 import com.gymslut.app.data.local.dao.SessionDao
 import com.gymslut.app.data.local.dao.ShoppingDao
 import com.gymslut.app.data.local.dao.WaistMeasurementDao
+import com.gymslut.app.data.local.dao.ReminderDao
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -66,7 +67,8 @@ object DatabaseModule {
                 GymSlutDatabase.MIGRATION_10_11,
                 GymSlutDatabase.MIGRATION_11_12,
                 GymSlutDatabase.MIGRATION_12_13,
-                GymSlutDatabase.MIGRATION_13_14
+                GymSlutDatabase.MIGRATION_13_14,
+                GymSlutDatabase.MIGRATION_14_15
             )
             .addCallback(
                 object : RoomDatabase.Callback() {
@@ -114,6 +116,9 @@ object DatabaseModule {
 
     @Provides
     fun provideBackupDao(db: GymSlutDatabase): BackupDao = db.backupDao()
+
+    @Provides
+    fun provideReminderDao(db: GymSlutDatabase): ReminderDao = db.reminderDao()
 
     @Provides
     @Singleton

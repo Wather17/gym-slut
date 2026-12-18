@@ -20,6 +20,10 @@
     <string name="rest_ongoing_channel_name">Descanso em andamento</string>
     <string name="workout_ongoing_channel_name">Treino ativo</string>
     <string name="rest_finished_title">Descanso concluído!</string>
+    <string name="reminders_channel_name">Lembretes</string>
+    <string name="reminder_snooze_15">+15 min</string>
+    <string name="reminder_snooze_30">+30 min</string>
+    <string name="reminder_snooze_60">+1 h</string>
     <string name="action_back">Voltar</string>
     <string name="placeholder_today">Seu treino do dia aparecerá aqui.</string>
     <string name="placeholder_plans">Seus planos de treino e cronograma semanal aparecerão aqui.</string>
