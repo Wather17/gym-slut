@@ -461,6 +461,16 @@ class DebugDataManagerTest {
         assertEquals(5, dao.getAllMealSlots().size)
         assertTrue(dao.getAllMealOptions().size >= 8)
         assertTrue(dao.getAllMealDaySchedules().size >= 35)
+        val demoCheckIns = dao.getAllMealCheckIns().filter { it.mealPlanId == planId }
+        assertTrue(demoCheckIns.size >= 14)
+        assertEquals(
+            java.time.LocalDate.of(2026, 11, 16).toEpochDay(),
+            demoCheckIns.minOf { it.dateEpochDay }
+        )
+        assertEquals(
+            java.time.LocalDate.of(2026, 11, 29).toEpochDay(),
+            demoCheckIns.maxOf { it.dateEpochDay }
+        )
         assertEquals(2_300.0, dao.getAllMealPlans().single().targetKcal!!, 0.001)
         assertEquals(165.0, dao.getAllMealPlans().single().targetProteinGrams!!, 0.001)
         assertEquals(
@@ -505,6 +515,7 @@ class DebugDataManagerTest {
         private var mealOptions = emptyList<com.gymslut.app.data.local.entity.MealOptionEntity>()
         private var mealOptionItems = emptyList<com.gymslut.app.data.local.entity.MealOptionItemEntity>()
         private var mealDaySchedules = emptyList<com.gymslut.app.data.local.entity.MealDayScheduleEntity>()
+        private var mealCheckIns = emptyList<com.gymslut.app.data.local.entity.MealCheckInEntity>()
         private var reminders = emptyList<com.gymslut.app.data.local.entity.ReminderEntity>()
         private var foodPrices = emptyList<com.gymslut.app.data.local.entity.FoodPriceEntity>()
         private var shoppingPrefs = emptyList<com.gymslut.app.data.local.entity.FoodShoppingPreferenceEntity>()
@@ -527,6 +538,7 @@ class DebugDataManagerTest {
         override suspend fun getAllMealSlots() = mealSlots
         override suspend fun getAllMealOptions() = mealOptions
         override suspend fun getAllMealDaySchedules() = mealDaySchedules
+        override suspend fun getAllMealCheckIns() = mealCheckIns
         override suspend fun getAllReminders() = reminders
         override suspend fun getMetabolicProfile() = metabolicProfile
         override suspend fun clearMetabolicProfile() { metabolicProfile = null }
@@ -536,7 +548,9 @@ class DebugDataManagerTest {
         override suspend fun clearReminders() { reminders = emptyList() }
         override suspend fun insertReminders(items: List<com.gymslut.app.data.local.entity.ReminderEntity>) { reminders = items }
         override suspend fun clearMealDaySchedules() { mealDaySchedules = emptyList() }
+        override suspend fun clearMealCheckIns() { mealCheckIns = emptyList() }
         override suspend fun insertMealDaySchedules(items: List<com.gymslut.app.data.local.entity.MealDayScheduleEntity>) { mealDaySchedules = items }
+        override suspend fun insertMealCheckIns(items: List<com.gymslut.app.data.local.entity.MealCheckInEntity>) { mealCheckIns = items }
         override suspend fun getAllMealOptionItems() = mealOptionItems
         override suspend fun getAllFoodPrices() = foodPrices
         override suspend fun getAllFoodShoppingPreferences() = shoppingPrefs

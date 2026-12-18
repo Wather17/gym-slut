@@ -173,6 +173,17 @@ class BackupManagerTest {
                 mealOptionId = mealOptionId
             )
         )
+        val checkInDate = java.time.LocalDate.of(2025, 1, 7)
+        db.mealPlanDao().upsertMealCheckIn(
+            com.gymslut.app.data.local.entity.MealCheckInEntity(
+                dateEpochDay = checkInDate.toEpochDay(),
+                mealPlanId = mealPlanId,
+                mealSlotId = mealSlotId,
+                status = com.gymslut.app.data.local.entity.MealCheckInStatus.FOLLOWED_PLAN,
+                followedOptionId = mealOptionId,
+                updatedAtEpochMs = 4_750L
+            )
+        )
         db.reminderDao().upsert(
             com.gymslut.app.data.local.entity.ReminderEntity(
                 id = "daily-weight",
@@ -188,10 +199,11 @@ class BackupManagerTest {
         )
 
         val exportedJson = backupRepo.exportToJson(exportedAtEpochMs = 5_000L)
-        assertTrue(exportedJson.contains("\"schemaVersion\": 16"))
+        assertTrue(exportedJson.contains("\"schemaVersion\": 17"))
         assertTrue(exportedJson.contains("\"bodyWeights\""))
         assertTrue(exportedJson.contains("\"waistMeasurements\""))
         assertTrue(exportedJson.contains("\"restSeconds\": 90"))
+        assertTrue(exportedJson.contains("\"mealCheckIns\""))
 
         db.backupDao().replaceAllData(
             emptyList(), emptyList(), emptyList(), emptyList(),
@@ -230,6 +242,10 @@ class BackupManagerTest {
         assertEquals(1, db.backupDao().getAllWaistMeasurements().size)
         assertEquals(93.2, db.backupDao().getAllWaistMeasurements().first().circumferenceCm, 0.001)
         assertEquals(mealOptionId, db.backupDao().getAllMealDaySchedules().single().mealOptionId)
+        val restoredCheckIn = db.backupDao().getAllMealCheckIns().single()
+        assertEquals(checkInDate.toEpochDay(), restoredCheckIn.dateEpochDay)
+        assertEquals(com.gymslut.app.data.local.entity.MealCheckInStatus.FOLLOWED_PLAN, restoredCheckIn.status)
+        assertEquals(mealOptionId, restoredCheckIn.followedOptionId)
         assertEquals("daily-weight", db.backupDao().getAllReminders().single().id)
 
         // Backup legado schemaVersion = 3 (sem waistMeasurements, com restSeconds)
@@ -293,6 +309,47 @@ class BackupManagerTest {
         assertEquals(1, db.backupDao().getAllSessionSets().size)
         assertTrue(db.backupDao().getAllBodyWeights().isEmpty())
         assertTrue(db.backupDao().getAllWaistMeasurements().isEmpty())
+    }
+
+    @Test
+    fun backupRoundTripPreservesCheckInAfterItsOptionIsDeleted() = runTest {
+        val planId = db.mealPlanDao().insertPlan(
+            com.gymslut.app.data.local.entity.MealPlanEntity(name = "Histórico")
+        )
+        val slotId = db.mealPlanDao().insertSlot(
+            com.gymslut.app.data.local.entity.MealSlotEntity(
+                mealPlanId = planId,
+                mealType = MealType.LUNCH,
+                label = "Almoço",
+                orderIndex = 0
+            )
+        )
+        val optionId = db.mealPlanDao().insertOption(
+            com.gymslut.app.data.local.entity.MealOptionEntity(
+                mealSlotId = slotId,
+                name = "Combinação removida",
+                orderIndex = 0
+            )
+        )
+        val date = java.time.LocalDate.of(2026, 12, 18)
+        db.mealPlanDao().upsertMealCheckIn(
+            com.gymslut.app.data.local.entity.MealCheckInEntity(
+                dateEpochDay = date.toEpochDay(),
+                mealPlanId = planId,
+                mealSlotId = slotId,
+                status = com.gymslut.app.data.local.entity.MealCheckInStatus.SWAPPED_OPTION,
+                followedOptionId = optionId,
+                updatedAtEpochMs = 10_000L
+            )
+        )
+        db.mealPlanDao().deleteOptionById(optionId)
+        assertNull(db.backupDao().getAllMealCheckIns().single().followedOptionId)
+
+        val backup = backupRepo.exportToJson(11_000L)
+        backupRepo.restoreFromJson(backup)
+        val restored = db.backupDao().getAllMealCheckIns().single()
+        assertEquals(com.gymslut.app.data.local.entity.MealCheckInStatus.SWAPPED_OPTION, restored.status)
+        assertNull(restored.followedOptionId)
     }
 
     @Test
@@ -854,6 +911,7 @@ class BackupManagerTest {
                 shoppingManualItems: List<com.gymslut.app.data.local.entity.ShoppingManualItemEntity>,
                 shoppingCheckedStates: List<com.gymslut.app.data.local.entity.ShoppingCheckedStateEntity>,
                 mealDaySchedules: List<com.gymslut.app.data.local.entity.MealDayScheduleEntity>,
+                mealCheckIns: List<com.gymslut.app.data.local.entity.MealCheckInEntity>,
                 reminders: List<com.gymslut.app.data.local.entity.ReminderEntity>,
                 metabolicProfile: com.gymslut.app.data.local.entity.MetabolicProfileEntity?
             ) {
@@ -1163,7 +1221,7 @@ class BackupManagerTest {
         cloudPreferences.current = CloudBackupSettings(false, false, 20)
 
         val json = backupRepo.exportToJson(2_000L)
-        assertTrue(json.contains("\"schemaVersion\": 16"))
+        assertTrue(json.contains("\"schemaVersion\": 17"))
         assertTrue(json.contains("\"themeMode\": \"LIGHT\""))
         assertTrue(json.contains("\"retentionCount\": 20"))
 
@@ -1185,8 +1243,11 @@ class BackupManagerTest {
 
     @Test
     fun backupValidationRejectsNewSettingsInOldSchemaAndInvalidRetention() = runTest {
+        val legacyV16 = backupRepo.validateJson("""{"schemaVersion":16,"exportedAtEpochMs":1}""")
+        assertTrue(legacyV16.mealCheckIns.isEmpty())
+
         val current = backupRepo.exportToJson(3_000L)
-        val oldVersionWithSettings = current.replaceFirst("\"schemaVersion\": 16", "\"schemaVersion\": 14")
+        val oldVersionWithSettings = current.replaceFirst("\"schemaVersion\": 17", "\"schemaVersion\": 14")
         try {
             backupRepo.validateJson(oldVersionWithSettings)
             fail("v14 não pode conter os novos campos de preferências")

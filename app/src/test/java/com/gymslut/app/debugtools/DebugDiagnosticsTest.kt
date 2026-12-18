@@ -127,6 +127,7 @@ class DebugDiagnosticsTest {
         assertEquals(1, snapshot.tableCounts.bodyWeights)
         assertEquals(1, snapshot.tableCounts.waistMeasurements)
         assertEquals(1, snapshot.tableCounts.metabolicProfile)
+        assertEquals(1, snapshot.tableCounts.mealCheckIns)
 
         val report = snapshot.formatAsClipboardReport()
         assertTrue(report.contains("Gym Slut — Diagnóstico Debug"))
@@ -135,6 +136,7 @@ class DebugDiagnosticsTest {
         assertTrue(report.contains("body_weights=1"))
         assertTrue(report.contains("waist_measurements=1"))
         assertTrue(report.contains("metabolic_profile=1"))
+        assertTrue(report.contains("meal_check_ins=1"))
         assertTrue(report.contains("Timer: active=false"))
         assertTrue(report.contains("workoutNotificationControl=true"))
         assertTrue(report.contains("Notificação de treino: mode=INACTIVE"))
@@ -509,6 +511,17 @@ class DebugDiagnosticsTest {
         override suspend fun getAllMealSlots() = emptyList<com.gymslut.app.data.local.entity.MealSlotEntity>()
         override suspend fun getAllMealOptions() = emptyList<com.gymslut.app.data.local.entity.MealOptionEntity>()
         override suspend fun getAllMealDaySchedules() = emptyList<com.gymslut.app.data.local.entity.MealDayScheduleEntity>()
+        override suspend fun getAllMealCheckIns() = listOf(
+            com.gymslut.app.data.local.entity.MealCheckInEntity(
+                id = 1L,
+                dateEpochDay = 20_000L,
+                mealPlanId = 1L,
+                mealSlotId = 1L,
+                status = com.gymslut.app.data.local.entity.MealCheckInStatus.FOLLOWED_PLAN,
+                followedOptionId = 1L,
+                updatedAtEpochMs = 1_000L
+            )
+        )
         override suspend fun getAllReminders() = emptyList<com.gymslut.app.data.local.entity.ReminderEntity>()
         override suspend fun getMetabolicProfile() = metabolicProfile
         override suspend fun clearMetabolicProfile() = Unit
@@ -516,7 +529,9 @@ class DebugDiagnosticsTest {
         override suspend fun clearReminders() = Unit
         override suspend fun insertReminders(items: List<com.gymslut.app.data.local.entity.ReminderEntity>) = Unit
         override suspend fun clearMealDaySchedules() = Unit
+        override suspend fun clearMealCheckIns() = Unit
         override suspend fun insertMealDaySchedules(items: List<com.gymslut.app.data.local.entity.MealDayScheduleEntity>) = Unit
+        override suspend fun insertMealCheckIns(items: List<com.gymslut.app.data.local.entity.MealCheckInEntity>) = Unit
         override suspend fun getAllMealOptionItems() = emptyList<com.gymslut.app.data.local.entity.MealOptionItemEntity>()
         override suspend fun getAllFoodPrices() = emptyList<com.gymslut.app.data.local.entity.FoodPriceEntity>()
         override suspend fun getAllFoodShoppingPreferences() = emptyList<com.gymslut.app.data.local.entity.FoodShoppingPreferenceEntity>()

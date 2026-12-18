@@ -2,7 +2,7 @@
 
 > **Documento Histórico (MVP v1):** esta especificação preserva o escopo e as decisões iniciais da v1. Para a arquitetura vigente da **v1.7.0+** (Room `v7`, 4 modos de tracking, backup `.zip` `v6`, Cloudflare R2 opcional e timer monotônico via `SystemClock.elapsedRealtime()`), consulte [docs/ARCHITECTURE.md](ARCHITECTURE.md).
 
-> **Evolução de Dieta:** além do cardápio semanal (ISO `1..7`), totais por dia e resumo de hoje, a versão atual oferece perfil metabólico, estimativa Mifflin–St Jeor e metas nutricionais independentes por plano. Planos legados sem dias atribuídos preservam a frequência semanal manual. Consulte o [Guia do Usuário](USER_GUIDE.md), [Arquitetura](ARCHITECTURE.md) e o [contrato JSON de planos alimentares](MEAL_PLAN_JSON_CONTRACT.md).
+> **Evolução de Dieta:** além do cardápio semanal (ISO `1..7`), totais por dia e resumo de hoje, a versão atual oferece perfil metabólico, metas nutricionais independentes por plano, check-ins por refeição e leitura educativa de aderência (7/14/28 dias) com tendências de peso e cintura. A reavaliação é passiva: nunca altera metas, porções ou cronograma. Planos legados sem dias atribuídos preservam a frequência semanal manual. Consulte o [Guia do Usuário](USER_GUIDE.md), [Arquitetura](ARCHITECTURE.md) e o [contrato JSON de planos alimentares](MEAL_PLAN_JSON_CONTRACT.md).
 
 ## 1. Visão Geral e Objetivos do MVP v1
 

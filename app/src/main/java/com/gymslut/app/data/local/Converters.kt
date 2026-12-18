@@ -9,6 +9,7 @@ import com.gymslut.app.data.local.entity.FoodCategory
 import com.gymslut.app.data.local.entity.FoodPrepState
 import com.gymslut.app.data.local.entity.FoodUnit
 import com.gymslut.app.data.local.entity.MealPracticality
+import com.gymslut.app.data.local.entity.MealCheckInStatus
 import com.gymslut.app.data.local.entity.MealType
 import com.gymslut.app.data.local.entity.MuscleGroup
 import com.gymslut.app.data.local.entity.NutritionGoal
@@ -106,6 +107,15 @@ class Converters {
         raw?.let { name ->
             runCatching { MealPracticality.valueOf(name) }.getOrNull()
         }
+
+    @TypeConverter
+    fun fromMealCheckInStatus(value: MealCheckInStatus): String = value.name
+
+    @TypeConverter
+    fun toMealCheckInStatus(raw: String?): MealCheckInStatus =
+        raw?.let { name ->
+            runCatching { MealCheckInStatus.valueOf(name) }.getOrNull()
+        } ?: MealCheckInStatus.FOLLOWED_PLAN
 
     @TypeConverter
     fun fromShoppingPriority(value: ShoppingPriority): String = value.name

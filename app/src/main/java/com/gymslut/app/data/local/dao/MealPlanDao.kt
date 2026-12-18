@@ -10,6 +10,7 @@ import com.gymslut.app.data.local.entity.MealOptionEntity
 import com.gymslut.app.data.local.entity.MealOptionItemEntity
 import com.gymslut.app.data.local.entity.MealDayScheduleEntity
 import com.gymslut.app.data.local.entity.MealPlanEntity
+import com.gymslut.app.data.local.entity.MealCheckInEntity
 import com.gymslut.app.data.local.entity.MetabolicProfileEntity
 import com.gymslut.app.data.local.entity.MealSlotEntity
 import kotlinx.coroutines.flow.Flow
@@ -154,6 +155,34 @@ interface MealPlanDao {
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertDaySchedules(schedules: List<MealDayScheduleEntity>)
+
+    @Query(
+        """
+        SELECT * FROM meal_check_ins
+        WHERE mealPlanId = :planId AND dateEpochDay BETWEEN :startEpochDay AND :endEpochDay
+        ORDER BY dateEpochDay, mealSlotId
+        """
+    )
+    fun observeMealCheckIns(
+        planId: Long,
+        startEpochDay: Long,
+        endEpochDay: Long
+    ): Flow<List<MealCheckInEntity>>
+
+    @Query(
+        """
+        SELECT * FROM meal_check_ins
+        WHERE dateEpochDay = :dateEpochDay AND mealSlotId = :mealSlotId
+        LIMIT 1
+        """
+    )
+    suspend fun getMealCheckIn(dateEpochDay: Long, mealSlotId: Long): MealCheckInEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertMealCheckIn(checkIn: MealCheckInEntity)
+
+    @Query("DELETE FROM meal_check_ins WHERE dateEpochDay = :dateEpochDay AND mealSlotId = :mealSlotId")
+    suspend fun deleteMealCheckIn(dateEpochDay: Long, mealSlotId: Long)
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertOptionItems(items: List<MealOptionItemEntity>): List<Long>
