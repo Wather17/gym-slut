@@ -1,0 +1,82 @@
+name: Reportar imagem embutida do catálogo
+description: Reporte erros visuais, mecânicos ou posturais em ilustrações embutidas de aparelhos ou exercícios.
+title: "[Asset] "
+labels:
+  - bug
+  - area:catalog
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use este formulário para reportar problemas em **ilustrações embutidas** do catálogo (`app/src/main/res/drawable-nodpi/<key>.webp`).
+        Não anexe fotos pessoais ou caminhos locais do dispositivo.
+
+  - type: input
+    id: item_name
+    attributes:
+      label: Nome do item
+      description: Nome do aparelho ou exercício exibido no cartão.
+      placeholder: "Ex.: Leg Press 45°"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: item_type
+    attributes:
+      label: Tipo do item
+      description: Categoria do item no catálogo padrão.
+      options:
+        - equipment
+        - exercise
+    validations:
+      required: true
+
+  - type: input
+    id: default_image_key
+    attributes:
+      label: Chave do asset (default_image_key)
+      description: Identificador seguro (`^[a-z0-9_]+$`) do drawable embutido.
+      placeholder: "Ex.: eq_leg_press_45"
+    validations:
+      required: true
+
+  - type: input
+    id: asset_path
+    attributes:
+      label: Link do asset no repositório
+      description: Link direto para o arquivo em `app/src/main/res/drawable-nodpi/<key>.webp`.
+      placeholder: "https://github.com/Wather17/gym-slut/blob/main/app/src/main/res/drawable-nodpi/eq_leg_press_45.webp"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: reason
+    attributes:
+      label: Motivo do reporte
+      description: Selecione o problema principal identificado na ilustração.
+      options:
+        - Mecânica/aparelho estranho
+        - Postura/execução estranha
+        - Ambíguo/parece outro item
+        - Corte/legibilidade
+        - Outro
+    validations:
+      required: true
+
+  - type: input
+    id: app_version
+    attributes:
+      label: Versão do app
+      description: Versão instalada no dispositivo (`BuildConfig.VERSION_NAME`).
+      placeholder: "Ex.: 1.0.0"
+    validations:
+      required: false
+
+  - type: textarea
+    id: comment
+    attributes:
+      label: Comentário adicional
+      description: Detalhe o que parece incorreto na ilustração (opcional, máx. 500 caracteres via app).
+      placeholder: "Ex.: cabo sem polia de retorno, pegada invertida, ângulo ambíguo..."
+    validations:
+      required: false
