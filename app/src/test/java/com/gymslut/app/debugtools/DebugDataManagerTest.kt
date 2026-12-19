@@ -483,6 +483,126 @@ class DebugDataManagerTest {
         assertEquals(10, dao.getAllFoodPrices().size)
     }
 
+    @Test
+    fun academyDebugActions_populateAllStatesAndResetIsolatedWithoutTouchingOtherTables() = runTest(testDispatcher) {
+        val dao = InMemoryBackupDao()
+        val prefs = InMemoryPreferencesRepository()
+        val notifier = object : RestAlertNotifier {
+            override fun notifyRestFinished(exerciseName: String, vibrate: Boolean) = Unit
+            override fun cancelNotification() = Unit
+        }
+        val timerManager = RestTimerSessionManager(
+            elapsedTimeProvider = ElapsedTimeProvider { 0L },
+            preferencesRepository = prefs,
+            restAlertNotifier = notifier,
+            serviceController = object : RestTimerServiceController {
+                override fun start() = Unit
+                override fun stop() = Unit
+            },
+            scope = backgroundScope
+        )
+        val dateStore = DebugDateOverrideStore.inMemory { LocalDate.of(2026, 12, 19) }
+        val dateProvider = DebugCurrentDateProvider(dateStore)
+        val timeProvider = DebugCurrentTimeProvider(
+            dateOverrideStore = dateStore,
+            systemClock = java.time.Clock.fixed(
+                java.time.Instant.parse("2026-12-19T12:00:00Z"),
+                java.time.ZoneOffset.UTC
+            )
+        )
+        val simulatedWeightStore = DebugSimulatedWeightStore.inMemory()
+        val simulatedWaistStore = DebugSimulatedWaistStore.inMemory()
+        val manager = DebugDataManager(
+            backupDao = dao,
+            preferencesRepository = prefs,
+            currentDateProvider = dateProvider,
+            restTimerSessionManager = timerManager,
+            datasetGenerator = DebugMockDatasetGenerator(),
+            simulatedWeightStore = simulatedWeightStore,
+            simulatedWaistStore = simulatedWaistStore,
+            ioDispatcher = testDispatcher,
+            currentTimeProvider = timeProvider
+        )
+        val viewModel = DebugToolsViewModel(
+            diagnosticsRepository = DebugDiagnosticsRepository(
+                backupDao = dao,
+                preferencesRepository = prefs,
+                restTimerSessionManager = timerManager,
+                ioDispatcher = testDispatcher,
+                currentTimeProvider = timeProvider
+            ),
+            debugDataManager = manager,
+            dateOverrideStore = dateStore,
+            timerOverrideStore = DebugTimerOverrideStore.inMemory(),
+            weightSimulator = DebugWeightSimulator(NoOpBodyWeightRepository(), dateProvider, simulatedWeightStore),
+            waistSimulator = DebugWaistSimulator(NoOpWaistMeasurementRepository(), dateProvider, simulatedWaistStore),
+            restTimerSessionManager = timerManager,
+            restAlertNotifier = notifier,
+            preferencesRepository = prefs,
+            ioDispatcher = testDispatcher
+        )
+        advanceUntilIdle()
+
+        // Popula dados de treino e dieta antes para garantir que a Academy é isolada
+        manager.applyPreset(DebugMockPreset.THREE_MONTHS_HISTORY)
+        manager.loadDemoMealPlan()
+        val equipmentCountBefore = dao.getAllEquipment().size
+        val exerciseCountBefore = dao.getAllExercises().size
+        val planCountBefore = dao.getAllPlans().size
+        val sessionCountBefore = dao.getAllSessions().size
+        val mealPlanCountBefore = dao.getAllMealPlans().size
+        assertTrue(equipmentCountBefore > 0)
+        assertTrue(planCountBefore > 0)
+        assertTrue(mealPlanCountBefore > 0)
+
+        // Popular dataset da Gym Academy via ViewModel
+        viewModel.populateAcademyDataset()
+        advanceUntilIdle()
+
+        val cards = dao.getAllAcademyCards()
+        val logs = dao.getAllAcademyReviewLogs()
+        val nowMs = timeProvider.nowEpochMs()
+        val activeCards = cards.filter { it.status == com.gymslut.app.data.local.entity.AcademyCardStatus.ACTIVE }
+        val archivedCards = cards.filter { it.status == com.gymslut.app.data.local.entity.AcademyCardStatus.ARCHIVED }
+        assertTrue(activeCards.any { it.state == com.gymslut.app.core.academy.fsrs.AcademyCardState.NEW })
+        assertTrue(activeCards.any {
+            it.state == com.gymslut.app.core.academy.fsrs.AcademyCardState.REVIEW && it.dueEpochMs <= nowMs
+        })
+        assertTrue(activeCards.any {
+            it.state == com.gymslut.app.core.academy.fsrs.AcademyCardState.REVIEW && it.dueEpochMs > nowMs
+        })
+        assertTrue(activeCards.any { it.state == com.gymslut.app.core.academy.fsrs.AcademyCardState.LEARNING })
+        assertTrue(activeCards.any {
+            it.state == com.gymslut.app.core.academy.fsrs.AcademyCardState.RELEARNING && it.lapses >= 1
+        })
+        assertEquals(1, archivedCards.size)
+        assertTrue(logs.isNotEmpty())
+        val cardIds = cards.map { it.id }.toSet()
+        assertTrue(logs.all { it.cardId in cardIds })
+
+        val diag = viewModel.uiState.value.diagnostics.academy
+        assertEquals(activeCards.size, diag.activeCards)
+        assertEquals(1, diag.archivedCards)
+        assertTrue(diag.dueNowCards > 0)
+        assertEquals(logs.size, diag.totalReviews)
+        assertTrue(viewModel.uiState.value.feedbackMessage!!.contains("Dataset Gym Academy populado"))
+
+        // Reset isolado da Gym Academy limpa apenas academy_cards e academy_review_logs
+        viewModel.resetAcademyOnly()
+        advanceUntilIdle()
+
+        assertTrue(dao.getAllAcademyCards().isEmpty())
+        assertTrue(dao.getAllAcademyReviewLogs().isEmpty())
+        assertEquals(0, viewModel.uiState.value.diagnostics.academy.totalCards)
+        assertEquals(0, viewModel.uiState.value.diagnostics.academy.totalReviews)
+        assertEquals(equipmentCountBefore, dao.getAllEquipment().size)
+        assertEquals(exerciseCountBefore, dao.getAllExercises().size)
+        assertEquals(planCountBefore, dao.getAllPlans().size)
+        assertEquals(sessionCountBefore, dao.getAllSessions().size)
+        assertEquals(mealPlanCountBefore, dao.getAllMealPlans().size)
+        assertTrue(viewModel.uiState.value.feedbackMessage!!.contains("Dados da Gym Academy limpos"))
+    }
+
     private class InMemoryPreferencesRepository(
         initialTheme: ThemeMode = ThemeMode.DARK,
         initialWorkout: WorkoutPreferences = WorkoutPreferences()

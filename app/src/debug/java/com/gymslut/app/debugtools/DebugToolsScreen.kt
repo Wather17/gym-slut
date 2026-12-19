@@ -55,6 +55,7 @@ private sealed interface PendingDestructiveAction {
     data object ClearHistory : PendingDestructiveAction
     data object ResetPreferences : PendingDestructiveAction
     data object ClearLocalMedia : PendingDestructiveAction
+    data object ResetAcademy : PendingDestructiveAction
     data object FactoryReset : PendingDestructiveAction
 }
 
@@ -101,6 +102,8 @@ fun DebugToolsScreen(
         onAddTestFoodVariants = viewModel::addTestFoodVariants,
         onLoadDemoMealPlan = viewModel::loadDemoMealPlan,
         onPopulateSampleFoodPrices = viewModel::populateSampleFoodPrices,
+        onPopulateAcademyDataset = viewModel::populateAcademyDataset,
+        onResetAcademyOnly = viewModel::resetAcademyOnly,
         onCopyValidMealPlanJson = {
             clipboardManager.setText(AnnotatedString(viewModel.buildSampleValidMealPlanJson()))
             viewModel.reportSampleMealPlanJsonCopied(valid = true)
@@ -156,6 +159,8 @@ internal fun DebugToolsScreenContent(
     onAddTestFoodVariants: () -> Unit = {},
     onLoadDemoMealPlan: () -> Unit = {},
     onPopulateSampleFoodPrices: () -> Unit = {},
+    onPopulateAcademyDataset: () -> Unit = {},
+    onResetAcademyOnly: () -> Unit = {},
     onCopyValidMealPlanJson: () -> Unit = {},
     onCopyInvalidMealPlanJson: () -> Unit = {},
     onGenerateMockCatalogPhotos: () -> Unit = {},
@@ -687,6 +692,99 @@ internal fun DebugToolsScreenContent(
                         .padding(spacing.lg),
                     verticalArrangement = Arrangement.spacedBy(spacing.sm)
                 ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Gym Academy (Debug)",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f)
+                        )
+                        GymSlutStatusBadge(
+                            text = "${diag.academy.dueNowCards} DEVIDOS",
+                            containerColor = if (diag.academy.dueNowCards > 0) {
+                                MaterialTheme.colorScheme.secondaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.primaryContainer
+                            },
+                            contentColor = if (diag.academy.dueNowCards > 0) {
+                                MaterialTheme.colorScheme.onSecondaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            },
+                            borderColor = if (diag.academy.dueNowCards > 0) {
+                                MaterialTheme.colorScheme.secondary
+                            } else {
+                                MaterialTheme.colorScheme.primary
+                            }
+                        )
+                    }
+                    Text(
+                        text = "Popule cartões em todos os estados FSRS (novos, vencidos, aprendidos, aprendizagem e reaprendizado após erro) ou resete apenas a Academy.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    TableCountPairRow("Ativos", diag.academy.activeCards, "Arquivados", diag.academy.archivedCards)
+                    TableCountPairRow("Devidos agora", diag.academy.dueNowCards, "Novos", diag.academy.newCards)
+                    TableCountPairRow("Aprendidos", diag.academy.learnedCards, "Revisões", diag.academy.totalReviews)
+                    GymSlutPrimaryButton(
+                        onClick = onPopulateAcademyDataset,
+                        enabled = !state.isBusy,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Popular dataset da Gym Academy")
+                    }
+                    Text(
+                        text = "Atalho Time Travel (${DebugDateFormatter.formatShort(state.effectiveDate)})",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(spacing.sm)
+                    ) {
+                        GymSlutSecondaryButton(
+                            onClick = { onShiftDateDays(1L) },
+                            enabled = !state.isBusy,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("+1 dia")
+                        }
+                        GymSlutSecondaryButton(
+                            onClick = { onShiftDateDays(7L) },
+                            enabled = !state.isBusy,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("+7 dias")
+                        }
+                        GymSlutSecondaryButton(
+                            onClick = onClearDateOverride,
+                            enabled = !state.isBusy && state.simulatedDate != null,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Hoje real")
+                        }
+                    }
+                    GymSlutDestructiveButton(
+                        onClick = { pendingAction = PendingDestructiveAction.ResetAcademy },
+                        enabled = !state.isBusy,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Resetar apenas Gym Academy")
+                    }
+                }
+            }
+
+            GymSlutCard(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(spacing.lg),
+                    verticalArrangement = Arrangement.spacedBy(spacing.sm)
+                ) {
                     Text(
                         text = "Mídia & Guia de Execução (Debug)",
                         style = MaterialTheme.typography.titleMedium,
@@ -857,6 +955,7 @@ internal fun DebugToolsScreenContent(
                     KeyValueMonoRow("Perfil metabólico", counts.metabolicProfile.toString())
                     KeyValueMonoRow("Escalas de refeições", counts.mealDaySchedules.toString())
                     KeyValueMonoRow("Lembretes", counts.reminders.toString())
+                    TableCountPairRow("Academy cards", counts.academyCards, "Academy logs", counts.academyReviewLogs)
                     GymSlutSecondaryButton(
                         onClick = onCheckRemindersNow,
                         modifier = Modifier.fillMaxWidth()
@@ -940,6 +1039,11 @@ internal fun DebugToolsScreenContent(
                 "Todas as imagens em catalog_media/ serão apagadas e customImagePath será zerado. Planos e histórico serão mantidos.",
                 "Limpar fotos"
             )
+            PendingDestructiveAction.ResetAcademy -> Triple(
+                "Resetar apenas Gym Academy?",
+                "Apenas academy_cards e academy_review_logs serão apagados. Catálogo, treinos, dieta e medições serão preservados.",
+                "Resetar Academy"
+            )
             PendingDestructiveAction.FactoryReset -> Triple(
                 "Reset completo de fábrica?",
                 "Todos os planos, sessões e preferências desta versão Debug serão apagados, mantendo apenas o catálogo inicial.",
@@ -959,6 +1063,7 @@ internal fun DebugToolsScreenContent(
                     PendingDestructiveAction.ClearHistory -> onClearHistoryOnly()
                     PendingDestructiveAction.ResetPreferences -> onResetPreferences()
                     PendingDestructiveAction.ClearLocalMedia -> onClearLocalMediaOnly()
+                    PendingDestructiveAction.ResetAcademy -> onResetAcademyOnly()
                     PendingDestructiveAction.FactoryReset -> onFactoryReset()
                 }
             }

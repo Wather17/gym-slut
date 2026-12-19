@@ -4,6 +4,7 @@ import com.gymslut.app.core.academy.fsrs.Fsrs6Scheduler
 import com.gymslut.app.core.academy.fsrs.SpacedRepetitionScheduler
 import com.gymslut.app.core.media.AndroidCatalogMediaStorage
 import com.gymslut.app.core.media.CatalogMediaStorage
+import com.gymslut.app.core.notification.AcademyReminderEligibilityChecker
 import com.gymslut.app.core.notification.AndroidRestTimerNotifier
 import com.gymslut.app.core.notification.AndroidRestTimerServiceController
 import com.gymslut.app.core.notification.AlarmManagerReminderScheduler
@@ -66,6 +67,12 @@ abstract class RepositoryModule {
     @IntoSet
     abstract fun bindWaistReminderEligibilityChecker(
         impl: WaistReminderEligibilityChecker
+    ): ReminderEligibilityChecker
+
+    @Binds
+    @IntoSet
+    abstract fun bindAcademyReminderEligibilityChecker(
+        impl: AcademyReminderEligibilityChecker
     ): ReminderEligibilityChecker
 
     @Binds
