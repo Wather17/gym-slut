@@ -5,15 +5,19 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import java.io.IOException
+import java.time.LocalTime
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -30,12 +34,44 @@ data class WorkoutPreferences(
     val workoutNotificationControlEnabled: Boolean = true
 )
 
+data class AcademyPreferences(
+    val dailyNewLimit: Int = DEFAULT_DAILY_NEW_LIMIT,
+    val desiredRetention: Double = DEFAULT_DESIRED_RETENTION,
+    val reminderEnabled: Boolean = false,
+    val reminderTimeLocal: String = DEFAULT_REMINDER_TIME_LOCAL
+) {
+    companion object {
+        const val MIN_DAILY_NEW_LIMIT: Int = 1
+        const val MAX_DAILY_NEW_LIMIT: Int = 100
+        const val DEFAULT_DAILY_NEW_LIMIT: Int = 5
+
+        const val MIN_DESIRED_RETENTION: Double = 0.70
+        const val MAX_DESIRED_RETENTION: Double = 0.97
+        const val DEFAULT_DESIRED_RETENTION: Double = 0.90
+
+        const val DEFAULT_REMINDER_TIME_LOCAL: String = "20:00"
+
+        private val TIME_HH_MM_REGEX = Regex("^\\d{2}:\\d{2}$")
+
+        fun isValidDailyNewLimit(value: Int): Boolean =
+            value in MIN_DAILY_NEW_LIMIT..MAX_DAILY_NEW_LIMIT
+
+        fun isValidDesiredRetention(value: Double): Boolean =
+            value.isFinite() && value in MIN_DESIRED_RETENTION..MAX_DESIRED_RETENTION
+
+        fun isValidReminderTimeLocal(value: String): Boolean =
+            TIME_HH_MM_REGEX.matches(value) && runCatching { LocalTime.parse(value) }.isSuccess
+    }
+}
+
 /**
  * Repositório de preferências do usuário persistidas via DataStore Preferences.
  */
 interface PreferencesRepository {
     val themeMode: Flow<ThemeMode>
     val workoutPreferences: Flow<WorkoutPreferences>
+    val academyPreferences: Flow<AcademyPreferences>
+        get() = flowOf(AcademyPreferences())
 
     suspend fun setThemeMode(mode: ThemeMode)
     suspend fun setKeepScreenOn(enabled: Boolean)
@@ -43,6 +79,10 @@ interface PreferencesRepository {
     suspend fun setAutoStartRestTimer(enabled: Boolean)
     suspend fun setRestTimerVibrationEnabled(enabled: Boolean)
     suspend fun setWorkoutNotificationControlEnabled(enabled: Boolean) = Unit
+    suspend fun setAcademyDailyNewLimit(limit: Int) = Unit
+    suspend fun setAcademyDesiredRetention(retention: Double) = Unit
+    suspend fun setAcademyReminderEnabled(enabled: Boolean) = Unit
+    suspend fun setAcademyReminderTimeLocal(timeLocal: String) = Unit
     suspend fun resetToDefaults() {
         setThemeMode(ThemeMode.DEFAULT)
         setKeepScreenOn(true)
@@ -50,6 +90,10 @@ interface PreferencesRepository {
         setAutoStartRestTimer(true)
         setRestTimerVibrationEnabled(true)
         setWorkoutNotificationControlEnabled(true)
+        setAcademyDailyNewLimit(AcademyPreferences.DEFAULT_DAILY_NEW_LIMIT)
+        setAcademyDesiredRetention(AcademyPreferences.DEFAULT_DESIRED_RETENTION)
+        setAcademyReminderEnabled(false)
+        setAcademyReminderTimeLocal(AcademyPreferences.DEFAULT_REMINDER_TIME_LOCAL)
     }
 }
 
@@ -82,6 +126,46 @@ class DataStorePreferencesRepository internal constructor(
                 autoStartRestTimer = prefs[AUTO_START_REST_TIMER_KEY] ?: true,
                 restTimerVibrationEnabled = prefs[REST_TIMER_VIBRATION_KEY] ?: true,
                 workoutNotificationControlEnabled = prefs[WORKOUT_NOTIFICATION_CONTROL_KEY] ?: true
+            )
+        }
+
+    override val academyPreferences: Flow<AcademyPreferences> =
+        safeData.map { prefs ->
+            val storedDailyLimit = prefs[ACADEMY_DAILY_NEW_LIMIT_KEY]
+            val dailyNewLimit = if (
+                storedDailyLimit != null &&
+                AcademyPreferences.isValidDailyNewLimit(storedDailyLimit)
+            ) {
+                storedDailyLimit
+            } else {
+                AcademyPreferences.DEFAULT_DAILY_NEW_LIMIT
+            }
+
+            val storedRetention = prefs[ACADEMY_DESIRED_RETENTION_KEY]
+            val desiredRetention = if (
+                storedRetention != null &&
+                AcademyPreferences.isValidDesiredRetention(storedRetention)
+            ) {
+                storedRetention
+            } else {
+                AcademyPreferences.DEFAULT_DESIRED_RETENTION
+            }
+
+            val storedReminderTime = prefs[ACADEMY_REMINDER_TIME_LOCAL_KEY]
+            val reminderTimeLocal = if (
+                storedReminderTime != null &&
+                AcademyPreferences.isValidReminderTimeLocal(storedReminderTime)
+            ) {
+                storedReminderTime
+            } else {
+                AcademyPreferences.DEFAULT_REMINDER_TIME_LOCAL
+            }
+
+            AcademyPreferences(
+                dailyNewLimit = dailyNewLimit,
+                desiredRetention = desiredRetention,
+                reminderEnabled = prefs[ACADEMY_REMINDER_ENABLED_KEY] ?: false,
+                reminderTimeLocal = reminderTimeLocal
             )
         }
 
@@ -121,18 +205,55 @@ class DataStorePreferencesRepository internal constructor(
         }
     }
 
+    override suspend fun setAcademyDailyNewLimit(limit: Int) {
+        require(AcademyPreferences.isValidDailyNewLimit(limit)) {
+            "Limite diário de cartões novos fora do intervalo [${AcademyPreferences.MIN_DAILY_NEW_LIMIT}, ${AcademyPreferences.MAX_DAILY_NEW_LIMIT}]: $limit."
+        }
+        dataStore.edit { prefs ->
+            prefs[ACADEMY_DAILY_NEW_LIMIT_KEY] = limit
+        }
+    }
+
+    override suspend fun setAcademyDesiredRetention(retention: Double) {
+        require(AcademyPreferences.isValidDesiredRetention(retention)) {
+            "Retenção desejada fora do intervalo [${AcademyPreferences.MIN_DESIRED_RETENTION}, ${AcademyPreferences.MAX_DESIRED_RETENTION}]: $retention."
+        }
+        dataStore.edit { prefs ->
+            prefs[ACADEMY_DESIRED_RETENTION_KEY] = retention
+        }
+    }
+
+    override suspend fun setAcademyReminderEnabled(enabled: Boolean) {
+        dataStore.edit { prefs ->
+            prefs[ACADEMY_REMINDER_ENABLED_KEY] = enabled
+        }
+    }
+
+    override suspend fun setAcademyReminderTimeLocal(timeLocal: String) {
+        require(AcademyPreferences.isValidReminderTimeLocal(timeLocal)) {
+            "Horário de lembrete da Academy inválido (esperado HH:mm): $timeLocal."
+        }
+        dataStore.edit { prefs ->
+            prefs[ACADEMY_REMINDER_TIME_LOCAL_KEY] = timeLocal
+        }
+    }
+
     override suspend fun resetToDefaults() {
         dataStore.edit { prefs ->
             prefs.clear()
         }
     }
 
-    private companion object {
+    internal companion object {
         val THEME_MODE_KEY = stringPreferencesKey("theme_mode")
         val KEEP_SCREEN_ON_KEY = booleanPreferencesKey("keep_screen_on")
         val HAPTIC_FEEDBACK_KEY = booleanPreferencesKey("haptic_feedback_enabled")
         val AUTO_START_REST_TIMER_KEY = booleanPreferencesKey("auto_start_rest_timer")
         val REST_TIMER_VIBRATION_KEY = booleanPreferencesKey("rest_timer_vibration_enabled")
         val WORKOUT_NOTIFICATION_CONTROL_KEY = booleanPreferencesKey("workout_notification_control_enabled")
+        val ACADEMY_DAILY_NEW_LIMIT_KEY = intPreferencesKey("academy_daily_new_limit")
+        val ACADEMY_DESIRED_RETENTION_KEY = doublePreferencesKey("academy_desired_retention")
+        val ACADEMY_REMINDER_ENABLED_KEY = booleanPreferencesKey("academy_reminder_enabled")
+        val ACADEMY_REMINDER_TIME_LOCAL_KEY = stringPreferencesKey("academy_reminder_time_local")
     }
 }

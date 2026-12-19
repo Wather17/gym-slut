@@ -3,6 +3,8 @@ package com.gymslut.app.data.repository
 import android.content.Context
 import android.os.Build
 import android.os.Looper
+import com.gymslut.app.core.academy.fsrs.AcademyCardState
+import com.gymslut.app.core.academy.fsrs.Fsrs6Parameters
 import com.gymslut.app.core.media.CatalogMediaPaths
 import com.gymslut.app.core.media.CatalogMediaStorage
 import com.gymslut.app.core.media.NoOpCatalogMediaStorage
@@ -12,10 +14,12 @@ import com.gymslut.app.core.notification.ReminderRecurrence
 import com.gymslut.app.core.cloud.CloudBackupPreferencesStore
 import com.gymslut.app.core.cloud.CloudBackupScheduler
 import com.gymslut.app.core.cloud.NoOpCloudBackupScheduler
+import com.gymslut.app.core.preferences.AcademyPreferences
 import com.gymslut.app.core.preferences.PreferencesRepository
 import com.gymslut.app.core.preferences.ThemeMode
 import com.gymslut.app.data.local.FoodSeedData
 import com.gymslut.app.data.local.dao.BackupDao
+import com.gymslut.app.data.model.AcademyPreferencesBackupDto
 import com.gymslut.app.data.model.BackupPayload
 import com.gymslut.app.data.model.CloudBackupSettingsBackupDto
 import com.gymslut.app.data.model.UserPreferencesBackupDto
@@ -66,7 +70,9 @@ data class PreparedBackupSummary(
     val bodyWeightCount: Int = 0,
     val waistMeasurementCount: Int = 0,
     val foodItemCount: Int = 0,
-    val mealPlanCount: Int = 0
+    val mealPlanCount: Int = 0,
+    val academyCardCount: Int = 0,
+    val academyReviewLogCount: Int = 0
 )
 
 data class PreparedBackup(
@@ -136,7 +142,7 @@ class RoomBackupRepository internal constructor(
     override suspend fun exportToJson(exportedAtEpochMs: Long): String = ioMutex.withLock {
         withContext(Dispatchers.IO) {
             val snapshot = backupDao.readFullSnapshot()
-            val (userPreferences, cloudBackupSettings) = readUserAndCloudPreferences()
+            val exportedPreferences = readExportedPreferences()
             val payload = BackupPayload(
                 schemaVersion = BackupPayload.CURRENT_SCHEMA_VERSION,
                 exportedAtEpochMs = exportedAtEpochMs,
@@ -162,9 +168,12 @@ class RoomBackupRepository internal constructor(
                 mealDaySchedules = snapshot.mealDaySchedules.map { it.toBackupDto() },
                 mealCheckIns = snapshot.mealCheckIns.map { it.toBackupDto() },
                 reminders = snapshot.reminders.map { it.toBackupDto() },
-                userPreferences = userPreferences,
-                cloudBackupSettings = cloudBackupSettings,
-                metabolicProfile = snapshot.metabolicProfile?.toBackupDto()
+                userPreferences = exportedPreferences.userPreferences,
+                cloudBackupSettings = exportedPreferences.cloudBackupSettings,
+                metabolicProfile = snapshot.metabolicProfile?.toBackupDto(),
+                academyCards = snapshot.academyCards.map { it.toBackupDto() },
+                academyReviewLogs = snapshot.academyReviewLogs.map { it.toBackupDto() },
+                academyPreferences = exportedPreferences.academyPreferences
             )
             json.encodeToString(BackupPayload.serializer(), payload)
         }
@@ -173,7 +182,7 @@ class RoomBackupRepository internal constructor(
     override suspend fun exportToZip(outputStream: OutputStream, exportedAtEpochMs: Long) = ioMutex.withLock {
         withContext(Dispatchers.IO) {
             val snapshot = backupDao.readFullSnapshot()
-            val (userPreferences, cloudBackupSettings) = readUserAndCloudPreferences()
+            val exportedPreferences = readExportedPreferences()
             val mediaFilesToPack = linkedMapOf<String, File>()
 
             val equipmentDtos = snapshot.equipment.map { entity ->
@@ -219,9 +228,12 @@ class RoomBackupRepository internal constructor(
                 mealDaySchedules = snapshot.mealDaySchedules.map { it.toBackupDto() },
                 mealCheckIns = snapshot.mealCheckIns.map { it.toBackupDto() },
                 reminders = snapshot.reminders.map { it.toBackupDto() },
-                userPreferences = userPreferences,
-                cloudBackupSettings = cloudBackupSettings,
-                metabolicProfile = snapshot.metabolicProfile?.toBackupDto()
+                userPreferences = exportedPreferences.userPreferences,
+                cloudBackupSettings = exportedPreferences.cloudBackupSettings,
+                metabolicProfile = snapshot.metabolicProfile?.toBackupDto(),
+                academyCards = snapshot.academyCards.map { it.toBackupDto() },
+                academyReviewLogs = snapshot.academyReviewLogs.map { it.toBackupDto() },
+                academyPreferences = exportedPreferences.academyPreferences
             )
             val jsonBytes = json.encodeToString(BackupPayload.serializer(), payload).toByteArray(Charsets.UTF_8)
 
@@ -246,15 +258,28 @@ class RoomBackupRepository internal constructor(
         }
     }
 
-    private suspend fun readUserAndCloudPreferences(): Pair<UserPreferencesBackupDto?, CloudBackupSettingsBackupDto?> {
+    private data class ExportedPreferences(
+        val userPreferences: UserPreferencesBackupDto?,
+        val cloudBackupSettings: CloudBackupSettingsBackupDto?,
+        val academyPreferences: AcademyPreferencesBackupDto?
+    )
+
+    private suspend fun readExportedPreferences(): ExportedPreferences {
         val userPreferences = preferencesRepository?.let { repository ->
             UserPreferencesBackupDto.from(
                 themeMode = repository.themeMode.first(),
                 preferences = repository.workoutPreferences.first()
             )
         }
+        val academyPreferences = preferencesRepository?.let { repository ->
+            AcademyPreferencesBackupDto.from(repository.academyPreferences.first())
+        }
         val cloudSettings = cloudBackupPreferencesStore?.getSettings()?.let(CloudBackupSettingsBackupDto::from)
-        return userPreferences to cloudSettings
+        return ExportedPreferences(
+            userPreferences = userPreferences,
+            cloudBackupSettings = cloudSettings,
+            academyPreferences = academyPreferences
+        )
     }
 
     override suspend fun prepareRestore(inputStream: InputStream): PreparedBackup {
@@ -288,11 +313,14 @@ class RoomBackupRepository internal constructor(
                                 sessionCount = sanitizedPayload.workoutSessions.size,
                                 customPhotoCount = 0,
                                 includesUserPreferences = sanitizedPayload.userPreferences != null ||
-                                    sanitizedPayload.cloudBackupSettings != null,
+                                    sanitizedPayload.cloudBackupSettings != null ||
+                                    sanitizedPayload.academyPreferences != null,
                                 bodyWeightCount = sanitizedPayload.bodyWeights.size,
                                 waistMeasurementCount = sanitizedPayload.waistMeasurements.size,
                                 foodItemCount = sanitizedPayload.foodItems.size,
-                                mealPlanCount = sanitizedPayload.mealPlans.size
+                                mealPlanCount = sanitizedPayload.mealPlans.size,
+                                academyCardCount = sanitizedPayload.academyCards.size,
+                                academyReviewLogCount = sanitizedPayload.academyReviewLogs.size
                             )
                         )
                     }
@@ -389,11 +417,14 @@ class RoomBackupRepository internal constructor(
                                 sessionCount = finalPayload.workoutSessions.size,
                                 customPhotoCount = photoCount,
                                 includesUserPreferences = finalPayload.userPreferences != null ||
-                                    finalPayload.cloudBackupSettings != null,
+                                    finalPayload.cloudBackupSettings != null ||
+                                    finalPayload.academyPreferences != null,
                                 bodyWeightCount = finalPayload.bodyWeights.size,
                                 waistMeasurementCount = finalPayload.waistMeasurements.size,
                                 foodItemCount = finalPayload.foodItems.size,
-                                mealPlanCount = finalPayload.mealPlans.size
+                                mealPlanCount = finalPayload.mealPlans.size,
+                                academyCardCount = finalPayload.academyCards.size,
+                                academyReviewLogCount = finalPayload.academyReviewLogs.size
                             )
                         )
                     } catch (e: Exception) {
@@ -427,6 +458,15 @@ class RoomBackupRepository internal constructor(
                     store.setWifiOnly(settings.wifiOnly)
                     store.setRetentionCount(settings.retentionCount)
                     cloudBackupScheduler.syncPeriodicSchedule()
+                }
+            }
+            prepared.payload.academyPreferences?.let { restored ->
+                preferencesRepository?.let { repository ->
+                    val academy = restored.toPreferences()
+                    repository.setAcademyDailyNewLimit(academy.dailyNewLimit)
+                    repository.setAcademyDesiredRetention(academy.desiredRetention)
+                    repository.setAcademyReminderEnabled(academy.reminderEnabled)
+                    repository.setAcademyReminderTimeLocal(academy.reminderTimeLocal)
                 }
             }
             reminderScheduler?.rescheduleAll()
@@ -517,7 +557,9 @@ class RoomBackupRepository internal constructor(
                     mealDaySchedules = payload.mealDaySchedules.map { it.toEntity() },
                     mealCheckIns = payload.mealCheckIns.map { it.toEntity() },
                     reminders = payload.reminders.map { it.toEntity() },
-                    metabolicProfile = payload.metabolicProfile?.toEntity()
+                    metabolicProfile = payload.metabolicProfile?.toEntity(),
+                    academyCards = payload.academyCards.map { it.toEntity() },
+                    academyReviewLogs = payload.academyReviewLogs.map { it.toEntity() }
                 )
 
                 backupOldMediaDir?.deleteRecursively()
@@ -641,6 +683,14 @@ class RoomBackupRepository internal constructor(
         if (payload.schemaVersion < MEAL_CHECK_INS_BACKUP_SCHEMA_VERSION && payload.mealCheckIns.isNotEmpty()) {
             throw BackupValidationException(
                 "Backup inválido: versão ${payload.schemaVersion} não suporta check-ins alimentares."
+            )
+        }
+        if (payload.schemaVersion < ACADEMY_BACKUP_SCHEMA_VERSION &&
+            (payload.academyCards.isNotEmpty() || payload.academyReviewLogs.isNotEmpty() ||
+                payload.academyPreferences != null)
+        ) {
+            throw BackupValidationException(
+                "Backup inválido: versão ${payload.schemaVersion} não suporta dados da Gym Academy."
             )
         }
         payload.userPreferences?.let { preferences ->
@@ -858,8 +908,105 @@ class RoomBackupRepository internal constructor(
         }
 
         validateDietAndShopping(payload)
+        validateAcademy(payload)
 
         return payload.copy(exercises = normalizedExercises)
+    }
+
+    private fun validateAcademy(payload: BackupPayload) {
+        payload.academyPreferences?.let { prefs ->
+            if (!AcademyPreferences.isValidDailyNewLimit(prefs.dailyNewLimit) ||
+                !AcademyPreferences.isValidDesiredRetention(prefs.desiredRetention) ||
+                !AcademyPreferences.isValidReminderTimeLocal(prefs.reminderTimeLocal)
+            ) {
+                throw BackupValidationException(
+                    "Backup inválido: preferências da Gym Academy fora dos limites permitidos."
+                )
+            }
+        }
+
+        val cardIds = payload.academyCards.map { it.id }.toSet()
+        if (payload.academyCards.any { it.id <= 0L }) {
+            throw BackupValidationException("Backup inválido: IDs de cartões da Academy devem ser positivos.")
+        }
+        if (cardIds.size != payload.academyCards.size) {
+            throw BackupValidationException("Backup inválido: IDs de cartões da Academy duplicados.")
+        }
+        if (payload.academyCards.any { it.stableKey.isBlank() }) {
+            throw BackupValidationException("Backup inválido: cartão da Academy sem stableKey.")
+        }
+        if (payload.academyCards.map { it.stableKey }.toSet().size != payload.academyCards.size) {
+            throw BackupValidationException("Backup inválido: stableKey duplicada em cartões da Academy.")
+        }
+        if (payload.academyCards.any { card ->
+                val validDifficulty = card.difficulty.isFinite() && if (card.state == AcademyCardState.NEW) {
+                    card.difficulty == 0.0 ||
+                        card.difficulty in Fsrs6Parameters.MIN_DIFFICULTY..Fsrs6Parameters.MAX_DIFFICULTY
+                } else {
+                    card.difficulty in Fsrs6Parameters.MIN_DIFFICULTY..Fsrs6Parameters.MAX_DIFFICULTY
+                }
+                val validStability = card.stability.isFinite() && if (card.state == AcademyCardState.NEW) {
+                    card.stability >= 0.0
+                } else {
+                    card.stability > 0.0
+                }
+                val validParams = card.parametersJson.isNotBlank() && (
+                    card.schedulerVersion != Fsrs6Parameters.SCHEDULER_VERSION ||
+                        Fsrs6Parameters.fromJsonOrNull(card.parametersJson) != null
+                    )
+                (card.sourceId != null && card.sourceId <= 0L) ||
+                    !validStability ||
+                    !validDifficulty ||
+                    card.reps < 0 ||
+                    card.lapses < 0 ||
+                    (card.lastReviewEpochMs != null && card.lastReviewEpochMs < 0L) ||
+                    card.dueEpochMs < 0L ||
+                    card.createdAtEpochMs < 0L ||
+                    card.updatedAtEpochMs < 0L ||
+                    card.schedulerVersion.isBlank() ||
+                    !validParams
+            }
+        ) {
+            throw BackupValidationException("Backup inválido: cartão da Academy com estado ou parâmetros FSRS inválidos.")
+        }
+
+        val logIds = payload.academyReviewLogs.map { it.id }.toSet()
+        if (payload.academyReviewLogs.any { it.id <= 0L }) {
+            throw BackupValidationException("Backup inválido: IDs de revisões da Academy devem ser positivos.")
+        }
+        if (logIds.size != payload.academyReviewLogs.size) {
+            throw BackupValidationException("Backup inválido: IDs de revisões da Academy duplicados.")
+        }
+        if (payload.academyReviewLogs.any { it.requestKey.isBlank() }) {
+            throw BackupValidationException("Backup inválido: revisão da Academy sem requestKey.")
+        }
+        if (payload.academyReviewLogs.map { it.requestKey }.toSet().size != payload.academyReviewLogs.size) {
+            throw BackupValidationException("Backup inválido: requestKey duplicada em revisões da Academy.")
+        }
+        if (payload.academyReviewLogs.any { it.cardId !in cardIds }) {
+            throw BackupValidationException("Backup inválido: revisão da Academy referencia cartão inexistente.")
+        }
+        if (payload.academyReviewLogs.any { log ->
+                val validDifficultyBefore = log.difficultyBefore.isFinite() && (
+                    log.difficultyBefore == 0.0 ||
+                        log.difficultyBefore in Fsrs6Parameters.MIN_DIFFICULTY..Fsrs6Parameters.MAX_DIFFICULTY
+                    )
+                val validDifficultyAfter = log.difficultyAfter.isFinite() &&
+                    log.difficultyAfter in Fsrs6Parameters.MIN_DIFFICULTY..Fsrs6Parameters.MAX_DIFFICULTY
+                log.reviewedAtEpochMs < 0L ||
+                    !log.previousIntervalDays.isFinite() || log.previousIntervalDays < 0.0 ||
+                    !log.nextIntervalDays.isFinite() || log.nextIntervalDays < 0.0 ||
+                    !log.stabilityBefore.isFinite() || log.stabilityBefore < 0.0 ||
+                    !log.stabilityAfter.isFinite() || log.stabilityAfter <= 0.0 ||
+                    !validDifficultyBefore ||
+                    !validDifficultyAfter ||
+                    !log.elapsedDays.isFinite() || log.elapsedDays < 0.0 ||
+                    !log.scheduledDays.isFinite() || log.scheduledDays < 0.0 ||
+                    !AcademyPreferences.isValidDesiredRetention(log.desiredRetention)
+            }
+        ) {
+            throw BackupValidationException("Backup inválido: registro de revisão da Academy com valores numéricos inválidos.")
+        }
     }
 
     private fun validateDietAndShopping(payload: BackupPayload) {
@@ -1197,6 +1344,7 @@ class RoomBackupRepository internal constructor(
         private const val MEAL_DAY_SCHEDULES_BACKUP_SCHEMA_VERSION = 12
         private const val METABOLIC_PROFILE_BACKUP_SCHEMA_VERSION = 16
         private const val MEAL_CHECK_INS_BACKUP_SCHEMA_VERSION = 17
+        private const val ACADEMY_BACKUP_SCHEMA_VERSION = 18
         private const val BACKUP_JSON_ENTRY = "backup.json"
         private const val MEDIA_ENTRY_PREFIX = "media/"
         private const val IO_BUFFER_SIZE = 8192

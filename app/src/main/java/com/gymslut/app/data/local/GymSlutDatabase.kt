@@ -5,6 +5,7 @@ import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.gymslut.app.data.local.dao.AcademyDao
 import com.gymslut.app.data.local.dao.BackupDao
 import com.gymslut.app.data.local.dao.BodyWeightDao
 import com.gymslut.app.data.local.dao.EquipmentDao
@@ -19,6 +20,8 @@ import com.gymslut.app.data.local.dao.SessionDao
 import com.gymslut.app.data.local.dao.ShoppingDao
 import com.gymslut.app.data.local.dao.WaistMeasurementDao
 import com.gymslut.app.data.local.dao.ReminderDao
+import com.gymslut.app.data.local.entity.AcademyCardEntity
+import com.gymslut.app.data.local.entity.AcademyReviewLogEntity
 import com.gymslut.app.data.local.entity.BodyWeightEntity
 import com.gymslut.app.data.local.entity.EquipmentEntity
 import com.gymslut.app.data.local.entity.ExerciseEntity
@@ -69,9 +72,11 @@ import com.gymslut.app.data.local.entity.WorkoutTemplateEntity
         ShoppingManualItemEntity::class,
         ShoppingCheckedStateEntity::class,
         ReminderEntity::class,
-        MetabolicProfileEntity::class
+        MetabolicProfileEntity::class,
+        AcademyCardEntity::class,
+        AcademyReviewLogEntity::class
     ],
-    version = 18,
+    version = 19,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -89,6 +94,7 @@ abstract class GymSlutDatabase : RoomDatabase() {
     abstract fun shoppingDao(): ShoppingDao
     abstract fun backupDao(): BackupDao
     abstract fun reminderDao(): ReminderDao
+    abstract fun academyDao(): AcademyDao
 
     companion object {
         val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -439,6 +445,75 @@ abstract class GymSlutDatabase : RoomDatabase() {
                 )
                 db.execSQL(
                     "CREATE INDEX IF NOT EXISTS `index_meal_check_ins_followedOptionId` ON `meal_check_ins` (`followedOptionId`)"
+                )
+            }
+        }
+
+        val MIGRATION_18_19 = object : Migration(18, 19) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `academy_cards` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `stableKey` TEXT NOT NULL,
+                        `sourceType` TEXT NOT NULL,
+                        `sourceId` INTEGER,
+                        `category` TEXT NOT NULL,
+                        `status` TEXT NOT NULL,
+                        `state` TEXT NOT NULL,
+                        `stability` REAL NOT NULL,
+                        `difficulty` REAL NOT NULL,
+                        `reps` INTEGER NOT NULL,
+                        `lapses` INTEGER NOT NULL,
+                        `lastReviewEpochMs` INTEGER,
+                        `dueEpochMs` INTEGER NOT NULL,
+                        `schedulerVersion` TEXT NOT NULL,
+                        `parametersJson` TEXT NOT NULL,
+                        `createdAtEpochMs` INTEGER NOT NULL,
+                        `updatedAtEpochMs` INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS `index_academy_cards_stableKey` ON `academy_cards` (`stableKey`)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_academy_cards_status_dueEpochMs` ON `academy_cards` (`status`, `dueEpochMs`)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_academy_cards_sourceType_sourceId` ON `academy_cards` (`sourceType`, `sourceId`)"
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `academy_review_logs` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `cardId` INTEGER NOT NULL,
+                        `requestKey` TEXT NOT NULL,
+                        `rating` TEXT NOT NULL,
+                        `reviewedAtEpochMs` INTEGER NOT NULL,
+                        `previousState` TEXT NOT NULL,
+                        `nextState` TEXT NOT NULL,
+                        `previousIntervalDays` REAL NOT NULL,
+                        `nextIntervalDays` REAL NOT NULL,
+                        `stabilityBefore` REAL NOT NULL,
+                        `stabilityAfter` REAL NOT NULL,
+                        `difficultyBefore` REAL NOT NULL,
+                        `difficultyAfter` REAL NOT NULL,
+                        `elapsedDays` REAL NOT NULL,
+                        `scheduledDays` REAL NOT NULL,
+                        `desiredRetention` REAL NOT NULL,
+                        FOREIGN KEY(`cardId`) REFERENCES `academy_cards`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS `index_academy_review_logs_requestKey` ON `academy_review_logs` (`requestKey`)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_academy_review_logs_cardId` ON `academy_review_logs` (`cardId`)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_academy_review_logs_reviewedAtEpochMs` ON `academy_review_logs` (`reviewedAtEpochMs`)"
                 )
             }
         }

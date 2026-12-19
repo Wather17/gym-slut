@@ -5,17 +5,26 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.gymslut.app.core.academy.fsrs.AcademyCardState
+import com.gymslut.app.core.academy.fsrs.AcademyRating
+import com.gymslut.app.core.academy.fsrs.Fsrs6Parameters
 import com.gymslut.app.core.media.AndroidCatalogMediaStorage
 import com.gymslut.app.core.media.MediaKind
 import com.gymslut.app.core.cloud.CloudBackupPreferencesStore
 import com.gymslut.app.core.cloud.CloudBackupScheduler
 import com.gymslut.app.core.cloud.CloudBackupSettings
 import com.gymslut.app.core.cloud.CloudBackupStatus
+import com.gymslut.app.core.preferences.AcademyPreferences
 import com.gymslut.app.core.preferences.PreferencesRepository
 import com.gymslut.app.core.preferences.ThemeMode
 import com.gymslut.app.core.preferences.WorkoutPreferences
 import com.gymslut.app.data.local.FoodSeedData
 import com.gymslut.app.data.local.GymSlutDatabase
+import com.gymslut.app.data.local.entity.AcademyCardCategory
+import com.gymslut.app.data.local.entity.AcademyCardEntity
+import com.gymslut.app.data.local.entity.AcademyCardSourceType
+import com.gymslut.app.data.local.entity.AcademyCardStatus
+import com.gymslut.app.data.local.entity.AcademyReviewLogEntity
 import com.gymslut.app.data.local.entity.EquipmentCategory
 import com.gymslut.app.data.local.entity.ExerciseTrackingType
 import com.gymslut.app.data.local.entity.FoodCategory
@@ -25,6 +34,9 @@ import com.gymslut.app.data.local.entity.MealPracticality
 import com.gymslut.app.data.local.entity.MealType
 import com.gymslut.app.data.local.entity.MuscleGroup
 import com.gymslut.app.data.local.entity.ShoppingPriority
+import com.gymslut.app.data.model.AcademyCardBackupDto
+import com.gymslut.app.data.model.AcademyPreferencesBackupDto
+import com.gymslut.app.data.model.AcademyReviewLogBackupDto
 import com.gymslut.app.data.model.BackupPayload
 import com.gymslut.app.data.model.FoodItemBackupDto
 import com.gymslut.app.data.model.FoodPriceBackupDto
@@ -199,7 +211,7 @@ class BackupManagerTest {
         )
 
         val exportedJson = backupRepo.exportToJson(exportedAtEpochMs = 5_000L)
-        assertTrue(exportedJson.contains("\"schemaVersion\": 17"))
+        assertTrue(exportedJson.contains("\"schemaVersion\": 18"))
         assertTrue(exportedJson.contains("\"bodyWeights\""))
         assertTrue(exportedJson.contains("\"waistMeasurements\""))
         assertTrue(exportedJson.contains("\"restSeconds\": 90"))
@@ -913,7 +925,9 @@ class BackupManagerTest {
                 mealDaySchedules: List<com.gymslut.app.data.local.entity.MealDayScheduleEntity>,
                 mealCheckIns: List<com.gymslut.app.data.local.entity.MealCheckInEntity>,
                 reminders: List<com.gymslut.app.data.local.entity.ReminderEntity>,
-                metabolicProfile: com.gymslut.app.data.local.entity.MetabolicProfileEntity?
+                metabolicProfile: com.gymslut.app.data.local.entity.MetabolicProfileEntity?,
+                academyCards: List<com.gymslut.app.data.local.entity.AcademyCardEntity>,
+                academyReviewLogs: List<com.gymslut.app.data.local.entity.AcademyReviewLogEntity>
             ) {
                 throw IllegalStateException("Simulated DB failure")
             }
@@ -1221,7 +1235,7 @@ class BackupManagerTest {
         cloudPreferences.current = CloudBackupSettings(false, false, 20)
 
         val json = backupRepo.exportToJson(2_000L)
-        assertTrue(json.contains("\"schemaVersion\": 17"))
+        assertTrue(json.contains("\"schemaVersion\": 18"))
         assertTrue(json.contains("\"themeMode\": \"LIGHT\""))
         assertTrue(json.contains("\"retentionCount\": 20"))
 
@@ -1247,7 +1261,7 @@ class BackupManagerTest {
         assertTrue(legacyV16.mealCheckIns.isEmpty())
 
         val current = backupRepo.exportToJson(3_000L)
-        val oldVersionWithSettings = current.replaceFirst("\"schemaVersion\": 17", "\"schemaVersion\": 14")
+        val oldVersionWithSettings = current.replaceFirst("\"schemaVersion\": 18", "\"schemaVersion\": 14")
         try {
             backupRepo.validateJson(oldVersionWithSettings)
             fail("v14 não pode conter os novos campos de preferências")
@@ -1412,11 +1426,282 @@ class BackupManagerTest {
         )
     }
 
+    @Test
+    fun academyBackupRoundTripAndLegacyCompatibilityWorkInJsonAndZip() = runTest {
+        preferences.academy = AcademyPreferences(
+            dailyNewLimit = 12,
+            desiredRetention = 0.87,
+            reminderEnabled = true,
+            reminderTimeLocal = "19:30"
+        )
+        val cardId = db.academyDao().insertCardIgnore(
+            AcademyCardEntity(
+                stableKey = "terminology:hypertrophy:def",
+                sourceType = AcademyCardSourceType.TERMINOLOGY,
+                sourceId = null,
+                category = AcademyCardCategory.TERMINOLOGY,
+                status = AcademyCardStatus.ACTIVE,
+                state = AcademyCardState.REVIEW,
+                stability = 6.5,
+                difficulty = 4.2,
+                reps = 2,
+                lapses = 0,
+                lastReviewEpochMs = 10_000L,
+                dueEpochMs = 50_000L,
+                schedulerVersion = Fsrs6Parameters.SCHEDULER_VERSION,
+                parametersJson = Fsrs6Parameters.DEFAULT_PARAMETERS_JSON,
+                createdAtEpochMs = 1_000L,
+                updatedAtEpochMs = 10_000L
+            )
+        )
+        db.academyDao().insertReviewLogIgnore(
+            AcademyReviewLogEntity(
+                cardId = cardId,
+                requestKey = "backup-req-1",
+                rating = AcademyRating.GOOD,
+                reviewedAtEpochMs = 10_000L,
+                previousState = AcademyCardState.LEARNING,
+                nextState = AcademyCardState.REVIEW,
+                previousIntervalDays = 10.0 / 1440.0,
+                nextIntervalDays = 6.0,
+                stabilityBefore = 2.3,
+                stabilityAfter = 6.5,
+                difficultyBefore = 4.5,
+                difficultyAfter = 4.2,
+                elapsedDays = 0.01,
+                scheduledDays = 6.0,
+                desiredRetention = 0.87
+            )
+        )
+
+        val jsonExport = backupRepo.exportToJson(exportedAtEpochMs = 60_000L)
+        assertTrue(jsonExport.contains("\"schemaVersion\": 18"))
+        assertTrue(jsonExport.contains("\"academyCards\""))
+        assertTrue(jsonExport.contains("\"academyReviewLogs\""))
+        assertTrue(jsonExport.contains("\"academyPreferences\""))
+
+        val preparedJson = backupRepo.prepareRestore(ByteArrayInputStream(jsonExport.toByteArray()))
+        assertEquals(1, preparedJson.summary.academyCardCount)
+        assertEquals(1, preparedJson.summary.academyReviewLogCount)
+        assertTrue(preparedJson.summary.includesUserPreferences)
+        backupRepo.discardPreparedRestore(preparedJson)
+
+        val zipOut = ByteArrayOutputStream()
+        backupRepo.exportToZip(zipOut, exportedAtEpochMs = 60_001L)
+
+        // Wipe DB and reset preferences before restoring from ZIP
+        db.backupDao().replaceAllData(
+            emptyList(), emptyList(), emptyList(), emptyList(),
+            emptyList(), emptyList(), emptyList(), emptyList()
+        )
+        preferences.academy = AcademyPreferences()
+        assertTrue(db.backupDao().getAllAcademyCards().isEmpty())
+        assertTrue(db.backupDao().getAllAcademyReviewLogs().isEmpty())
+
+        val preparedZip = backupRepo.prepareRestore(ByteArrayInputStream(zipOut.toByteArray()))
+        assertEquals(1, preparedZip.summary.academyCardCount)
+        assertEquals(1, preparedZip.summary.academyReviewLogCount)
+        backupRepo.confirmRestore(preparedZip)
+
+        val restoredCards = db.backupDao().getAllAcademyCards()
+        val restoredLogs = db.backupDao().getAllAcademyReviewLogs()
+        assertEquals(1, restoredCards.size)
+        assertEquals("terminology:hypertrophy:def", restoredCards.single().stableKey)
+        assertEquals(1, restoredLogs.size)
+        assertEquals("backup-req-1", restoredLogs.single().requestKey)
+        assertEquals(12, preferences.academy.dailyNewLimit)
+        assertEquals(0.87, preferences.academy.desiredRetention, 1e-6)
+        assertTrue(preferences.academy.reminderEnabled)
+        assertEquals("19:30", preferences.academy.reminderTimeLocal)
+
+        // Legacy v17 backup restores cleanly with empty Academy data and preserves Academy prefs
+        val legacyPrepared = backupRepo.prepareRestore(
+            ByteArrayInputStream("""{"schemaVersion":17,"exportedAtEpochMs":70000}""".toByteArray())
+        )
+        assertEquals(0, legacyPrepared.summary.academyCardCount)
+        assertEquals(0, legacyPrepared.summary.academyReviewLogCount)
+        backupRepo.confirmRestore(legacyPrepared)
+        assertTrue(db.backupDao().getAllAcademyCards().isEmpty())
+        assertEquals(12, preferences.academy.dailyNewLimit)
+    }
+
+    @Test
+    fun validateJson_rejectsInvalidAcademyFieldsReferencesAndLegacyVersions() {
+        val validCard = AcademyCardBackupDto(
+            id = 1L,
+            stableKey = "anatomy:deltoid:anterior",
+            sourceType = AcademyCardSourceType.ANATOMY,
+            sourceId = null,
+            category = AcademyCardCategory.ANATOMY,
+            status = AcademyCardStatus.ACTIVE,
+            state = AcademyCardState.REVIEW,
+            stability = 5.0,
+            difficulty = 4.0,
+            reps = 2,
+            lapses = 0,
+            lastReviewEpochMs = 1_000L,
+            dueEpochMs = 2_000L,
+            schedulerVersion = Fsrs6Parameters.SCHEDULER_VERSION,
+            parametersJson = Fsrs6Parameters.DEFAULT_PARAMETERS_JSON,
+            createdAtEpochMs = 500L,
+            updatedAtEpochMs = 1_000L
+        )
+        val validLog = AcademyReviewLogBackupDto(
+            id = 1L,
+            cardId = 1L,
+            requestKey = "req-1",
+            rating = AcademyRating.GOOD,
+            reviewedAtEpochMs = 1_000L,
+            previousState = AcademyCardState.LEARNING,
+            nextState = AcademyCardState.REVIEW,
+            previousIntervalDays = 0.01,
+            nextIntervalDays = 5.0,
+            stabilityBefore = 2.0,
+            stabilityAfter = 5.0,
+            difficultyBefore = 4.2,
+            difficultyAfter = 4.0,
+            elapsedDays = 0.01,
+            scheduledDays = 5.0,
+            desiredRetention = 0.90
+        )
+        val validPrefs = AcademyPreferencesBackupDto(
+            dailyNewLimit = 5,
+            desiredRetention = 0.90,
+            reminderEnabled = false,
+            reminderTimeLocal = "20:00"
+        )
+        val basePayload = BackupPayload(
+            schemaVersion = BackupPayload.CURRENT_SCHEMA_VERSION,
+            exportedAtEpochMs = 5_000L,
+            academyCards = listOf(validCard),
+            academyReviewLogs = listOf(validLog),
+            academyPreferences = validPrefs
+        )
+
+        // Valid payload passes
+        backupRepo.validateJson(encodePayload(basePayload))
+
+        // Academy fields rejected before schema 18
+        assertBackupRejected(basePayload.copy(schemaVersion = 17), "não suporta dados da Gym Academy")
+        assertBackupRejected(
+            BackupPayload(schemaVersion = 17, exportedAtEpochMs = 1L, academyPreferences = validPrefs),
+            "não suporta dados da Gym Academy"
+        )
+
+        // Invalid Academy preferences
+        assertBackupRejected(
+            basePayload.copy(academyPreferences = validPrefs.copy(dailyNewLimit = 0)),
+            "preferências da Gym Academy"
+        )
+        assertBackupRejected(
+            basePayload.copy(academyPreferences = validPrefs.copy(dailyNewLimit = 101)),
+            "preferências da Gym Academy"
+        )
+        assertBackupRejected(
+            basePayload.copy(academyPreferences = validPrefs.copy(desiredRetention = 0.69)),
+            "preferências da Gym Academy"
+        )
+        assertBackupRejected(
+            basePayload.copy(academyPreferences = validPrefs.copy(desiredRetention = 0.98)),
+            "preferências da Gym Academy"
+        )
+        assertBackupRejected(
+            basePayload.copy(academyPreferences = validPrefs.copy(reminderTimeLocal = "25:00")),
+            "preferências da Gym Academy"
+        )
+
+        // Invalid Academy cards
+        assertBackupRejected(
+            basePayload.copy(academyCards = listOf(validCard.copy(id = 0L)), academyReviewLogs = emptyList()),
+            "IDs de cartões da Academy devem ser positivos"
+        )
+        assertBackupRejected(
+            basePayload.copy(academyCards = listOf(validCard, validCard.copy(stableKey = "other"))),
+            "IDs de cartões da Academy duplicados"
+        )
+        assertBackupRejected(
+            basePayload.copy(academyCards = listOf(validCard.copy(stableKey = "  "))),
+            "sem stableKey"
+        )
+        assertBackupRejected(
+            basePayload.copy(academyCards = listOf(validCard, validCard.copy(id = 2L))),
+            "stableKey duplicada"
+        )
+        assertBackupRejected(
+            basePayload.copy(academyCards = listOf(validCard.copy(stability = -1.0))),
+            "estado ou parâmetros FSRS inválidos"
+        )
+        assertBackupRejected(
+            basePayload.copy(academyCards = listOf(validCard.copy(difficulty = 10.5))),
+            "estado ou parâmetros FSRS inválidos"
+        )
+        assertBackupRejected(
+            basePayload.copy(academyCards = listOf(validCard.copy(difficulty = 0.0))),
+            "estado ou parâmetros FSRS inválidos"
+        )
+        assertBackupRejected(
+            basePayload.copy(academyCards = listOf(validCard.copy(reps = -1))),
+            "estado ou parâmetros FSRS inválidos"
+        )
+        assertBackupRejected(
+            basePayload.copy(academyCards = listOf(validCard.copy(lapses = -1))),
+            "estado ou parâmetros FSRS inválidos"
+        )
+        assertBackupRejected(
+            basePayload.copy(academyCards = listOf(validCard.copy(parametersJson = "[1.0]"))),
+            "estado ou parâmetros FSRS inválidos"
+        )
+        assertBackupRejected(
+            basePayload.copy(academyCards = listOf(validCard.copy(sourceId = 0L))),
+            "estado ou parâmetros FSRS inválidos"
+        )
+
+        // Invalid Academy review logs
+        assertBackupRejected(
+            basePayload.copy(academyReviewLogs = listOf(validLog.copy(id = 0L))),
+            "IDs de revisões da Academy devem ser positivos"
+        )
+        assertBackupRejected(
+            basePayload.copy(academyReviewLogs = listOf(validLog, validLog.copy(requestKey = "req-2"))),
+            "IDs de revisões da Academy duplicados"
+        )
+        assertBackupRejected(
+            basePayload.copy(academyReviewLogs = listOf(validLog.copy(requestKey = " "))),
+            "sem requestKey"
+        )
+        assertBackupRejected(
+            basePayload.copy(academyReviewLogs = listOf(validLog, validLog.copy(id = 2L))),
+            "requestKey duplicada"
+        )
+        assertBackupRejected(
+            basePayload.copy(academyReviewLogs = listOf(validLog.copy(cardId = 999L))),
+            "referencia cartão inexistente"
+        )
+        assertBackupRejected(
+            basePayload.copy(academyReviewLogs = listOf(validLog.copy(desiredRetention = 0.50))),
+            "valores numéricos inválidos"
+        )
+        assertBackupRejected(
+            basePayload.copy(academyReviewLogs = listOf(validLog.copy(stabilityAfter = 0.0))),
+            "valores numéricos inválidos"
+        )
+        assertBackupRejected(
+            basePayload.copy(academyReviewLogs = listOf(validLog.copy(difficultyAfter = 11.0))),
+            "valores numéricos inválidos"
+        )
+        assertBackupRejected(
+            basePayload.copy(academyReviewLogs = listOf(validLog.copy(elapsedDays = -0.1))),
+            "valores numéricos inválidos"
+        )
+    }
+
     private class FakePreferencesRepository : PreferencesRepository {
         var theme = ThemeMode.SYSTEM
         var workout = WorkoutPreferences()
+        var academy = AcademyPreferences()
         override val themeMode: Flow<ThemeMode> get() = flowOf(theme)
         override val workoutPreferences: Flow<WorkoutPreferences> get() = flowOf(workout)
+        override val academyPreferences: Flow<AcademyPreferences> get() = flowOf(academy)
         override suspend fun setThemeMode(mode: ThemeMode) {
             theme = mode
         }
@@ -1434,6 +1719,18 @@ class BackupManagerTest {
         }
         override suspend fun setWorkoutNotificationControlEnabled(enabled: Boolean) {
             workout = workout.copy(workoutNotificationControlEnabled = enabled)
+        }
+        override suspend fun setAcademyDailyNewLimit(limit: Int) {
+            academy = academy.copy(dailyNewLimit = limit)
+        }
+        override suspend fun setAcademyDesiredRetention(retention: Double) {
+            academy = academy.copy(desiredRetention = retention)
+        }
+        override suspend fun setAcademyReminderEnabled(enabled: Boolean) {
+            academy = academy.copy(reminderEnabled = enabled)
+        }
+        override suspend fun setAcademyReminderTimeLocal(timeLocal: String) {
+            academy = academy.copy(reminderTimeLocal = timeLocal)
         }
     }
 

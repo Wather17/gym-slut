@@ -28,14 +28,15 @@ Jetpack Compose Screens (UI)
 ```text
 com.gymslut.app
 ├── core
+│   ├── academy        # Motor FSRS-6 puro Kotlin (SpacedRepetitionScheduler, Fsrs6Scheduler, Fsrs6Parameters, AcademyModels)
 │   ├── cloud          # Cliente Cloudflare R2 leve (AwsSigV4Signer, R2S3Client, R2Config, SecretCipher, R2CredentialsStore)
 │   ├── debug          # Contratos e entry points de ferramentas Debug/no-op Release
 │   ├── designsystem   # Tema Material 3 (escuro padrão, claro, tipografia e cores)
 │   ├── media          # CatalogMediaStorage, CatalogImageResolver, CatalogBitmapMemoryCache e YouTubeLinkHelper
 │   ├── navigation     # Rotas e NavHost da navegação principal e fluxos secundários
 │   ├── notification   # Controle do treino, parser RemoteInput, estado e ForegroundService unificado
-│   ├── preferences    # ThemeMode, WorkoutPreferences e DataStorePreferencesRepository
-│   ├── time           # CurrentDateProvider e rótulos de dias da semana (Seg–Dom)
+│   ├── preferences    # ThemeMode, WorkoutPreferences, AcademyPreferences e DataStorePreferencesRepository
+│   ├── time           # CurrentDateProvider, CurrentTimeProvider e rótulos de dias da semana (Seg–Dom)
 │   └── workout        # ExerciseMetricsFormatter e helpers de execução
 ├── data
 │   ├── local
@@ -105,6 +106,12 @@ com.gymslut.app
 
 ### Importação e Exportação Aditiva de Planos (`PlanTransferPayload`, `schemaVersion = 2`)
 - `PlanTransferManager` extrai blocos JSON (incluindo ` ```json ``` `), valida estrutura/cronograma (`MON..SUN`, `SEG..DOM`, `1..7`), faz matching tolerante no catálogo (`ExerciseCatalogMatcher`), suporta `schemaVersion` `1..2` (incluindo `durationSeconds` / `durationMinutes` / `distanceKm`) e persiste via `PlanDao.importPlanTransactional` sem afetar planos existentes ou histórico; `PlanAiPromptBuilder` gera prompt com o catálogo atual do usuário.
+
+### Gym Academy — Núcleo FSRS-6, Room v19 e Backup v18
+- **Motor FSRS-6 (`core/academy/fsrs`):** port puro Kotlin sem dependências Android baseado em `open-spaced-repetition/FSRS-Kotlin` (aviso legal MIT em `docs/licenses/FSRS_KOTLIN_MIT.txt`) e na especificação FSRS-6 de 21 parâmetros (`SCHEDULER_VERSION = "fsrs-6"`). Isolado atrás de `SpacedRepetitionScheduler`, com agendamento determinístico (sem fuzzing aleatório) para garantir paridade exata entre `predictIntervals` e `review` sem mutação de estado.
+- **Relógio injetável (`CurrentTimeProvider`):** fornece `nowInstant()` / `nowEpochMs()` sem quebrar `CurrentDateProvider`. No build `debug`, `DebugCurrentTimeProvider` aplica o override de data de `DebugDateOverrideStore` preservando o horário civil atual; no build `release`, `SystemCurrentTimeProvider` usa o relógio do sistema.
+- **Persistência Room v18 → v19 (`MIGRATION_18_19`):** cria `academy_cards` (índice único em `stableKey`, `sourceId` anulável **sem FK `CASCADE`** para preservar histórico se um item de catálogo for excluído) e `academy_review_logs` (FK `ON DELETE CASCADE` para `academy_cards.id`, índice único em `requestKey`). `RoomAcademyRepository.recordReview` executa em transação (`DatabaseTransactionRunner`) com idempotência por `requestKey` contra duplo toque.
+- **Preferências e Backup v18:** `AcademyPreferences` em `PreferencesRepository` (`dailyNewLimit = 5` em `[1..100]`, `desiredRetention = 0.90` em `[0.70..0.97]`, `reminderEnabled = false`, `reminderTimeLocal = "20:00"`) valida entradas na escrita e aplica fallback seguro na leitura. `BackupPayload` (`CURRENT_SCHEMA_VERSION = 18`) exporta/restaura `academyCards`, `academyReviewLogs` e `academyPreferences` com limpeza/inserção respeitando FK em `BackupDao`, validação estrita em `BackupManager.validateJson` e retrocompatibilidade total com backups v1–v17.
 
 ---
 

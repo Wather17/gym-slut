@@ -5,6 +5,8 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
+import com.gymslut.app.data.local.entity.AcademyCardEntity
+import com.gymslut.app.data.local.entity.AcademyReviewLogEntity
 import com.gymslut.app.data.local.entity.BodyWeightEntity
 import com.gymslut.app.data.local.entity.EquipmentEntity
 import com.gymslut.app.data.local.entity.ExerciseEntity
@@ -52,7 +54,9 @@ data class DatabaseBackupSnapshot(
     val mealDaySchedules: List<MealDayScheduleEntity> = emptyList(),
     val mealCheckIns: List<MealCheckInEntity> = emptyList(),
     val reminders: List<ReminderEntity> = emptyList(),
-    val metabolicProfile: MetabolicProfileEntity? = null
+    val metabolicProfile: MetabolicProfileEntity? = null,
+    val academyCards: List<AcademyCardEntity> = emptyList(),
+    val academyReviewLogs: List<AcademyReviewLogEntity> = emptyList()
 )
 
 @Dao
@@ -82,7 +86,9 @@ interface BackupDao {
         mealDaySchedules = getAllMealDaySchedules(),
         mealCheckIns = getAllMealCheckIns(),
         reminders = getAllReminders(),
-        metabolicProfile = getMetabolicProfile()
+        metabolicProfile = getMetabolicProfile(),
+        academyCards = getAllAcademyCards(),
+        academyReviewLogs = getAllAcademyReviewLogs()
     )
 
     @Query("SELECT * FROM equipment ORDER BY id ASC")
@@ -141,6 +147,24 @@ interface BackupDao {
 
     @Query("SELECT * FROM metabolic_profile WHERE id = 1 LIMIT 1")
     suspend fun getMetabolicProfile(): MetabolicProfileEntity?
+
+    @Query("SELECT * FROM academy_cards ORDER BY id ASC")
+    suspend fun getAllAcademyCards(): List<AcademyCardEntity>
+
+    @Query("SELECT * FROM academy_review_logs ORDER BY id ASC")
+    suspend fun getAllAcademyReviewLogs(): List<AcademyReviewLogEntity>
+
+    @Query("DELETE FROM academy_review_logs")
+    suspend fun clearAcademyReviewLogs()
+
+    @Query("DELETE FROM academy_cards")
+    suspend fun clearAcademyCards()
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAcademyCards(items: List<AcademyCardEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAcademyReviewLogs(items: List<AcademyReviewLogEntity>)
 
     @Query("DELETE FROM metabolic_profile")
     suspend fun clearMetabolicProfile()
@@ -322,8 +346,12 @@ interface BackupDao {
         mealDaySchedules: List<MealDayScheduleEntity> = emptyList(),
         mealCheckIns: List<MealCheckInEntity> = emptyList(),
         reminders: List<ReminderEntity> = emptyList(),
-        metabolicProfile: MetabolicProfileEntity? = null
+        metabolicProfile: MetabolicProfileEntity? = null,
+        academyCards: List<AcademyCardEntity> = emptyList(),
+        academyReviewLogs: List<AcademyReviewLogEntity> = emptyList()
     ) {
+        clearAcademyReviewLogs()
+        clearAcademyCards()
         clearMetabolicProfile()
         clearShoppingCheckedStates()
         clearShoppingManualItems()
@@ -373,5 +401,7 @@ interface BackupDao {
         if (metabolicProfile != null) {
             insertMetabolicProfile(metabolicProfile)
         }
+        insertAcademyCards(academyCards)
+        insertAcademyReviewLogs(academyReviewLogs)
     }
 }
