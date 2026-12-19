@@ -135,10 +135,16 @@ class RoomAcademyRepository @Inject constructor(
                     academyDao.updateCardsStatus(chunk, AcademyCardStatus.ARCHIVED, effectiveTime)
                 }
             }
+            if (plan.cardsToRebind.isNotEmpty()) {
+                plan.cardsToRebind.forEach { card ->
+                    academyDao.updateCard(card.copy(updatedAtEpochMs = effectiveTime))
+                }
+            }
             AcademySyncResult(
                 insertedCount = insertedCount,
                 reactivatedCount = plan.cardIdsToReactivate.size,
-                archivedCount = plan.cardIdsToArchive.size
+                archivedCount = plan.cardIdsToArchive.size,
+                reboundCount = plan.cardsToRebind.size
             )
         }
     }

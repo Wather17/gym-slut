@@ -13,6 +13,8 @@ import com.gymslut.app.core.preferences.PreferencesRepository
 import com.gymslut.app.core.preferences.ThemeMode
 import com.gymslut.app.core.preferences.WorkoutPreferences
 import com.gymslut.app.core.time.CurrentTimeProvider
+import com.gymslut.app.data.local.AcademyAnatomySeedData
+import com.gymslut.app.data.local.AcademyTerminologySeedData
 import com.gymslut.app.data.local.Converters
 import com.gymslut.app.data.local.GymSlutDatabase
 import com.gymslut.app.data.local.RoomDatabaseTransactionRunner
@@ -259,12 +261,15 @@ class AcademyRepositoryTest {
             equipmentId = eqId
         )
 
+        val expectedInitialCount = 3 +
+            AcademyAnatomySeedData.defaultEntries.size +
+            AcademyTerminologySeedData.defaultTerms.size
         val firstSync = synchronizer.syncCatalogCards()
-        // 1 equipment + 1 exercise + 1 muscle_group = 3 cards
-        assertEquals(3, firstSync.insertedCount)
+        // 1 equipment + 1 exercise + 1 muscle_group + curated anatomy & terminology cards
+        assertEquals(expectedInitialCount, firstSync.insertedCount)
         assertEquals(0, firstSync.archivedCount)
         assertEquals(0, firstSync.reactivatedCount)
-        assertEquals(3, repo.getAllCards().size)
+        assertEquals(expectedInitialCount, repo.getAllCards().size)
 
         // Second sync is a complete no-op
         val secondSync = synchronizer.syncCatalogCards()
@@ -310,7 +315,7 @@ class AcademyRepositoryTest {
         assertEquals(2, deleteSync.archivedCount)
         assertEquals(AcademyCardStatus.ARCHIVED, repo.getCardById(exerciseCard.id)!!.status)
         assertEquals(1, repo.getReviewLogsForCard(exerciseCard.id).size)
-        assertEquals(1, repo.observeActiveCards().first().size)
+        assertEquals(expectedInitialCount - 2, repo.observeActiveCards().first().size)
 
         // Reactivate via applySyncPlan directly
         val reactivate = repo.applySyncPlan(

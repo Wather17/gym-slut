@@ -1,6 +1,9 @@
 package com.gymslut.app.core.academy
 
 import com.gymslut.app.core.academy.fsrs.AcademyCardState
+import com.gymslut.app.data.local.AcademyAccessoryGuideSeedData
+import com.gymslut.app.data.local.AcademyAnatomySeedData
+import com.gymslut.app.data.local.AcademyTerminologySeedData
 import com.gymslut.app.data.local.entity.AcademyCardCategory
 import com.gymslut.app.data.local.entity.AcademyCardEntity
 import com.gymslut.app.data.local.entity.AcademyCardStatus
@@ -240,14 +243,31 @@ object AcademyQueueBuilder {
         equipmentById: Map<Long, EquipmentEntity>,
         exercisesById: Map<Long, ExerciseWithEquipment>
     ): Boolean {
-        val sourceId = card.sourceId ?: return false
         return when (card.category) {
-            AcademyCardCategory.EQUIPMENT -> sourceId in equipmentById
+            AcademyCardCategory.EQUIPMENT -> {
+                val sourceId = card.sourceId ?: return false
+                sourceId in equipmentById
+            }
+
             AcademyCardCategory.EXERCISE,
-            AcademyCardCategory.MUSCLE_GROUP -> sourceId in exercisesById
-            AcademyCardCategory.ACCESSORY,
-            AcademyCardCategory.ANATOMY,
-            AcademyCardCategory.TERMINOLOGY -> false
+            AcademyCardCategory.MUSCLE_GROUP -> {
+                val sourceId = card.sourceId ?: return false
+                sourceId in exercisesById
+            }
+
+            AcademyCardCategory.ACCESSORY -> {
+                val sourceId = card.sourceId ?: return false
+                sourceId in equipmentById &&
+                    AcademyAccessoryGuideSeedData.findByStableKey(card.stableKey) != null
+            }
+
+            AcademyCardCategory.ANATOMY -> {
+                AcademyAnatomySeedData.findByStableKey(card.stableKey) != null
+            }
+
+            AcademyCardCategory.TERMINOLOGY -> {
+                AcademyTerminologySeedData.findByStableKey(card.stableKey) != null
+            }
         }
     }
 
@@ -274,7 +294,8 @@ object AcademyQueueBuilder {
     ): Int {
         val sourceId = card.sourceId ?: return Int.MAX_VALUE
         return when (card.category) {
-            AcademyCardCategory.EQUIPMENT -> nextEquipmentIndex[sourceId] ?: Int.MAX_VALUE
+            AcademyCardCategory.EQUIPMENT,
+            AcademyCardCategory.ACCESSORY -> nextEquipmentIndex[sourceId] ?: Int.MAX_VALUE
             AcademyCardCategory.EXERCISE,
             AcademyCardCategory.MUSCLE_GROUP -> nextExerciseIndex[sourceId] ?: Int.MAX_VALUE
             else -> Int.MAX_VALUE
@@ -288,7 +309,8 @@ object AcademyQueueBuilder {
     ): Int {
         val sourceId = card.sourceId ?: return 0
         return when (card.category) {
-            AcademyCardCategory.EQUIPMENT -> equipmentFreq[sourceId] ?: 0
+            AcademyCardCategory.EQUIPMENT,
+            AcademyCardCategory.ACCESSORY -> equipmentFreq[sourceId] ?: 0
             AcademyCardCategory.EXERCISE,
             AcademyCardCategory.MUSCLE_GROUP -> exerciseFreq[sourceId] ?: 0
             else -> 0
@@ -302,10 +324,12 @@ object AcademyQueueBuilder {
     ): String {
         val sourceId = card.sourceId
         val raw = when (card.category) {
-            AcademyCardCategory.EQUIPMENT -> sourceId?.let { equipmentById[it]?.name }
+            AcademyCardCategory.EQUIPMENT,
+            AcademyCardCategory.ACCESSORY -> sourceId?.let { equipmentById[it]?.name }
             AcademyCardCategory.EXERCISE,
             AcademyCardCategory.MUSCLE_GROUP -> sourceId?.let { exercisesById[it]?.exercise?.name }
-            else -> null
+            AcademyCardCategory.ANATOMY -> AcademyAnatomySeedData.findByStableKey(card.stableKey)?.muscleGroup?.labelPtBr
+            AcademyCardCategory.TERMINOLOGY -> AcademyTerminologySeedData.findByStableKey(card.stableKey)?.term
         }.orEmpty()
         return AcademyFallbackPromptBuilder.normalizeForComparison(raw)
     }

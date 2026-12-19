@@ -10,8 +10,9 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Coordena a sincronização idempotente dos cartões da Gym Academy a partir do catálogo
- * (aparelhos e exercícios), serializando execuções concorrentes via [Mutex].
+ * Coordena a sincronização idempotente dos cartões da Gym Academy para todas as 6 categorias
+ * (catálogo de aparelhos/exercícios/grupos musculares + conteúdos curados de acessórios,
+ * anatomia textual e terminologia), serializando execuções concorrentes via [Mutex].
  */
 @Singleton
 class AcademyCatalogSynchronizer @Inject constructor(

@@ -1,7 +1,14 @@
 package com.gymslut.app.core.academy
 
+import com.gymslut.app.core.media.CatalogAssetRegistry
 import com.gymslut.app.core.media.CatalogImageResolver
 import com.gymslut.app.core.media.ResolvedCatalogImage
+import com.gymslut.app.data.local.AcademyAccessoryGuide
+import com.gymslut.app.data.local.AcademyAccessoryGuideSeedData
+import com.gymslut.app.data.local.AcademyAnatomyEntry
+import com.gymslut.app.data.local.AcademyAnatomySeedData
+import com.gymslut.app.data.local.AcademyTerminologyEntry
+import com.gymslut.app.data.local.AcademyTerminologySeedData
 import com.gymslut.app.data.local.entity.AcademyCardCategory
 import com.gymslut.app.data.local.entity.AcademyCardEntity
 import com.gymslut.app.data.local.entity.EquipmentEntity
@@ -65,9 +72,9 @@ object AcademyFallbackPromptBuilder {
         exercisesByEquipmentId: Map<Long, List<ExerciseWithEquipment>>,
         fileResolver: (String?) -> File?
     ): AcademyCardContent? {
-        val sourceId = card.sourceId ?: return null
         return when (card.category) {
             AcademyCardCategory.EQUIPMENT -> {
+                val sourceId = card.sourceId ?: return null
                 val equipment = equipmentById[sourceId] ?: return null
                 buildEquipmentContent(
                     equipment = equipment,
@@ -77,6 +84,7 @@ object AcademyFallbackPromptBuilder {
             }
 
             AcademyCardCategory.EXERCISE -> {
+                val sourceId = card.sourceId ?: return null
                 val exercise = exercisesById[sourceId] ?: return null
                 buildExerciseContent(
                     item = exercise,
@@ -85,13 +93,37 @@ object AcademyFallbackPromptBuilder {
             }
 
             AcademyCardCategory.MUSCLE_GROUP -> {
+                val sourceId = card.sourceId ?: return null
                 val exercise = exercisesById[sourceId] ?: return null
                 buildMuscleGroupContent(item = exercise)
             }
 
-            AcademyCardCategory.ACCESSORY,
-            AcademyCardCategory.ANATOMY,
-            AcademyCardCategory.TERMINOLOGY -> null
+            AcademyCardCategory.ACCESSORY -> {
+                val sourceId = card.sourceId ?: return null
+                val equipment = equipmentById[sourceId] ?: return null
+                val guide = AcademyAccessoryGuideSeedData.findByStableKey(card.stableKey) ?: return null
+                buildAccessoryContent(
+                    equipment = equipment,
+                    guide = guide,
+                    linkedExercises = exercisesByEquipmentId[equipment.id].orEmpty(),
+                    fileResolver = fileResolver
+                )
+            }
+
+            AcademyCardCategory.ANATOMY -> {
+                val entry = AcademyAnatomySeedData.findByStableKey(card.stableKey) ?: return null
+                val catalogExercisesForMuscle = exercisesById.values
+                    .filter { it.exercise.primaryMuscle == entry.muscleGroup }
+                buildAnatomyContent(
+                    entry = entry,
+                    catalogExercisesForMuscle = catalogExercisesForMuscle
+                )
+            }
+
+            AcademyCardCategory.TERMINOLOGY -> {
+                val entry = AcademyTerminologySeedData.findByStableKey(card.stableKey) ?: return null
+                buildTerminologyContent(entry = entry)
+            }
         }
     }
 
@@ -275,6 +307,166 @@ object AcademyFallbackPromptBuilder {
             isTextFallbackMode = false,
             fallbackClues = emptyList(),
             answerTitle = exercise.primaryMuscle.labelPtBr,
+            answerDetails = answerDetails
+        )
+    }
+
+    fun buildAccessoryContent(
+        equipment: EquipmentEntity,
+        guide: AcademyAccessoryGuide,
+        linkedExercises: List<ExerciseWithEquipment> = emptyList(),
+        fileResolver: (String?) -> File?
+    ): AcademyCardContent {
+        val resolved = CatalogImageResolver.resolveEquipment(equipment, fileResolver)
+        val visualImage = resolved.takeIf { it.isRealOrEmbedded }
+
+        val answerDetails = buildList {
+            add("Finalidade: ${guide.purpose}")
+            add("Uso seguro: ${guide.safetyNote}")
+            add("Categoria: ${equipment.category.labelPtBr}")
+            if (equipment.notes.isNotBlank()) {
+                add("Observações: ${equipment.notes.trim()}")
+            }
+            val exampleExercises = linkedExercises
+                .asSequence()
+                .map { it.exercise.name }
+                .distinct()
+                .sorted()
+                .take(3)
+                .toList()
+            if (exampleExercises.isNotEmpty()) {
+                add("Exemplos no catálogo: ${exampleExercises.joinToString(" • ")}")
+            }
+        }
+
+        if (visualImage != null) {
+            return AcademyCardContent(
+                category = AcademyCardCategory.ACCESSORY,
+                categoryLabelPtBr = categoryLabelPtBr(AcademyCardCategory.ACCESSORY),
+                questionTitle = "Qual é este acessório e para que serve?",
+                mediaImage = visualImage,
+                isTextFallbackMode = false,
+                fallbackClues = emptyList(),
+                answerTitle = equipment.name,
+                answerDetails = answerDetails
+            )
+        }
+
+        val clues = buildList {
+            val safeCue = if (leaksAnswerName(guide.frontCue, equipment.name)) {
+                sanitizeHintText(guide.frontCue, equipment.name)
+            } else {
+                guide.frontCue.trim().takeIf { it.isNotEmpty() }
+            }
+            if (safeCue != null) {
+                add("Descrição: $safeCue")
+            }
+
+            if (!leaksAnswerName(equipment.category.labelPtBr, equipment.name)) {
+                add("Categoria: ${equipment.category.labelPtBr}")
+            } else {
+                add("Tipo: Treino sem carga externa")
+            }
+
+            val primaryMuscles = linkedExercises
+                .map { it.exercise.primaryMuscle }
+                .distinct()
+                .take(3)
+            if (primaryMuscles.isNotEmpty()) {
+                add("Foco muscular: ${primaryMuscles.joinToString(", ") { it.labelPtBr }}")
+            }
+
+            val safeExerciseNames = linkedExercises
+                .asSequence()
+                .map { it.exercise.name }
+                .distinct()
+                .sorted()
+                .filter { !leaksAnswerName(it, equipment.name) }
+                .take(2)
+                .toList()
+            if (safeExerciseNames.isNotEmpty()) {
+                add("Exemplos de uso: ${safeExerciseNames.joinToString(" • ")}")
+            }
+        }
+
+        return AcademyCardContent(
+            category = AcademyCardCategory.ACCESSORY,
+            categoryLabelPtBr = categoryLabelPtBr(AcademyCardCategory.ACCESSORY),
+            questionTitle = "Identifique o acessório",
+            mediaImage = null,
+            isTextFallbackMode = true,
+            fallbackClues = clues,
+            answerTitle = equipment.name,
+            answerDetails = answerDetails
+        )
+    }
+
+    fun buildAnatomyContent(
+        entry: AcademyAnatomyEntry,
+        catalogExercisesForMuscle: List<ExerciseWithEquipment> = emptyList()
+    ): AcademyCardContent {
+        val visualImage = CatalogAssetRegistry.resolveDrawableRes(entry.optionalAssetKey)?.let { resId ->
+            ResolvedCatalogImage.EmbeddedDrawable(resId = resId, inherited = false)
+        }
+
+        val catalogByNormalizedName = catalogExercisesForMuscle.associateBy {
+            normalizeForComparison(it.exercise.name)
+        }
+        val preferredFromCatalog = entry.catalogExampleExercises.mapNotNull { exampleName ->
+            catalogByNormalizedName[normalizeForComparison(exampleName)]?.exercise?.name
+        }
+        val extraFromCatalog = catalogExercisesForMuscle
+            .map { it.exercise.name }
+            .distinct()
+            .sorted()
+            .filter { it !in preferredFromCatalog }
+        val resolvedExamples = (preferredFromCatalog + extraFromCatalog)
+            .distinct()
+            .take(3)
+            .ifEmpty { entry.catalogExampleExercises.take(3) }
+
+        val answerDetails = buildList {
+            add("Principais músculos: ${entry.keyMuscles}")
+            add("Função principal: ${entry.primaryFunction}")
+            if (resolvedExamples.isNotEmpty()) {
+                add("Exemplos de exercícios: ${resolvedExamples.joinToString(" • ")}")
+            }
+        }
+
+        return AcademyCardContent(
+            category = AcademyCardCategory.ANATOMY,
+            categoryLabelPtBr = categoryLabelPtBr(AcademyCardCategory.ANATOMY),
+            questionTitle = "Qual grupo muscular corresponde a esta descrição?",
+            mediaImage = visualImage,
+            isTextFallbackMode = false,
+            fallbackClues = listOf(
+                "Localização: ${entry.locationSummary}",
+                "Função principal: ${entry.primaryFunction}"
+            ),
+            answerTitle = entry.muscleGroup.labelPtBr,
+            answerDetails = answerDetails
+        )
+    }
+
+    fun buildTerminologyContent(
+        entry: AcademyTerminologyEntry
+    ): AcademyCardContent {
+        val answerDetails = buildList {
+            add(entry.definition)
+            entry.practicalExample?.trim()?.takeIf { it.isNotEmpty() }?.let { example ->
+                add("Exemplo prático: $example")
+            }
+        }
+
+        return AcademyCardContent(
+            category = AcademyCardCategory.TERMINOLOGY,
+            categoryLabelPtBr = categoryLabelPtBr(AcademyCardCategory.TERMINOLOGY),
+            questionTitle = "Responda ao conceito",
+            promptHeadline = entry.question,
+            mediaImage = null,
+            isTextFallbackMode = false,
+            fallbackClues = emptyList(),
+            answerTitle = entry.term,
             answerDetails = answerDetails
         )
     }
