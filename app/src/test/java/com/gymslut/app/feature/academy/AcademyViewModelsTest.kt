@@ -14,6 +14,8 @@ import com.gymslut.app.core.preferences.ThemeMode
 import com.gymslut.app.core.preferences.WorkoutPreferences
 import com.gymslut.app.core.time.CurrentDateProvider
 import com.gymslut.app.core.time.CurrentTimeProvider
+import com.gymslut.app.data.local.AcademyAnatomySeedData
+import com.gymslut.app.data.local.AcademyTerminologySeedData
 import com.gymslut.app.data.local.GymSlutDatabase
 import com.gymslut.app.data.local.RoomDatabaseTransactionRunner
 import com.gymslut.app.data.local.entity.EquipmentCategory
@@ -120,12 +122,13 @@ class AcademyViewModelsTest {
         val job = launch { vm.uiState.collect() }
         advanceUntilIdle()
 
+        val expectedTotal = 3 + AcademyAnatomySeedData.defaultEntries.size + AcademyTerminologySeedData.defaultTerms.size
         val state = vm.uiState.value
         assertFalse(state.isLoading)
         assertNull(state.errorMessage)
-        assertEquals(3, state.stats.totalActiveCards)
+        assertEquals(expectedTotal, state.stats.totalActiveCards)
         assertEquals(0, state.stats.dueCount)
-        assertEquals(3, state.stats.newAvailableToday)
+        assertEquals(5, state.stats.newAvailableToday)
         assertEquals(0.90, state.stats.desiredRetention, 1e-6)
         assertNull(state.stats.observedAccuracy)
         assertEquals("Treino A — Peito", state.nextWorkoutHint)
@@ -140,7 +143,7 @@ class AcademyViewModelsTest {
         assertEquals(1, updated.stats.learnedCount)
         assertEquals(1, updated.stats.newReviewedToday)
         assertEquals(1.0, updated.stats.observedAccuracy!!, 1e-6)
-        assertEquals(2, updated.stats.newAvailableToday)
+        assertEquals(4, updated.stats.newAvailableToday)
 
         vm.retrySync()
         vm.clearError()
