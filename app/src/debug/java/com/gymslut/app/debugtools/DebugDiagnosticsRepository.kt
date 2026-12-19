@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.content.ContextCompat
 import com.gymslut.app.BuildConfig
+import com.gymslut.app.core.academy.fsrs.AcademyCardState
 import com.gymslut.app.core.cloud.CloudBackupPreferencesStore
 import com.gymslut.app.core.cloud.R2CredentialsStore
 import com.gymslut.app.core.media.CatalogMediaStorage
@@ -16,7 +17,9 @@ import com.gymslut.app.core.notification.WorkoutNotificationRenderState
 import com.gymslut.app.core.preferences.PreferencesRepository
 import com.gymslut.app.core.preferences.ThemeMode
 import com.gymslut.app.core.preferences.WorkoutPreferences
+import com.gymslut.app.core.time.CurrentTimeProvider
 import com.gymslut.app.data.local.dao.BackupDao
+import com.gymslut.app.data.local.entity.AcademyCardStatus
 import com.gymslut.app.data.model.BackupPayload
 import com.gymslut.app.feature.settings.formatEpochTimestamp
 import com.gymslut.app.feature.workout.RestTimerSessionManager
@@ -26,6 +29,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
+import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -49,8 +53,23 @@ data class DebugTableCounts(
     val foodPrices: Int = 0,
     val shoppingPreferences: Int = 0,
     val shoppingManualItems: Int = 0,
-    val metabolicProfile: Int = 0
+    val metabolicProfile: Int = 0,
+    val academyCards: Int = 0,
+    val academyReviewLogs: Int = 0
 )
+
+data class DebugAcademyDiagnostics(
+    val activeCards: Int = 0,
+    val archivedCards: Int = 0,
+    val newCards: Int = 0,
+    val dueNowCards: Int = 0,
+    val learnedCards: Int = 0,
+    val learningOrRelearningCards: Int = 0,
+    val totalReviews: Int = 0
+) {
+    val totalCards: Int
+        get() = activeCards + archivedCards
+}
 
 data class DebugMediaDiagnostics(
     val equipmentWithCustomPhoto: Int = 0,
@@ -105,6 +124,7 @@ data class DebugDiagnosticsSnapshot(
     val timerState: RestTimerState = RestTimerState(),
     val workoutNotification: DebugWorkoutNotificationDiagnostics = DebugWorkoutNotificationDiagnostics(),
     val tableCounts: DebugTableCounts = DebugTableCounts(),
+    val academy: DebugAcademyDiagnostics = DebugAcademyDiagnostics(),
     val media: DebugMediaDiagnostics = DebugMediaDiagnostics(),
     val cloud: DebugCloudDiagnostics = DebugCloudDiagnostics()
 ) {
@@ -157,6 +177,15 @@ data class DebugDiagnosticsSnapshot(
         appendLine("  food_prices=${tableCounts.foodPrices}")
         appendLine("  shopping_preferences=${tableCounts.shoppingPreferences}")
         appendLine("  shopping_manual_items=${tableCounts.shoppingManualItems}")
+        appendLine("  academy_cards=${tableCounts.academyCards}")
+        appendLine("  academy_review_logs=${tableCounts.academyReviewLogs}")
+        appendLine("Gym Academy:")
+        appendLine(
+            "  active=${academy.activeCards}, archived=${academy.archivedCards}, " +
+                "due_now=${academy.dueNowCards}, new=${academy.newCards}, " +
+                "learned=${academy.learnedCards}, learning=${academy.learningOrRelearningCards}, " +
+                "reviews=${academy.totalReviews}"
+        )
         appendLine("Mídia & Guia:")
         appendLine("  equipment_photos=${media.equipmentWithCustomPhoto}")
         appendLine("  exercise_photos=${media.exercisesWithCustomPhoto}")
@@ -190,7 +219,10 @@ class DebugDiagnosticsRepository internal constructor(
     private val debugCloudClient: DebugCloudBackupClient? = null,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val context: Context? = null,
-    private val notificationController: ActiveWorkoutNotificationController? = null
+    private val notificationController: ActiveWorkoutNotificationController? = null,
+    private val currentTimeProvider: CurrentTimeProvider = object : CurrentTimeProvider {
+        override fun nowInstant(): Instant = Instant.now()
+    }
 ) : DebugDiagnosticsProvider {
 
     @Inject
@@ -204,7 +236,8 @@ class DebugDiagnosticsRepository internal constructor(
         cloudOverrideStore: DebugCloudBackupOverrideStore?,
         debugCloudClient: DebugCloudBackupClient?,
         @ApplicationContext context: Context,
-        notificationController: ActiveWorkoutNotificationController
+        notificationController: ActiveWorkoutNotificationController,
+        currentTimeProvider: CurrentTimeProvider
     ) : this(
         backupDao = backupDao,
         preferencesRepository = preferencesRepository,
@@ -216,7 +249,8 @@ class DebugDiagnosticsRepository internal constructor(
         debugCloudClient = debugCloudClient,
         ioDispatcher = Dispatchers.IO,
         context = context,
-        notificationController = notificationController
+        notificationController = notificationController,
+        currentTimeProvider = currentTimeProvider
     )
 
     override suspend fun loadSnapshot(): DebugDiagnosticsSnapshot {
@@ -247,6 +281,18 @@ class DebugDiagnosticsRepository internal constructor(
             null
         }
 
+        val nowEpochMs = currentTimeProvider.nowEpochMs()
+        val activeAcademyCards = db.academyCards.filter { it.status == AcademyCardStatus.ACTIVE }
+        val archivedAcademyCards = db.academyCards.count { it.status == AcademyCardStatus.ARCHIVED }
+        val dueNowAcademyCards = activeAcademyCards.count {
+            it.state != AcademyCardState.NEW && it.dueEpochMs <= nowEpochMs
+        }
+        val newAcademyCards = activeAcademyCards.count { it.state == AcademyCardState.NEW }
+        val learnedAcademyCards = activeAcademyCards.count { it.state == AcademyCardState.REVIEW }
+        val learningAcademyCards = activeAcademyCards.count {
+            it.state == AcademyCardState.LEARNING || it.state == AcademyCardState.RELEARNING
+        }
+
         return DebugDiagnosticsSnapshot(
             themeMode = theme,
             workoutPreferences = prefs,
@@ -272,7 +318,18 @@ class DebugDiagnosticsRepository internal constructor(
                 foodPrices = db.foodPrices.size,
                 shoppingPreferences = db.foodShoppingPreferences.size,
                 shoppingManualItems = db.shoppingManualItems.size,
-                metabolicProfile = if (db.metabolicProfile == null) 0 else 1
+                metabolicProfile = if (db.metabolicProfile == null) 0 else 1,
+                academyCards = db.academyCards.size,
+                academyReviewLogs = db.academyReviewLogs.size
+            ),
+            academy = DebugAcademyDiagnostics(
+                activeCards = activeAcademyCards.size,
+                archivedCards = archivedAcademyCards,
+                newCards = newAcademyCards,
+                dueNowCards = dueNowAcademyCards,
+                learnedCards = learnedAcademyCards,
+                learningOrRelearningCards = learningAcademyCards,
+                totalReviews = db.academyReviewLogs.size
             ),
             media = DebugMediaDiagnostics(
                 equipmentWithCustomPhoto = db.equipment.count { !it.customImagePath.isNullOrBlank() },
