@@ -1,0 +1,297 @@
+package com.gymslut.app.feature.academy
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Remove
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gymslut.app.core.designsystem.GymSlutTheme
+import com.gymslut.app.core.designsystem.components.GymSlutCard
+import com.gymslut.app.core.designsystem.components.GymSlutFilterChip
+import com.gymslut.app.core.designsystem.components.GymSlutSecondaryButton
+import com.gymslut.app.core.designsystem.components.GymSlutSectionHeader
+import com.gymslut.app.core.preferences.AcademyPreferences
+import kotlin.math.roundToInt
+
+private val DAILY_NEW_PRESETS = listOf(5, 10, 15, 20, 30)
+private val RETENTION_PRESETS = listOf(80, 85, 90, 95)
+
+@Composable
+fun AcademySettingsScreen(
+    viewModel: AcademySettingsViewModel = hiltViewModel()
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+
+    AcademySettingsScreenContent(
+        state = state,
+        onSetDailyNewLimit = viewModel::setDailyNewLimit,
+        onStepDailyNewLimit = viewModel::stepDailyNewLimit,
+        onSetDesiredRetentionPercent = viewModel::setDesiredRetentionPercent,
+        onStepDesiredRetentionPercent = viewModel::stepDesiredRetentionPercent,
+        onResetDefaults = viewModel::resetToDefaults,
+        onClearFeedback = viewModel::clearFeedback,
+        onClearError = viewModel::clearError
+    )
+}
+
+@Composable
+internal fun AcademySettingsScreenContent(
+    state: AcademySettingsUiState,
+    onSetDailyNewLimit: (Int) -> Unit,
+    onStepDailyNewLimit: (Int) -> Unit,
+    onSetDesiredRetentionPercent: (Int) -> Unit,
+    onStepDesiredRetentionPercent: (Int) -> Unit,
+    onResetDefaults: () -> Unit,
+    onClearFeedback: () -> Unit = {},
+    onClearError: () -> Unit = {}
+) {
+    val spacing = GymSlutTheme.spacing
+    val numeric = GymSlutTheme.numericTypography
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(state.feedbackMessage) {
+        val msg = state.feedbackMessage ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(msg)
+        onClearFeedback()
+    }
+
+    LaunchedEffect(state.errorMessage) {
+        val msg = state.errorMessage ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(msg)
+        onClearError()
+    }
+
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets(0),
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) }
+    ) { innerPadding ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .background(MaterialTheme.colorScheme.background),
+            contentPadding = PaddingValues(spacing.lg),
+            verticalArrangement = Arrangement.spacedBy(spacing.md)
+        ) {
+            item {
+                GymSlutSectionHeader(
+                    title = "Ritmo de estudo",
+                    subtitle = "Ajuste quantos cartões novos entram por dia e a retenção alvo do FSRS-6."
+                )
+            }
+
+            item {
+                GymSlutCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(spacing.lg),
+                        verticalArrangement = Arrangement.spacedBy(spacing.sm)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = "Cartões novos por dia",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = "Faixa permitida: 1 a 100. Revisões vencidas não consomem este limite.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Text(
+                                text = "${state.dailyNewLimit}",
+                                style = numeric.metricLarge,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(spacing.xs)
+                        ) {
+                            IconButton(
+                                onClick = { onStepDailyNewLimit(-1) },
+                                enabled = state.dailyNewLimit > AcademyPreferences.MIN_DAILY_NEW_LIMIT
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Remove,
+                                    contentDescription = "Diminuir cartões novos por dia"
+                                )
+                            }
+                            Slider(
+                                value = state.dailyNewLimit.toFloat(),
+                                onValueChange = { onSetDailyNewLimit(it.roundToInt()) },
+                                valueRange = AcademyPreferences.MIN_DAILY_NEW_LIMIT.toFloat()..
+                                    AcademyPreferences.MAX_DAILY_NEW_LIMIT.toFloat(),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .semantics {
+                                        contentDescription = "Limite diário de cartões novos: ${state.dailyNewLimit}"
+                                    }
+                            )
+                            IconButton(
+                                onClick = { onStepDailyNewLimit(1) },
+                                enabled = state.dailyNewLimit < AcademyPreferences.MAX_DAILY_NEW_LIMIT
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Add,
+                                    contentDescription = "Aumentar cartões novos por dia"
+                                )
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(spacing.sm)
+                        ) {
+                            DAILY_NEW_PRESETS.forEach { preset ->
+                                GymSlutFilterChip(
+                                    selected = state.dailyNewLimit == preset,
+                                    onClick = { onSetDailyNewLimit(preset) },
+                                    label = "$preset/dia"
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            item {
+                GymSlutCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(spacing.lg),
+                        verticalArrangement = Arrangement.spacedBy(spacing.sm)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = "Retenção desejada (FSRS-6)",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = "Faixa permitida: 70% a 97%. Valores maiores aumentam a frequência de revisão.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Text(
+                                text = "${state.desiredRetentionPercent}%",
+                                style = numeric.metricLarge,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(spacing.xs)
+                        ) {
+                            IconButton(
+                                onClick = { onStepDesiredRetentionPercent(-1) },
+                                enabled = state.desiredRetentionPercent > AcademySettingsViewModel.MIN_RETENTION_PERCENT
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Remove,
+                                    contentDescription = "Diminuir retenção desejada"
+                                )
+                            }
+                            Slider(
+                                value = state.desiredRetentionPercent.toFloat(),
+                                onValueChange = { onSetDesiredRetentionPercent(it.roundToInt()) },
+                                valueRange = AcademySettingsViewModel.MIN_RETENTION_PERCENT.toFloat()..
+                                    AcademySettingsViewModel.MAX_RETENTION_PERCENT.toFloat(),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .semantics {
+                                        contentDescription = "Retenção desejada: ${state.desiredRetentionPercent}%"
+                                    }
+                            )
+                            IconButton(
+                                onClick = { onStepDesiredRetentionPercent(1) },
+                                enabled = state.desiredRetentionPercent < AcademySettingsViewModel.MAX_RETENTION_PERCENT
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Add,
+                                    contentDescription = "Aumentar retenção desejada"
+                                )
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(spacing.sm)
+                        ) {
+                            RETENTION_PRESETS.forEach { preset ->
+                                GymSlutFilterChip(
+                                    selected = state.desiredRetentionPercent == preset,
+                                    onClick = { onSetDesiredRetentionPercent(preset) },
+                                    label = "$preset%"
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            item {
+                GymSlutSecondaryButton(
+                    onClick = onResetDefaults,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Restaurar padrões (5 novos/dia • 90%)")
+                }
+            }
+        }
+    }
+}

@@ -25,6 +25,7 @@ data class TodayUiState(
     val inProgressSession: WorkoutSessionEntity? = null,
     val bodyWeightSummary: String? = null,
     val waistSummary: String? = null,
+    val academyDueCount: Int = 0,
     val isLoading: Boolean = true,
     val errorMessage: String? = null
 ) {

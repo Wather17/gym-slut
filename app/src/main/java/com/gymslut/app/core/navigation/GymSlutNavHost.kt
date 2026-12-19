@@ -27,6 +27,9 @@ import com.gymslut.app.core.designsystem.components.GymSlutBottomBar
 import com.gymslut.app.core.designsystem.components.GymSlutBottomNavItem
 import com.gymslut.app.core.designsystem.components.GymSlutTopBar
 import com.gymslut.app.core.designsystem.components.GymSlutWordmark
+import com.gymslut.app.feature.academy.AcademyDashboardScreen
+import com.gymslut.app.feature.academy.AcademySettingsScreen
+import com.gymslut.app.feature.academy.AcademyStudyScreen
 import com.gymslut.app.feature.bodyweight.BodyWeightScreen
 import com.gymslut.app.feature.catalog.CatalogScreen
 import com.gymslut.app.feature.history.ExerciseHistoryScreen
@@ -105,6 +108,9 @@ fun GymSlutAppShell(
         AppDestination.BodyWeight.ROUTE_WITH_TAB -> stringResource(R.string.nav_body_weight)
         AppDestination.MealPlanDetail.route -> stringResource(R.string.nav_meal_plan_detail)
         AppDestination.MealOptionEditor.route -> stringResource(R.string.nav_meal_option_editor)
+        AppDestination.Academy.route -> stringResource(R.string.nav_academy)
+        AppDestination.AcademyStudy.route -> stringResource(R.string.nav_academy_study)
+        AppDestination.AcademySettings.route -> stringResource(R.string.nav_academy_settings)
         AppDestination.DebugTools.route -> stringResource(R.string.nav_debug_tools)
         AppDestination.DebugUiShowcase.route -> stringResource(R.string.nav_debug_ui_showcase)
         else -> stringResource(R.string.app_name)
@@ -210,6 +216,11 @@ fun GymSlutAppShell(
                         navController.navigate(AppDestination.BodyWeight.route) {
                             launchSingleTop = true
                         }
+                    },
+                    onOpenAcademy = {
+                        navController.navigate(AppDestination.Academy.route) {
+                            launchSingleTop = true
+                        }
                     }
                 )
             }
@@ -256,7 +267,40 @@ fun GymSlutAppShell(
                 )
             }
             composable(AppDestination.Catalog.route) {
-                CatalogScreen()
+                CatalogScreen(
+                    onOpenAcademy = {
+                        navController.navigate(AppDestination.Academy.route) {
+                            launchSingleTop = true
+                        }
+                    }
+                )
+            }
+            composable(AppDestination.Academy.route) {
+                AcademyDashboardScreen(
+                    onStartStudy = {
+                        navController.navigate(AppDestination.AcademyStudy.route) {
+                            launchSingleTop = true
+                        }
+                    },
+                    onOpenSettings = {
+                        navController.navigate(AppDestination.AcademySettings.route) {
+                            launchSingleTop = true
+                        }
+                    }
+                )
+            }
+            composable(AppDestination.AcademyStudy.route) {
+                AcademyStudyScreen(
+                    onNavigateBack = { navController.popBackStack() },
+                    onOpenSettings = {
+                        navController.navigate(AppDestination.AcademySettings.route) {
+                            launchSingleTop = true
+                        }
+                    }
+                )
+            }
+            composable(AppDestination.AcademySettings.route) {
+                AcademySettingsScreen()
             }
             composable(AppDestination.Meals.route) {
                 MealsHubScreen(

@@ -3,9 +3,13 @@ package com.gymslut.app.feature.catalog
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gymslut.app.core.academy.AcademyQueueBuilder
+import com.gymslut.app.core.academy.fsrs.AcademyCardState
 import com.gymslut.app.core.media.CatalogMediaStorage
 import com.gymslut.app.core.media.MediaKind
 import com.gymslut.app.core.media.NoOpCatalogMediaStorage
+import com.gymslut.app.core.time.CurrentTimeProvider
+import com.gymslut.app.data.local.entity.AcademyCardEntity
 import com.gymslut.app.data.local.entity.EquipmentCategory
 import com.gymslut.app.data.local.entity.EquipmentEntity
 import com.gymslut.app.data.local.entity.ExerciseTrackingType
@@ -14,14 +18,17 @@ import com.gymslut.app.data.model.DuplicateResourceException
 import com.gymslut.app.data.model.ExerciseWithEquipment
 import com.gymslut.app.data.model.ResourceInUseException
 import com.gymslut.app.data.model.normalizePtBrSearch
+import com.gymslut.app.data.repository.AcademyRepository
 import com.gymslut.app.data.repository.CatalogRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.io.File
@@ -30,7 +37,9 @@ import javax.inject.Inject
 @HiltViewModel
 class CatalogViewModel @Inject constructor(
     private val catalogRepository: CatalogRepository,
-    private val mediaStorage: CatalogMediaStorage = NoOpCatalogMediaStorage
+    private val mediaStorage: CatalogMediaStorage = NoOpCatalogMediaStorage,
+    private val academyRepository: AcademyRepository? = null,
+    private val currentTimeProvider: CurrentTimeProvider? = null
 ) : ViewModel() {
 
     private data class FilterState(
@@ -44,19 +53,41 @@ class CatalogViewModel @Inject constructor(
     private val filters = MutableStateFlow(FilterState())
     private val feedbackMessage = MutableStateFlow<String?>(null)
     private val formError = MutableStateFlow<String?>(null)
+    private val academyRefreshTick = MutableStateFlow(0L)
+
+    private val academyCardsFlow: Flow<List<AcademyCardEntity>> =
+        academyRepository?.observeActiveCards() ?: flowOf(emptyList())
+
+    private val academyMetaFlow = combine(
+        academyCardsFlow,
+        academyRefreshTick
+    ) { cards, _ -> cards }
 
     val uiState: StateFlow<CatalogUiState> = combine(
         catalogRepository.observeExercisesWithEquipment(),
         catalogRepository.observeEquipment(),
         filters,
-        feedbackMessage,
-        formError
-    ) { exercises, equipment, filterState, feedback, error ->
+        combine(feedbackMessage, formError) { feedback, error -> feedback to error },
+        academyMetaFlow
+    ) { exercises, equipment, filterState, statusPair, academyCards ->
+        val (feedback, error) = statusPair
         val query = filterState.searchQuery.normalizePtBrSearch()
         val effectiveEquipmentId = filterState.selectedEquipmentId
             ?.takeIf { id -> equipment.any { it.id == id } }
         val filteredExercises = filterExercises(exercises, query, filterState.selectedMuscle, effectiveEquipmentId)
         val filteredEquipment = filterEquipment(equipment, query, filterState.selectedCategory)
+        val equipmentById = equipment.associateBy { it.id }
+        val exercisesById = exercises.associateBy { it.exercise.id }
+        val nowEpochMs = currentTimeProvider?.nowEpochMs() ?: Long.MIN_VALUE
+        val dueCount = if (currentTimeProvider == null) {
+            0
+        } else {
+            academyCards.count { card ->
+                card.state != AcademyCardState.NEW &&
+                    card.dueEpochMs <= nowEpochMs &&
+                    AcademyQueueBuilder.hasValidCatalogSource(card, equipmentById, exercisesById)
+            }
+        }
         CatalogUiState(
             activeTab = filterState.activeTab,
             searchQuery = filterState.searchQuery,
@@ -67,6 +98,7 @@ class CatalogViewModel @Inject constructor(
             allExercises = exercises,
             allEquipment = equipment,
             filteredEquipment = filteredEquipment,
+            academyDueCount = dueCount,
             feedbackMessage = feedback,
             formError = error
         )
@@ -75,6 +107,10 @@ class CatalogViewModel @Inject constructor(
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = CatalogUiState()
     )
+
+    fun refreshAcademyDueCount() {
+        academyRefreshTick.value += 1L
+    }
 
     fun selectTab(tab: CatalogTab) {
         filters.value = filters.value.copy(activeTab = tab)
