@@ -59,6 +59,7 @@ import com.gymslut.app.core.designsystem.components.GymSlutTextButton
 import com.gymslut.app.core.time.WeekdayLabels
 import com.gymslut.app.data.local.entity.WorkoutSessionEntity
 import com.gymslut.app.data.local.entity.WorkoutTemplateEntity
+import com.gymslut.app.feature.academy.AcademyTodayDueCard
 import com.gymslut.app.feature.bodyweight.BodyWeightFormatters
 import com.gymslut.app.feature.bodyweight.BodyWeightShortcutCard
 import com.gymslut.app.feature.meals.MealTodaySummaryCard
@@ -71,6 +72,7 @@ fun TodayScreen(
     onNavigateToMeals: () -> Unit = onNavigateToPlans,
     onOpenActiveSession: (Long) -> Unit,
     onOpenBodyWeight: () -> Unit = {},
+    onOpenAcademy: () -> Unit = {},
     viewModel: TodayViewModel = hiltViewModel(),
     mealTodaySummaryViewModel: MealTodaySummaryViewModel = hiltViewModel()
 ) {
@@ -88,6 +90,7 @@ fun TodayScreen(
         onNavigateToPlans = onNavigateToPlans,
         onOpenActiveSession = onOpenActiveSession,
         onOpenBodyWeight = onOpenBodyWeight,
+        onOpenAcademy = onOpenAcademy,
         todayDietState = todayDietState,
         onOpenMeals = onNavigateToMeals,
         onStartWorkout = { templateId ->
@@ -109,6 +112,7 @@ internal fun TodayScreenContent(
     onNavigateToPlans: () -> Unit,
     onOpenActiveSession: (Long) -> Unit,
     onOpenBodyWeight: () -> Unit = {},
+    onOpenAcademy: () -> Unit = {},
     todayDietState: MealTodaySummaryState = MealTodaySummaryState(),
     onOpenMeals: () -> Unit = {},
     onStartWorkout: (Long) -> Unit,
@@ -161,6 +165,12 @@ internal fun TodayScreenContent(
                 Column(verticalArrangement = Arrangement.spacedBy(GymSlutTheme.spacing.md)) {
                     GymSlutPrimaryButton(onClick = onNavigateToPlans) {
                         Text("Ir para Planos")
+                    }
+                    if (state.academyDueCount > 0) {
+                        AcademyTodayDueCard(
+                            dueCount = state.academyDueCount,
+                            onClick = onOpenAcademy
+                        )
                     }
                     MealTodaySummaryCard(todayDietState, onOpenMeals)
                 }
@@ -482,6 +492,15 @@ internal fun TodayScreenContent(
                 ) {
                     Text("Configurar fichas em Planos")
                 }
+            }
+        }
+
+        if (state.academyDueCount > 0) {
+            item {
+                AcademyTodayDueCard(
+                    dueCount = state.academyDueCount,
+                    onClick = onOpenAcademy
+                )
             }
         }
 

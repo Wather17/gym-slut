@@ -1,7 +1,20 @@
 package com.gymslut.app.feature.today
 
+import com.gymslut.app.core.academy.fsrs.AcademyCardState
+import com.gymslut.app.core.academy.fsrs.AcademyRating
+import com.gymslut.app.core.academy.fsrs.FsrsIntervalPrediction
 import com.gymslut.app.core.time.CurrentDateProvider
+import com.gymslut.app.core.time.CurrentTimeProvider
+import com.gymslut.app.data.local.entity.AcademyCardCategory
+import com.gymslut.app.data.local.entity.AcademyCardEntity
+import com.gymslut.app.data.local.entity.AcademyCardSourceType
+import com.gymslut.app.data.local.entity.AcademyCardStatus
+import com.gymslut.app.data.local.entity.AcademyReviewLogEntity
 import com.gymslut.app.data.local.entity.BodyWeightEntity
+import com.gymslut.app.data.local.entity.EquipmentCategory
+import com.gymslut.app.data.local.entity.EquipmentEntity
+import com.gymslut.app.data.local.entity.ExerciseTrackingType
+import com.gymslut.app.data.local.entity.MuscleGroup
 import com.gymslut.app.data.local.entity.SessionSetEntity
 import com.gymslut.app.data.local.entity.TrainingPlanEntity
 import com.gymslut.app.data.local.entity.WaistMeasurementEntity
@@ -9,9 +22,13 @@ import com.gymslut.app.data.local.entity.WeeklyScheduleEntity
 import com.gymslut.app.data.local.entity.WorkoutSessionEntity
 import com.gymslut.app.data.local.entity.WorkoutTemplateEntity
 import com.gymslut.app.data.model.ExerciseHistoryRow
+import com.gymslut.app.data.model.ExerciseWithEquipment
 import com.gymslut.app.data.model.SessionWithSets
 import com.gymslut.app.data.model.WorkoutExerciseDetail
+import com.gymslut.app.data.repository.AcademyRepository
+import com.gymslut.app.data.repository.AcademyReviewResult
 import com.gymslut.app.data.repository.BodyWeightRepository
+import com.gymslut.app.data.repository.CatalogRepository
 import com.gymslut.app.data.repository.PlanRepository
 import com.gymslut.app.data.repository.SessionRepository
 import com.gymslut.app.data.repository.WaistMeasurementRepository
@@ -226,6 +243,75 @@ class TodayViewModelTest {
             CurrentDateProvider { fixedDate }
         )
         assertTrue(vm.uiState.value.isLoading)
+    }
+
+    @Test
+    fun academyDueCount_countsOnlyDueNonOrphanCardsAndRefreshesOnTimeAdvance() = runTest(testDispatcher) {
+        var nowMs = 1_700_000_000_000L
+        val timeProvider = object : CurrentTimeProvider {
+            override fun nowInstant(): java.time.Instant = java.time.Instant.ofEpochMilli(nowMs)
+        }
+        val cardsFlow = MutableStateFlow(
+            listOf(
+                // Due valid equipment card
+                AcademyCardEntity(1L, "eq:1", AcademyCardSourceType.EQUIPMENT, 1L, AcademyCardCategory.EQUIPMENT, AcademyCardStatus.ACTIVE, AcademyCardState.REVIEW, dueEpochMs = nowMs - 1_000L, createdAtEpochMs = nowMs, updatedAtEpochMs = nowMs),
+                // Future card (not due yet)
+                AcademyCardEntity(2L, "eq:2", AcademyCardSourceType.EQUIPMENT, 2L, AcademyCardCategory.EQUIPMENT, AcademyCardStatus.ACTIVE, AcademyCardState.LEARNING, dueEpochMs = nowMs + 60_000L, createdAtEpochMs = nowMs, updatedAtEpochMs = nowMs),
+                // NEW card (must not count as due)
+                AcademyCardEntity(3L, "eq:3", AcademyCardSourceType.EQUIPMENT, 1L, AcademyCardCategory.EQUIPMENT, AcademyCardStatus.ACTIVE, AcademyCardState.NEW, dueEpochMs = nowMs - 1_000L, createdAtEpochMs = nowMs, updatedAtEpochMs = nowMs),
+                // Orphan due card (equipment 999 does not exist)
+                AcademyCardEntity(4L, "eq:999", AcademyCardSourceType.EQUIPMENT, 999L, AcademyCardCategory.EQUIPMENT, AcademyCardStatus.ACTIVE, AcademyCardState.REVIEW, dueEpochMs = nowMs - 1_000L, createdAtEpochMs = nowMs, updatedAtEpochMs = nowMs)
+            )
+        )
+        val academyRepo = object : AcademyRepository {
+            override fun observeActiveCards(): Flow<List<AcademyCardEntity>> = cardsFlow
+            override suspend fun getCardById(cardId: Long) = null
+            override suspend fun getCardByStableKey(stableKey: String) = null
+            override suspend fun upsertCardByStableKey(card: AcademyCardEntity) = card
+            override suspend fun setCardStatus(cardId: Long, status: AcademyCardStatus) = null
+            override suspend fun getDueCards(nowEpochMs: Long?) = emptyList<AcademyCardEntity>()
+            override suspend fun getNewCards(limit: Int) = emptyList<AcademyCardEntity>()
+            override suspend fun getReviewLogsForCard(cardId: Long) = emptyList<AcademyReviewLogEntity>()
+            override suspend fun countReviewsBetween(startEpochMs: Long, endEpochMs: Long) = 0
+            override suspend fun predictIntervals(cardId: Long, atEpochMs: Long?, desiredRetention: Double?) = emptyMap<AcademyRating, FsrsIntervalPrediction>()
+            override suspend fun recordReview(cardId: Long, rating: AcademyRating, requestKey: String, reviewedAtEpochMs: Long?, desiredRetention: Double?): AcademyReviewResult = error("unused")
+        }
+        val catalogRepo = object : CatalogRepository {
+            override fun observeEquipment(): Flow<List<EquipmentEntity>> = flowOf(
+                listOf(
+                    EquipmentEntity(1L, "Supino Reto", EquipmentCategory.BENCH_RACK),
+                    EquipmentEntity(2L, "Polia Alta", EquipmentCategory.CABLE)
+                )
+            )
+            override fun observeExercisesWithEquipment(): Flow<List<ExerciseWithEquipment>> = flowOf(emptyList())
+            override suspend fun createEquipment(name: String, category: EquipmentCategory, notes: String, customImagePath: String?) = 0L
+            override suspend fun updateEquipment(id: Long, name: String, category: EquipmentCategory, notes: String, customImagePath: String?) = Unit
+            override suspend fun deleteEquipment(id: Long) = Unit
+            override suspend fun createExercise(name: String, primaryMuscle: MuscleGroup, secondaryMuscle: MuscleGroup?, equipmentId: Long, notes: String, youtubeUrl: String?, customImagePath: String?, trackingType: ExerciseTrackingType) = 0L
+            override suspend fun updateExercise(id: Long, name: String, primaryMuscle: MuscleGroup, secondaryMuscle: MuscleGroup?, equipmentId: Long, notes: String, youtubeUrl: String?, customImagePath: String?, trackingType: ExerciseTrackingType) = Unit
+            override suspend fun deleteExercise(id: Long) = Unit
+        }
+
+        val vm = TodayViewModel(
+            planRepository = planRepo,
+            sessionRepository = sessionRepo,
+            bodyWeightRepository = bodyWeightRepo,
+            waistMeasurementRepository = waistRepo,
+            currentDateProvider = CurrentDateProvider { fixedDate },
+            restTimerSessionManager = null,
+            academyRepository = academyRepo,
+            catalogRepository = catalogRepo,
+            currentTimeProvider = timeProvider
+        )
+        val job = launch { vm.uiState.collect() }
+        advanceUntilIdle()
+        assertEquals(1, vm.uiState.value.academyDueCount)
+
+        nowMs += 120_000L
+        vm.refreshDate()
+        advanceUntilIdle()
+        assertEquals(2, vm.uiState.value.academyDueCount)
+        job.cancel()
     }
 
     private class FakeTodayPlanRepository : PlanRepository {

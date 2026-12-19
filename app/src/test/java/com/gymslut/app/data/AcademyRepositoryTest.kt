@@ -3,6 +3,8 @@ package com.gymslut.app.data
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.gymslut.app.core.academy.AcademyCardGenerator
+import com.gymslut.app.core.academy.AcademySyncPlan
 import com.gymslut.app.core.academy.fsrs.AcademyCardState
 import com.gymslut.app.core.academy.fsrs.AcademyRating
 import com.gymslut.app.core.academy.fsrs.Fsrs6Scheduler
@@ -20,7 +22,10 @@ import com.gymslut.app.data.local.entity.AcademyCardSourceType
 import com.gymslut.app.data.local.entity.AcademyCardStatus
 import com.gymslut.app.data.local.entity.EquipmentCategory
 import com.gymslut.app.data.local.entity.EquipmentEntity
+import com.gymslut.app.data.local.entity.MuscleGroup
+import com.gymslut.app.data.repository.AcademyCatalogSynchronizer
 import com.gymslut.app.data.repository.RoomAcademyRepository
+import com.gymslut.app.data.repository.RoomCatalogRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -235,6 +240,88 @@ class AcademyRepositoryTest {
         db.openHelper.writableDatabase.execSQL("DELETE FROM academy_cards WHERE id = ${card.id}")
         assertNull(repo.getCardById(card.id))
         assertTrue(repo.getReviewLogsForCard(card.id).isEmpty())
+    }
+
+    @Test
+    fun catalogSynchronizer_syncsIdempotentlyPreservesProgressOnRenameAndArchivesDeletedItems() = runTest {
+        val catalogRepo = RoomCatalogRepository(db.equipmentDao(), db.exerciseDao())
+        val synchronizer = AcademyCatalogSynchronizer(
+            catalogRepository = catalogRepo,
+            academyRepository = repo,
+            currentTimeProvider = timeProvider
+        )
+
+        val eqId = catalogRepo.createEquipment("Polia Alta", EquipmentCategory.CABLE, "Ajuste a altura")
+        val exId = catalogRepo.createExercise(
+            name = "Puxada Frontal",
+            primaryMuscle = MuscleGroup.BACK,
+            secondaryMuscle = MuscleGroup.BICEPS,
+            equipmentId = eqId
+        )
+
+        val firstSync = synchronizer.syncCatalogCards()
+        // 1 equipment + 1 exercise + 1 muscle_group = 3 cards
+        assertEquals(3, firstSync.insertedCount)
+        assertEquals(0, firstSync.archivedCount)
+        assertEquals(0, firstSync.reactivatedCount)
+        assertEquals(3, repo.getAllCards().size)
+
+        // Second sync is a complete no-op
+        val secondSync = synchronizer.syncCatalogCards()
+        assertEquals(0, secondSync.insertedCount)
+        assertEquals(0, secondSync.archivedCount)
+        assertEquals(0, secondSync.reactivatedCount)
+
+        // Review the exercise card once (NEW -> LEARNING/REVIEW)
+        val exerciseCardKey = AcademyCardGenerator.buildStableKey(
+            AcademyCardSourceType.EXERCISE,
+            exId,
+            AcademyCardCategory.EXERCISE
+        )
+        val exerciseCard = repo.getCardByStableKey(exerciseCardKey)!!
+        val reviewRes = repo.recordReview(exerciseCard.id, AcademyRating.GOOD, "sync-rev-1")
+        assertEquals(1, repo.observeAllReviewLogs().first().size)
+        assertEquals(
+            1,
+            repo.countNewCardReviewsBetween(
+                timeProvider.nowEpochMs() - 1_000L,
+                timeProvider.nowEpochMs() + 1_000L
+            )
+        )
+
+        // Rename exercise -> sync must NOT duplicate nor reset FSRS progress
+        catalogRepo.updateExercise(
+            id = exId,
+            name = "Puxada Frontal Aberta",
+            primaryMuscle = MuscleGroup.BACK,
+            secondaryMuscle = MuscleGroup.BICEPS,
+            equipmentId = eqId
+        )
+        val renameSync = synchronizer.syncCatalogCards()
+        assertEquals(0, renameSync.insertedCount)
+        assertEquals(0, renameSync.archivedCount)
+        val afterRename = repo.getCardById(exerciseCard.id)!!
+        assertEquals(1, afterRename.reps)
+        assertEquals(reviewRes.card.dueEpochMs, afterRename.dueEpochMs)
+
+        // Delete exercise -> sync archives both EXERCISE and MUSCLE_GROUP cards while preserving review logs
+        catalogRepo.deleteExercise(exId)
+        val deleteSync = synchronizer.syncCatalogCards()
+        assertEquals(2, deleteSync.archivedCount)
+        assertEquals(AcademyCardStatus.ARCHIVED, repo.getCardById(exerciseCard.id)!!.status)
+        assertEquals(1, repo.getReviewLogsForCard(exerciseCard.id).size)
+        assertEquals(1, repo.observeActiveCards().first().size)
+
+        // Reactivate via applySyncPlan directly
+        val reactivate = repo.applySyncPlan(
+            AcademySyncPlan(cardIdsToReactivate = listOf(exerciseCard.id))
+        )
+        assertEquals(1, reactivate.reactivatedCount)
+        assertEquals(AcademyCardStatus.ACTIVE, repo.getCardById(exerciseCard.id)!!.status)
+
+        // Empty applySyncPlan is a no-op
+        val empty = repo.applySyncPlan(AcademySyncPlan())
+        assertEquals(0, empty.insertedCount)
     }
 
     @Test

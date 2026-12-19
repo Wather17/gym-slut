@@ -344,6 +344,77 @@ class CatalogViewModelTest {
         collectJob.cancel()
     }
 
+    @Test
+    fun academyDueCount_countsDueValidCardsAndRefreshesOnTimeAdvance() = runTest(testDispatcher) {
+        var nowMs = 1_700_000_000_000L
+        val timeProvider = object : com.gymslut.app.core.time.CurrentTimeProvider {
+            override fun nowInstant(): java.time.Instant = java.time.Instant.ofEpochMilli(nowMs)
+        }
+        val cards = MutableStateFlow(
+            listOf(
+                com.gymslut.app.data.local.entity.AcademyCardEntity(
+                    id = 1L,
+                    stableKey = "equipment:1:equipment",
+                    sourceType = com.gymslut.app.data.local.entity.AcademyCardSourceType.EQUIPMENT,
+                    sourceId = 1L,
+                    category = com.gymslut.app.data.local.entity.AcademyCardCategory.EQUIPMENT,
+                    status = com.gymslut.app.data.local.entity.AcademyCardStatus.ACTIVE,
+                    state = com.gymslut.app.core.academy.fsrs.AcademyCardState.REVIEW,
+                    dueEpochMs = nowMs - 1_000L,
+                    createdAtEpochMs = nowMs,
+                    updatedAtEpochMs = nowMs
+                ),
+                com.gymslut.app.data.local.entity.AcademyCardEntity(
+                    id = 2L,
+                    stableKey = "equipment:2:equipment",
+                    sourceType = com.gymslut.app.data.local.entity.AcademyCardSourceType.EQUIPMENT,
+                    sourceId = 2L,
+                    category = com.gymslut.app.data.local.entity.AcademyCardCategory.EQUIPMENT,
+                    status = com.gymslut.app.data.local.entity.AcademyCardStatus.ACTIVE,
+                    state = com.gymslut.app.core.academy.fsrs.AcademyCardState.LEARNING,
+                    dueEpochMs = nowMs + 60_000L,
+                    createdAtEpochMs = nowMs,
+                    updatedAtEpochMs = nowMs
+                )
+            )
+        )
+        val academyRepo = object : com.gymslut.app.data.repository.AcademyRepository {
+            override fun observeActiveCards() = cards
+            override suspend fun getCardById(cardId: Long) = null
+            override suspend fun getCardByStableKey(stableKey: String) = null
+            override suspend fun upsertCardByStableKey(card: com.gymslut.app.data.local.entity.AcademyCardEntity) = card
+            override suspend fun setCardStatus(cardId: Long, status: com.gymslut.app.data.local.entity.AcademyCardStatus) = null
+            override suspend fun getDueCards(nowEpochMs: Long?) = emptyList<com.gymslut.app.data.local.entity.AcademyCardEntity>()
+            override suspend fun getNewCards(limit: Int) = emptyList<com.gymslut.app.data.local.entity.AcademyCardEntity>()
+            override suspend fun getReviewLogsForCard(cardId: Long) = emptyList<com.gymslut.app.data.local.entity.AcademyReviewLogEntity>()
+            override suspend fun countReviewsBetween(startEpochMs: Long, endEpochMs: Long) = 0
+            override suspend fun predictIntervals(cardId: Long, atEpochMs: Long?, desiredRetention: Double?) =
+                emptyMap<com.gymslut.app.core.academy.fsrs.AcademyRating, com.gymslut.app.core.academy.fsrs.FsrsIntervalPrediction>()
+            override suspend fun recordReview(
+                cardId: Long,
+                rating: com.gymslut.app.core.academy.fsrs.AcademyRating,
+                requestKey: String,
+                reviewedAtEpochMs: Long?,
+                desiredRetention: Double?
+            ): com.gymslut.app.data.repository.AcademyReviewResult = error("unused")
+        }
+
+        val vm = CatalogViewModel(
+            catalogRepository = fakeRepo,
+            academyRepository = academyRepo,
+            currentTimeProvider = timeProvider
+        )
+        val job = launch { vm.uiState.collect() }
+        advanceUntilIdle()
+        assertEquals(1, vm.uiState.value.academyDueCount)
+
+        nowMs += 120_000L
+        vm.refreshAcademyDueCount()
+        advanceUntilIdle()
+        assertEquals(2, vm.uiState.value.academyDueCount)
+        job.cancel()
+    }
+
     private class FakeCatalogRepository : CatalogRepository {
         private val equipmentFlow = MutableStateFlow(
             listOf(

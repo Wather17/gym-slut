@@ -44,6 +44,9 @@ class AppDestinationTest {
         assertEquals("body_weight/{tab}", AppDestination.BodyWeight.ROUTE_WITH_TAB)
         assertEquals("body_weight/WAIST", AppDestination.BodyWeight.createRoute(BodyMeasurementTab.WAIST))
         assertEquals("body_weight/WEIGHT", AppDestination.BodyWeight.createRoute(BodyMeasurementTab.WEIGHT))
+        assertEquals("academy", AppDestination.Academy.route)
+        assertEquals("academy_study", AppDestination.AcademyStudy.route)
+        assertEquals("academy_settings", AppDestination.AcademySettings.route)
         assertEquals("debug_tools", AppDestination.DebugTools.route)
         assertEquals("debug_ui_showcase", AppDestination.DebugUiShowcase.route)
     }

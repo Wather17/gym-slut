@@ -9,7 +9,13 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.gymslut.app.core.academy.AcademyCardContent
+import com.gymslut.app.core.academy.AcademyCategoryProgress
+import com.gymslut.app.core.academy.AcademyDashboardStats
+import com.gymslut.app.core.academy.fsrs.AcademyCardState
+import com.gymslut.app.core.academy.fsrs.AcademyRating
 import com.gymslut.app.core.designsystem.GymSlutTheme
+import com.gymslut.app.data.local.entity.AcademyCardCategory
 import com.gymslut.app.core.meals.DietAdherenceAndReview
 import com.gymslut.app.core.meals.DietAdherenceWindow
 import com.gymslut.app.core.meals.DietReview
@@ -41,6 +47,14 @@ import com.gymslut.app.data.local.entity.WorkoutTemplateEntity
 import com.gymslut.app.data.model.ExerciseHistoryRow
 import com.gymslut.app.data.model.ExerciseWithEquipment
 import com.gymslut.app.data.model.WorkoutExerciseDetail
+import com.gymslut.app.feature.academy.AcademyDashboardScreenContent
+import com.gymslut.app.feature.academy.AcademyDashboardUiState
+import com.gymslut.app.feature.academy.AcademyRatingOptionUi
+import com.gymslut.app.feature.academy.AcademySettingsScreenContent
+import com.gymslut.app.feature.academy.AcademySettingsUiState
+import com.gymslut.app.feature.academy.AcademyStudyCardUi
+import com.gymslut.app.feature.academy.AcademyStudyScreenContent
+import com.gymslut.app.feature.academy.AcademyStudyUiState
 import com.gymslut.app.feature.bodyweight.BodyMeasurementTab
 import com.gymslut.app.feature.bodyweight.BodyWeightDailyPoint
 import com.gymslut.app.feature.bodyweight.BodyWeightEntryItem
@@ -214,6 +228,35 @@ class ScreensScreenshotTest {
 
     @Test
     fun mealsHubPlansWithTargetsScreenLight() = renderMealsHubPlansWithTargets(ThemeMode.LIGHT)
+
+    // 13. Gym Academy (Dashboard, Estudo, Configurações)
+    @Test
+    fun academyDashboardScreenDark() = renderAcademyDashboard(ThemeMode.DARK)
+
+    @Test
+    fun academyDashboardScreenLight() = renderAcademyDashboard(ThemeMode.LIGHT)
+
+    @Test
+    fun academyStudyFrontFallbackDark() = renderAcademyStudy(ThemeMode.DARK, revealed = false)
+
+    @Test
+    fun academyStudyFrontFallbackLight() = renderAcademyStudy(ThemeMode.LIGHT, revealed = false)
+
+    @Test
+    fun academyStudyRevealedDark() = renderAcademyStudy(ThemeMode.DARK, revealed = true)
+
+    @Test
+    fun academyStudyRevealedLight() = renderAcademyStudy(ThemeMode.LIGHT, revealed = true)
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w360dp-h800dp-xhdpi", fontScale = 1.5f)
+    fun academyStudyRevealedLargeFontDark() = renderAcademyStudy(ThemeMode.DARK, revealed = true)
+
+    @Test
+    fun academySettingsScreenDark() = renderAcademySettings(ThemeMode.DARK)
+
+    @Test
+    fun academySettingsScreenLight() = renderAcademySettings(ThemeMode.LIGHT)
 
     @Test
     fun activeWorkoutMixedModesLargeFontDark() {
@@ -415,7 +458,8 @@ class ScreensScreenshotTest {
                         selectedMuscle = MuscleGroup.CHEST,
                         exercises = exercises,
                         allEquipment = listOf(eq1, eq2),
-                        filteredEquipment = listOf(eq1, eq2)
+                        filteredEquipment = listOf(eq1, eq2),
+                        academyDueCount = 4
                     ),
                     onSelectTab = {},
                     onUpdateSearchQuery = {},
@@ -899,8 +943,121 @@ class ScreensScreenshotTest {
                 startedAtEpochMs = 1_730_000_000_000L
             ),
             bodyWeightSummary = "98,8 kg • Tendência 7d: 99,40 kg",
-            waistSummary = "93,0 cm • Tendência 7d: 93,50 cm"
+            waistSummary = "93,0 cm • Tendência 7d: 93,50 cm",
+            academyDueCount = 4
         )
+    }
+
+    private fun renderAcademyDashboard(mode: ThemeMode) {
+        composeRule.setContent {
+            GymSlutTheme(themeMode = mode) {
+                AcademyDashboardScreenContent(
+                    state = AcademyDashboardUiState(
+                        isLoading = false,
+                        stats = AcademyDashboardStats(
+                            totalActiveCards = 291,
+                            dueCount = 4,
+                            newAvailableToday = 5,
+                            newReviewedToday = 0,
+                            dailyNewLimit = 5,
+                            learnedCount = 42,
+                            learningCount = 6,
+                            newTotalCount = 243,
+                            desiredRetention = 0.90,
+                            observedAccuracy = 0.84,
+                            totalReviewCount = 50,
+                            passedReviewCount = 42,
+                            categoryProgress = listOf(
+                                AcademyCategoryProgress(AcademyCardCategory.EQUIPMENT, "Aparelhos", 55, 18, 2, 2),
+                                AcademyCategoryProgress(AcademyCardCategory.EXERCISE, "Exercícios", 118, 14, 2, 1),
+                                AcademyCategoryProgress(AcademyCardCategory.MUSCLE_GROUP, "Grupos Musculares", 118, 10, 2, 1)
+                            )
+                        ),
+                        nextWorkoutHint = "Treino A — Peito e Tríceps"
+                    ),
+                    onStartStudy = {},
+                    onOpenSettings = {}
+                )
+            }
+        }
+        composeRule.onNodeWithText("Estudar agora (9)").assertIsDisplayed()
+        composeRule.onRoot().captureRoboImage()
+    }
+
+    private fun renderAcademyStudy(mode: ThemeMode, revealed: Boolean) {
+        val sampleCard = AcademyStudyCardUi(
+            cardId = 1L,
+            stableKey = "exercise:100:exercise",
+            state = AcademyCardState.REVIEW,
+            requestKey = "snapshot-req-1",
+            content = AcademyCardContent(
+                category = AcademyCardCategory.EXERCISE,
+                categoryLabelPtBr = "Exercícios",
+                questionTitle = "Identifique o exercício",
+                isTextFallbackMode = true,
+                fallbackClues = listOf(
+                    "Músculo principal: Peito",
+                    "Músculo secundário: Tríceps",
+                    "Aparelho: Banco Regulável",
+                    "Rastreamento: Carga × Repetições",
+                    "Dica: Escápulas retraídas e descida controlada até a linha do peito"
+                ),
+                answerTitle = "Supino Inclinado com Halteres",
+                answerDetails = listOf(
+                    "Músculo principal: Peito",
+                    "Músculo secundário: Tríceps",
+                    "Aparelho: Banco Regulável",
+                    "Rastreamento: Carga × Repetições"
+                )
+            ),
+            ratingOptions = listOf(
+                AcademyRatingOptionUi(AcademyRating.AGAIN, "Errei", "10 min"),
+                AcademyRatingOptionUi(AcademyRating.HARD, "Difícil", "2 dias"),
+                AcademyRatingOptionUi(AcademyRating.GOOD, "Bom", "6 dias"),
+                AcademyRatingOptionUi(AcademyRating.EASY, "Fácil", "14 dias")
+            )
+        )
+        composeRule.setContent {
+            GymSlutTheme(themeMode = mode) {
+                AcademyStudyScreenContent(
+                    state = AcademyStudyUiState(
+                        isLoading = false,
+                        currentCard = sampleCard,
+                        isAnswerRevealed = revealed,
+                        remainingDueCount = 4,
+                        remainingNewCount = 5
+                    ),
+                    onRevealAnswer = {},
+                    onSubmitRating = {}
+                )
+            }
+        }
+        if (revealed) {
+            composeRule.onNodeWithText("Supino Inclinado com Halteres").performScrollTo().assertIsDisplayed()
+        } else {
+            composeRule.onNodeWithText("Mostrar resposta").assertIsDisplayed()
+        }
+        composeRule.onRoot().captureRoboImage()
+    }
+
+    private fun renderAcademySettings(mode: ThemeMode) {
+        composeRule.setContent {
+            GymSlutTheme(themeMode = mode) {
+                AcademySettingsScreenContent(
+                    state = AcademySettingsUiState(
+                        dailyNewLimit = 10,
+                        desiredRetentionPercent = 90
+                    ),
+                    onSetDailyNewLimit = {},
+                    onStepDailyNewLimit = {},
+                    onSetDesiredRetentionPercent = {},
+                    onStepDesiredRetentionPercent = {},
+                    onResetDefaults = {}
+                )
+            }
+        }
+        composeRule.onNodeWithText("Cartões novos por dia").assertIsDisplayed()
+        composeRule.onRoot().captureRoboImage()
     }
 
     private fun sampleExercises(): List<WorkoutExerciseDetail> = listOf(

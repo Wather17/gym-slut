@@ -1,5 +1,7 @@
 package com.gymslut.app.data.repository
 
+import com.gymslut.app.core.academy.AcademySyncPlan
+import com.gymslut.app.core.academy.AcademySyncResult
 import com.gymslut.app.core.academy.fsrs.AcademyRating
 import com.gymslut.app.core.academy.fsrs.Fsrs6Parameters
 import com.gymslut.app.core.academy.fsrs.FsrsCardSnapshot
@@ -14,6 +16,7 @@ import com.gymslut.app.data.local.entity.AcademyCardStatus
 import com.gymslut.app.data.local.entity.AcademyReviewLogEntity
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -28,14 +31,19 @@ data class AcademyReviewResult(
  */
 interface AcademyRepository {
     fun observeActiveCards(): Flow<List<AcademyCardEntity>>
+    fun observeAllReviewLogs(): Flow<List<AcademyReviewLogEntity>> = flowOf(emptyList())
+    suspend fun getAllCards(): List<AcademyCardEntity> = emptyList()
     suspend fun getCardById(cardId: Long): AcademyCardEntity?
     suspend fun getCardByStableKey(stableKey: String): AcademyCardEntity?
     suspend fun upsertCardByStableKey(card: AcademyCardEntity): AcademyCardEntity
     suspend fun setCardStatus(cardId: Long, status: AcademyCardStatus): AcademyCardEntity?
+    suspend fun applySyncPlan(plan: AcademySyncPlan, updatedAtEpochMs: Long? = null): AcademySyncResult =
+        AcademySyncResult()
     suspend fun getDueCards(nowEpochMs: Long? = null): List<AcademyCardEntity>
     suspend fun getNewCards(limit: Int): List<AcademyCardEntity>
     suspend fun getReviewLogsForCard(cardId: Long): List<AcademyReviewLogEntity>
     suspend fun countReviewsBetween(startEpochMs: Long, endEpochMs: Long): Int
+    suspend fun countNewCardReviewsBetween(startEpochMs: Long, endEpochMs: Long): Int = 0
     suspend fun predictIntervals(
         cardId: Long,
         atEpochMs: Long? = null,
@@ -62,6 +70,12 @@ class RoomAcademyRepository @Inject constructor(
 
     override fun observeActiveCards(): Flow<List<AcademyCardEntity>> =
         academyDao.observeActiveCards()
+
+    override fun observeAllReviewLogs(): Flow<List<AcademyReviewLogEntity>> =
+        academyDao.observeAllReviewLogs()
+
+    override suspend fun getAllCards(): List<AcademyCardEntity> =
+        academyDao.getAllCards()
 
     override suspend fun getCardById(cardId: Long): AcademyCardEntity? =
         academyDao.getCardById(cardId)
@@ -99,6 +113,36 @@ class RoomAcademyRepository @Inject constructor(
         }
     }
 
+    override suspend fun applySyncPlan(
+        plan: AcademySyncPlan,
+        updatedAtEpochMs: Long?
+    ): AcademySyncResult {
+        if (!plan.hasChanges) return AcademySyncResult()
+        val effectiveTime = updatedAtEpochMs ?: currentTimeProvider.nowEpochMs()
+        return transactionRunner.runInTransaction {
+            var insertedCount = 0
+            if (plan.cardsToInsert.isNotEmpty()) {
+                val results = academyDao.insertCardsIgnore(plan.cardsToInsert)
+                insertedCount = results.count { it > 0L }
+            }
+            if (plan.cardIdsToReactivate.isNotEmpty()) {
+                plan.cardIdsToReactivate.chunked(SQLITE_BIND_CHUNK_SIZE).forEach { chunk ->
+                    academyDao.updateCardsStatus(chunk, AcademyCardStatus.ACTIVE, effectiveTime)
+                }
+            }
+            if (plan.cardIdsToArchive.isNotEmpty()) {
+                plan.cardIdsToArchive.chunked(SQLITE_BIND_CHUNK_SIZE).forEach { chunk ->
+                    academyDao.updateCardsStatus(chunk, AcademyCardStatus.ARCHIVED, effectiveTime)
+                }
+            }
+            AcademySyncResult(
+                insertedCount = insertedCount,
+                reactivatedCount = plan.cardIdsToReactivate.size,
+                archivedCount = plan.cardIdsToArchive.size
+            )
+        }
+    }
+
     override suspend fun getDueCards(nowEpochMs: Long?): List<AcademyCardEntity> =
         academyDao.getDueCards(nowEpochMs ?: currentTimeProvider.nowEpochMs())
 
@@ -113,6 +157,9 @@ class RoomAcademyRepository @Inject constructor(
 
     override suspend fun countReviewsBetween(startEpochMs: Long, endEpochMs: Long): Int =
         academyDao.countReviewsBetween(startEpochMs, endEpochMs)
+
+    override suspend fun countNewCardReviewsBetween(startEpochMs: Long, endEpochMs: Long): Int =
+        academyDao.countNewCardReviewsBetween(startEpochMs, endEpochMs)
 
     override suspend fun predictIntervals(
         cardId: Long,
@@ -227,6 +274,10 @@ class RoomAcademyRepository @Inject constructor(
         val candidate = overrideRetention ?: preferencesRepository.academyPreferences.first().desiredRetention
         Fsrs6Parameters.validateDesiredRetention(candidate)
         return candidate
+    }
+
+    private companion object {
+        const val SQLITE_BIND_CHUNK_SIZE = 500
     }
 }
 
