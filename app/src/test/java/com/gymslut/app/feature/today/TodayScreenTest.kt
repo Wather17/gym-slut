@@ -286,4 +286,42 @@ class TodayScreenTest {
         composeRule.onAllNodesWithText("Descartar").onLast().performClick()
         assertEquals(55L, discardedId)
     }
+
+    @Test
+    fun academyDueCard_isShownOnlyWhenDueCountIsPositive() {
+        val plan = TrainingPlanEntity(1L, "ABC", isActive = true, createdAtEpochMs = 1_000L)
+        val tplA = WorkoutTemplateEntity(10L, 1L, "Treino A", 0)
+        var openedAcademy = false
+        var dueCount by mutableStateOf(0)
+
+        composeRule.setContent {
+            GymSlutTheme(themeMode = ThemeMode.DARK) {
+                TodayScreenContent(
+                    state = TodayUiState(
+                        isLoading = false,
+                        activePlan = plan,
+                        todayDayOfWeek = 1,
+                        weekDays = listOf(WeekDaySummary(1, "Seg", true, "Treino A")),
+                        scheduledTemplate = tplA,
+                        allTemplates = listOf(tplA),
+                        academyDueCount = dueCount
+                    ),
+                    onNavigateToPlans = {},
+                    onOpenActiveSession = {},
+                    onOpenAcademy = { openedAcademy = true },
+                    onStartWorkout = {},
+                    onDiscardAndStartWorkout = { _, _ -> },
+                    onDiscardInProgressSession = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Gym Academy").assertDoesNotExist()
+
+        dueCount = 3
+        composeRule.onNode(hasScrollToNodeAction())
+            .performScrollToNode(hasText("Gym Academy", substring = true))
+        composeRule.onNodeWithText("3 revisões prontas para hoje").assertIsDisplayed().performClick()
+        assertTrue(openedAcademy)
+    }
 }

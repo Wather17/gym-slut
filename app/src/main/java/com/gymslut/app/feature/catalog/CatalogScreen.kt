@@ -55,9 +55,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gymslut.app.core.media.CatalogImageResolver
 import com.gymslut.app.core.media.YouTubeLinkHelper
+import com.gymslut.app.feature.academy.AcademyCatalogShortcutCard
 import kotlinx.coroutines.launch
 import java.io.File
 import com.gymslut.app.core.designsystem.GymSlutTheme
@@ -78,12 +80,19 @@ import com.gymslut.app.data.model.ExerciseWithEquipment
 
 @Composable
 fun CatalogScreen(
+    onOpenAcademy: () -> Unit = {},
     viewModel: CatalogViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
+    LifecycleResumeEffect(Unit) {
+        viewModel.refreshAcademyDueCount()
+        onPauseOrDispose {}
+    }
+
     CatalogScreenContent(
         state = state,
+        onOpenAcademy = onOpenAcademy,
         onSelectTab = viewModel::selectTab,
         onUpdateSearchQuery = viewModel::updateSearchQuery,
         onClearFilters = viewModel::clearFilters,
@@ -105,6 +114,7 @@ fun CatalogScreen(
 @Composable
 internal fun CatalogScreenContent(
     state: CatalogUiState,
+    onOpenAcademy: () -> Unit = {},
     onSelectTab: (CatalogTab) -> Unit,
     onUpdateSearchQuery: (String) -> Unit,
     onClearFilters: () -> Unit,
@@ -207,10 +217,16 @@ internal fun CatalogScreenContent(
                 .padding(innerPadding)
                 .padding(horizontal = spacing.lg)
         ) {
+            AcademyCatalogShortcutCard(
+                dueCount = state.academyDueCount,
+                onClick = onOpenAcademy,
+                modifier = Modifier.padding(top = spacing.sm)
+            )
+
             SingleChoiceSegmentedButtonRow(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = spacing.md)
+                    .padding(top = spacing.xs)
             ) {
                 CatalogTab.entries.forEachIndexed { index, tab ->
                     SegmentedButton(

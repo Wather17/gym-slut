@@ -14,6 +14,9 @@
     <string name="nav_body_weight">Medidas corporais</string>
     <string name="nav_meal_plan_detail">Plano alimentar</string>
     <string name="nav_meal_option_editor">Combinação de refeição</string>
+    <string name="nav_academy">Gym Academy</string>
+    <string name="nav_academy_study">Estudar</string>
+    <string name="nav_academy_settings">Configurações da Academy</string>
     <string name="nav_debug_tools">Ferramentas de Debug</string>
     <string name="nav_debug_ui_showcase">Design System Lab</string>
     <string name="rest_channel_name">Timer de descanso</string>

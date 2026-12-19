@@ -47,6 +47,9 @@ sealed class AppDestination(val route: String) {
         fun createRoute(mealSlotId: Long, optionId: Long = -1L): String =
             "meal_option_editor/$mealSlotId/$optionId"
     }
+    data object Academy : AppDestination("academy")
+    data object AcademyStudy : AppDestination("academy_study")
+    data object AcademySettings : AppDestination("academy_settings")
     data object DebugTools : AppDestination("debug_tools")
     data object DebugUiShowcase : AppDestination("debug_ui_showcase")
 }

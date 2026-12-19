@@ -44,12 +44,14 @@ class CatalogScreenTest {
         var lastQuery = ""
         var savedEquipmentName: String? = null
         var deletedExercise: ExerciseWithEquipment? = null
+        var openedAcademy = false
         var state by mutableStateOf(
             CatalogUiState(
                 activeTab = CatalogTab.EXERCISES,
                 exercises = listOf(exercise),
                 allEquipment = listOf(equipment),
-                filteredEquipment = listOf(equipment)
+                filteredEquipment = listOf(equipment),
+                academyDueCount = 2
             )
         )
 
@@ -57,6 +59,7 @@ class CatalogScreenTest {
             GymSlutTheme(themeMode = ThemeMode.DARK) {
                 CatalogScreenContent(
                     state = state,
+                    onOpenAcademy = { openedAcademy = true },
                     onSelectTab = { state = state.copy(activeTab = it) },
                     onUpdateSearchQuery = {
                         lastQuery = it
@@ -81,6 +84,9 @@ class CatalogScreenTest {
                 )
             }
         }
+
+        composeRule.onNodeWithText("Gym Academy").assertIsDisplayed().performClick()
+        assertEquals(true, openedAcademy)
 
         composeRule.onNodeWithText("Supino Reto").assertIsDisplayed()
         composeRule.onNodeWithText("Buscar exercício ou aparelho...").performTextInput("Supino")

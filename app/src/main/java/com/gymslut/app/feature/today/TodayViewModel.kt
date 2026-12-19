@@ -2,13 +2,18 @@ package com.gymslut.app.feature.today
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gymslut.app.core.academy.AcademyQueueBuilder
+import com.gymslut.app.core.academy.fsrs.AcademyCardState
 import com.gymslut.app.core.time.CurrentDateProvider
+import com.gymslut.app.core.time.CurrentTimeProvider
 import com.gymslut.app.core.time.WeekdayLabels
 import com.gymslut.app.data.local.entity.TrainingPlanEntity
 import com.gymslut.app.data.local.entity.WeeklyScheduleEntity
 import com.gymslut.app.data.local.entity.WorkoutTemplateEntity
 import com.gymslut.app.data.model.WorkoutExerciseDetail
+import com.gymslut.app.data.repository.AcademyRepository
 import com.gymslut.app.data.repository.BodyWeightRepository
+import com.gymslut.app.data.repository.CatalogRepository
 import com.gymslut.app.data.repository.PlanRepository
 import com.gymslut.app.data.repository.SessionRepository
 import com.gymslut.app.data.repository.WaistMeasurementRepository
@@ -37,7 +42,10 @@ class TodayViewModel @Inject constructor(
     private val bodyWeightRepository: BodyWeightRepository,
     private val waistMeasurementRepository: WaistMeasurementRepository,
     private val currentDateProvider: CurrentDateProvider,
-    private val restTimerSessionManager: RestTimerSessionManager? = null
+    private val restTimerSessionManager: RestTimerSessionManager? = null,
+    private val academyRepository: AcademyRepository? = null,
+    private val catalogRepository: CatalogRepository? = null,
+    private val currentTimeProvider: CurrentTimeProvider? = null
 ) : ViewModel() {
 
     private data class TodayCoreSnapshot(
@@ -57,9 +65,31 @@ class TodayViewModel @Inject constructor(
     private val currentDate = MutableStateFlow(currentDateProvider.today())
     private val selectedDayOverride = MutableStateFlow<Int?>(null)
     private val errorMessage = MutableStateFlow<String?>(null)
+    private val academyRefreshTick = MutableStateFlow(0L)
     private val selectedDayOfWeek = combine(currentDate, selectedDayOverride) { date, override ->
         override ?: date.dayOfWeek.value
     }.distinctUntilChanged()
+
+    private val academyDueCountFlow: Flow<Int> =
+        if (academyRepository == null || catalogRepository == null || currentTimeProvider == null) {
+            flowOf(0)
+        } else {
+            combine(
+                academyRepository.observeActiveCards(),
+                catalogRepository.observeEquipment(),
+                catalogRepository.observeExercisesWithEquipment(),
+                academyRefreshTick
+            ) { cards, equipment, exercises, _ ->
+                val equipmentById = equipment.associateBy { it.id }
+                val exercisesById = exercises.associateBy { it.exercise.id }
+                val nowEpochMs = currentTimeProvider.nowEpochMs()
+                cards.count { card ->
+                    card.state != AcademyCardState.NEW &&
+                        card.dueEpochMs <= nowEpochMs &&
+                        AcademyQueueBuilder.hasValidCatalogSource(card, equipmentById, exercisesById)
+                }
+            }
+        }
 
     private val activePlanBundle: Flow<PlanBundle> =
         planRepository.observeActivePlan().flatMapLatest { activePlan ->
@@ -115,8 +145,9 @@ class TodayViewModel @Inject constructor(
         templateExerciseCountsFlow,
         bodyWeightRepository.observeWeights(),
         waistMeasurementRepository.observeMeasurements(),
-        errorMessage
-    ) { core, exerciseCounts, weights, waists, error ->
+        combine(academyDueCountFlow, errorMessage) { dueCount, error -> dueCount to error }
+    ) { core, exerciseCounts, weights, waists, academyAndError ->
+        val (academyDueCount, error) = academyAndError
         val bundle = core.bundle
         val exercises = core.exercises
         val inProgress = core.inProgress
@@ -154,6 +185,7 @@ class TodayViewModel @Inject constructor(
             inProgressSession = inProgress,
             bodyWeightSummary = weightSummary,
             waistSummary = waistSummary,
+            academyDueCount = academyDueCount,
             isLoading = false,
             errorMessage = error
         )
@@ -168,6 +200,7 @@ class TodayViewModel @Inject constructor(
         if (currentDate.value != latest) {
             currentDate.value = latest
         }
+        academyRefreshTick.value += 1L
     }
 
     fun selectDayOfWeek(dayOfWeek: Int) {

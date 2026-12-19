@@ -132,3 +132,15 @@ Na aba **Dieta**:
 - **Importar JSON:** na seção **Planos**, toque em **Importar JSON** para colar texto (ou abrir arquivo `.json` de até 1 MB) seguindo o contrato versionado v1 documentado em [MEAL_PLAN_JSON_CONTRACT.md](MEAL_PLAN_JSON_CONTRACT.md). A prévia mostra alimentos vinculados automaticamente, novos alimentos em `foods[]` e pendências/ambiguidades para resolução antes da gravação atômica.
 - **Compras e Orçamento:** gere listas de compras consolidadas a partir das frequências reais do plano ativo e acompanhe o custo por combinação, diário, semanal e mensal. As parcelas são convertidas para a forma de compra; quando faltar rendimento ou fator de unidade, a quantidade original fica visível separadamente com **Conversão pendente**. Exemplo: 250 g de arroz preparado, 4 vezes na semana, com rendimento 2,5 resulta em 400 g crus para uma semana, mesmo sem preço cadastrado.
 - **Dieta de hoje:** os resumos na aba **Planos** e na tela inicial **Hoje** mostram o plano ativo e refeições atribuídas ao dia local. Toque no resumo de Hoje para abrir a aba Dieta.
+
+---
+
+## 9. Gym Academy (Repetição Espaçada)
+
+Acesse a **Gym Academy** pelo atalho no topo da aba **Catálogo** (ou pelo cartão compacto na aba **Hoje**, exibido apenas quando houver revisões vencidas):
+
+- **Cartões automáticos:** sincroniza cartões de **Aparelhos**, **Exercícios** e **Grupos Musculares** a partir do catálogo (itens padrão e customizados). Renomear um item preserva o progresso; excluir arquiva o cartão preservando o histórico de revisões.
+- **Mídia e modo textual:** fotos próprias do aparelho ou do exercício aparecem como pergunta visual; quando não há foto própria, o cartão entra automaticamente em **Modo textual** com pistas sanitizadas sem revelar o nome da resposta.
+- **Fila diária inteligente:** revisões devidas aparecem primeiro (incluindo revisões intradiárias), seguidas de cartões novos até o limite diário (padrão `5`, configurável entre `1` e `100`), priorizando itens da próxima ficha do plano ativo e do histórico de treino.
+- **Sessão de estudo e retomada:** toque no cartão ou em **Mostrar resposta** e avalie com **Errei**, **Difícil**, **Bom** ou **Fácil** vendo o próximo intervalo previsto pelo algoritmo FSRS-6. Cada resposta é salva imediatamente para retomada segura.
+- **Painel e configurações:** o painel diferencia **Retenção desejada (meta FSRS)** (ajustável entre `70%` e `97%`) de **Taxa de acerto observada** nas revisões registradas.

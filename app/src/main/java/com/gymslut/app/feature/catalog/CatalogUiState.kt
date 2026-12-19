@@ -20,6 +20,7 @@ data class CatalogUiState(
     val allExercises: List<ExerciseWithEquipment> = emptyList(),
     val allEquipment: List<EquipmentEntity> = emptyList(),
     val filteredEquipment: List<EquipmentEntity> = emptyList(),
+    val academyDueCount: Int = 0,
     val feedbackMessage: String? = null,
     val formError: String? = null
 ) {
