@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import androidx.core.content.getSystemService
+import com.gymslut.app.core.navigation.AppDestination
 import com.gymslut.app.data.repository.ReminderRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.Instant
@@ -126,6 +127,14 @@ class ReminderManager @Inject constructor(
         }
     }
 
+    suspend fun ensureAcademyReviewDefault(today: LocalDate): ReminderConfig {
+        val existing = repository.get(ACADEMY_REVIEW_ID)
+        if (existing != null) return existing
+        val defaultReminder = defaultAcademyReminder(today)
+        save(defaultReminder)
+        return defaultReminder
+    }
+
     suspend fun measurementSatisfiedToday(id: String, today: LocalDate) {
         val reminder = repository.get(id) ?: return
         if (!reminder.suppressIfSatisfiedToday) return
@@ -166,5 +175,25 @@ class ReminderManager @Inject constructor(
     companion object {
         const val BODY_WEIGHT_ID = "body_weight"
         const val WAIST_MEASUREMENT_ID = "waist_measurement"
+        const val ACADEMY_REVIEW_ID = "academy_review"
+        val DEFAULT_ACADEMY_REMINDER_TIME: LocalTime = LocalTime.of(20, 0)
+
+        fun defaultAcademyReminder(
+            anchorDate: LocalDate,
+            localTime: LocalTime = DEFAULT_ACADEMY_REMINDER_TIME,
+            enabled: Boolean = false
+        ): ReminderConfig = ReminderConfig(
+            id = ACADEMY_REVIEW_ID,
+            title = "Hora de revisar na Gym Academy",
+            message = "Você tem cartões pendentes para estudar hoje.",
+            domainKey = ACADEMY_REVIEW_ID,
+            route = AppDestination.Academy.route,
+            recurrence = ReminderRecurrence.DAILY,
+            anchorDate = anchorDate,
+            localTime = localTime.withSecond(0).withNano(0),
+            enabled = enabled,
+            snoozeEnabled = true,
+            suppressIfSatisfiedToday = false
+        )
     }
 }

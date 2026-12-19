@@ -227,4 +227,43 @@ class AcademyScreensUiTest {
         composeRule.onNodeWithText("Restaurar padrões (5 novos/dia • 90%)").performClick()
         assertTrue(resetCalled)
     }
+
+    @Test
+    fun settingsScreen_allowsTogglingAcademyReminderAndPickingPresetTime() {
+        var reminderEnabled = false
+        var selectedTime = java.time.LocalTime.of(20, 0)
+
+        composeRule.setContent {
+            GymSlutTheme(themeMode = ThemeMode.DARK) {
+                AcademySettingsScreenContent(
+                    state = AcademySettingsUiState(
+                        dailyNewLimit = 5,
+                        desiredRetentionPercent = 90,
+                        reminderEnabled = false,
+                        reminderTime = java.time.LocalTime.of(20, 0)
+                    ),
+                    onSetDailyNewLimit = {},
+                    onStepDailyNewLimit = {},
+                    onSetDesiredRetentionPercent = {},
+                    onStepDesiredRetentionPercent = {},
+                    onResetDefaults = {},
+                    onToggleReminder = { reminderEnabled = it },
+                    onSetReminderTime = { selectedTime = it }
+                )
+            }
+        }
+
+        composeRule.onNode(hasScrollToNodeAction())
+            .performScrollToNode(hasText("Lembrete diário da Academy"))
+        composeRule.onNodeWithText("Lembrete diário da Academy").assertIsDisplayed()
+        composeRule.onNodeWithText("Desativado").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Ativar ou desativar lembrete diário da Gym Academy")
+            .performClick()
+        assertTrue(reminderEnabled)
+
+        composeRule.onNode(hasScrollToNodeAction())
+            .performScrollToNode(hasText("18:00"))
+        composeRule.onNodeWithText("18:00").performClick()
+        assertEquals(java.time.LocalTime.of(18, 0), selectedTime)
+    }
 }

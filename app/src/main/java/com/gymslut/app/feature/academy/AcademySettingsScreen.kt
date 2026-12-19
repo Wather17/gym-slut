@@ -1,5 +1,10 @@
 package com.gymslut.app.feature.academy
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -15,6 +20,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Remove
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -22,34 +28,77 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gymslut.app.R
 import com.gymslut.app.core.designsystem.GymSlutTheme
 import com.gymslut.app.core.designsystem.components.GymSlutCard
+import com.gymslut.app.core.designsystem.components.GymSlutDialog
 import com.gymslut.app.core.designsystem.components.GymSlutFilterChip
+import com.gymslut.app.core.designsystem.components.GymSlutPrimaryButton
 import com.gymslut.app.core.designsystem.components.GymSlutSecondaryButton
 import com.gymslut.app.core.designsystem.components.GymSlutSectionHeader
+import com.gymslut.app.core.designsystem.components.GymSlutTextButton
 import com.gymslut.app.core.preferences.AcademyPreferences
+import java.time.LocalTime
 import kotlin.math.roundToInt
 
 private val DAILY_NEW_PRESETS = listOf(5, 10, 15, 20, 30)
 private val RETENTION_PRESETS = listOf(80, 85, 90, 95)
+private val REMINDER_TIME_PRESETS = listOf(
+    LocalTime.of(8, 0),
+    LocalTime.of(12, 0),
+    LocalTime.of(18, 0),
+    LocalTime.of(20, 0),
+    LocalTime.of(21, 0)
+)
 
 @Composable
 fun AcademySettingsScreen(
     viewModel: AcademySettingsViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            viewModel.setReminderEnabled(true)
+        } else {
+            viewModel.reportReminderPermissionDenied()
+        }
+    }
+    val onToggleReminder: (Boolean) -> Unit = { enabled ->
+        if (enabled &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            viewModel.setReminderEnabled(enabled)
+        }
+    }
 
     AcademySettingsScreenContent(
         state = state,
@@ -57,12 +106,15 @@ fun AcademySettingsScreen(
         onStepDailyNewLimit = viewModel::stepDailyNewLimit,
         onSetDesiredRetentionPercent = viewModel::setDesiredRetentionPercent,
         onStepDesiredRetentionPercent = viewModel::stepDesiredRetentionPercent,
+        onToggleReminder = onToggleReminder,
+        onSetReminderTime = viewModel::setReminderTime,
         onResetDefaults = viewModel::resetToDefaults,
         onClearFeedback = viewModel::clearFeedback,
         onClearError = viewModel::clearError
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AcademySettingsScreenContent(
     state: AcademySettingsUiState,
@@ -71,12 +123,15 @@ internal fun AcademySettingsScreenContent(
     onSetDesiredRetentionPercent: (Int) -> Unit,
     onStepDesiredRetentionPercent: (Int) -> Unit,
     onResetDefaults: () -> Unit,
+    onToggleReminder: (Boolean) -> Unit = {},
+    onSetReminderTime: (LocalTime) -> Unit = {},
     onClearFeedback: () -> Unit = {},
     onClearError: () -> Unit = {}
 ) {
     val spacing = GymSlutTheme.spacing
     val numeric = GymSlutTheme.numericTypography
     val snackbarHostState = remember { SnackbarHostState() }
+    var showReminderTimePicker by remember { mutableStateOf(false) }
 
     LaunchedEffect(state.feedbackMessage) {
         val msg = state.feedbackMessage ?: return@LaunchedEffect
@@ -285,6 +340,107 @@ internal fun AcademySettingsScreenContent(
             }
 
             item {
+                GymSlutSectionHeader(
+                    title = stringResource(R.string.academy_reminder_section_title),
+                    subtitle = stringResource(R.string.academy_reminder_section_subtitle)
+                )
+            }
+
+            item {
+                val toggleCd = stringResource(R.string.academy_reminder_toggle_cd)
+                val formattedTime = "%02d:%02d".format(state.reminderTime.hour, state.reminderTime.minute)
+                val statusSubtitle = if (state.reminderEnabled && state.reminderNextOccurrenceLabel != null) {
+                    stringResource(R.string.academy_reminder_next_occurrence, state.reminderNextOccurrenceLabel)
+                } else {
+                    stringResource(R.string.academy_reminder_disabled_status)
+                }
+
+                GymSlutCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(spacing.lg),
+                        verticalArrangement = Arrangement.spacedBy(spacing.sm)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.academy_reminder_toggle_title),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = statusSubtitle,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Switch(
+                                checked = state.reminderEnabled,
+                                onCheckedChange = onToggleReminder,
+                                modifier = Modifier.semantics {
+                                    contentDescription = toggleCd
+                                }
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.academy_reminder_time_label),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = formattedTime,
+                                    style = numeric.metricMedium,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                            GymSlutSecondaryButton(onClick = { showReminderTimePicker = true }) {
+                                Text(stringResource(R.string.academy_reminder_time_change))
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(spacing.sm)
+                        ) {
+                            REMINDER_TIME_PRESETS.forEach { preset ->
+                                val label = "%02d:%02d".format(preset.hour, preset.minute)
+                                GymSlutFilterChip(
+                                    selected = state.reminderTime.hour == preset.hour &&
+                                        state.reminderTime.minute == preset.minute,
+                                    onClick = { onSetReminderTime(preset) },
+                                    label = label
+                                )
+                            }
+                        }
+
+                        Text(
+                            text = stringResource(R.string.academy_reminder_permission_note),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
+            item {
                 GymSlutSecondaryButton(
                     onClick = onResetDefaults,
                     modifier = Modifier.fillMaxWidth()
@@ -293,5 +449,31 @@ internal fun AcademySettingsScreenContent(
                 }
             }
         }
+    }
+
+    if (showReminderTimePicker) {
+        val timePickerState = rememberTimePickerState(
+            initialHour = state.reminderTime.hour,
+            initialMinute = state.reminderTime.minute,
+            is24Hour = true
+        )
+        GymSlutDialog(
+            onDismissRequest = { showReminderTimePicker = false },
+            title = stringResource(R.string.academy_reminder_time_picker_title),
+            text = { TimePicker(state = timePickerState) },
+            confirmButton = {
+                GymSlutPrimaryButton(onClick = {
+                    onSetReminderTime(LocalTime.of(timePickerState.hour, timePickerState.minute))
+                    showReminderTimePicker = false
+                }) {
+                    Text("OK")
+                }
+            },
+            dismissButton = {
+                GymSlutTextButton(onClick = { showReminderTimePicker = false }) {
+                    Text("Cancelar")
+                }
+            }
+        )
     }
 }
