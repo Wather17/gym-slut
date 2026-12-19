@@ -5,7 +5,9 @@ import com.gymslut.app.core.cloud.R2S3Client
 import com.gymslut.app.core.debug.DebugToolsEntry
 import com.gymslut.app.core.debug.NoOpDebugToolsEntry
 import com.gymslut.app.core.time.CurrentDateProvider
+import com.gymslut.app.core.time.CurrentTimeProvider
 import com.gymslut.app.core.time.SystemCurrentDateProvider
+import com.gymslut.app.core.time.SystemCurrentTimeProvider
 import com.gymslut.app.core.workout.DefaultRestTimerDurationResolver
 import com.gymslut.app.core.workout.RestTimerDurationResolver
 import dagger.Binds
@@ -24,6 +26,12 @@ abstract class BuildVariantModule {
     abstract fun bindCurrentDateProvider(
         impl: SystemCurrentDateProvider
     ): CurrentDateProvider
+
+    @Binds
+    @Singleton
+    abstract fun bindCurrentTimeProvider(
+        impl: SystemCurrentTimeProvider
+    ): CurrentTimeProvider
 
     @Binds
     @Singleton
