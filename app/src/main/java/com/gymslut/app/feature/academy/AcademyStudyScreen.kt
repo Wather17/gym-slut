@@ -1,5 +1,12 @@
 package com.gymslut.app.feature.academy
 
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -17,13 +24,23 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.OutlinedFlag
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -32,13 +49,19 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -46,18 +69,28 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gymslut.app.BuildConfig
+import com.gymslut.app.R
 import com.gymslut.app.core.academy.AcademyCardContent
 import com.gymslut.app.core.academy.fsrs.AcademyCardState
 import com.gymslut.app.core.academy.fsrs.AcademyRating
 import com.gymslut.app.core.designsystem.GymSlutTheme
 import com.gymslut.app.core.designsystem.components.GymSlutCard
+import com.gymslut.app.core.designsystem.components.GymSlutDialog
 import com.gymslut.app.core.designsystem.components.GymSlutEmptyState
 import com.gymslut.app.core.designsystem.components.GymSlutPrimaryButton
 import com.gymslut.app.core.designsystem.components.GymSlutSecondaryButton
 import com.gymslut.app.core.designsystem.components.GymSlutStatusBadge
 import com.gymslut.app.core.designsystem.components.GymSlutTextButton
+import com.gymslut.app.core.designsystem.components.GymSlutTextField
+import com.gymslut.app.core.media.AssetFeedbackItemType
+import com.gymslut.app.core.media.AssetFeedbackReason
+import com.gymslut.app.core.media.AssetFeedbackReport
+import com.gymslut.app.core.media.AssetFeedbackUrlBuilder
 import com.gymslut.app.core.media.ResolvedCatalogImage
+import com.gymslut.app.data.local.entity.AcademyCardCategory
 import com.gymslut.app.feature.catalog.rememberLocalFileBitmap
+import kotlinx.coroutines.launch
 
 @Composable
 fun AcademyStudyScreen(
@@ -86,7 +119,9 @@ internal fun AcademyStudyScreenContent(
     onReloadQueue: () -> Unit = {},
     onClearError: () -> Unit = {},
     onNavigateBack: () -> Unit = {},
-    onOpenSettings: () -> Unit = {}
+    onOpenSettings: () -> Unit = {},
+    onOpenExternalUrl: ((String) -> Boolean)? = null,
+    onCopyToClipboard: ((String) -> Unit)? = null
 ) {
     val spacing = GymSlutTheme.spacing
     val snackbarHostState = remember { SnackbarHostState() }
@@ -159,6 +194,20 @@ internal fun AcademyStudyScreenContent(
     val card = state.currentCard
     val content = card.content
     val cardScrollState = rememberScrollState()
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+    val feedbackTarget = remember(
+        card.cardId,
+        card.defaultImageKey,
+        content.mediaImage,
+        content.category,
+        content.answerTitle
+    ) {
+        card.resolveAssetFeedbackTarget()
+    }
+    var showReportDialog by remember(card.cardId) { mutableStateOf(false) }
+    val copiedMessage = stringResource(R.string.asset_feedback_copied_snackbar)
+    val clipboardLabel = stringResource(R.string.asset_feedback_clipboard_label)
 
     LaunchedEffect(card.cardId, state.isAnswerRevealed) {
         if (state.isAnswerRevealed) {
@@ -182,9 +231,7 @@ internal fun AcademyStudyScreenContent(
             verticalArrangement = Arrangement.spacedBy(spacing.md)
         ) {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .semantics(mergeDescendants = true) {},
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -193,7 +240,42 @@ internal fun AcademyStudyScreenContent(
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                GymSlutStatusBadge(text = cardStateBadgePtBr(card.state))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(spacing.xs)
+                ) {
+                    GymSlutStatusBadge(text = cardStateBadgePtBr(card.state))
+                    if (feedbackTarget != null) {
+                        var menuExpanded by remember(card.cardId) { mutableStateOf(false) }
+                        Box {
+                            IconButton(onClick = { menuExpanded = true }) {
+                                Icon(
+                                    imageVector = Icons.Outlined.MoreVert,
+                                    contentDescription = stringResource(R.string.asset_feedback_menu_content_description),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            DropdownMenu(
+                                expanded = menuExpanded,
+                                onDismissRequest = { menuExpanded = false }
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.asset_feedback_menu_report_image)) },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Outlined.OutlinedFlag,
+                                            contentDescription = null
+                                        )
+                                    },
+                                    onClick = {
+                                        menuExpanded = false
+                                        showReportDialog = true
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
             }
 
             Column(
@@ -224,6 +306,35 @@ internal fun AcademyStudyScreenContent(
                 )
             }
         }
+    }
+
+    if (showReportDialog && feedbackTarget != null) {
+        AssetFeedbackDialog(
+            target = feedbackTarget,
+            appVersion = BuildConfig.VERSION_NAME,
+            onDismiss = { showReportDialog = false },
+            onOpenGitHubIssue = { report ->
+                val url = AssetFeedbackUrlBuilder.buildIssueUrl(report)
+                val opened = onOpenExternalUrl?.invoke(url) ?: openAssetFeedbackUrl(context, url)
+                if (opened) {
+                    showReportDialog = false
+                }
+                opened
+            },
+            onCopyReport = { report ->
+                val markdown = AssetFeedbackUrlBuilder.buildMarkdownReport(report)
+                if (onCopyToClipboard != null) {
+                    onCopyToClipboard(markdown)
+                } else {
+                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                    clipboard?.setPrimaryClip(ClipData.newPlainText(clipboardLabel, markdown))
+                }
+                showReportDialog = false
+                coroutineScope.launch {
+                    snackbarHostState.showSnackbar(copiedMessage)
+                }
+            }
+        )
     }
 }
 
@@ -583,4 +694,184 @@ internal fun cardStateBadgePtBr(state: AcademyCardState): String = when (state) 
     AcademyCardState.LEARNING -> "APRENDENDO"
     AcademyCardState.REVIEW -> "REVISÃO"
     AcademyCardState.RELEARNING -> "REAPRENDENDO"
+}
+
+internal data class AssetFeedbackTarget(
+    val itemName: String,
+    val itemType: AssetFeedbackItemType,
+    val defaultImageKey: String
+)
+
+internal fun AcademyStudyCardUi.resolveAssetFeedbackTarget(): AssetFeedbackTarget? {
+    if (content.mediaImage !is ResolvedCatalogImage.EmbeddedDrawable) return null
+    val key = defaultImageKey?.takeIf(AssetFeedbackUrlBuilder::isValidDefaultImageKey) ?: return null
+    val itemType = when (content.category) {
+        AcademyCardCategory.EQUIPMENT -> AssetFeedbackItemType.EQUIPMENT
+        AcademyCardCategory.EXERCISE -> AssetFeedbackItemType.EXERCISE
+        else -> return null
+    }
+    return AssetFeedbackTarget(
+        itemName = content.answerTitle,
+        itemType = itemType,
+        defaultImageKey = key
+    )
+}
+
+internal fun openAssetFeedbackUrl(context: Context, url: String): Boolean {
+    val parsedUri = try {
+        Uri.parse(url)
+    } catch (_: Exception) {
+        return false
+    }
+    val scheme = parsedUri.scheme?.lowercase()
+    if (scheme != "http" && scheme != "https") {
+        return false
+    }
+    val intent = Intent(Intent.ACTION_VIEW, parsedUri).apply {
+        if (context !is Activity) {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+    }
+    return try {
+        context.startActivity(intent)
+        true
+    } catch (_: ActivityNotFoundException) {
+        false
+    } catch (_: SecurityException) {
+        false
+    }
+}
+
+@Composable
+private fun AssetFeedbackDialog(
+    target: AssetFeedbackTarget,
+    appVersion: String,
+    onDismiss: () -> Unit,
+    onOpenGitHubIssue: (AssetFeedbackReport) -> Boolean,
+    onCopyReport: (AssetFeedbackReport) -> Unit
+) {
+    val spacing = GymSlutTheme.spacing
+    var selectedReason by remember(target.defaultImageKey) {
+        mutableStateOf(AssetFeedbackReason.WEIRD_MECHANICS)
+    }
+    var comment by remember(target.defaultImageKey) { mutableStateOf("") }
+    var noBrowserError by remember(target.defaultImageKey) { mutableStateOf(false) }
+
+    fun buildReport(): AssetFeedbackReport = AssetFeedbackReport(
+        itemName = target.itemName,
+        itemType = target.itemType,
+        defaultImageKey = target.defaultImageKey,
+        reason = selectedReason,
+        appVersion = appVersion,
+        comment = comment
+    )
+
+    GymSlutDialog(
+        onDismissRequest = onDismiss,
+        title = stringResource(R.string.asset_feedback_dialog_title),
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(spacing.sm)
+            ) {
+                Text(
+                    text = stringResource(R.string.asset_feedback_dialog_description),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                Text(
+                    text = stringResource(R.string.asset_feedback_reason_label),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .selectableGroup()
+                ) {
+                    AssetFeedbackReason.entries.forEach { reason ->
+                        val selected = reason == selectedReason
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 40.dp)
+                                .selectable(
+                                    selected = selected,
+                                    onClick = { selectedReason = reason },
+                                    role = Role.RadioButton
+                                )
+                                .padding(vertical = spacing.xs),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(spacing.xs)
+                        ) {
+                            RadioButton(
+                                selected = selected,
+                                onClick = null
+                            )
+                            Text(
+                                text = reason.optionLabel,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                }
+
+                GymSlutTextField(
+                    value = comment,
+                    onValueChange = { comment = it.take(AssetFeedbackUrlBuilder.MAX_COMMENT_LENGTH) },
+                    label = { Text(stringResource(R.string.asset_feedback_comment_label)) },
+                    placeholder = { Text(stringResource(R.string.asset_feedback_comment_placeholder)) },
+                    singleLine = false,
+                    maxLines = 4,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Text(
+                    text = "${comment.length}/${AssetFeedbackUrlBuilder.MAX_COMMENT_LENGTH}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.align(Alignment.End)
+                )
+
+                if (noBrowserError) {
+                    Text(
+                        text = stringResource(R.string.asset_feedback_no_browser_message),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+
+                GymSlutPrimaryButton(
+                    onClick = {
+                        val opened = onOpenGitHubIssue(buildReport())
+                        noBrowserError = !opened
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(stringResource(R.string.asset_feedback_action_open_github))
+                }
+
+                GymSlutSecondaryButton(
+                    onClick = { onCopyReport(buildReport()) },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(stringResource(R.string.asset_feedback_action_copy_report))
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            GymSlutTextButton(onClick = onDismiss) {
+                Text(
+                    text = stringResource(R.string.asset_feedback_action_cancel),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    )
 }

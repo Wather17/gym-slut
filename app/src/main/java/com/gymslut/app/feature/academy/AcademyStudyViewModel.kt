@@ -9,11 +9,16 @@ import com.gymslut.app.core.academy.AcademyIntervalFormatter
 import com.gymslut.app.core.academy.AcademyQueueBuilder
 import com.gymslut.app.core.academy.fsrs.AcademyCardState
 import com.gymslut.app.core.academy.fsrs.AcademyRating
+import com.gymslut.app.core.media.AssetFeedbackUrlBuilder
 import com.gymslut.app.core.media.CatalogMediaStorage
 import com.gymslut.app.core.media.NoOpCatalogMediaStorage
+import com.gymslut.app.core.media.ResolvedCatalogImage
 import com.gymslut.app.core.preferences.PreferencesRepository
 import com.gymslut.app.core.time.CurrentDateProvider
 import com.gymslut.app.core.time.CurrentTimeProvider
+import com.gymslut.app.data.local.entity.AcademyCardCategory
+import com.gymslut.app.data.local.entity.EquipmentEntity
+import com.gymslut.app.data.model.ExerciseWithEquipment
 import com.gymslut.app.data.model.SessionWithSets
 import com.gymslut.app.data.repository.AcademyCatalogSynchronizer
 import com.gymslut.app.data.repository.AcademyRepository
@@ -44,7 +49,8 @@ data class AcademyStudyCardUi(
     val state: AcademyCardState,
     val requestKey: String,
     val content: AcademyCardContent,
-    val ratingOptions: List<AcademyRatingOptionUi>
+    val ratingOptions: List<AcademyRatingOptionUi>,
+    val defaultImageKey: String? = null
 )
 
 data class AcademyStudyUiState(
@@ -329,6 +335,14 @@ class AcademyStudyViewModel internal constructor(
             )
         }
 
+        val embeddedImageKey = resolveReportableDefaultImageKey(
+            category = nextEntity.category,
+            sourceId = nextEntity.sourceId,
+            mediaImage = content.mediaImage,
+            equipmentById = equipmentById,
+            exercisesById = exercisesById
+        )
+
         _uiState.value = AcademyStudyUiState(
             isLoading = false,
             currentCard = AcademyStudyCardUi(
@@ -337,7 +351,8 @@ class AcademyStudyViewModel internal constructor(
                 state = nextEntity.state,
                 requestKey = requestKey,
                 content = content,
-                ratingOptions = ratingOptions
+                ratingOptions = ratingOptions,
+                defaultImageKey = embeddedImageKey
             ),
             isAnswerRevealed = isRevealed,
             isSubmitting = false,
@@ -362,4 +377,22 @@ class AcademyStudyViewModel internal constructor(
         const val KEY_IS_ANSWER_REVEALED = "academy_study_is_answer_revealed"
         const val KEY_REVIEWED_IN_SESSION = "academy_study_reviewed_in_session"
     }
+}
+
+internal fun resolveReportableDefaultImageKey(
+    category: AcademyCardCategory,
+    sourceId: Long?,
+    mediaImage: ResolvedCatalogImage?,
+    equipmentById: Map<Long, EquipmentEntity>,
+    exercisesById: Map<Long, ExerciseWithEquipment>
+): String? {
+    if (mediaImage !is ResolvedCatalogImage.EmbeddedDrawable || sourceId == null) {
+        return null
+    }
+    val rawKey = when (category) {
+        AcademyCardCategory.EQUIPMENT -> equipmentById[sourceId]?.defaultImageKey
+        AcademyCardCategory.EXERCISE -> exercisesById[sourceId]?.exercise?.defaultImageKey
+        else -> null
+    }
+    return rawKey?.takeIf(AssetFeedbackUrlBuilder::isValidDefaultImageKey)
 }

@@ -44,4 +44,19 @@
     <string name="academy_reminder_disabled_status">Desativado</string>
     <string name="academy_reminder_next_occurrence">Próximo: %1$s</string>
     <string name="academy_reminder_permission_note">Sem permissão de notificação, o estudo continua funcionando normalmente.</string>
+
+    <!-- Asset Feedback -->
+    <string name="asset_feedback_menu_content_description">Mais opções do cartão</string>
+    <string name="asset_feedback_menu_report_image">Reportar imagem</string>
+    <string name="asset_feedback_dialog_title">Reportar imagem</string>
+    <string name="asset_feedback_dialog_description">Encontrou algo estranho nesta ilustração? Escolha o motivo para abrir uma issue pré-preenchida no GitHub.</string>
+    <string name="asset_feedback_reason_label">Motivo</string>
+    <string name="asset_feedback_comment_label">Comentário (opcional)</string>
+    <string name="asset_feedback_comment_placeholder">Ex.: cabo impossível, pegada estranha…</string>
+    <string name="asset_feedback_action_open_github">Abrir issue no GitHub</string>
+    <string name="asset_feedback_action_copy_report">Copiar relatório</string>
+    <string name="asset_feedback_action_cancel">Cancelar</string>
+    <string name="asset_feedback_copied_snackbar">Relatório copiado para a área de transferência.</string>
+    <string name="asset_feedback_clipboard_label">Relatório de imagem Gym Slut</string>
+    <string name="asset_feedback_no_browser_message">Nenhum navegador encontrado para abrir o GitHub. Use \"Copiar relatório\" para enviar depois.</string>
 </resources>
