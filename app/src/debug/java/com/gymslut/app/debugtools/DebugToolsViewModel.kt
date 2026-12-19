@@ -222,6 +222,7 @@ class DebugToolsViewModel internal constructor(
         _uiState.update {
             it.copy(feedbackMessage = "Data simulada: ${DebugDateFormatter.formatShort(effective)}.")
         }
+        refreshDiagnostics()
     }
 
     fun shiftDateDays(deltaDays: Long) {
@@ -230,6 +231,7 @@ class DebugToolsViewModel internal constructor(
         _uiState.update {
             it.copy(feedbackMessage = "Data simulada: ${DebugDateFormatter.formatShort(effective)}.")
         }
+        refreshDiagnostics()
     }
 
     fun clearDateOverride() {
@@ -237,6 +239,7 @@ class DebugToolsViewModel internal constructor(
         _uiState.update {
             it.copy(feedbackMessage = "Usando data real do aparelho.")
         }
+        refreshDiagnostics()
     }
 
     fun setTimerOverride(seconds: Int?) {
@@ -409,6 +412,24 @@ class DebugToolsViewModel internal constructor(
     fun populateSampleFoodPrices() {
         runDataAction(successMessage = "Preços de exemplo preenchidos (Batata e Maçã mantidos sem preço).") {
             debugDataManager.populateSampleFoodPrices()
+        }
+    }
+
+    fun populateAcademyDataset() {
+        runDataActionWithDynamicMessage {
+            val result = debugDataManager.populateAcademyDataset()
+            "Dataset Gym Academy populado: ${result.activeCards} ativos " +
+                "(${result.dueCards} devidos, ${result.relearningCards} reaprendizado, " +
+                "${result.learnedCards} aprendidos, ${result.newCards} novos) • " +
+                "${result.reviewLogsCount} revisões."
+        }
+    }
+
+    fun resetAcademyOnly() {
+        runDataAction(
+            successMessage = "Dados da Gym Academy limpos (catálogo, treinos e dieta preservados)."
+        ) {
+            debugDataManager.resetAcademyOnly()
         }
     }
 

@@ -2,6 +2,12 @@ package com.gymslut.app.core.academy
 
 import com.gymslut.app.core.academy.fsrs.AcademyCardState
 import com.gymslut.app.core.academy.fsrs.Fsrs6Parameters
+import com.gymslut.app.data.local.AcademyAccessoryGuide
+import com.gymslut.app.data.local.AcademyAccessoryGuideSeedData
+import com.gymslut.app.data.local.AcademyAnatomyEntry
+import com.gymslut.app.data.local.AcademyAnatomySeedData
+import com.gymslut.app.data.local.AcademyTerminologyEntry
+import com.gymslut.app.data.local.AcademyTerminologySeedData
 import com.gymslut.app.data.local.entity.AcademyCardCategory
 import com.gymslut.app.data.local.entity.AcademyCardEntity
 import com.gymslut.app.data.local.entity.AcademyCardSourceType
@@ -11,17 +17,20 @@ import com.gymslut.app.data.model.ExerciseWithEquipment
 import java.util.Locale
 
 /**
- * Plano determinístico e idempotente de sincronização entre o catálogo e os cartões da Gym Academy.
+ * Plano determinístico e idempotente de sincronização entre o catálogo, os datasets curados
+ * e os cartões da Gym Academy.
  */
 data class AcademySyncPlan(
     val cardsToInsert: List<AcademyCardEntity> = emptyList(),
     val cardIdsToReactivate: List<Long> = emptyList(),
-    val cardIdsToArchive: List<Long> = emptyList()
+    val cardIdsToArchive: List<Long> = emptyList(),
+    val cardsToRebind: List<AcademyCardEntity> = emptyList()
 ) {
     val hasChanges: Boolean
         get() = cardsToInsert.isNotEmpty() ||
             cardIdsToReactivate.isNotEmpty() ||
-            cardIdsToArchive.isNotEmpty()
+            cardIdsToArchive.isNotEmpty() ||
+            cardsToRebind.isNotEmpty()
 }
 
 /**
@@ -30,30 +39,39 @@ data class AcademySyncPlan(
 data class AcademySyncResult(
     val insertedCount: Int = 0,
     val reactivatedCount: Int = 0,
-    val archivedCount: Int = 0
+    val archivedCount: Int = 0,
+    val reboundCount: Int = 0
 )
 
 /**
- * Gerador puro e idempotente de cartões da Gym Academy para as categorias derivadas do catálogo:
- * [AcademyCardCategory.EQUIPMENT], [AcademyCardCategory.EXERCISE] e [AcademyCardCategory.MUSCLE_GROUP].
+ * Gerador puro e idempotente de cartões da Gym Academy para todas as 6 categorias:
+ * - Derivadas do catálogo: [AcademyCardCategory.EQUIPMENT], [AcademyCardCategory.EXERCISE] e
+ *   [AcademyCardCategory.MUSCLE_GROUP];
+ * - Curadas localmente: [AcademyCardCategory.ACCESSORY] (reaproveitando itens existentes de
+ *   `equipment` sem duplicá-los), [AcademyCardCategory.ANATOMY] (11 valores de `MuscleGroup`) e
+ *   [AcademyCardCategory.TERMINOLOGY] (termos essenciais em pt-BR).
  *
- * A identidade de cada cartão depende exclusivamente de `(sourceType, sourceId, category)` via
- * [buildStableKey], preservando o progresso FSRS quando um item é renomeado ou o app é reiniciado.
- * Itens removidos do catálogo são marcados para arquivamento ([AcademyCardStatus.ARCHIVED]),
- * preservando `academy_review_logs`.
+ * A identidade de cada cartão depende exclusivamente de sua `stableKey` determinística (nunca de
+ * índice de lista), preservando o progresso FSRS quando um item é renomeado ou o app é reiniciado.
+ * Itens removidos são marcados como [AcademyCardStatus.ARCHIVED], preservando `academy_review_logs`.
  */
 object AcademyCardGenerator {
 
     val MANAGED_SOURCE_TYPES: Set<AcademyCardSourceType> = setOf(
         AcademyCardSourceType.EQUIPMENT,
         AcademyCardSourceType.EXERCISE,
-        AcademyCardSourceType.MUSCLE_GROUP
+        AcademyCardSourceType.MUSCLE_GROUP,
+        AcademyCardSourceType.TERMINOLOGY,
+        AcademyCardSourceType.ANATOMY
     )
 
     val MANAGED_CATEGORIES: Set<AcademyCardCategory> = setOf(
         AcademyCardCategory.EQUIPMENT,
         AcademyCardCategory.EXERCISE,
-        AcademyCardCategory.MUSCLE_GROUP
+        AcademyCardCategory.MUSCLE_GROUP,
+        AcademyCardCategory.ACCESSORY,
+        AcademyCardCategory.ANATOMY,
+        AcademyCardCategory.TERMINOLOGY
     )
 
     fun buildStableKey(
@@ -69,29 +87,45 @@ object AcademyCardGenerator {
         equipment: List<EquipmentEntity>,
         exercises: List<ExerciseWithEquipment>,
         existingCards: List<AcademyCardEntity>,
-        nowEpochMs: Long
+        nowEpochMs: Long,
+        accessoryGuides: List<AcademyAccessoryGuide> = AcademyAccessoryGuideSeedData.defaultGuides,
+        anatomyEntries: List<AcademyAnatomyEntry> = AcademyAnatomySeedData.defaultEntries,
+        terminologyEntries: List<AcademyTerminologyEntry> = AcademyTerminologySeedData.defaultTerms
     ): AcademySyncPlan {
         require(nowEpochMs >= 0L) { "Timestamp de sincronização deve ser não negativo." }
 
+        val existingByStableKey = existingCards.associateBy { it.stableKey }
         val desiredDescriptors = LinkedHashMap<String, DesiredCardDescriptor>()
 
-        equipment
+        val validEquipment = equipment
             .asSequence()
             .filter { it.id > 0L }
             .sortedBy { it.id }
-            .forEach { eq ->
-                val key = buildStableKey(
-                    sourceType = AcademyCardSourceType.EQUIPMENT,
-                    sourceId = eq.id,
-                    category = AcademyCardCategory.EQUIPMENT
-                )
-                desiredDescriptors[key] = DesiredCardDescriptor(
-                    stableKey = key,
-                    sourceType = AcademyCardSourceType.EQUIPMENT,
-                    sourceId = eq.id,
-                    category = AcademyCardCategory.EQUIPMENT
-                )
+            .toList()
+        val equipmentById = validEquipment.associateBy { it.id }
+        val eligibleEquipmentByNormalizedName = linkedMapOf<String, EquipmentEntity>()
+        validEquipment.forEach { eq ->
+            if (eq.category in AcademyAccessoryGuideSeedData.ELIGIBLE_CATEGORIES) {
+                val normalized = AcademyFallbackPromptBuilder.normalizeForComparison(eq.name)
+                if (normalized.isNotEmpty() && normalized !in eligibleEquipmentByNormalizedName) {
+                    eligibleEquipmentByNormalizedName[normalized] = eq
+                }
             }
+        }
+
+        validEquipment.forEach { eq ->
+            val key = buildStableKey(
+                sourceType = AcademyCardSourceType.EQUIPMENT,
+                sourceId = eq.id,
+                category = AcademyCardCategory.EQUIPMENT
+            )
+            desiredDescriptors[key] = DesiredCardDescriptor(
+                stableKey = key,
+                sourceType = AcademyCardSourceType.EQUIPMENT,
+                sourceId = eq.id,
+                category = AcademyCardCategory.EQUIPMENT
+            )
+        }
 
         exercises
             .asSequence()
@@ -124,10 +158,45 @@ object AcademyCardGenerator {
                 )
             }
 
-        val existingByStableKey = existingCards.associateBy { it.stableKey }
+        accessoryGuides.forEach { guide ->
+            val normalizedGuideName = AcademyFallbackPromptBuilder.normalizeForComparison(guide.equipmentName)
+            val existingCard = existingByStableKey[guide.stableKey]
+            val existingBoundEquipment = existingCard?.sourceId
+                ?.let { equipmentById[it] }
+                ?.takeIf { it.category in AcademyAccessoryGuideSeedData.ELIGIBLE_CATEGORIES }
+            val matchedEquipment = eligibleEquipmentByNormalizedName[normalizedGuideName]
+                ?: existingBoundEquipment
+            if (matchedEquipment != null) {
+                desiredDescriptors[guide.stableKey] = DesiredCardDescriptor(
+                    stableKey = guide.stableKey,
+                    sourceType = AcademyCardSourceType.EQUIPMENT,
+                    sourceId = matchedEquipment.id,
+                    category = AcademyCardCategory.ACCESSORY
+                )
+            }
+        }
+
+        anatomyEntries.forEach { entry ->
+            desiredDescriptors[entry.stableKey] = DesiredCardDescriptor(
+                stableKey = entry.stableKey,
+                sourceType = AcademyCardSourceType.ANATOMY,
+                sourceId = null,
+                category = AcademyCardCategory.ANATOMY
+            )
+        }
+
+        terminologyEntries.forEach { entry ->
+            desiredDescriptors[entry.stableKey] = DesiredCardDescriptor(
+                stableKey = entry.stableKey,
+                sourceType = AcademyCardSourceType.TERMINOLOGY,
+                sourceId = null,
+                category = AcademyCardCategory.TERMINOLOGY
+            )
+        }
 
         val cardsToInsert = mutableListOf<AcademyCardEntity>()
         val cardIdsToReactivate = mutableListOf<Long>()
+        val cardsToRebind = mutableListOf<AcademyCardEntity>()
 
         desiredDescriptors.values.forEach { descriptor ->
             val existing = existingByStableKey[descriptor.stableKey]
@@ -153,6 +222,18 @@ object AcademyCardGenerator {
                     )
                 }
 
+                existing.sourceId != descriptor.sourceId ||
+                    existing.sourceType != descriptor.sourceType ||
+                    existing.category != descriptor.category -> {
+                    cardsToRebind += existing.copy(
+                        sourceType = descriptor.sourceType,
+                        sourceId = descriptor.sourceId,
+                        category = descriptor.category,
+                        status = AcademyCardStatus.ACTIVE,
+                        updatedAtEpochMs = nowEpochMs
+                    )
+                }
+
                 existing.status == AcademyCardStatus.ARCHIVED -> {
                     cardIdsToReactivate += existing.id
                 }
@@ -174,14 +255,15 @@ object AcademyCardGenerator {
         return AcademySyncPlan(
             cardsToInsert = cardsToInsert,
             cardIdsToReactivate = cardIdsToReactivate.sorted(),
-            cardIdsToArchive = cardIdsToArchive
+            cardIdsToArchive = cardIdsToArchive,
+            cardsToRebind = cardsToRebind.sortedBy { it.id }
         )
     }
 
     private data class DesiredCardDescriptor(
         val stableKey: String,
         val sourceType: AcademyCardSourceType,
-        val sourceId: Long,
+        val sourceId: Long?,
         val category: AcademyCardCategory
     )
 }

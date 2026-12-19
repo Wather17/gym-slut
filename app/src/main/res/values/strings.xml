@@ -33,6 +33,17 @@
     <string name="placeholder_catalog">Seu catálogo de aparelhos e exercícios aparecerá aqui.</string>
     <string name="placeholder_history">Seu histórico de sessões e cargas aparecerá aqui.</string>
     <string name="placeholder_settings">Configurações de tema e backup em JSON estarão disponíveis aqui.</string>
+    <!-- Academy Reminders -->
+    <string name="academy_reminder_section_title">Lembrete de estudo</string>
+    <string name="academy_reminder_section_subtitle">Opcional. Dispara no horário civil local apenas quando houver cartões pendentes.</string>
+    <string name="academy_reminder_toggle_title">Lembrete diário da Academy</string>
+    <string name="academy_reminder_toggle_cd">Ativar ou desativar lembrete diário da Gym Academy</string>
+    <string name="academy_reminder_time_label">Horário local</string>
+    <string name="academy_reminder_time_picker_title">Horário do lembrete</string>
+    <string name="academy_reminder_time_change">Alterar horário</string>
+    <string name="academy_reminder_disabled_status">Desativado</string>
+    <string name="academy_reminder_next_occurrence">Próximo: %1$s</string>
+    <string name="academy_reminder_permission_note">Sem permissão de notificação, o estudo continua funcionando normalmente.</string>
 
     <!-- Asset Feedback -->
     <string name="asset_feedback_menu_content_description">Mais opções do cartão</string>

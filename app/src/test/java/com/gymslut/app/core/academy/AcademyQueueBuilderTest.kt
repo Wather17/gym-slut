@@ -190,6 +190,90 @@ class AcademyQueueBuilderTest {
     }
 
     @Test
+    fun buildDailyQueue_acceptsCuratedCategoriesPrioritizesAccessoriesAndFiltersUnknownKeys() {
+        val now = 1_700_000_000_000L
+        val halteres = EquipmentEntity(4L, "Halteres", EquipmentCategory.FREE_WEIGHT)
+        val step = EquipmentEntity(5L, "Step", EquipmentCategory.OTHER)
+        val eqMap = equipmentById + (4L to halteres) + (5L to step)
+        val exStep = ExerciseWithEquipment(
+            ExerciseEntity(40L, "Panturrilha Unilateral no Step", MuscleGroup.CALVES, null, 5L),
+            step.name,
+            step.category
+        )
+        val exMap = exercisesById + (40L to exStep)
+
+        val validAccessory = AcademyCardEntity(
+            id = 201L,
+            stableKey = "accessory:halteres",
+            sourceType = AcademyCardSourceType.EQUIPMENT,
+            sourceId = 4L,
+            category = AcademyCardCategory.ACCESSORY,
+            state = AcademyCardState.NEW,
+            dueEpochMs = now,
+            createdAtEpochMs = now,
+            updatedAtEpochMs = now
+        )
+        val historyAccessory = AcademyCardEntity(
+            id = 207L,
+            stableKey = "accessory:step",
+            sourceType = AcademyCardSourceType.EQUIPMENT,
+            sourceId = 5L,
+            category = AcademyCardCategory.ACCESSORY,
+            state = AcademyCardState.NEW,
+            dueEpochMs = now,
+            createdAtEpochMs = now,
+            updatedAtEpochMs = now
+        )
+        val validAnatomy = AcademyCardEntity(
+            id = 202L,
+            stableKey = "anatomy:CHEST",
+            sourceType = AcademyCardSourceType.ANATOMY,
+            sourceId = null,
+            category = AcademyCardCategory.ANATOMY,
+            state = AcademyCardState.NEW,
+            dueEpochMs = now,
+            createdAtEpochMs = now,
+            updatedAtEpochMs = now
+        )
+        val validTerm = AcademyCardEntity(
+            id = 203L,
+            stableKey = "term:serie",
+            sourceType = AcademyCardSourceType.TERMINOLOGY,
+            sourceId = null,
+            category = AcademyCardCategory.TERMINOLOGY,
+            state = AcademyCardState.NEW,
+            dueEpochMs = now,
+            createdAtEpochMs = now,
+            updatedAtEpochMs = now
+        )
+        val orphanAccessory = validAccessory.copy(id = 204L, sourceId = 999L)
+        val unknownTerm = validTerm.copy(id = 205L, stableKey = "term:desconhecido")
+        val unknownAnatomy = validAnatomy.copy(id = 206L, stableKey = "anatomy:INVALID")
+
+        val nextWorkout = AcademyNextWorkoutContext(
+            templateName = "Treino com Halteres",
+            orderedEquipmentIds = listOf(4L)
+        )
+        val historySets = listOf(
+            SessionSetEntity(10L, 1L, 40L, "Panturrilha Unilateral no Step", "Step", 0, 1, 0.0, 15, true)
+        )
+
+        val queue = AcademyQueueBuilder.buildDailyQueue(
+            cards = listOf(validTerm, validAnatomy, historyAccessory, validAccessory, orphanAccessory, unknownTerm, unknownAnatomy),
+            nowEpochMs = now,
+            dailyNewLimit = 10,
+            newReviewedToday = 0,
+            equipmentById = eqMap,
+            exercisesById = exMap,
+            nextWorkout = nextWorkout,
+            historySessionSets = historySets
+        )
+
+        // NextWorkout accessory (tier 0) -> History accessory (tier 1) -> Anatomy ("Peito") and Terminology ("Série") (tier 2)
+        assertEquals(listOf(201L, 207L, 202L, 203L), queue.newCards.map { it.id })
+    }
+
+    @Test
     fun localCivilDayBounds_spansExactlyLocalMidnightToNextMidnight() {
         val zone = ZoneId.of("America/Sao_Paulo")
         val midday = Instant.parse("2026-12-19T15:30:00Z").toEpochMilli()

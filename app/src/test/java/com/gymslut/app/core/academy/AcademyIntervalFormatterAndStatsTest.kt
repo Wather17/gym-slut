@@ -107,6 +107,36 @@ class AcademyIntervalFormatterAndStatsTest {
         assertEquals(3, withLogsStats.passedReviewCount)
     }
 
+    @Test
+    fun statsCalculator_reportsAll6CategoriesSeparatelyInCanonicalOrder() {
+        val now = 1_700_000_000_000L
+        val cards = listOf(
+            AcademyCardEntity(1L, "equipment:1:equipment", AcademyCardSourceType.EQUIPMENT, 1L, AcademyCardCategory.EQUIPMENT, AcademyCardStatus.ACTIVE, AcademyCardState.REVIEW, dueEpochMs = now + 10_000L, createdAtEpochMs = now, updatedAtEpochMs = now),
+            AcademyCardEntity(2L, "exercise:1:exercise", AcademyCardSourceType.EXERCISE, 1L, AcademyCardCategory.EXERCISE, AcademyCardStatus.ACTIVE, AcademyCardState.NEW, dueEpochMs = now, createdAtEpochMs = now, updatedAtEpochMs = now),
+            AcademyCardEntity(3L, "muscle_group:1:muscle_group", AcademyCardSourceType.MUSCLE_GROUP, 1L, AcademyCardCategory.MUSCLE_GROUP, AcademyCardStatus.ACTIVE, AcademyCardState.LEARNING, dueEpochMs = now - 1_000L, createdAtEpochMs = now, updatedAtEpochMs = now),
+            AcademyCardEntity(4L, "accessory:halteres", AcademyCardSourceType.EQUIPMENT, 2L, AcademyCardCategory.ACCESSORY, AcademyCardStatus.ACTIVE, AcademyCardState.REVIEW, dueEpochMs = now - 500L, createdAtEpochMs = now, updatedAtEpochMs = now),
+            AcademyCardEntity(5L, "anatomy:CHEST", AcademyCardSourceType.ANATOMY, null, AcademyCardCategory.ANATOMY, AcademyCardStatus.ACTIVE, AcademyCardState.NEW, dueEpochMs = now, createdAtEpochMs = now, updatedAtEpochMs = now),
+            AcademyCardEntity(6L, "term:serie", AcademyCardSourceType.TERMINOLOGY, null, AcademyCardCategory.TERMINOLOGY, AcademyCardStatus.ACTIVE, AcademyCardState.REVIEW, dueEpochMs = now + 5_000L, createdAtEpochMs = now, updatedAtEpochMs = now)
+        )
+        val stats = AcademyStatsCalculator.calculate(
+            activeCards = cards,
+            reviewLogs = emptyList(),
+            queue = AcademyDailyQueue(dueCards = listOf(cards[2], cards[3]), newCards = listOf(cards[1], cards[4])),
+            desiredRetention = 0.90,
+            nowEpochMs = now
+        )
+
+        assertEquals(6, stats.categoryProgress.size)
+        assertEquals(
+            listOf("Aparelhos", "Exercícios", "Grupos Musculares", "Acessórios", "Anatomia", "Terminologia"),
+            stats.categoryProgress.map { it.labelPtBr }
+        )
+        assertEquals(1, stats.categoryProgress[3].learnedCount)
+        assertEquals(1, stats.categoryProgress[3].dueCount)
+        assertEquals(1, stats.categoryProgress[4].newCount)
+        assertEquals(1, stats.categoryProgress[5].learnedCount)
+    }
+
     private fun log(id: Long, rating: AcademyRating) = AcademyReviewLogEntity(
         id = id,
         cardId = 1L,
