@@ -3,13 +3,17 @@ package com.gymslut.app.core.preferences
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.mutablePreferencesOf
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -67,6 +71,100 @@ class DataStorePreferencesRepositoryTest {
         repo.resetToDefaults()
         assertEquals(ThemeMode.DARK, repo.themeMode.first())
         assertEquals(WorkoutPreferences(), repo.workoutPreferences.first())
+    }
+
+    @Test
+    fun academyPreferences_defaultsUpdatesValidationAndCorruptFallback() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val repo = DataStorePreferencesRepository(context)
+        repo.resetToDefaults()
+
+        assertEquals(AcademyPreferences(), repo.academyPreferences.first())
+
+        repo.setAcademyDailyNewLimit(1)
+        repo.setAcademyDesiredRetention(0.70)
+        repo.setAcademyReminderEnabled(true)
+        repo.setAcademyReminderTimeLocal("07:30")
+        assertEquals(
+            AcademyPreferences(
+                dailyNewLimit = 1,
+                desiredRetention = 0.70,
+                reminderEnabled = true,
+                reminderTimeLocal = "07:30"
+            ),
+            repo.academyPreferences.first()
+        )
+
+        repo.setAcademyDailyNewLimit(100)
+        repo.setAcademyDesiredRetention(0.97)
+        repo.setAcademyReminderTimeLocal("23:59")
+        assertEquals(
+            AcademyPreferences(
+                dailyNewLimit = 100,
+                desiredRetention = 0.97,
+                reminderEnabled = true,
+                reminderTimeLocal = "23:59"
+            ),
+            repo.academyPreferences.first()
+        )
+
+        assertRejects { repo.setAcademyDailyNewLimit(0) }
+        assertRejects { repo.setAcademyDailyNewLimit(101) }
+        assertRejects { repo.setAcademyDesiredRetention(0.69) }
+        assertRejects { repo.setAcademyDesiredRetention(0.98) }
+        assertRejects { repo.setAcademyDesiredRetention(Double.NaN) }
+        assertRejects { repo.setAcademyDesiredRetention(Double.POSITIVE_INFINITY) }
+        assertRejects { repo.setAcademyReminderTimeLocal("25:00") }
+        assertRejects { repo.setAcademyReminderTimeLocal("8:00") }
+        assertRejects { repo.setAcademyReminderTimeLocal("invalido") }
+
+        repo.resetToDefaults()
+        assertEquals(AcademyPreferences(), repo.academyPreferences.first())
+
+        // Corrupted DataStore values fall back safely to defaults
+        val corruptPrefs = mutablePreferencesOf(
+            DataStorePreferencesRepository.ACADEMY_DAILY_NEW_LIMIT_KEY to 0,
+            DataStorePreferencesRepository.ACADEMY_DESIRED_RETENTION_KEY to 1.5,
+            DataStorePreferencesRepository.ACADEMY_REMINDER_ENABLED_KEY to true,
+            DataStorePreferencesRepository.ACADEMY_REMINDER_TIME_LOCAL_KEY to "99:99"
+        )
+        val corruptStore = object : DataStore<Preferences> {
+            override val data: Flow<Preferences> = flowOf(corruptPrefs)
+            override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences =
+                corruptPrefs
+        }
+        val corruptRepo = DataStorePreferencesRepository(corruptStore)
+        assertEquals(
+            AcademyPreferences(
+                dailyNewLimit = AcademyPreferences.DEFAULT_DAILY_NEW_LIMIT,
+                desiredRetention = AcademyPreferences.DEFAULT_DESIRED_RETENTION,
+                reminderEnabled = true,
+                reminderTimeLocal = AcademyPreferences.DEFAULT_REMINDER_TIME_LOCAL
+            ),
+            corruptRepo.academyPreferences.first()
+        )
+
+        // Exercise default interface methods on PreferencesRepository
+        val minimalImpl = object : PreferencesRepository {
+            override val themeMode: Flow<ThemeMode> = flowOf(ThemeMode.DEFAULT)
+            override val workoutPreferences: Flow<WorkoutPreferences> = flowOf(WorkoutPreferences())
+            override suspend fun setThemeMode(mode: ThemeMode) = Unit
+            override suspend fun setKeepScreenOn(enabled: Boolean) = Unit
+            override suspend fun setHapticFeedbackEnabled(enabled: Boolean) = Unit
+            override suspend fun setAutoStartRestTimer(enabled: Boolean) = Unit
+            override suspend fun setRestTimerVibrationEnabled(enabled: Boolean) = Unit
+        }
+        assertEquals(AcademyPreferences(), minimalImpl.academyPreferences.first())
+        minimalImpl.resetToDefaults()
+        assertTrue(AcademyPreferences.isValidReminderTimeLocal("00:00"))
+    }
+
+    private suspend fun assertRejects(block: suspend () -> Unit) {
+        try {
+            block()
+            fail("Esperava IllegalArgumentException")
+        } catch (_: IllegalArgumentException) {
+        }
     }
 
     @Test

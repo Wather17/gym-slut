@@ -526,6 +526,12 @@ class DebugDiagnosticsTest {
         override suspend fun getMetabolicProfile() = metabolicProfile
         override suspend fun clearMetabolicProfile() = Unit
         override suspend fun insertMetabolicProfile(profile: MetabolicProfileEntity) = Unit
+        override suspend fun getAllAcademyCards() = emptyList<com.gymslut.app.data.local.entity.AcademyCardEntity>()
+        override suspend fun getAllAcademyReviewLogs() = emptyList<com.gymslut.app.data.local.entity.AcademyReviewLogEntity>()
+        override suspend fun clearAcademyReviewLogs() = Unit
+        override suspend fun clearAcademyCards() = Unit
+        override suspend fun insertAcademyCards(items: List<com.gymslut.app.data.local.entity.AcademyCardEntity>) = Unit
+        override suspend fun insertAcademyReviewLogs(items: List<com.gymslut.app.data.local.entity.AcademyReviewLogEntity>) = Unit
         override suspend fun clearReminders() = Unit
         override suspend fun insertReminders(items: List<com.gymslut.app.data.local.entity.ReminderEntity>) = Unit
         override suspend fun clearMealDaySchedules() = Unit

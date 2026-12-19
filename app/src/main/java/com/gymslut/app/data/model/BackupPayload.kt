@@ -1,8 +1,16 @@
 package com.gymslut.app.data.model
 
+import com.gymslut.app.core.academy.fsrs.AcademyCardState
+import com.gymslut.app.core.academy.fsrs.AcademyRating
 import com.gymslut.app.core.cloud.CloudBackupSettings
+import com.gymslut.app.core.preferences.AcademyPreferences
 import com.gymslut.app.core.preferences.ThemeMode
 import com.gymslut.app.core.preferences.WorkoutPreferences
+import com.gymslut.app.data.local.entity.AcademyCardCategory
+import com.gymslut.app.data.local.entity.AcademyCardEntity
+import com.gymslut.app.data.local.entity.AcademyCardSourceType
+import com.gymslut.app.data.local.entity.AcademyCardStatus
+import com.gymslut.app.data.local.entity.AcademyReviewLogEntity
 import com.gymslut.app.data.local.entity.BodyWeightEntity
 import com.gymslut.app.data.local.entity.ActivityLevel
 import com.gymslut.app.data.local.entity.BiologicalSex
@@ -69,12 +77,158 @@ data class BackupPayload(
     val reminders: List<ReminderBackupDto> = emptyList(),
     val userPreferences: UserPreferencesBackupDto? = null,
     val cloudBackupSettings: CloudBackupSettingsBackupDto? = null,
-    val metabolicProfile: MetabolicProfileBackupDto? = null
+    val metabolicProfile: MetabolicProfileBackupDto? = null,
+    val academyCards: List<AcademyCardBackupDto> = emptyList(),
+    val academyReviewLogs: List<AcademyReviewLogBackupDto> = emptyList(),
+    val academyPreferences: AcademyPreferencesBackupDto? = null
 ) {
     companion object {
-        const val CURRENT_SCHEMA_VERSION = 17
+        const val CURRENT_SCHEMA_VERSION = 18
     }
 }
+
+@Serializable
+data class AcademyPreferencesBackupDto(
+    val dailyNewLimit: Int,
+    val desiredRetention: Double,
+    val reminderEnabled: Boolean,
+    val reminderTimeLocal: String
+) {
+    fun toPreferences() = AcademyPreferences(
+        dailyNewLimit = dailyNewLimit,
+        desiredRetention = desiredRetention,
+        reminderEnabled = reminderEnabled,
+        reminderTimeLocal = reminderTimeLocal
+    )
+
+    companion object {
+        fun from(preferences: AcademyPreferences) = AcademyPreferencesBackupDto(
+            dailyNewLimit = preferences.dailyNewLimit,
+            desiredRetention = preferences.desiredRetention,
+            reminderEnabled = preferences.reminderEnabled,
+            reminderTimeLocal = preferences.reminderTimeLocal
+        )
+    }
+}
+
+@Serializable
+data class AcademyCardBackupDto(
+    val id: Long,
+    val stableKey: String,
+    val sourceType: AcademyCardSourceType,
+    val sourceId: Long? = null,
+    val category: AcademyCardCategory,
+    val status: AcademyCardStatus,
+    val state: AcademyCardState,
+    val stability: Double,
+    val difficulty: Double,
+    val reps: Int,
+    val lapses: Int,
+    val lastReviewEpochMs: Long? = null,
+    val dueEpochMs: Long,
+    val schedulerVersion: String,
+    val parametersJson: String,
+    val createdAtEpochMs: Long,
+    val updatedAtEpochMs: Long
+)
+
+fun AcademyCardEntity.toBackupDto() = AcademyCardBackupDto(
+    id = id,
+    stableKey = stableKey,
+    sourceType = sourceType,
+    sourceId = sourceId,
+    category = category,
+    status = status,
+    state = state,
+    stability = stability,
+    difficulty = difficulty,
+    reps = reps,
+    lapses = lapses,
+    lastReviewEpochMs = lastReviewEpochMs,
+    dueEpochMs = dueEpochMs,
+    schedulerVersion = schedulerVersion,
+    parametersJson = parametersJson,
+    createdAtEpochMs = createdAtEpochMs,
+    updatedAtEpochMs = updatedAtEpochMs
+)
+
+fun AcademyCardBackupDto.toEntity() = AcademyCardEntity(
+    id = id,
+    stableKey = stableKey,
+    sourceType = sourceType,
+    sourceId = sourceId,
+    category = category,
+    status = status,
+    state = state,
+    stability = stability,
+    difficulty = difficulty,
+    reps = reps,
+    lapses = lapses,
+    lastReviewEpochMs = lastReviewEpochMs,
+    dueEpochMs = dueEpochMs,
+    schedulerVersion = schedulerVersion,
+    parametersJson = parametersJson,
+    createdAtEpochMs = createdAtEpochMs,
+    updatedAtEpochMs = updatedAtEpochMs
+)
+
+@Serializable
+data class AcademyReviewLogBackupDto(
+    val id: Long,
+    val cardId: Long,
+    val requestKey: String,
+    val rating: AcademyRating,
+    val reviewedAtEpochMs: Long,
+    val previousState: AcademyCardState,
+    val nextState: AcademyCardState,
+    val previousIntervalDays: Double,
+    val nextIntervalDays: Double,
+    val stabilityBefore: Double,
+    val stabilityAfter: Double,
+    val difficultyBefore: Double,
+    val difficultyAfter: Double,
+    val elapsedDays: Double,
+    val scheduledDays: Double,
+    val desiredRetention: Double
+)
+
+fun AcademyReviewLogEntity.toBackupDto() = AcademyReviewLogBackupDto(
+    id = id,
+    cardId = cardId,
+    requestKey = requestKey,
+    rating = rating,
+    reviewedAtEpochMs = reviewedAtEpochMs,
+    previousState = previousState,
+    nextState = nextState,
+    previousIntervalDays = previousIntervalDays,
+    nextIntervalDays = nextIntervalDays,
+    stabilityBefore = stabilityBefore,
+    stabilityAfter = stabilityAfter,
+    difficultyBefore = difficultyBefore,
+    difficultyAfter = difficultyAfter,
+    elapsedDays = elapsedDays,
+    scheduledDays = scheduledDays,
+    desiredRetention = desiredRetention
+)
+
+fun AcademyReviewLogBackupDto.toEntity() = AcademyReviewLogEntity(
+    id = id,
+    cardId = cardId,
+    requestKey = requestKey,
+    rating = rating,
+    reviewedAtEpochMs = reviewedAtEpochMs,
+    previousState = previousState,
+    nextState = nextState,
+    previousIntervalDays = previousIntervalDays,
+    nextIntervalDays = nextIntervalDays,
+    stabilityBefore = stabilityBefore,
+    stabilityAfter = stabilityAfter,
+    difficultyBefore = difficultyBefore,
+    difficultyAfter = difficultyAfter,
+    elapsedDays = elapsedDays,
+    scheduledDays = scheduledDays,
+    desiredRetention = desiredRetention
+)
 
 @Serializable
 data class MealCheckInBackupDto(

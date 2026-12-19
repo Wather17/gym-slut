@@ -1,5 +1,7 @@
 package com.gymslut.app.di
 
+import com.gymslut.app.core.academy.fsrs.Fsrs6Scheduler
+import com.gymslut.app.core.academy.fsrs.SpacedRepetitionScheduler
 import com.gymslut.app.core.media.AndroidCatalogMediaStorage
 import com.gymslut.app.core.media.CatalogMediaStorage
 import com.gymslut.app.core.notification.AndroidRestTimerNotifier
@@ -15,6 +17,7 @@ import com.gymslut.app.core.preferences.DataStorePreferencesRepository
 import com.gymslut.app.core.preferences.PreferencesRepository
 import com.gymslut.app.feature.workout.ElapsedTimeProvider
 import com.gymslut.app.feature.workout.SystemElapsedTimeProvider
+import com.gymslut.app.data.repository.AcademyRepository
 import com.gymslut.app.data.repository.BackupRepository
 import com.gymslut.app.data.repository.BodyWeightRepository
 import com.gymslut.app.data.repository.CatalogRepository
@@ -22,6 +25,7 @@ import com.gymslut.app.data.repository.FoodRepository
 import com.gymslut.app.data.repository.FoodPriceRepository
 import com.gymslut.app.data.repository.MealPlanRepository
 import com.gymslut.app.data.repository.PlanRepository
+import com.gymslut.app.data.repository.RoomAcademyRepository
 import com.gymslut.app.data.repository.RoomBackupRepository
 import com.gymslut.app.data.repository.RoomBodyWeightRepository
 import com.gymslut.app.data.repository.RoomCatalogRepository
@@ -161,4 +165,16 @@ abstract class RepositoryModule {
     abstract fun bindCatalogMediaStorage(
         impl: AndroidCatalogMediaStorage
     ): CatalogMediaStorage
+
+    @Binds
+    @Singleton
+    abstract fun bindSpacedRepetitionScheduler(
+        impl: Fsrs6Scheduler
+    ): SpacedRepetitionScheduler
+
+    @Binds
+    @Singleton
+    abstract fun bindAcademyRepository(
+        impl: RoomAcademyRepository
+    ): AcademyRepository
 }

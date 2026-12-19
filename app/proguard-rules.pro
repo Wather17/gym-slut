@@ -53,3 +53,23 @@
     public static **[] values();
     public static ** valueOf(java.lang.String);
 }
+-keepclassmembers enum com.gymslut.app.core.academy.fsrs.AcademyRating {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}
+-keepclassmembers enum com.gymslut.app.core.academy.fsrs.AcademyCardState {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}
+-keepclassmembers enum com.gymslut.app.data.local.entity.AcademyCardSourceType {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}
+-keepclassmembers enum com.gymslut.app.data.local.entity.AcademyCardCategory {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}
+-keepclassmembers enum com.gymslut.app.data.local.entity.AcademyCardStatus {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}

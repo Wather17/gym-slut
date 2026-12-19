@@ -1,6 +1,11 @@
 package com.gymslut.app.data.local
 
 import androidx.room.TypeConverter
+import com.gymslut.app.core.academy.fsrs.AcademyCardState
+import com.gymslut.app.core.academy.fsrs.AcademyRating
+import com.gymslut.app.data.local.entity.AcademyCardCategory
+import com.gymslut.app.data.local.entity.AcademyCardSourceType
+import com.gymslut.app.data.local.entity.AcademyCardStatus
 import com.gymslut.app.data.local.entity.EquipmentCategory
 import com.gymslut.app.data.local.entity.ExerciseTrackingType
 import com.gymslut.app.data.local.entity.ActivityLevel
@@ -125,4 +130,49 @@ class Converters {
         raw?.let { name ->
             runCatching { ShoppingPriority.valueOf(name) }.getOrNull()
         } ?: ShoppingPriority.ESSENTIAL
+
+    @TypeConverter
+    fun fromAcademyCardSourceType(value: AcademyCardSourceType): String = value.name
+
+    @TypeConverter
+    fun toAcademyCardSourceType(raw: String?): AcademyCardSourceType =
+        raw?.let { name ->
+            runCatching { AcademyCardSourceType.valueOf(name) }.getOrNull()
+        } ?: AcademyCardSourceType.TERMINOLOGY
+
+    @TypeConverter
+    fun fromAcademyCardCategory(value: AcademyCardCategory): String = value.name
+
+    @TypeConverter
+    fun toAcademyCardCategory(raw: String?): AcademyCardCategory =
+        raw?.let { name ->
+            runCatching { AcademyCardCategory.valueOf(name) }.getOrNull()
+        } ?: AcademyCardCategory.TERMINOLOGY
+
+    @TypeConverter
+    fun fromAcademyCardStatus(value: AcademyCardStatus): String = value.name
+
+    @TypeConverter
+    fun toAcademyCardStatus(raw: String?): AcademyCardStatus =
+        raw?.let { name ->
+            runCatching { AcademyCardStatus.valueOf(name) }.getOrNull()
+        } ?: AcademyCardStatus.ACTIVE
+
+    @TypeConverter
+    fun fromAcademyCardState(value: AcademyCardState): String = value.name
+
+    @TypeConverter
+    fun toAcademyCardState(raw: String?): AcademyCardState =
+        raw?.let { name ->
+            runCatching { AcademyCardState.valueOf(name) }.getOrNull()
+        } ?: AcademyCardState.NEW
+
+    @TypeConverter
+    fun fromAcademyRating(value: AcademyRating): String = value.name
+
+    @TypeConverter
+    fun toAcademyRating(raw: String?): AcademyRating =
+        raw?.let { name ->
+            runCatching { AcademyRating.valueOf(name) }.getOrNull()
+        } ?: AcademyRating.GOOD
 }
