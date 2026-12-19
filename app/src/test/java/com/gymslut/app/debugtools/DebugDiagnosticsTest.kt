@@ -461,6 +461,152 @@ class DebugDiagnosticsTest {
         advanceUntilIdle()
     }
 
+    @Test
+    fun academyDiagnosticsReportsActiveArchivedDueReviewsAndReactsToTimeTravel() = runTest(testDispatcher) {
+        val baseNow = java.time.Instant.parse("2026-12-19T12:00:00Z")
+        val baseNowMs = baseNow.toEpochMilli()
+        val dayMs = 86_400_000L
+        val cards = listOf(
+            com.gymslut.app.data.local.entity.AcademyCardEntity(
+                id = 1L,
+                stableKey = "equipment:1:equipment",
+                sourceType = com.gymslut.app.data.local.entity.AcademyCardSourceType.EQUIPMENT,
+                sourceId = 1L,
+                category = com.gymslut.app.data.local.entity.AcademyCardCategory.EQUIPMENT,
+                status = com.gymslut.app.data.local.entity.AcademyCardStatus.ACTIVE,
+                state = com.gymslut.app.core.academy.fsrs.AcademyCardState.NEW,
+                dueEpochMs = baseNowMs,
+                createdAtEpochMs = baseNowMs,
+                updatedAtEpochMs = baseNowMs
+            ),
+            com.gymslut.app.data.local.entity.AcademyCardEntity(
+                id = 2L,
+                stableKey = "exercise:1:exercise",
+                sourceType = com.gymslut.app.data.local.entity.AcademyCardSourceType.EXERCISE,
+                sourceId = 1L,
+                category = com.gymslut.app.data.local.entity.AcademyCardCategory.EXERCISE,
+                status = com.gymslut.app.data.local.entity.AcademyCardStatus.ACTIVE,
+                state = com.gymslut.app.core.academy.fsrs.AcademyCardState.REVIEW,
+                dueEpochMs = baseNowMs - dayMs,
+                createdAtEpochMs = baseNowMs - 10 * dayMs,
+                updatedAtEpochMs = baseNowMs - 5 * dayMs
+            ),
+            com.gymslut.app.data.local.entity.AcademyCardEntity(
+                id = 3L,
+                stableKey = "muscle_group:1:muscle_group",
+                sourceType = com.gymslut.app.data.local.entity.AcademyCardSourceType.MUSCLE_GROUP,
+                sourceId = 1L,
+                category = com.gymslut.app.data.local.entity.AcademyCardCategory.MUSCLE_GROUP,
+                status = com.gymslut.app.data.local.entity.AcademyCardStatus.ACTIVE,
+                state = com.gymslut.app.core.academy.fsrs.AcademyCardState.REVIEW,
+                dueEpochMs = baseNowMs + 5 * dayMs,
+                createdAtEpochMs = baseNowMs - 10 * dayMs,
+                updatedAtEpochMs = baseNowMs - dayMs
+            ),
+            com.gymslut.app.data.local.entity.AcademyCardEntity(
+                id = 4L,
+                stableKey = "equipment:999:equipment",
+                sourceType = com.gymslut.app.data.local.entity.AcademyCardSourceType.EQUIPMENT,
+                sourceId = null,
+                category = com.gymslut.app.data.local.entity.AcademyCardCategory.EQUIPMENT,
+                status = com.gymslut.app.data.local.entity.AcademyCardStatus.ARCHIVED,
+                state = com.gymslut.app.core.academy.fsrs.AcademyCardState.RELEARNING,
+                dueEpochMs = baseNowMs - dayMs,
+                createdAtEpochMs = baseNowMs - 20 * dayMs,
+                updatedAtEpochMs = baseNowMs - 2 * dayMs
+            )
+        )
+        val logs = listOf(
+            com.gymslut.app.data.local.entity.AcademyReviewLogEntity(
+                id = 1L,
+                cardId = 2L,
+                requestKey = "diag-log-1",
+                rating = com.gymslut.app.core.academy.fsrs.AcademyRating.GOOD,
+                reviewedAtEpochMs = baseNowMs - 5 * dayMs,
+                previousState = com.gymslut.app.core.academy.fsrs.AcademyCardState.NEW,
+                nextState = com.gymslut.app.core.academy.fsrs.AcademyCardState.REVIEW,
+                previousIntervalDays = 0.0,
+                nextIntervalDays = 4.0,
+                stabilityBefore = 0.0,
+                stabilityAfter = 4.0,
+                difficultyBefore = 0.0,
+                difficultyAfter = 5.0,
+                elapsedDays = 0.0,
+                scheduledDays = 4.0,
+                desiredRetention = 0.90
+            ),
+            com.gymslut.app.data.local.entity.AcademyReviewLogEntity(
+                id = 2L,
+                cardId = 3L,
+                requestKey = "diag-log-2",
+                rating = com.gymslut.app.core.academy.fsrs.AcademyRating.EASY,
+                reviewedAtEpochMs = baseNowMs - dayMs,
+                previousState = com.gymslut.app.core.academy.fsrs.AcademyCardState.NEW,
+                nextState = com.gymslut.app.core.academy.fsrs.AcademyCardState.REVIEW,
+                previousIntervalDays = 0.0,
+                nextIntervalDays = 6.0,
+                stabilityBefore = 0.0,
+                stabilityAfter = 6.0,
+                difficultyBefore = 0.0,
+                difficultyAfter = 4.0,
+                elapsedDays = 0.0,
+                scheduledDays = 6.0,
+                desiredRetention = 0.90
+            )
+        )
+        val academyDao = object : FakeBackupDao() {
+            override suspend fun getAllAcademyCards() = cards
+            override suspend fun getAllAcademyReviewLogs() = logs
+        }
+        val prefs = FakePreferencesRepository()
+        val notifier = object : RestAlertNotifier {
+            override fun notifyRestFinished(exerciseName: String, vibrate: Boolean) = Unit
+            override fun cancelNotification() = Unit
+        }
+        val timerManager = RestTimerSessionManager(
+            elapsedTimeProvider = ElapsedTimeProvider { 0L },
+            preferencesRepository = prefs,
+            restAlertNotifier = notifier,
+            serviceController = object : RestTimerServiceController {
+                override fun start() = Unit
+                override fun stop() = Unit
+            },
+            scope = backgroundScope
+        )
+        val dateStore = DebugDateOverrideStore.inMemory { LocalDate.of(2026, 12, 19) }
+        val timeProvider = DebugCurrentTimeProvider(
+            dateOverrideStore = dateStore,
+            systemClock = java.time.Clock.fixed(baseNow, java.time.ZoneOffset.UTC)
+        )
+        val repository = DebugDiagnosticsRepository(
+            backupDao = academyDao,
+            preferencesRepository = prefs,
+            restTimerSessionManager = timerManager,
+            ioDispatcher = testDispatcher,
+            currentTimeProvider = timeProvider
+        )
+
+        val initial = repository.loadSnapshot()
+        assertEquals(4, initial.tableCounts.academyCards)
+        assertEquals(2, initial.tableCounts.academyReviewLogs)
+        assertEquals(3, initial.academy.activeCards)
+        assertEquals(1, initial.academy.archivedCards)
+        assertEquals(1, initial.academy.dueNowCards)
+        assertEquals(1, initial.academy.newCards)
+        assertEquals(2, initial.academy.learnedCards)
+        assertEquals(2, initial.academy.totalReviews)
+        val report = initial.formatAsClipboardReport()
+        assertTrue(report.contains("academy_cards=4"))
+        assertTrue(report.contains("academy_review_logs=2"))
+        assertTrue(report.contains("Gym Academy:"))
+        assertTrue(report.contains("active=3, archived=1, due_now=1"))
+
+        // Avançando 7 dias via Time Travel torna o cartão futuro (+5d) devido agora
+        dateStore.shiftDays(7L)
+        val shifted = repository.loadSnapshot()
+        assertEquals(2, shifted.academy.dueNowCards)
+    }
+
     private class FakePreferencesRepository(
         initialTheme: ThemeMode = ThemeMode.DARK,
         initialWorkoutPrefs: WorkoutPreferences = WorkoutPreferences()

@@ -13,6 +13,16 @@ Os lembretes são armazenados na tabela `reminders` e usam uma recorrência base
 
 O destino é uma rota existente de navegação do app. Notificações usam o canal `Lembretes`, separado do timer de descanso.
 
+## Domínios registrados
+
+| `domainKey` / `id` | Checker (`@Binds @IntoSet`) | Rota de destino | Padrão opt-in | Elegibilidade |
+| --- | --- | --- | --- | --- |
+| `body_weight` | `BodyWeightReminderEligibilityChecker` | `body_weight/WEIGHT` | Desligado (`07:30`, a cada 2 dias) | Elegível se não suprimido por pesagem registrada no dia civil local. |
+| `waist_measurement` | `WaistReminderEligibilityChecker` | `body_weight/WAIST` | Desligado (`07:30`, semanal) | Elegível se não suprimido por medida de cintura registrada no dia civil local. |
+| `academy_review` | `AcademyReminderEligibilityChecker` | `academy` (`AppDestination.Academy.route`) | Desligado (`20:00`, `DAILY`, snooze ativo) | Elegível apenas quando o lembrete estiver habilitado e houver ao menos 1 cartão devido (`dueEpochMs <= nowEpochMs`) ou cartão novo ativo disponível dentro do `dailyNewLimit` diário. |
+
+A negação de `POST_NOTIFICATIONS` nunca bloqueia o acesso nem o estudo na Gym Academy; o lembrete permanece desligado e pode ser reativado a qualquer momento em **Configurações da Academy**.
+
 ## Persistência e manutenção
 
-Room 14→15 cria a tabela sem tocar nos dados existentes. Backup schema 13 exporta/restaura a lista `reminders`; backups antigos continuam válidos e recebem lista vazia. Após implementar novas rotas ou domínios de lembrete, registrar o checker por multibinding Hilt e cobrir a elegibilidade quando a notificação é disparada por alarme ou snooze.
+Room 14→15 cria a tabela sem tocar nos dados existentes. Backup schema 13+ exporta/restaura a lista `reminders` (incluindo `academy_review`) e reagenda lembretes habilitados ao concluir a restauração; backups antigos continuam válidos e recebem lista vazia. Após implementar novas rotas ou domínios de lembrete, registrar o checker por multibinding Hilt e cobrir a elegibilidade quando a notificação é disparada por alarme ou snooze.

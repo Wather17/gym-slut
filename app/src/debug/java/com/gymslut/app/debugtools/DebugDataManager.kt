@@ -1,5 +1,11 @@
 package com.gymslut.app.debugtools
 
+import com.gymslut.app.core.academy.AcademyCardGenerator
+import com.gymslut.app.core.academy.fsrs.AcademyCardState
+import com.gymslut.app.core.academy.fsrs.AcademyRating
+import com.gymslut.app.core.academy.fsrs.Fsrs6Parameters
+import com.gymslut.app.core.academy.fsrs.Fsrs6Scheduler
+import com.gymslut.app.core.academy.fsrs.FsrsCardSnapshot
 import com.gymslut.app.core.cloud.CloudBackupPreferencesStore
 import com.gymslut.app.core.cloud.CloudBackupScheduler
 import com.gymslut.app.core.cloud.R2CredentialsStore
@@ -8,8 +14,14 @@ import com.gymslut.app.core.media.NoOpCatalogMediaStorage
 import com.gymslut.app.core.preferences.PreferencesRepository
 import com.gymslut.app.core.notification.ReminderManager
 import com.gymslut.app.core.time.CurrentDateProvider
+import com.gymslut.app.core.time.CurrentTimeProvider
 import com.gymslut.app.data.local.FoodSeedData
 import com.gymslut.app.data.local.dao.BackupDao
+import com.gymslut.app.data.local.entity.AcademyCardCategory
+import com.gymslut.app.data.local.entity.AcademyCardEntity
+import com.gymslut.app.data.local.entity.AcademyCardSourceType
+import com.gymslut.app.data.local.entity.AcademyCardStatus
+import com.gymslut.app.data.local.entity.AcademyReviewLogEntity
 import com.gymslut.app.data.local.entity.FoodCategory
 import com.gymslut.app.data.local.entity.FoodItemEntity
 import com.gymslut.app.data.local.entity.FoodPrepState
@@ -33,8 +45,20 @@ import com.gymslut.app.feature.workout.RestTimerSessionManager
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.time.ZoneId
 import javax.inject.Inject
 import javax.inject.Singleton
+
+data class DebugAcademyDatasetResult(
+    val totalCards: Int,
+    val activeCards: Int,
+    val archivedCards: Int,
+    val newCards: Int,
+    val dueCards: Int,
+    val learnedCards: Int,
+    val relearningCards: Int,
+    val reviewLogsCount: Int
+)
 
 /**
  * Orquestra aplicação atômica de presets mockados e resets seletivos/de fábrica na variante Debug.
@@ -54,7 +78,11 @@ class DebugDataManager internal constructor(
     private val cloudBackupPreferencesStore: CloudBackupPreferencesStore? = null,
     private val cloudBackupScheduler: CloudBackupScheduler? = null,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
-    private val reminderManager: ReminderManager? = null
+    private val reminderManager: ReminderManager? = null,
+    private val currentTimeProvider: CurrentTimeProvider = object : CurrentTimeProvider {
+        override fun nowInstant(): java.time.Instant =
+            currentDateProvider.today().atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant()
+    }
 ) {
 
     @Inject
@@ -71,7 +99,8 @@ class DebugDataManager internal constructor(
         r2CredentialsStore: R2CredentialsStore?,
         cloudBackupPreferencesStore: CloudBackupPreferencesStore?,
         cloudBackupScheduler: CloudBackupScheduler?,
-        reminderManager: ReminderManager
+        reminderManager: ReminderManager,
+        currentTimeProvider: CurrentTimeProvider
     ) : this(
         backupDao = backupDao,
         preferencesRepository = preferencesRepository,
@@ -86,7 +115,8 @@ class DebugDataManager internal constructor(
         cloudBackupPreferencesStore = cloudBackupPreferencesStore,
         cloudBackupScheduler = cloudBackupScheduler,
         ioDispatcher = Dispatchers.IO,
-        reminderManager = reminderManager
+        reminderManager = reminderManager,
+        currentTimeProvider = currentTimeProvider
     )
 
     suspend fun applyPreset(preset: DebugMockPreset) {
@@ -443,5 +473,259 @@ class DebugDataManager internal constructor(
             backupDao.insertFoodPrices(prices)
         }
         prices.size
+    }
+
+    /**
+     * Popula um dataset determinístico da Gym Academy ancorado na data/hora efetiva atual
+     * (compatível com Time Travel), cobrindo cartões novos, vencidos, aprendidos, em aprendizagem,
+     * em reaprendizado após erro, arquivado e histórico em `academy_review_logs`.
+     */
+    suspend fun populateAcademyDataset(): DebugAcademyDatasetResult = withContext(ioDispatcher) {
+        var equipment = backupDao.getAllEquipment()
+        var exercises = backupDao.getAllExercises()
+        if (equipment.isEmpty() && exercises.isEmpty()) {
+            val freshCatalog = datasetGenerator.generate(
+                preset = DebugMockPreset.EMPTY_FRESH,
+                referenceDate = currentDateProvider.today()
+            )
+            backupDao.insertEquipment(freshCatalog.equipment)
+            backupDao.insertExercises(freshCatalog.exercises)
+            equipment = backupDao.getAllEquipment()
+            exercises = backupDao.getAllExercises()
+        }
+
+        val nowEpochMs = currentTimeProvider.nowEpochMs()
+        val scheduler = Fsrs6Scheduler()
+        val desiredRetention = 0.90
+
+        val descriptors = buildList {
+            equipment.sortedBy { it.id }.forEach { eq ->
+                add(
+                    Triple(
+                        AcademyCardGenerator.buildStableKey(
+                            AcademyCardSourceType.EQUIPMENT,
+                            eq.id,
+                            AcademyCardCategory.EQUIPMENT
+                        ),
+                        AcademyCardSourceType.EQUIPMENT to eq.id,
+                        AcademyCardCategory.EQUIPMENT
+                    )
+                )
+            }
+            exercises.sortedBy { it.id }.forEach { ex ->
+                add(
+                    Triple(
+                        AcademyCardGenerator.buildStableKey(
+                            AcademyCardSourceType.EXERCISE,
+                            ex.id,
+                            AcademyCardCategory.EXERCISE
+                        ),
+                        AcademyCardSourceType.EXERCISE to ex.id,
+                        AcademyCardCategory.EXERCISE
+                    )
+                )
+                add(
+                    Triple(
+                        AcademyCardGenerator.buildStableKey(
+                            AcademyCardSourceType.MUSCLE_GROUP,
+                            ex.id,
+                            AcademyCardCategory.MUSCLE_GROUP
+                        ),
+                        AcademyCardSourceType.MUSCLE_GROUP to ex.id,
+                        AcademyCardCategory.MUSCLE_GROUP
+                    )
+                )
+            }
+        }
+
+        val cards = mutableListOf<AcademyCardEntity>()
+        val logs = mutableListOf<AcademyReviewLogEntity>()
+        var nextCardId = 1L
+        var nextLogId = 1L
+
+        fun buildSimulatedCard(
+            stableKey: String,
+            sourceType: AcademyCardSourceType,
+            sourceId: Long?,
+            category: AcademyCardCategory,
+            status: AcademyCardStatus,
+            createdAtEpochMs: Long,
+            reviews: List<Pair<Long, AcademyRating>>
+        ) {
+            val cardId = nextCardId++
+            var snapshot = FsrsCardSnapshot(dueEpochMs = createdAtEpochMs)
+            var lastUpdated = createdAtEpochMs
+
+            reviews.forEachIndexed { idx, (reviewedAt, rating) ->
+                val outcome = scheduler.review(
+                    card = snapshot,
+                    rating = rating,
+                    reviewedAtEpochMs = reviewedAt,
+                    desiredRetention = desiredRetention
+                )
+                logs += AcademyReviewLogEntity(
+                    id = nextLogId++,
+                    cardId = cardId,
+                    requestKey = "debug-academy-$cardId-${idx + 1}",
+                    rating = rating,
+                    reviewedAtEpochMs = reviewedAt,
+                    previousState = outcome.previousState,
+                    nextState = outcome.nextState,
+                    previousIntervalDays = outcome.previousIntervalDays,
+                    nextIntervalDays = outcome.nextIntervalDays,
+                    stabilityBefore = outcome.stabilityBefore,
+                    stabilityAfter = outcome.stabilityAfter,
+                    difficultyBefore = outcome.difficultyBefore,
+                    difficultyAfter = outcome.difficultyAfter,
+                    elapsedDays = outcome.elapsedDays,
+                    scheduledDays = outcome.scheduledDays,
+                    desiredRetention = outcome.desiredRetention
+                )
+                snapshot = outcome.updatedCard
+                lastUpdated = reviewedAt
+            }
+
+            cards += AcademyCardEntity(
+                id = cardId,
+                stableKey = stableKey,
+                sourceType = sourceType,
+                sourceId = sourceId,
+                category = category,
+                status = status,
+                state = snapshot.state,
+                stability = snapshot.stability,
+                difficulty = snapshot.difficulty,
+                reps = snapshot.reps,
+                lapses = snapshot.lapses,
+                lastReviewEpochMs = snapshot.lastReviewEpochMs,
+                dueEpochMs = snapshot.dueEpochMs,
+                schedulerVersion = Fsrs6Parameters.SCHEDULER_VERSION,
+                parametersJson = Fsrs6Parameters.DEFAULT_PARAMETERS_JSON,
+                createdAtEpochMs = createdAtEpochMs,
+                updatedAtEpochMs = lastUpdated
+            )
+        }
+
+        // Seleciona itens distribuídos entre equipamentos, exercícios e grupos musculares
+        val byCategory = descriptors.groupBy { it.third }
+        val orderedSeedList = buildList {
+            val eqList = byCategory[AcademyCardCategory.EQUIPMENT].orEmpty()
+            val exList = byCategory[AcademyCardCategory.EXERCISE].orEmpty()
+            val mgList = byCategory[AcademyCardCategory.MUSCLE_GROUP].orEmpty()
+            val maxLen = maxOf(eqList.size, exList.size, mgList.size)
+            for (i in 0 until maxLen) {
+                if (i < eqList.size) add(eqList[i])
+                if (i < exList.size) add(exList[i])
+                if (i < mgList.size) add(mgList[i])
+            }
+        }
+
+        val scenarioSpecs: List<Pair<Long, List<Pair<Long, AcademyRating>>>> = listOf(
+            // 0..3: Vencidos em REVIEW (dueEpochMs no passado)
+            (nowEpochMs - 20 * DAY_MS) to listOf((nowEpochMs - 18 * DAY_MS) to AcademyRating.EASY),
+            (nowEpochMs - 18 * DAY_MS) to listOf((nowEpochMs - 15 * DAY_MS) to AcademyRating.EASY),
+            (nowEpochMs - 16 * DAY_MS) to listOf((nowEpochMs - 13 * DAY_MS) to AcademyRating.EASY),
+            (nowEpochMs - 14 * DAY_MS) to listOf((nowEpochMs - 11 * DAY_MS) to AcademyRating.EASY),
+            // 4..6: Reaprendizado após erro (REVIEW -> AGAIN => RELEARNING, lapses = 1)
+            (nowEpochMs - 16 * DAY_MS) to listOf(
+                (nowEpochMs - 14 * DAY_MS) to AcademyRating.EASY,
+                (nowEpochMs - 2 * HOUR_MS) to AcademyRating.AGAIN
+            ),
+            (nowEpochMs - 15 * DAY_MS) to listOf(
+                (nowEpochMs - 12 * DAY_MS) to AcademyRating.EASY,
+                (nowEpochMs - 45 * MINUTE_MS) to AcademyRating.AGAIN
+            ),
+            (nowEpochMs - 12 * DAY_MS) to listOf(
+                (nowEpochMs - 10 * DAY_MS) to AcademyRating.EASY,
+                (nowEpochMs - 25 * MINUTE_MS) to AcademyRating.AGAIN
+            ),
+            // 7..8: Em aprendizagem (LEARNING) — um vencido agora e um próximo intradiário
+            (nowEpochMs - 2 * DAY_MS) to listOf((nowEpochMs - 30 * MINUTE_MS) to AcademyRating.GOOD),
+            (nowEpochMs - 2 * DAY_MS) to listOf((nowEpochMs - 1 * MINUTE_MS) to AcademyRating.HARD),
+            // 9..12: Aprendidos com revisão futura (para testar Time Travel +1d/+7d)
+            (nowEpochMs - 8 * DAY_MS) to listOf((nowEpochMs - 6 * DAY_MS) to AcademyRating.EASY),
+            (nowEpochMs - 5 * DAY_MS) to listOf((nowEpochMs - 2 * DAY_MS) to AcademyRating.EASY),
+            (nowEpochMs - 14 * DAY_MS) to listOf(
+                (nowEpochMs - 12 * DAY_MS) to AcademyRating.EASY,
+                (nowEpochMs - 1 * DAY_MS) to AcademyRating.GOOD
+            ),
+            (nowEpochMs - 25 * DAY_MS) to listOf(
+                (nowEpochMs - 20 * DAY_MS) to AcademyRating.EASY,
+                (nowEpochMs - 10 * DAY_MS) to AcademyRating.GOOD,
+                (nowEpochMs - 1 * DAY_MS) to AcademyRating.EASY
+            )
+        )
+
+        orderedSeedList.forEachIndexed { index, (stableKey, sourcePair, category) ->
+            val spec = scenarioSpecs.getOrNull(index)
+            if (spec != null) {
+                buildSimulatedCard(
+                    stableKey = stableKey,
+                    sourceType = sourcePair.first,
+                    sourceId = sourcePair.second,
+                    category = category,
+                    status = AcademyCardStatus.ACTIVE,
+                    createdAtEpochMs = spec.first,
+                    reviews = spec.second
+                )
+            } else {
+                buildSimulatedCard(
+                    stableKey = stableKey,
+                    sourceType = sourcePair.first,
+                    sourceId = sourcePair.second,
+                    category = category,
+                    status = AcademyCardStatus.ACTIVE,
+                    createdAtEpochMs = nowEpochMs - DAY_MS,
+                    reviews = emptyList()
+                )
+            }
+        }
+
+        // 1 cartão arquivado simulando item removido do catálogo com histórico preservado
+        buildSimulatedCard(
+            stableKey = "equipment:999999:equipment",
+            sourceType = AcademyCardSourceType.EQUIPMENT,
+            sourceId = null,
+            category = AcademyCardCategory.EQUIPMENT,
+            status = AcademyCardStatus.ARCHIVED,
+            createdAtEpochMs = nowEpochMs - 30 * DAY_MS,
+            reviews = listOf((nowEpochMs - 20 * DAY_MS) to AcademyRating.EASY)
+        )
+
+        backupDao.clearAcademyReviewLogs()
+        backupDao.clearAcademyCards()
+        if (cards.isNotEmpty()) {
+            backupDao.insertAcademyCards(cards)
+        }
+        if (logs.isNotEmpty()) {
+            backupDao.insertAcademyReviewLogs(logs)
+        }
+
+        val active = cards.filter { it.status == AcademyCardStatus.ACTIVE }
+        DebugAcademyDatasetResult(
+            totalCards = cards.size,
+            activeCards = active.size,
+            archivedCards = cards.count { it.status == AcademyCardStatus.ARCHIVED },
+            newCards = active.count { it.state == AcademyCardState.NEW },
+            dueCards = active.count { it.state != AcademyCardState.NEW && it.dueEpochMs <= nowEpochMs },
+            learnedCards = active.count { it.state == AcademyCardState.REVIEW && it.dueEpochMs > nowEpochMs },
+            relearningCards = active.count { it.state == AcademyCardState.RELEARNING },
+            reviewLogsCount = logs.size
+        )
+    }
+
+    /**
+     * Limpa exclusivamente os dados da Gym Academy (`academy_cards` e `academy_review_logs`),
+     * preservando catálogo, treinos, dieta, medições e lembretes.
+     */
+    suspend fun resetAcademyOnly() = withContext(ioDispatcher) {
+        backupDao.clearAcademyReviewLogs()
+        backupDao.clearAcademyCards()
+    }
+
+    private companion object {
+        const val MINUTE_MS = 60_000L
+        const val HOUR_MS = 60 * MINUTE_MS
+        const val DAY_MS = 24 * HOUR_MS
     }
 }

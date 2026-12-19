@@ -39,6 +39,37 @@ class ReminderManagerTest {
     }
 
     @Test
+    fun academyReviewDefaultIsOptInDailyAt2000AndDoesNotInterfereWithBodyMeasurements() = runBlocking {
+        val repository = FakeRepository()
+        val scheduler = FakeScheduler()
+        val manager = ReminderManager(repository, scheduler)
+        val today = LocalDate.of(2026, 12, 19)
+
+        manager.ensureBodyMeasurementDefaults(today)
+        val first = manager.ensureAcademyReviewDefault(today)
+        val second = manager.ensureAcademyReviewDefault(today.plusDays(3))
+
+        assertEquals(first, second)
+        assertEquals(ReminderManager.ACADEMY_REVIEW_ID, first.id)
+        assertEquals(ReminderManager.ACADEMY_REVIEW_ID, first.domainKey)
+        assertEquals("academy", first.route)
+        assertEquals(ReminderRecurrence.DAILY, first.recurrence)
+        assertEquals(LocalTime.of(20, 0), first.localTime)
+        assertEquals(today, first.anchorDate)
+        assertFalse(first.enabled)
+        assertTrue(first.snoozeEnabled)
+        assertFalse(first.suppressIfSatisfiedToday)
+        assertEquals(
+            setOf(
+                ReminderManager.BODY_WEIGHT_ID,
+                ReminderManager.WAIST_MEASUREMENT_ID,
+                ReminderManager.ACADEMY_REVIEW_ID
+            ),
+            repository.entries.keys
+        )
+    }
+
+    @Test
     fun recordingMeasurementTodayCancelsVisibleNotificationAndPendingSnooze() = runBlocking {
         val today = LocalDate.of(2026, 12, 18)
         val original = config().copy(snoozedUntilEpochMs = 1234L)
