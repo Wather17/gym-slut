@@ -16,6 +16,9 @@ interface AcademyDao {
     @Query("SELECT * FROM academy_cards WHERE status = 'ACTIVE' ORDER BY dueEpochMs ASC, id ASC")
     fun observeActiveCards(): Flow<List<AcademyCardEntity>>
 
+    @Query("SELECT * FROM academy_cards ORDER BY id ASC")
+    suspend fun getAllCards(): List<AcademyCardEntity>
+
     @Query("SELECT * FROM academy_cards WHERE id = :cardId LIMIT 1")
     suspend fun getCardById(cardId: Long): AcademyCardEntity?
 
@@ -40,11 +43,20 @@ interface AcademyDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertCardIgnore(card: AcademyCardEntity): Long
 
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertCardsIgnore(cards: List<AcademyCardEntity>): List<Long>
+
     @Update
     suspend fun updateCard(card: AcademyCardEntity)
 
     @Query("UPDATE academy_cards SET status = :status, updatedAtEpochMs = :updatedAtEpochMs WHERE id = :cardId")
     suspend fun updateCardStatus(cardId: Long, status: AcademyCardStatus, updatedAtEpochMs: Long)
+
+    @Query("UPDATE academy_cards SET status = :status, updatedAtEpochMs = :updatedAtEpochMs WHERE id IN (:cardIds)")
+    suspend fun updateCardsStatus(cardIds: List<Long>, status: AcademyCardStatus, updatedAtEpochMs: Long)
+
+    @Query("SELECT * FROM academy_review_logs ORDER BY reviewedAtEpochMs ASC, id ASC")
+    fun observeAllReviewLogs(): Flow<List<AcademyReviewLogEntity>>
 
     @Query("SELECT * FROM academy_review_logs WHERE requestKey = :requestKey LIMIT 1")
     suspend fun getReviewLogByRequestKey(requestKey: String): AcademyReviewLogEntity?
@@ -60,4 +72,10 @@ interface AcademyDao {
             "WHERE reviewedAtEpochMs >= :startEpochMs AND reviewedAtEpochMs < :endEpochMs"
     )
     suspend fun countReviewsBetween(startEpochMs: Long, endEpochMs: Long): Int
+
+    @Query(
+        "SELECT COUNT(*) FROM academy_review_logs " +
+            "WHERE previousState = 'NEW' AND reviewedAtEpochMs >= :startEpochMs AND reviewedAtEpochMs < :endEpochMs"
+    )
+    suspend fun countNewCardReviewsBetween(startEpochMs: Long, endEpochMs: Long): Int
 }
