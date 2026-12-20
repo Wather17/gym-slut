@@ -144,3 +144,12 @@ Acesse a **Gym Academy** pelo atalho no topo da aba **Catálogo** (ou pelo cart�
 - **Fila diária inteligente:** revisões devidas aparecem primeiro (incluindo revisões intradiárias), seguidas de cartões novos até o limite diário (padrão `5`, configurável entre `1` e `100`), priorizando itens da próxima ficha do plano ativo e do histórico de treino.
 - **Sessão de estudo e retomada:** toque no cartão ou em **Mostrar resposta** e avalie com **Errei**, **Difícil**, **Bom** ou **Fácil** vendo o próximo intervalo previsto pelo algoritmo FSRS-6. Cada resposta é salva imediatamente para retomada segura.
 - **Painel e configurações:** o painel diferencia **Retenção desejada (meta FSRS)** (ajustável entre `70%` e `97%`) de **Taxa de acerto observada** nas revisões registradas.
+
+## Gamificação (Progresso & Conquistas)
+
+Acompanhe XP, nível, sequência de consistência (streaks) e conquistas de forma opcional diretamente a partir do seu histórico real (treinos concluídos, check-ins de dieta, medidas corporais e revisões da Gym Academy):
+
+- **Card discreto em Hoje:** aparece quando a gamificação está ativada e abre a tela **Progresso & Conquistas** (sem adicionar uma 6ª aba na barra inferior).
+- **Dias de descanso:** dias marcados como descanso no plano semanal ativo preservam a sequência sem contar como falta.
+- **Anti-farming:** cada domínio possui teto diário de XP e deduplicação por data civil local / registro único; editar registros ou restaurar backups não gera XP extra.
+- **Ativar ou desativar:** use a opção **Gamificação (XP, níveis e streaks)** em **Configurações** (ativada por padrão e incluída no backup `.zip`).

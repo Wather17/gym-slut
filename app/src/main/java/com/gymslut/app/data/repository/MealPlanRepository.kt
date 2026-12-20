@@ -58,6 +58,7 @@ interface MealPlanRepository {
     suspend fun getOptionsForSlot(slotId: Long): List<MealOptionEntity> =
         error("Leitura de combinações não suportada por este repositório.")
     suspend fun getDaySchedulesForPlan(planId: Long): List<MealDayScheduleEntity> = emptyList()
+    fun observeAllMealCheckIns(): Flow<List<MealCheckInEntity>> = flowOf(emptyList())
     fun observeMealCheckIns(
         planId: Long,
         startEpochDay: Long,
@@ -181,6 +182,9 @@ class RoomMealPlanRepository @Inject constructor(
         mealPlanDao.getOptionsForSlot(slotId)
     override suspend fun getDaySchedulesForPlan(planId: Long): List<MealDayScheduleEntity> =
         mealPlanDao.getDaySchedulesForPlan(planId)
+    override fun observeAllMealCheckIns(): Flow<List<MealCheckInEntity>> =
+        mealPlanDao.observeAllMealCheckIns()
+
     override fun observeMealCheckIns(
         planId: Long,
         startEpochDay: Long,

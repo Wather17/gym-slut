@@ -205,10 +205,12 @@ class DebugDataManagerTest {
 
         // Factory reset
         prefs.setThemeMode(ThemeMode.LIGHT)
+        prefs.setGamificationEnabled(false)
         viewModel.factoryReset()
         advanceUntilIdle()
         assertEquals(0, viewModel.uiState.value.diagnostics.tableCounts.trainingPlans)
         assertEquals(ThemeMode.DARK, prefs.themeMode.first())
+        assertEquals(true, prefs.gamificationEnabled.first())
         assertEquals("Reset de fábrica concluído.", viewModel.uiState.value.feedbackMessage)
 
         // Controles de data, timer, alerta e peso simulado no ViewModel
@@ -609,13 +611,16 @@ class DebugDataManagerTest {
     ) : PreferencesRepository {
         private val themeFlow = MutableStateFlow(initialTheme)
         private val workoutFlow = MutableStateFlow(initialWorkout)
+        private val gamificationFlow = MutableStateFlow(true)
         override val themeMode: Flow<ThemeMode> = themeFlow
         override val workoutPreferences: Flow<WorkoutPreferences> = workoutFlow
+        override val gamificationEnabled: Flow<Boolean> = gamificationFlow
         override suspend fun setThemeMode(mode: ThemeMode) { themeFlow.value = mode }
         override suspend fun setKeepScreenOn(enabled: Boolean) { workoutFlow.value = workoutFlow.value.copy(keepScreenOn = enabled) }
         override suspend fun setHapticFeedbackEnabled(enabled: Boolean) { workoutFlow.value = workoutFlow.value.copy(hapticFeedbackEnabled = enabled) }
         override suspend fun setAutoStartRestTimer(enabled: Boolean) { workoutFlow.value = workoutFlow.value.copy(autoStartRestTimer = enabled) }
         override suspend fun setRestTimerVibrationEnabled(enabled: Boolean) { workoutFlow.value = workoutFlow.value.copy(restTimerVibrationEnabled = enabled) }
+        override suspend fun setGamificationEnabled(enabled: Boolean) { gamificationFlow.value = enabled }
     }
 
     private open class InMemoryBackupDao : BackupDao {
