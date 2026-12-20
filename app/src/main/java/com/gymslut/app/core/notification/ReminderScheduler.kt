@@ -7,6 +7,7 @@ import android.content.Intent
 import android.os.Build
 import androidx.core.content.getSystemService
 import com.gymslut.app.core.navigation.AppDestination
+import com.gymslut.app.core.time.CurrentTimeProvider
 import com.gymslut.app.data.repository.ReminderRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.Instant
@@ -28,7 +29,8 @@ interface ReminderScheduler {
 @Singleton
 class AlarmManagerReminderScheduler @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val repository: ReminderRepository
+    private val repository: ReminderRepository,
+    private val currentTimeProvider: CurrentTimeProvider
 ) : ReminderScheduler {
     private val alarmManager get() = context.getSystemService<AlarmManager>()
 
@@ -36,7 +38,7 @@ class AlarmManagerReminderScheduler @Inject constructor(
         cancelAlarms(reminder.id)
         if (!reminder.enabled) return
         val zone = ZoneId.systemDefault()
-        val now = Instant.now()
+        val now = currentTimeProvider.nowInstant()
         val regular = ReminderScheduleCalculator.nextOccurrence(reminder, now, zone)
         val snooze = reminder.snoozedUntilEpochMs?.let(Instant::ofEpochMilli)
         val next = listOfNotNull(regular, snooze?.takeIf { it.isAfter(now) }).minOrNull() ?: return

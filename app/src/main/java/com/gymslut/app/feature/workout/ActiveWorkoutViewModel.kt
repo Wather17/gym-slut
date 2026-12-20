@@ -56,7 +56,9 @@ class ActiveWorkoutViewModel @Inject constructor(
     private val mediaStorage: CatalogMediaStorage = NoOpCatalogMediaStorage,
     private val cloudBackupScheduler: CloudBackupScheduler = NoOpCloudBackupScheduler,
     private val workoutSetCompletionHandler: WorkoutSetCompletionHandler? = null,
-    private val workoutNotificationController: ActiveWorkoutNotificationController? = null
+    private val workoutNotificationController: ActiveWorkoutNotificationController? = null,
+    private val currentTimeProvider: com.gymslut.app.core.time.CurrentTimeProvider =
+        com.gymslut.app.core.time.SystemCurrentTimeProvider()
 ) : ViewModel() {
 
     fun ensureActiveWorkoutNotification() {
@@ -332,7 +334,7 @@ class ActiveWorkoutViewModel @Inject constructor(
 
     fun toggleSetCompleted(set: SessionSetEntity, restSeconds: Int) {
         val newCompleted = !set.completed
-        val completedAt = if (newCompleted) System.currentTimeMillis() else null
+        val completedAt = if (newCompleted) currentTimeProvider.nowEpochMs() else null
         viewModelScope.launch {
             if (newCompleted && workoutSetCompletionHandler != null) {
                 workoutSetCompletionHandler.complete(

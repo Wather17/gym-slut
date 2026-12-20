@@ -19,6 +19,7 @@ import com.gymslut.app.core.preferences.WorkoutPreferences
 import com.gymslut.app.core.notification.ReminderConfig
 import com.gymslut.app.core.notification.ReminderManager
 import com.gymslut.app.core.time.CurrentDateProvider
+import com.gymslut.app.core.time.SystemCurrentDateProvider
 import com.gymslut.app.data.repository.BackupRepository
 import com.gymslut.app.data.repository.BackupValidationException
 import com.gymslut.app.data.repository.PreparedBackup
@@ -105,7 +106,7 @@ class SettingsViewModel @Inject constructor(
     private val cloudBackupManager: CloudBackupManager? = null,
     private val cloudBackupScheduler: CloudBackupScheduler = NoOpCloudBackupScheduler,
     private val reminderManager: ReminderManager? = null,
-    currentDateProvider: CurrentDateProvider? = null
+    private val currentDateProvider: CurrentDateProvider? = null
 ) : ViewModel() {
 
     private val pendingRestoreSummary = MutableStateFlow<PreparedBackupSummary?>(null)
@@ -132,7 +133,9 @@ class SettingsViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             if (reminderManager != null) {
-                reminderManager.ensureBodyMeasurementDefaults(currentDateProvider?.today() ?: LocalDate.now())
+                reminderManager.ensureBodyMeasurementDefaults(
+                    (currentDateProvider ?: SystemCurrentDateProvider()).today()
+                )
             }
         }
     }
@@ -527,6 +530,9 @@ class SettingsViewModel @Inject constructor(
         pendingRestoreSummary.value = null
         backupRepository.discardPreparedRestore(toDiscard)
     }
+
+    fun suggestedBackupFileName(): String =
+        "gym-slut-backup-${(currentDateProvider ?: SystemCurrentDateProvider()).today()}.zip"
 
     fun clearFeedback() {
         feedbackState.value = null to false

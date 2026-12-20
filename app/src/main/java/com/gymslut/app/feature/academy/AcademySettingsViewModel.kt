@@ -9,6 +9,8 @@ import com.gymslut.app.core.preferences.AcademyPreferences
 import com.gymslut.app.core.preferences.PreferencesRepository
 import com.gymslut.app.core.time.CurrentDateProvider
 import com.gymslut.app.core.time.CurrentTimeProvider
+import com.gymslut.app.core.time.SystemCurrentDateProvider
+import com.gymslut.app.core.time.SystemCurrentTimeProvider
 import com.gymslut.app.feature.bodyweight.BodyWeightFormatters
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -45,10 +47,8 @@ data class AcademySettingsUiState(
 class AcademySettingsViewModel internal constructor(
     private val preferencesRepository: PreferencesRepository,
     private val reminderManager: ReminderManager? = null,
-    private val currentDateProvider: CurrentDateProvider = CurrentDateProvider { LocalDate.now() },
-    private val currentTimeProvider: CurrentTimeProvider = object : CurrentTimeProvider {
-        override fun nowInstant(): Instant = Instant.now()
-    },
+    private val currentDateProvider: CurrentDateProvider = SystemCurrentDateProvider(),
+    private val currentTimeProvider: CurrentTimeProvider = SystemCurrentTimeProvider(),
     private val zoneIdProvider: () -> ZoneId = { ZoneId.systemDefault() }
 ) : ViewModel() {
 

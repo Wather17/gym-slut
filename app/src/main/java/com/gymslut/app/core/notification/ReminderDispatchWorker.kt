@@ -18,6 +18,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.gymslut.app.MainActivity
 import com.gymslut.app.R
+import com.gymslut.app.core.time.CurrentTimeProvider
 import com.gymslut.app.data.repository.ReminderRepository
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
@@ -31,12 +32,13 @@ class ReminderDispatchWorker @AssistedInject constructor(
     @Assisted params: WorkerParameters,
     private val repository: ReminderRepository,
     private val scheduler: ReminderScheduler,
-    private val checkers: Set<@JvmSuppressWildcards ReminderEligibilityChecker>
+    private val checkers: Set<@JvmSuppressWildcards ReminderEligibilityChecker>,
+    private val currentTimeProvider: CurrentTimeProvider
 ) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val id = inputData.getString(KEY_ID) ?: return Result.failure()
         val reminder = repository.get(id) ?: return Result.success()
-        val now = Instant.now()
+        val now = currentTimeProvider.nowInstant()
         val zone = ZoneId.systemDefault()
         val today = now.atZone(zone).toLocalDate()
         val snoozeDue = reminder.snoozedUntilEpochMs?.let { it <= now.toEpochMilli() } == true
