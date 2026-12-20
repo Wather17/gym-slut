@@ -154,14 +154,25 @@ class SettingsViewModelTest {
         assertNull(viewModel.uiState.value.pendingRestore)
         assertFalse(viewModel.uiState.value.isError)
         assertNotNull(backupRepo.lastConfirmed)
+
+        // Toggle gamificação opt-out
+        assertTrue(viewModel.uiState.value.gamificationEnabled)
+        viewModel.setGamificationEnabled(false)
+        advanceUntilIdle()
+        assertFalse(viewModel.uiState.value.gamificationEnabled)
+        viewModel.setGamificationEnabled(true)
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.gamificationEnabled)
         job.cancel()
     }
 
     private class FakePrefsRepo : PreferencesRepository {
         private val flow = MutableStateFlow(ThemeMode.DARK)
         private val workoutFlow = MutableStateFlow(WorkoutPreferences())
+        private val gamificationFlow = MutableStateFlow(true)
         override val themeMode: Flow<ThemeMode> = flow
         override val workoutPreferences: Flow<WorkoutPreferences> = workoutFlow
+        override val gamificationEnabled: Flow<Boolean> = gamificationFlow
         override suspend fun setThemeMode(mode: ThemeMode) {
             flow.value = mode
         }
@@ -184,6 +195,10 @@ class SettingsViewModelTest {
 
         override suspend fun setWorkoutNotificationControlEnabled(enabled: Boolean) {
             workoutFlow.value = workoutFlow.value.copy(workoutNotificationControlEnabled = enabled)
+        }
+
+        override suspend fun setGamificationEnabled(enabled: Boolean) {
+            gamificationFlow.value = enabled
         }
     }
 

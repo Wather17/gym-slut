@@ -156,6 +156,9 @@ interface MealPlanDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertDaySchedules(schedules: List<MealDayScheduleEntity>)
 
+    @Query("SELECT * FROM meal_check_ins ORDER BY dateEpochDay, mealSlotId")
+    fun observeAllMealCheckIns(): Flow<List<MealCheckInEntity>>
+
     @Query(
         """
         SELECT * FROM meal_check_ins

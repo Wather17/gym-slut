@@ -78,6 +78,7 @@ data class CloudBackupUiState(
 data class SettingsUiState(
     val themeMode: ThemeMode = ThemeMode.DEFAULT,
     val workoutPreferences: WorkoutPreferences = WorkoutPreferences(),
+    val gamificationEnabled: Boolean = true,
     val pendingRestore: PreparedBackupSummary? = null,
     val feedbackMessage: String? = null,
     val isError: Boolean = false,
@@ -185,8 +186,15 @@ class SettingsViewModel @Inject constructor(
         )
     }
 
-    val uiState: StateFlow<SettingsUiState> = combine(baseUiState, bodyRemindersFlow) { state, bodyReminders ->
-        state.copy(bodyMeasurementReminders = bodyReminders)
+    val uiState: StateFlow<SettingsUiState> = combine(
+        baseUiState,
+        bodyRemindersFlow,
+        preferencesRepository.gamificationEnabled
+    ) { state, bodyReminders, gamificationEnabled ->
+        state.copy(
+            bodyMeasurementReminders = bodyReminders,
+            gamificationEnabled = gamificationEnabled
+        )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
@@ -226,6 +234,12 @@ class SettingsViewModel @Inject constructor(
     fun setWorkoutNotificationControlEnabled(enabled: Boolean) {
         viewModelScope.launch {
             preferencesRepository.setWorkoutNotificationControlEnabled(enabled)
+        }
+    }
+
+    fun setGamificationEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            preferencesRepository.setGamificationEnabled(enabled)
         }
     }
 

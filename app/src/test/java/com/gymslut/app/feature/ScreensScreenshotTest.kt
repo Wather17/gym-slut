@@ -3,10 +3,14 @@ package com.gymslut.app.feature
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.Density
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.gymslut.app.core.academy.AcademyCardContent
@@ -55,6 +59,11 @@ import com.gymslut.app.feature.academy.AcademySettingsUiState
 import com.gymslut.app.feature.academy.AcademyStudyCardUi
 import com.gymslut.app.feature.academy.AcademyStudyScreenContent
 import com.gymslut.app.feature.academy.AcademyStudyUiState
+import com.gymslut.app.core.gamification.GamificationEngine
+import com.gymslut.app.core.gamification.GamificationInput
+import com.gymslut.app.feature.gamification.GamificationScreenContent
+import com.gymslut.app.feature.gamification.GamificationSummaryFormatter
+import com.gymslut.app.feature.gamification.GamificationUiState
 import com.gymslut.app.feature.bodyweight.BodyMeasurementTab
 import com.gymslut.app.feature.bodyweight.BodyWeightDailyPoint
 import com.gymslut.app.feature.bodyweight.BodyWeightEntryItem
@@ -257,6 +266,100 @@ class ScreensScreenshotTest {
 
     @Test
     fun academySettingsScreenLight() = renderAcademySettings(ThemeMode.LIGHT)
+
+    // 14. Gamificação (Progresso & Conquistas e card em Hoje)
+    @Test
+    fun gamificationScreenDark() = renderGamification(ThemeMode.DARK)
+
+    @Test
+    fun gamificationScreenLight() = renderGamification(ThemeMode.LIGHT)
+
+    @Test
+    fun todayWithGamificationDark() = renderTodayWithGamification(ThemeMode.DARK)
+
+    @Test
+    fun todayWithGamificationLight() = renderTodayWithGamification(ThemeMode.LIGHT)
+
+    private fun renderGamification(mode: ThemeMode) {
+        val sampleDate = java.time.LocalDate.of(2026, 12, 19)
+        val zone = java.time.ZoneId.of("America/Sao_Paulo")
+        val dayMs = { daysAgo: Long ->
+            sampleDate.minusDays(daysAgo).atTime(10, 0).atZone(zone).toInstant().toEpochMilli()
+        }
+        val snapshot = GamificationEngine.calculate(
+            GamificationInput(
+                today = sampleDate,
+                zoneId = zone,
+                workoutSessions = listOf(
+                    WorkoutSessionEntity(1L, workoutNameSnapshot = "Treino A", startedAtEpochMs = dayMs(0) - 3_600_000L, finishedAtEpochMs = dayMs(0)),
+                    WorkoutSessionEntity(2L, workoutNameSnapshot = "Treino B", startedAtEpochMs = dayMs(1) - 3_600_000L, finishedAtEpochMs = dayMs(1)),
+                    WorkoutSessionEntity(3L, workoutNameSnapshot = "Treino C", startedAtEpochMs = dayMs(2) - 3_600_000L, finishedAtEpochMs = dayMs(2))
+                ),
+                mealCheckIns = listOf(
+                    com.gymslut.app.data.local.entity.MealCheckInEntity(1L, sampleDate.toEpochDay(), 1L, 1L, MealCheckInStatus.FOLLOWED_PLAN, 1L, dayMs(0)),
+                    com.gymslut.app.data.local.entity.MealCheckInEntity(2L, sampleDate.toEpochDay(), 1L, 2L, MealCheckInStatus.SWAPPED_OPTION, 2L, dayMs(0))
+                ),
+                bodyWeights = listOf(
+                    com.gymslut.app.data.local.entity.BodyWeightEntity(1L, 80.2, dayMs(0))
+                )
+            )
+        )
+        composeRule.setContent {
+            GymSlutTheme(themeMode = mode) {
+                GamificationScreenContent(
+                    state = GamificationUiState(
+                        isEnabled = true,
+                        isLoading = false,
+                        today = sampleDate,
+                        snapshot = snapshot
+                    )
+                )
+            }
+        }
+        composeRule.onNodeWithText("Nível ${snapshot.levelProgress.level}").assertIsDisplayed()
+        composeRule.onNodeWithText("Conquistas").performScrollTo()
+        composeRule.onNodeWithText("Conquistas").assertIsDisplayed()
+        composeRule.onRoot().captureRoboImage()
+    }
+
+    private fun renderTodayWithGamification(mode: ThemeMode) {
+        val sampleDate = java.time.LocalDate.of(2026, 12, 19)
+        val zone = java.time.ZoneId.of("America/Sao_Paulo")
+        val dayMs = sampleDate.atTime(10, 0).atZone(zone).toInstant().toEpochMilli()
+        val snapshot = GamificationEngine.calculate(
+            GamificationInput(
+                today = sampleDate,
+                zoneId = zone,
+                workoutSessions = listOf(
+                    WorkoutSessionEntity(1L, workoutNameSnapshot = "Treino A", startedAtEpochMs = dayMs - 3_600_000L, finishedAtEpochMs = dayMs)
+                ),
+                bodyWeights = listOf(
+                    com.gymslut.app.data.local.entity.BodyWeightEntity(1L, 80.2, dayMs)
+                )
+            )
+        )
+        composeRule.setContent {
+            GymSlutTheme(themeMode = mode) {
+                TodayScreenContent(
+                    state = sampleTodayState().copy(
+                        gamificationEnabled = true,
+                        gamificationCardState = GamificationSummaryFormatter.toTodayCardState(snapshot)
+                    ),
+                    todayDietState = sampleMealTodaySummaryState(),
+                    onNavigateToPlans = {},
+                    onOpenActiveSession = {},
+                    onStartWorkout = {},
+                    onDiscardAndStartWorkout = { _, _ -> },
+                    onDiscardInProgressSession = {}
+                )
+            }
+        }
+        composeRule.onNodeWithText("ABC Hipertrofia").assertIsDisplayed()
+        composeRule.onNode(hasScrollAction())
+            .performScrollToNode(hasContentDescription("Progresso e conquistas", substring = true))
+        composeRule.onNodeWithContentDescription("Progresso e conquistas", substring = true).assertIsDisplayed()
+        composeRule.onRoot().captureRoboImage()
+    }
 
     @Test
     fun activeWorkoutMixedModesLargeFontDark() {
@@ -659,7 +762,8 @@ class ScreensScreenshotTest {
                 )
             }
         }
-        composeRule.onNodeWithText("Exportar backup (.zip)").assertIsDisplayed()
+        composeRule.onNodeWithText("Gamificação (XP, níveis e streaks)").assertIsDisplayed()
+        composeRule.onNodeWithText("Exportar backup (.zip)").performScrollTo().assertIsDisplayed()
         composeRule.onRoot().captureRoboImage()
     }
 

@@ -50,6 +50,7 @@ sealed class AppDestination(val route: String) {
     data object Academy : AppDestination("academy")
     data object AcademyStudy : AppDestination("academy_study")
     data object AcademySettings : AppDestination("academy_settings")
+    data object Gamification : AppDestination("gamification")
     data object DebugTools : AppDestination("debug_tools")
     data object DebugUiShowcase : AppDestination("debug_ui_showcase")
 }

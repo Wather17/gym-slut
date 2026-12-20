@@ -114,6 +114,7 @@ fun SettingsScreen(
         onSetAutoStartRestTimer = viewModel::setAutoStartRestTimer,
         onSetRestTimerVibrationEnabled = viewModel::setRestTimerVibrationEnabled,
         onSetWorkoutNotificationControlEnabled = viewModel::setWorkoutNotificationControlEnabled,
+        onSetGamificationEnabled = viewModel::setGamificationEnabled,
         onExportBackupClick = {
             createDocumentLauncher.launch(viewModel.suggestedBackupFileName())
         },
@@ -152,6 +153,7 @@ internal fun SettingsScreenContent(
     onSetAutoStartRestTimer: (Boolean) -> Unit,
     onSetRestTimerVibrationEnabled: (Boolean) -> Unit,
     onSetWorkoutNotificationControlEnabled: (Boolean) -> Unit = {},
+    onSetGamificationEnabled: (Boolean) -> Unit = {},
     onExportBackupClick: () -> Unit,
     onRestoreBackupClick: () -> Unit,
     onConfirmRestore: () -> Unit,
@@ -289,6 +291,16 @@ internal fun SettingsScreenContent(
                         subtitle = "Registrar séries, carga e repetições sem abrir o app",
                         checked = state.workoutPreferences.workoutNotificationControlEnabled,
                         onCheckedChange = onSetWorkoutNotificationControlEnabled
+                    )
+                    HorizontalDivider(
+                        thickness = spacing.hairline,
+                        color = MaterialTheme.colorScheme.outlineVariant
+                    )
+                    PreferenceSwitchRow(
+                        title = "Gamificação (XP, níveis e streaks)",
+                        subtitle = "Exibe progresso opcional na aba Hoje com base no seu histórico",
+                        checked = state.gamificationEnabled,
+                        onCheckedChange = onSetGamificationEnabled
                     )
                 }
             }

@@ -4,21 +4,31 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gymslut.app.core.academy.AcademyQueueBuilder
 import com.gymslut.app.core.academy.fsrs.AcademyCardState
+import com.gymslut.app.core.gamification.GamificationEngine
+import com.gymslut.app.core.gamification.GamificationInput
+import com.gymslut.app.core.preferences.PreferencesRepository
 import com.gymslut.app.core.time.CurrentDateProvider
 import com.gymslut.app.core.time.CurrentTimeProvider
 import com.gymslut.app.core.time.WeekdayLabels
+import com.gymslut.app.data.local.entity.AcademyReviewLogEntity
+import com.gymslut.app.data.local.entity.MealCheckInEntity
 import com.gymslut.app.data.local.entity.TrainingPlanEntity
 import com.gymslut.app.data.local.entity.WeeklyScheduleEntity
+import com.gymslut.app.data.local.entity.WorkoutSessionEntity
 import com.gymslut.app.data.local.entity.WorkoutTemplateEntity
 import com.gymslut.app.data.model.WorkoutExerciseDetail
 import com.gymslut.app.data.repository.AcademyRepository
 import com.gymslut.app.data.repository.BodyWeightRepository
 import com.gymslut.app.data.repository.CatalogRepository
+import com.gymslut.app.data.repository.MealPlanRepository
 import com.gymslut.app.data.repository.PlanRepository
 import com.gymslut.app.data.repository.SessionRepository
 import com.gymslut.app.data.repository.WaistMeasurementRepository
 import com.gymslut.app.feature.bodyweight.BodyWeightFormatters
+import com.gymslut.app.feature.gamification.GamificationSummaryFormatter
+import com.gymslut.app.feature.gamification.GamificationTodayCardState
 import com.gymslut.app.feature.workout.RestTimerSessionManager
+import java.time.ZoneId
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -45,7 +55,9 @@ class TodayViewModel @Inject constructor(
     private val restTimerSessionManager: RestTimerSessionManager? = null,
     private val academyRepository: AcademyRepository? = null,
     private val catalogRepository: CatalogRepository? = null,
-    private val currentTimeProvider: CurrentTimeProvider? = null
+    private val currentTimeProvider: CurrentTimeProvider? = null,
+    private val mealPlanRepository: MealPlanRepository? = null,
+    private val preferencesRepository: PreferencesRepository? = null
 ) : ViewModel() {
 
     private data class TodayCoreSnapshot(
@@ -130,6 +142,27 @@ class TodayViewModel @Inject constructor(
             }
         }
 
+    private data class GamificationExtras(
+        val enabled: Boolean,
+        val completedSessions: List<WorkoutSessionEntity>,
+        val mealCheckIns: List<MealCheckInEntity>,
+        val reviewLogs: List<AcademyReviewLogEntity>
+    )
+
+    private val gamificationExtrasFlow: Flow<GamificationExtras> =
+        if (preferencesRepository == null) {
+            flowOf(GamificationExtras(enabled = false, emptyList(), emptyList(), emptyList()))
+        } else {
+            combine(
+                preferencesRepository.gamificationEnabled,
+                sessionRepository.observeCompletedSessions(),
+                mealPlanRepository?.observeAllMealCheckIns() ?: flowOf(emptyList()),
+                academyRepository?.observeAllReviewLogs() ?: flowOf(emptyList())
+            ) { enabled, sessions, checkIns, reviewLogs ->
+                GamificationExtras(enabled, sessions, checkIns, reviewLogs)
+            }
+        }
+
     private val coreSnapshotFlow: Flow<TodayCoreSnapshot> = combine(
         activePlanBundle,
         scheduledExercisesFlow,
@@ -140,7 +173,7 @@ class TodayViewModel @Inject constructor(
         TodayCoreSnapshot(bundle, exercises, inProgress, date, selectedDay)
     }
 
-    val uiState: StateFlow<TodayUiState> = combine(
+    private val baseUiStateFlow: Flow<TodayUiState> = combine(
         coreSnapshotFlow,
         templateExerciseCountsFlow,
         bodyWeightRepository.observeWeights(),
@@ -188,6 +221,36 @@ class TodayViewModel @Inject constructor(
             academyDueCount = academyDueCount,
             isLoading = false,
             errorMessage = error
+        )
+    }
+
+    val uiState: StateFlow<TodayUiState> = combine(
+        baseUiStateFlow,
+        gamificationExtrasFlow,
+        activePlanBundle,
+        bodyWeightRepository.observeWeights(),
+        waistMeasurementRepository.observeMeasurements()
+    ) { state, extras, bundle, weights, waists ->
+        val cardState: GamificationTodayCardState? = if (!state.isLoading && extras.enabled) {
+            val snapshot = GamificationEngine.calculate(
+                GamificationInput(
+                    today = currentDate.value,
+                    zoneId = ZoneId.systemDefault(),
+                    workoutSessions = extras.completedSessions,
+                    mealCheckIns = extras.mealCheckIns,
+                    bodyWeights = weights,
+                    waistMeasurements = waists,
+                    academyReviewLogs = extras.reviewLogs,
+                    activeWeeklySchedule = bundle.schedule
+                )
+            )
+            GamificationSummaryFormatter.toTodayCardState(snapshot)
+        } else {
+            null
+        }
+        state.copy(
+            gamificationEnabled = extras.enabled,
+            gamificationCardState = cardState
         )
     }.stateIn(
         scope = viewModelScope,

@@ -32,6 +32,7 @@ import com.gymslut.app.feature.academy.AcademySettingsScreen
 import com.gymslut.app.feature.academy.AcademyStudyScreen
 import com.gymslut.app.feature.bodyweight.BodyWeightScreen
 import com.gymslut.app.feature.catalog.CatalogScreen
+import com.gymslut.app.feature.gamification.GamificationScreen
 import com.gymslut.app.feature.history.ExerciseHistoryScreen
 import com.gymslut.app.feature.history.HistoryScreen
 import com.gymslut.app.feature.history.SessionDetailScreen
@@ -111,6 +112,7 @@ fun GymSlutAppShell(
         AppDestination.Academy.route -> stringResource(R.string.nav_academy)
         AppDestination.AcademyStudy.route -> stringResource(R.string.nav_academy_study)
         AppDestination.AcademySettings.route -> stringResource(R.string.nav_academy_settings)
+        AppDestination.Gamification.route -> stringResource(R.string.nav_gamification)
         AppDestination.DebugTools.route -> stringResource(R.string.nav_debug_tools)
         AppDestination.DebugUiShowcase.route -> stringResource(R.string.nav_debug_ui_showcase)
         else -> stringResource(R.string.app_name)
@@ -219,6 +221,20 @@ fun GymSlutAppShell(
                     },
                     onOpenAcademy = {
                         navController.navigate(AppDestination.Academy.route) {
+                            launchSingleTop = true
+                        }
+                    },
+                    onOpenGamification = {
+                        navController.navigate(AppDestination.Gamification.route) {
+                            launchSingleTop = true
+                        }
+                    }
+                )
+            }
+            composable(AppDestination.Gamification.route) {
+                GamificationScreen(
+                    onOpenSettings = {
+                        navController.navigate(AppDestination.Settings.route) {
                             launchSingleTop = true
                         }
                     }
