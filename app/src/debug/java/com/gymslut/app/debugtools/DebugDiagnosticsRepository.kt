@@ -9,6 +9,11 @@ import com.gymslut.app.BuildConfig
 import com.gymslut.app.core.academy.fsrs.AcademyCardState
 import com.gymslut.app.core.cloud.CloudBackupPreferencesStore
 import com.gymslut.app.core.cloud.R2CredentialsStore
+import com.gymslut.app.core.gamification.GamificationAchievementId
+import com.gymslut.app.core.gamification.GamificationDomain
+import com.gymslut.app.core.gamification.GamificationEngine
+import com.gymslut.app.core.gamification.GamificationInput
+import com.gymslut.app.core.gamification.GamificationRankTier
 import com.gymslut.app.core.media.CatalogMediaStorage
 import com.gymslut.app.core.media.NoOpCatalogMediaStorage
 import com.gymslut.app.core.notification.ActiveWorkoutNotificationController
@@ -30,6 +35,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import java.time.Instant
+import java.time.ZoneId
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -113,6 +119,21 @@ data class DebugWorkoutNotificationDiagnostics(
     val repostCount: Int = 0
 )
 
+data class DebugGamificationDiagnostics(
+    val enabled: Boolean = true,
+    val level: Int = 1,
+    val rankTierLabel: String = GamificationRankTier.BEGINNER.labelPtBr,
+    val totalXp: Long = 0L,
+    val todayXp: Int = 0,
+    val todayCapXp: Int = GamificationDomain.totalDailyCapXp,
+    val currentStreakDays: Int = 0,
+    val bestStreakDays: Int = 0,
+    val currentFirmWorkoutWeeks: Int = 0,
+    val totalFirmWorkoutWeeks: Int = 0,
+    val unlockedAchievements: Int = 0,
+    val totalAchievements: Int = GamificationAchievementId.entries.size
+)
+
 data class DebugDiagnosticsSnapshot(
     val applicationId: String = BuildConfig.APPLICATION_ID,
     val versionName: String = BuildConfig.VERSION_NAME,
@@ -125,6 +146,7 @@ data class DebugDiagnosticsSnapshot(
     val workoutNotification: DebugWorkoutNotificationDiagnostics = DebugWorkoutNotificationDiagnostics(),
     val tableCounts: DebugTableCounts = DebugTableCounts(),
     val academy: DebugAcademyDiagnostics = DebugAcademyDiagnostics(),
+    val gamification: DebugGamificationDiagnostics = DebugGamificationDiagnostics(),
     val media: DebugMediaDiagnostics = DebugMediaDiagnostics(),
     val cloud: DebugCloudDiagnostics = DebugCloudDiagnostics()
 ) {
@@ -185,6 +207,16 @@ data class DebugDiagnosticsSnapshot(
                 "due_now=${academy.dueNowCards}, new=${academy.newCards}, " +
                 "learned=${academy.learnedCards}, learning=${academy.learningOrRelearningCards}, " +
                 "reviews=${academy.totalReviews}"
+        )
+        appendLine("Gamificação:")
+        appendLine(
+            "  enabled=${gamification.enabled}, level=${gamification.level}, rank=${gamification.rankTierLabel}, " +
+                "xp=${gamification.totalXp} (${gamification.todayXp}/${gamification.todayCapXp} hoje)"
+        )
+        appendLine(
+            "  streak=${gamification.currentStreakDays}/${gamification.bestStreakDays}d, " +
+                "firm_weeks=${gamification.currentFirmWorkoutWeeks}/${gamification.totalFirmWorkoutWeeks}, " +
+                "achievements=${gamification.unlockedAchievements}/${gamification.totalAchievements}"
         )
         appendLine("Mídia & Guia:")
         appendLine("  equipment_photos=${media.equipmentWithCustomPhoto}")
@@ -257,6 +289,7 @@ class DebugDiagnosticsRepository internal constructor(
         val db = backupDao.readFullSnapshot()
         val theme = preferencesRepository.themeMode.first()
         val prefs = preferencesRepository.workoutPreferences.first()
+        val gamificationEnabled = preferencesRepository.gamificationEnabled.first()
         val timer = restTimerSessionManager.state.value
         val notificationState = notificationController?.renderState?.value
             ?: WorkoutNotificationRenderState.Inactive
@@ -282,6 +315,22 @@ class DebugDiagnosticsRepository internal constructor(
         }
 
         val nowEpochMs = currentTimeProvider.nowEpochMs()
+        val zoneId = ZoneId.systemDefault()
+        val today = Instant.ofEpochMilli(nowEpochMs).atZone(zoneId).toLocalDate()
+        val activePlanId = db.plans.firstOrNull { it.isActive }?.id
+        val activeSchedule = activePlanId?.let { id -> db.weeklySchedule.filter { it.planId == id } }.orEmpty()
+        val gamificationSnapshot = GamificationEngine.calculate(
+            GamificationInput(
+                today = today,
+                zoneId = zoneId,
+                workoutSessions = db.sessions.filter { it.finishedAtEpochMs != null },
+                mealCheckIns = db.mealCheckIns,
+                bodyWeights = db.bodyWeights,
+                waistMeasurements = db.waistMeasurements,
+                academyReviewLogs = db.academyReviewLogs,
+                activeWeeklySchedule = activeSchedule
+            )
+        )
         val activeAcademyCards = db.academyCards.filter { it.status == AcademyCardStatus.ACTIVE }
         val archivedAcademyCards = db.academyCards.count { it.status == AcademyCardStatus.ARCHIVED }
         val dueNowAcademyCards = activeAcademyCards.count {
@@ -330,6 +379,20 @@ class DebugDiagnosticsRepository internal constructor(
                 learnedCards = learnedAcademyCards,
                 learningOrRelearningCards = learningAcademyCards,
                 totalReviews = db.academyReviewLogs.size
+            ),
+            gamification = DebugGamificationDiagnostics(
+                enabled = gamificationEnabled,
+                level = gamificationSnapshot.levelProgress.level,
+                rankTierLabel = gamificationSnapshot.levelProgress.rankTier.labelPtBr,
+                totalXp = gamificationSnapshot.totalXp,
+                todayXp = gamificationSnapshot.todayXp,
+                todayCapXp = gamificationSnapshot.todayCapXp,
+                currentStreakDays = gamificationSnapshot.streak.currentDays,
+                bestStreakDays = gamificationSnapshot.streak.bestDays,
+                currentFirmWorkoutWeeks = gamificationSnapshot.consistency.currentFirmWorkoutWeeks,
+                totalFirmWorkoutWeeks = gamificationSnapshot.consistency.totalFirmWorkoutWeeks,
+                unlockedAchievements = gamificationSnapshot.achievements.count { it.unlocked },
+                totalAchievements = gamificationSnapshot.achievements.size
             ),
             media = DebugMediaDiagnostics(
                 equipmentWithCustomPhoto = db.equipment.count { !it.customImagePath.isNullOrBlank() },

@@ -30,6 +30,7 @@ Baixe o APK oficial assinado diretamente na página de releases do GitHub:
 - **Timer de Descanso Automático**: inicia ao concluir cada série (`restSeconds > 0`), com `ForegroundService`, vibração, notificação ao finalizar e controles rápidos de `-15s`, `+15s`, pausar/retomar e pular.
 - **Histórico Objetivo e Medidas Corporais**: lista de sessões concluídas com detalhes por série, evolução por exercício (preservando snapshots históricos mesmo se um plano for apagado) e hub de **Peso (kg)** e **Cintura (cm)** com média móvel de 7 dias em gráfico `Canvas`.
 - **Tema, Backup Portátil (.zip) e Cloudflare R2**: tema escuro padrão (com alternância para claro ou seguir o sistema), exportação/restauração atômica em `.zip` (`schemaVersion = 6`, aceita `.json` legado `v1..v6`) e backup automático opcional em **Cloudflare R2** (via permissões opcionais `INTERNET` / `ACCESS_NETWORK_STATE`).
+- **Gamificação Opcional (v2)**: XP determinístico com tetos diários (`135 XP/dia`), patentes de nível, streak com respeito a dias de descanso, semanas ISO (firmes e ativas), constância por domínio e **35 conquistas em 6 categorias** com filtros e próximos marcos — opt-out em Configurações e sem tabelas extras no banco.
 
 ---
 
@@ -52,6 +53,7 @@ Baixe o APK oficial assinado diretamente na página de releases do GitHub:
 | [docs/USER_GUIDE.md](docs/USER_GUIDE.md) | Guia prático de uso do aplicativo no dia a dia |
 | [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) | Identidade visual Industrial Neon, paleta, tipografia Geist, componentes e diretrizes de marca |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Arquitetura implementada, pacotes, Room, seed versionado e estratégia de testes |
+| [docs/GAMIFICATION.md](docs/GAMIFICATION.md) | Motor determinístico v2, XP, patentes, semanas ISO, constância por domínio e catálogo das 35 conquistas |
 | [docs/RELEASE.md](docs/RELEASE.md) | Configuração de keystore, GitHub Secrets, tags SemVer e verificação de APK |
 | [docs/SPEC.md](docs/SPEC.md) | Especificação original de produto e requisitos do MVP |
 

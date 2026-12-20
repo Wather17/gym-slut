@@ -146,11 +146,18 @@ Acesse a **Gym Academy** pelo atalho no topo da aba **Catálogo** (ou pelo cart�
 - **Sessão de estudo e retomada:** toque no cartão ou em **Mostrar resposta** e avalie com **Errei**, **Difícil**, **Bom** ou **Fácil** vendo o próximo intervalo previsto pelo algoritmo FSRS-6. Cada resposta é salva imediatamente para retomada segura.
 - **Painel e configurações:** o painel diferencia **Retenção desejada (meta FSRS)** (ajustável entre `70%` e `97%`) de **Taxa de acerto observada** nas revisões registradas.
 
-## Gamificação (Progresso & Conquistas)
+## 10. Gamificação (Progresso & Conquistas)
 
-Acompanhe XP, nível, sequência de consistência (streaks) e conquistas de forma opcional diretamente a partir do seu histórico real (treinos concluídos, check-ins de dieta, medidas corporais e revisões da Gym Academy):
+Acompanhe XP, nível, patente, sequência de consistência, semanas firmes/ativas e **35 conquistas** de forma opcional diretamente a partir do seu histórico real (sem adicionar uma 6ª aba na barra inferior):
 
-- **Card discreto em Hoje:** aparece quando a gamificação está ativada e abre a tela **Progresso & Conquistas** (sem adicionar uma 6ª aba na barra inferior).
-- **Dias de descanso:** dias marcados como descanso no plano semanal ativo preservam a sequência sem contar como falta.
-- **Anti-farming:** cada domínio possui teto diário de XP e deduplicação por data civil local / registro único; editar registros ou restaurar backups não gera XP extra.
-- **Ativar ou desativar:** use a opção **Gamificação (XP, níveis e streaks)** em **Configurações** (ativada por padrão e incluída no backup `.zip`).
+- **4 domínios e tetos diários (máximo 135 XP/dia):**
+  - **Treinos:** `50 XP` por treino concluído (`1x/dia`, teto `50 XP`).
+  - **Dieta:** `10 XP` por refeição registrada (teto `30 XP/dia`).
+  - **Medidas:** `15 XP` por peso + `15 XP` por cintura (teto `30 XP/dia`).
+  - **Gym Academy:** `5 XP` por revisão concluída (teto `25 XP/dia`).
+- **Patentes discretas de nível:** `Iniciante` (1–4), `Consistente` (5–9), `Disciplinado` (10–19), `Veterano` (20–34), `Referência` (35–49) e `Lenda` (50+).
+- **Constância saudável (sem cobrar pesagem diária):** sua sequência global, semanas ativas (`>= 5` dias ativos na semana Seg–Dom) e **Dias completos** consideram **Treinos, Dieta e Gym Academy**. Registrar peso ou cintura continua somando XP e progredindo conquistas de **Medidas**, mas não quebra nem mantém o streak para não incentivar pesagens diárias artificiais.
+- **Semanas consistentes e dieta:** acompanhe **Semanas firmes** (`>= 3` treinos por semana Seg–Dom) e a diferença entre **Dias registrados** (inclui `Fora do plano`) e **Dias aderentes** (sem refeições fora do plano). Dias de descanso do plano ativo preservam a sequência.
+- **Próximos marcos, categorias e filtros:** a tela **Progresso & Conquistas** destaca até **3 próximos marcos** mais perto do desbloqueio e permite filtrar as 35 conquistas por status (`Todas`, `Em progresso`, `Desbloqueadas`) e por categoria (`Constância`, `Treinos`, `Dieta`, `Medidas`, `Gym Academy`, `Dia Completo`). Conquistas não concedem XP bônus.
+- **Card discreto em Hoje e opt-out:** o card compacto aparece na aba **Hoje** somente quando a gamificação está ativa. Para ligar ou desligar, use **Configurações → Gamificação (XP, níveis e streaks)** (ligada por padrão e incluída no backup `.zip`).
+- **Detalhes técnicos:** consulte [GAMIFICATION.md](GAMIFICATION.md).

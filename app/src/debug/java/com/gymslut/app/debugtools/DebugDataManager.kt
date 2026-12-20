@@ -136,7 +136,22 @@ class DebugDataManager internal constructor(
             sessions = snapshot.sessions,
             sessionSets = snapshot.sessionSets,
             bodyWeights = snapshot.bodyWeights,
-            waistMeasurements = snapshot.waistMeasurements
+            waistMeasurements = snapshot.waistMeasurements,
+            foodItems = snapshot.foodItems,
+            mealPlans = snapshot.mealPlans,
+            mealSlots = snapshot.mealSlots,
+            mealOptions = snapshot.mealOptions,
+            mealOptionItems = snapshot.mealOptionItems,
+            foodPrices = snapshot.foodPrices,
+            foodShoppingPreferences = snapshot.foodShoppingPreferences,
+            shoppingManualItems = snapshot.shoppingManualItems,
+            shoppingCheckedStates = snapshot.shoppingCheckedStates,
+            mealDaySchedules = snapshot.mealDaySchedules,
+            mealCheckIns = snapshot.mealCheckIns,
+            reminders = snapshot.reminders,
+            metabolicProfile = snapshot.metabolicProfile,
+            academyCards = snapshot.academyCards,
+            academyReviewLogs = snapshot.academyReviewLogs
         )
         simulatedWeightStore.clear()
         simulatedWaistStore.clear()
