@@ -54,7 +54,6 @@ import com.gymslut.app.core.preferences.ThemeMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.time.LocalDate
 
 @Composable
 fun SettingsScreen(
@@ -116,8 +115,7 @@ fun SettingsScreen(
         onSetRestTimerVibrationEnabled = viewModel::setRestTimerVibrationEnabled,
         onSetWorkoutNotificationControlEnabled = viewModel::setWorkoutNotificationControlEnabled,
         onExportBackupClick = {
-            val fileName = "gym-slut-backup-${LocalDate.now()}.zip"
-            createDocumentLauncher.launch(fileName)
+            createDocumentLauncher.launch(viewModel.suggestedBackupFileName())
         },
         onRestoreBackupClick = {
             openDocumentLauncher.launch(

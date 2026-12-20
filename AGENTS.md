@@ -132,5 +132,7 @@ Você e o usuário podem adicionar e atualizar notas neste bloco. Registre fatos
 
 <!-- agents:memory:start -->
 - Sempre que planejarmos uma feature, avaliar e planejar também quais recursos de Debug ajudam a desenvolvê-la e testá-la (simuladores, presets, resets ou diagnósticos, quando fizer sentido). Se não precisar de suporte extra, registrar isso no plano.
+- Todo bug corrigido deve incluir um teste de regressão automatizado que falharia no comportamento antigo e passa após a correção (exceções apenas com justificativa explícita na issue/PR).
+- Ao planejar, refinar ou implementar mudanças no app (dados do usuário, backup/R2, Room, UI, notificações, tempo/data, serialização ou Debug), leia e aplique a skill `gym-slut-invariants` (`.agents/skills/gym-slut-invariants/SKILL.md`).
 - **Gate automatizado obrigatório no GitHub Actions:** o check `build-and-test` do GitHub Actions (`.github/workflows/android-ci.yml`, aguardado via `gh pr checks <PR> --watch`) é o gate obrigatório para merge em `main`. A execução da bateria completa local (`assembleRelease`, `lintDebug`, `koverVerifyDebug`, `verifyRoborazziDebug`) é **opcional**; localmente, execute apenas testes/compilação direcionados ao escopo alterado (e `recordRoborazziDebug` quando houver mudança intencional de UI) para poupar CPU, RAM e swap da máquina.
 <!-- agents:memory:end -->
