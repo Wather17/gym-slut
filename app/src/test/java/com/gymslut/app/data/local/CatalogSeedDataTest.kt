@@ -3,6 +3,7 @@ package com.gymslut.app.data.local
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.gymslut.app.core.media.CatalogAssetRegistry
 import com.gymslut.app.core.media.YouTubeLinkHelper
 import com.gymslut.app.data.local.entity.EquipmentCategory
 import com.gymslut.app.data.local.entity.EquipmentEntity
@@ -240,6 +241,99 @@ class CatalogSeedDataTest {
                 "https://www.youtube.com/watch?v=customUser123",
                 all.first { it.name == "Pullover com Halter" }.youtubeUrl
             )
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun pilotEmbeddedAssets_resolveInRegistryAndBackfillWithoutOverwritingCustomOrDeletedItems() = runTest {
+        assertEquals(7, CatalogSeedData.SEED_VERSION)
+
+        val equipmentWithKeys = CatalogSeedData.defaultEquipment.filter { it.defaultImageKey != null }
+        val exercisesWithKeys = CatalogSeedData.defaultExercises.filter { it.defaultImageKey != null }
+        assertEquals(4, equipmentWithKeys.size)
+        assertEquals(4, exercisesWithKeys.size)
+
+        (equipmentWithKeys.mapNotNull { it.defaultImageKey } +
+            exercisesWithKeys.mapNotNull { it.defaultImageKey }).forEach { key ->
+            assertNotNull(
+                "Chave defaultImageKey não registrada em CatalogAssetRegistry: $key",
+                CatalogAssetRegistry.resolveDrawableRes(key)
+            )
+        }
+
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, GymSlutDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val legPressId = db.equipmentDao().insert(
+                EquipmentEntity(
+                    name = "Leg Press 45°",
+                    category = EquipmentCategory.MACHINE,
+                    isCustom = false,
+                    defaultImageKey = null,
+                    customImagePath = "equipment/user_custom_leg_press.jpg"
+                )
+            )
+            // Mesa Flexora aparelho propositalmente omitido (simula exclusão do usuário)
+
+            val poliaId = db.equipmentDao().insert(
+                EquipmentEntity(
+                    name = "Polia Regulável",
+                    category = EquipmentCategory.CABLE,
+                    isCustom = false,
+                    defaultImageKey = null,
+                    customImagePath = null
+                )
+            )
+            // Exercício padrão com defaultImageKey = null e customImagePath -> recebe key e preserva foto própria
+            db.exerciseDao().insert(
+                ExerciseEntity(
+                    name = "Leg Press 45°",
+                    primaryMuscle = MuscleGroup.QUADS,
+                    secondaryMuscle = MuscleGroup.GLUTES,
+                    equipmentId = legPressId,
+                    isCustom = false,
+                    defaultImageKey = null,
+                    customImagePath = "exercises/user_photo.jpg"
+                )
+            )
+            // Exercício customizado com mesmo nome -> não deve receber backfill
+            db.exerciseDao().insert(
+                ExerciseEntity(
+                    name = "Face Pull na Polia",
+                    primaryMuscle = MuscleGroup.SHOULDERS,
+                    equipmentId = poliaId,
+                    isCustom = true,
+                    defaultImageKey = null
+                )
+            )
+
+            CatalogSeedData.seedIfNeeded(
+                equipmentDao = db.equipmentDao(),
+                exerciseDao = db.exerciseDao(),
+                fromVersion = 6
+            )
+
+            val equipment = db.equipmentDao().getAll()
+            val legPressEq = equipment.first { it.name == "Leg Press 45°" }
+            assertEquals("eq_leg_press_45", legPressEq.defaultImageKey)
+            assertEquals("equipment/user_custom_leg_press.jpg", legPressEq.customImagePath)
+
+            val poliaEq = equipment.first { it.name == "Polia Regulável" }
+            assertEquals("eq_polia_regulavel", poliaEq.defaultImageKey)
+
+            assertTrue(equipment.none { it.name == "Mesa Flexora" })
+
+            val exercises = db.exerciseDao().getAll()
+            val legPressEx = exercises.first { it.name == "Leg Press 45°" }
+            assertEquals("ex_leg_press_45", legPressEx.defaultImageKey)
+            assertEquals("exercises/user_photo.jpg", legPressEx.customImagePath)
+
+            val customFacePull = exercises.first { it.name == "Face Pull na Polia" }
+            assertNull(customFacePull.defaultImageKey)
         } finally {
             db.close()
         }

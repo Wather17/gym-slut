@@ -33,6 +33,7 @@ import com.gymslut.app.core.designsystem.components.GymSlutCard
 import com.gymslut.app.core.designsystem.components.GymSlutComponentShowcase
 import com.gymslut.app.core.designsystem.components.GymSlutSectionHeader
 import com.gymslut.app.core.designsystem.components.GymSlutWordmark
+import com.gymslut.app.core.media.CatalogAssetRegistry
 import com.gymslut.app.core.media.ResolvedCatalogImage
 import com.gymslut.app.data.local.entity.EquipmentCategory
 import com.gymslut.app.data.local.entity.MuscleGroup
@@ -118,7 +119,89 @@ fun DebugUiShowcaseScreen() {
             }
         }
 
+        val registeredKeys = CatalogAssetRegistry.registeredKeys.sorted()
+        if (registeredKeys.isNotEmpty()) {
+            Column(
+                modifier = Modifier.padding(horizontal = spacing.lg),
+                verticalArrangement = Arrangement.spacedBy(spacing.md)
+            ) {
+                GymSlutSectionHeader(
+                    title = "Ilustrações do Catálogo (${registeredKeys.size})",
+                    subtitle = "Preview WebP transparente sobre fundo Dark e Light."
+                )
+                registeredKeys.forEach { key ->
+                    val resId = CatalogAssetRegistry.resolveDrawableRes(key) ?: return@forEach
+                    GymSlutCard(modifier = Modifier.fillMaxWidth()) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(spacing.md),
+                            verticalArrangement = Arrangement.spacedBy(spacing.sm)
+                        ) {
+                            Text(
+                                text = key,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(spacing.sm)
+                            ) {
+                                EmbeddedAssetPreviewBox(
+                                    label = "Dark",
+                                    background = Color(0xFF0D0D0F),
+                                    labelColor = Color(0xFFE5E7EB),
+                                    drawableRes = resId,
+                                    contentDescription = "$key em fundo escuro",
+                                    modifier = Modifier.weight(1f)
+                                )
+                                EmbeddedAssetPreviewBox(
+                                    label = "Light",
+                                    background = Color(0xFFF7F7FA),
+                                    labelColor = Color(0xFF1F2937),
+                                    drawableRes = resId,
+                                    contentDescription = "$key em fundo claro",
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         GymSlutComponentShowcase()
+    }
+}
+
+@Composable
+private fun EmbeddedAssetPreviewBox(
+    label: String,
+    background: Color,
+    labelColor: Color,
+    drawableRes: Int,
+    contentDescription: String,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(background)
+            .padding(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Image(
+            painter = painterResource(drawableRes),
+            contentDescription = contentDescription,
+            modifier = Modifier.size(96.dp),
+            contentScale = ContentScale.Fit
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = labelColor
+        )
     }
 }
 

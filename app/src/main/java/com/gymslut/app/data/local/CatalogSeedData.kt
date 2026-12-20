@@ -14,7 +14,7 @@ import com.gymslut.app.data.local.entity.MuscleGroup
  */
 object CatalogSeedData {
 
-    const val SEED_VERSION: Int = 6
+    const val SEED_VERSION: Int = 7
 
     private val DEPRECATED_WRONG_YOUTUBE_URLS: Map<String, String> = mapOf(
         "Pullover com Halter" to "https://www.youtube.com/watch?v=m4h4jT9patY",
@@ -54,13 +54,13 @@ object CatalogSeedData {
         SeedEquipment("Supino Declinado Máquina", EquipmentCategory.MACHINE, introducedInVersion = 3),
         SeedEquipment("Polia Alta", EquipmentCategory.CABLE),
         SeedEquipment("Polia Baixa", EquipmentCategory.CABLE),
-        SeedEquipment("Polia Regulável", EquipmentCategory.CABLE, "Ajuste a altura conforme o ângulo do exercício", introducedInVersion = 3),
+        SeedEquipment("Polia Regulável", EquipmentCategory.CABLE, "Ajuste a altura conforme o ângulo do exercício", introducedInVersion = 3, defaultImageKey = "eq_polia_regulavel"),
         SeedEquipment("Cross Over", EquipmentCategory.CABLE),
-        SeedEquipment("Leg Press 45°", EquipmentCategory.MACHINE),
+        SeedEquipment("Leg Press 45°", EquipmentCategory.MACHINE, defaultImageKey = "eq_leg_press_45"),
         SeedEquipment("Leg Press Horizontal", EquipmentCategory.MACHINE, "Não tire a lombar do banco e não trave o joelho", introducedInVersion = 2),
         SeedEquipment("Cadeira Extensora", EquipmentCategory.MACHINE),
-        SeedEquipment("Mesa Flexora", EquipmentCategory.MACHINE),
-        SeedEquipment("Cadeira Flexora", EquipmentCategory.MACHINE),
+        SeedEquipment("Mesa Flexora", EquipmentCategory.MACHINE, defaultImageKey = "eq_mesa_flexora"),
+        SeedEquipment("Cadeira Flexora", EquipmentCategory.MACHINE, defaultImageKey = "eq_cadeira_flexora"),
         SeedEquipment("Hack Machine", EquipmentCategory.MACHINE),
         SeedEquipment("Agachamento Pêndulo", EquipmentCategory.MACHINE, "Pés firmes na plataforma mantendo a lombar apoiada", introducedInVersion = 3),
         SeedEquipment("Smith Machine", EquipmentCategory.MACHINE),
@@ -150,7 +150,7 @@ object CatalogSeedData {
         SeedExercise("Elevação Lateral Unilateral na Polia", MuscleGroup.SHOULDERS, null, "Polia Regulável", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=sKPJdvVvHuI"),
         SeedExercise("Elevação Frontal com Halteres", MuscleGroup.SHOULDERS, null, "Halteres", youtubeUrl = "https://www.youtube.com/watch?v=NxSuojHZa8k"),
         SeedExercise("Remada Alta na Polia", MuscleGroup.SHOULDERS, MuscleGroup.BACK, "Polia Baixa", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=tm0IywBhIYM"),
-        SeedExercise("Face Pull na Polia", MuscleGroup.SHOULDERS, MuscleGroup.BACK, "Polia Regulável", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=Wv8mD-TahHA"),
+        SeedExercise("Face Pull na Polia", MuscleGroup.SHOULDERS, MuscleGroup.BACK, "Polia Regulável", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=Wv8mD-TahHA", defaultImageKey = "ex_face_pull_polia"),
         SeedExercise("Crucifixo Inverso Máquina", MuscleGroup.SHOULDERS, MuscleGroup.BACK, "Crucifixo Inverso Máquina", introducedInVersion = 2, youtubeUrl = "https://www.youtube.com/watch?v=5HDkxzxe400"),
         SeedExercise("Crucifixo Inverso no Cross", MuscleGroup.SHOULDERS, MuscleGroup.BACK, "Cross Over", youtubeUrl = "https://www.youtube.com/watch?v=5HDkxzxe400"),
         SeedExercise("Encolhimento com Halteres", MuscleGroup.SHOULDERS, null, "Halteres", youtubeUrl = "https://www.youtube.com/watch?v=RhGjwIUe16E"),
@@ -185,7 +185,7 @@ object CatalogSeedData {
         SeedExercise("Agachamento no Smith", MuscleGroup.QUADS, MuscleGroup.GLUTES, "Smith Machine", youtubeUrl = "https://www.youtube.com/watch?v=EiZnx6a0zyw"),
         SeedExercise("Agachamento Pêndulo", MuscleGroup.QUADS, MuscleGroup.GLUTES, "Agachamento Pêndulo", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=PMEuhRzu28M"),
         SeedExercise("Hack Squat", MuscleGroup.QUADS, MuscleGroup.GLUTES, "Hack Machine", youtubeUrl = "https://www.youtube.com/watch?v=3tiUvOSz52k"),
-        SeedExercise("Leg Press 45°", MuscleGroup.QUADS, MuscleGroup.GLUTES, "Leg Press 45°", youtubeUrl = "https://www.youtube.com/watch?v=nY8UsiAqwds"),
+        SeedExercise("Leg Press 45°", MuscleGroup.QUADS, MuscleGroup.GLUTES, "Leg Press 45°", youtubeUrl = "https://www.youtube.com/watch?v=nY8UsiAqwds", defaultImageKey = "ex_leg_press_45"),
         SeedExercise("Leg Press Horizontal", MuscleGroup.QUADS, MuscleGroup.GLUTES, "Leg Press Horizontal", introducedInVersion = 2, youtubeUrl = "https://www.youtube.com/watch?v=nY8UsiAqwds"),
         SeedExercise("Cadeira Extensora", MuscleGroup.QUADS, null, "Cadeira Extensora", youtubeUrl = "https://www.youtube.com/watch?v=el3oHblB5DM"),
         SeedExercise("Agachamento Búlgaro", MuscleGroup.QUADS, MuscleGroup.GLUTES, "Halteres", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=IGf9fR4Y7Iw"),
@@ -194,8 +194,8 @@ object CatalogSeedData {
         SeedExercise("Passada / Avanço no Step", MuscleGroup.QUADS, MuscleGroup.GLUTES, "Step", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=sQ5RjbpPirY"),
 
         // Posterior de Coxa
-        SeedExercise("Mesa Flexora", MuscleGroup.HAMSTRINGS, null, "Mesa Flexora", youtubeUrl = "https://www.youtube.com/watch?v=2-ULaRrQa7c"),
-        SeedExercise("Cadeira Flexora", MuscleGroup.HAMSTRINGS, null, "Cadeira Flexora", youtubeUrl = "https://www.youtube.com/watch?v=Zss6E3VU6X0"),
+        SeedExercise("Mesa Flexora", MuscleGroup.HAMSTRINGS, null, "Mesa Flexora", youtubeUrl = "https://www.youtube.com/watch?v=2-ULaRrQa7c", defaultImageKey = "ex_mesa_flexora"),
+        SeedExercise("Cadeira Flexora", MuscleGroup.HAMSTRINGS, null, "Cadeira Flexora", youtubeUrl = "https://www.youtube.com/watch?v=Zss6E3VU6X0", defaultImageKey = "ex_cadeira_flexora"),
         SeedExercise("Flexora em Pé Unilateral", MuscleGroup.HAMSTRINGS, null, "Caneleira", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=KomsEmm5oxA"),
         SeedExercise("Stiff com Barra", MuscleGroup.HAMSTRINGS, MuscleGroup.GLUTES, "Barra Reta", youtubeUrl = "https://www.youtube.com/watch?v=u1E3_u2gJYE"),
         SeedExercise("Stiff com Halteres", MuscleGroup.HAMSTRINGS, MuscleGroup.GLUTES, "Halteres", youtubeUrl = "https://www.youtube.com/watch?v=u1E3_u2gJYE"),
@@ -278,14 +278,29 @@ object CatalogSeedData {
         }
         if (effectiveFromVersion >= SEED_VERSION) return
 
+        val existingEquipmentByName = existingEquipment
+            .associateBy { it.name.trim().lowercase() }
+            .toMutableMap()
         val equipmentIdsByName = mutableMapOf<String, Long>()
         existingEquipment.forEach { existing ->
             equipmentIdsByName[existing.name.trim().lowercase()] = existing.id
         }
 
         for (item in defaultEquipment) {
-            if (item.introducedInVersion <= effectiveFromVersion) continue
             val key = item.name.trim().lowercase()
+            val existing = existingEquipmentByName[key]
+            if (existing != null) {
+                if (!existing.isCustom &&
+                    existing.defaultImageKey.isNullOrBlank() &&
+                    !item.defaultImageKey.isNullOrBlank()
+                ) {
+                    val updated = existing.copy(defaultImageKey = item.defaultImageKey)
+                    equipmentDao.update(updated)
+                    existingEquipmentByName[key] = updated
+                }
+                continue
+            }
+            if (item.introducedInVersion <= effectiveFromVersion) continue
             if (!equipmentIdsByName.containsKey(key)) {
                 val id = try {
                     equipmentDao.insert(
@@ -332,10 +347,22 @@ object CatalogSeedData {
                     } else {
                         existing.trackingType
                     }
-                    if (backfilledYoutube != existing.youtubeUrl || backfilledTracking != existing.trackingType) {
+                    val backfilledImageKey = if (
+                        existing.defaultImageKey.isNullOrBlank() &&
+                        !exercise.defaultImageKey.isNullOrBlank()
+                    ) {
+                        exercise.defaultImageKey
+                    } else {
+                        existing.defaultImageKey
+                    }
+                    if (backfilledYoutube != existing.youtubeUrl ||
+                        backfilledTracking != existing.trackingType ||
+                        backfilledImageKey != existing.defaultImageKey
+                    ) {
                         val updated = existing.copy(
                             youtubeUrl = backfilledYoutube,
-                            trackingType = backfilledTracking
+                            trackingType = backfilledTracking,
+                            defaultImageKey = backfilledImageKey
                         )
                         exerciseDao.update(updated)
                         existingExercisesByKey[exerciseKey] = updated

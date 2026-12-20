@@ -34,6 +34,7 @@ Consulte apenas os gatilhos aplicáveis à tarefa atual. Quando um item **não**
   - `CatalogSeedData.SEED_VERSION` (aparelhos/exercícios)
   - `FoodSeedData.SEED_VERSION` (alimentos)
   - Marque novos itens com `introducedInVersion`, incremente a versão correspondente e garanta `commit()` (não `apply()`) apenas após sucesso da transação.
+- *(Gate soft — catálogo visual)* Ao adicionar novos aparelhos ou exercícios em `CatalogSeedData.kt`, avalie incluir ilustração embutida (`defaultImageKey`) seguindo `docs/assets/STYLE_GUIDE.md` (WebP transparente em `drawable-nodpi`, registro estático em `CatalogAssetRegistry.kt`). Não é exigido por teste automático: se não gerar no momento por escopo/quota, mantenha `defaultImageKey = null` e registre o motivo/follow-up no PR.
 
 ### 4. Enums, Persistência & R8/ProGuard
 - Todo enum persistido em Room (`Converters.kt`), DataStore ou lido via `.valueOf(String)` precisa de `-keepclassmembers enum <fqn> { public static **[] values(); public static ** valueOf(java.lang.String); }` em `app/proguard-rules.pro`.
