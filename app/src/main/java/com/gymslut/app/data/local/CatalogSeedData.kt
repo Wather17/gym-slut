@@ -14,7 +14,7 @@ import com.gymslut.app.data.local.entity.MuscleGroup
  */
 object CatalogSeedData {
 
-    const val SEED_VERSION: Int = 10
+    const val SEED_VERSION: Int = 11
 
     private val DEPRECATED_WRONG_YOUTUBE_URLS: Map<String, String> = mapOf(
         "Pullover com Halter" to "https://www.youtube.com/watch?v=m4h4jT9patY",
@@ -180,43 +180,43 @@ object CatalogSeedData {
         SeedExercise("Mergulho no Graviton", MuscleGroup.TRICEPS, MuscleGroup.CHEST, "Graviton", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=TCVj8cliLNo"),
 
         // Quadríceps
-        SeedExercise("Agachamento Livre", MuscleGroup.QUADS, MuscleGroup.GLUTES, "Barra Reta", youtubeUrl = "https://www.youtube.com/watch?v=Svwrs2CAcXE"),
-        SeedExercise("Agachamento na Gaiola", MuscleGroup.QUADS, MuscleGroup.GLUTES, "Gaiola de Agachamento", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=syfDrU220FU"),
-        SeedExercise("Agachamento no Smith", MuscleGroup.QUADS, MuscleGroup.GLUTES, "Smith Machine", youtubeUrl = "https://www.youtube.com/watch?v=EiZnx6a0zyw"),
-        SeedExercise("Agachamento Pêndulo", MuscleGroup.QUADS, MuscleGroup.GLUTES, "Agachamento Pêndulo", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=PMEuhRzu28M"),
-        SeedExercise("Hack Squat", MuscleGroup.QUADS, MuscleGroup.GLUTES, "Hack Machine", youtubeUrl = "https://www.youtube.com/watch?v=3tiUvOSz52k"),
+        SeedExercise("Agachamento Livre", MuscleGroup.QUADS, MuscleGroup.GLUTES, "Barra Reta", youtubeUrl = "https://www.youtube.com/watch?v=Svwrs2CAcXE", defaultImageKey = "ex_agachamento_livre"),
+        SeedExercise("Agachamento na Gaiola", MuscleGroup.QUADS, MuscleGroup.GLUTES, "Gaiola de Agachamento", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=syfDrU220FU", defaultImageKey = "ex_agachamento_na_gaiola"),
+        SeedExercise("Agachamento no Smith", MuscleGroup.QUADS, MuscleGroup.GLUTES, "Smith Machine", youtubeUrl = "https://www.youtube.com/watch?v=EiZnx6a0zyw", defaultImageKey = "ex_agachamento_no_smith"),
+        SeedExercise("Agachamento Pêndulo", MuscleGroup.QUADS, MuscleGroup.GLUTES, "Agachamento Pêndulo", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=PMEuhRzu28M", defaultImageKey = "ex_agachamento_pendulo"),
+        SeedExercise("Hack Squat", MuscleGroup.QUADS, MuscleGroup.GLUTES, "Hack Machine", youtubeUrl = "https://www.youtube.com/watch?v=3tiUvOSz52k", defaultImageKey = "ex_hack_squat"),
         SeedExercise("Leg Press 45°", MuscleGroup.QUADS, MuscleGroup.GLUTES, "Leg Press 45°", youtubeUrl = "https://www.youtube.com/watch?v=nY8UsiAqwds", defaultImageKey = "ex_leg_press_45"),
-        SeedExercise("Leg Press Horizontal", MuscleGroup.QUADS, MuscleGroup.GLUTES, "Leg Press Horizontal", introducedInVersion = 2, youtubeUrl = "https://www.youtube.com/watch?v=nY8UsiAqwds"),
-        SeedExercise("Cadeira Extensora", MuscleGroup.QUADS, null, "Cadeira Extensora", youtubeUrl = "https://www.youtube.com/watch?v=el3oHblB5DM"),
-        SeedExercise("Agachamento Búlgaro", MuscleGroup.QUADS, MuscleGroup.GLUTES, "Halteres", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=IGf9fR4Y7Iw"),
-        SeedExercise("Agachamento Taça (Goblet)", MuscleGroup.QUADS, MuscleGroup.GLUTES, "Kettlebell", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=syfDrU220FU"),
-        SeedExercise("Afundo com Halteres", MuscleGroup.QUADS, MuscleGroup.GLUTES, "Halteres", youtubeUrl = "https://www.youtube.com/watch?v=Umzor-_g-tQ"),
-        SeedExercise("Passada / Avanço no Step", MuscleGroup.QUADS, MuscleGroup.GLUTES, "Step", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=sQ5RjbpPirY"),
+        SeedExercise("Leg Press Horizontal", MuscleGroup.QUADS, MuscleGroup.GLUTES, "Leg Press Horizontal", introducedInVersion = 2, youtubeUrl = "https://www.youtube.com/watch?v=nY8UsiAqwds", defaultImageKey = "ex_leg_press_horizontal"),
+        SeedExercise("Cadeira Extensora", MuscleGroup.QUADS, null, "Cadeira Extensora", youtubeUrl = "https://www.youtube.com/watch?v=el3oHblB5DM", defaultImageKey = "ex_cadeira_extensora"),
+        SeedExercise("Agachamento Búlgaro", MuscleGroup.QUADS, MuscleGroup.GLUTES, "Halteres", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=IGf9fR4Y7Iw", defaultImageKey = "ex_agachamento_bulgaro"),
+        SeedExercise("Agachamento Taça (Goblet)", MuscleGroup.QUADS, MuscleGroup.GLUTES, "Kettlebell", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=syfDrU220FU", defaultImageKey = "ex_agachamento_taca_goblet"),
+        SeedExercise("Afundo com Halteres", MuscleGroup.QUADS, MuscleGroup.GLUTES, "Halteres", youtubeUrl = "https://www.youtube.com/watch?v=Umzor-_g-tQ", defaultImageKey = "ex_afundo_com_halteres"),
+        SeedExercise("Passada / Avanço no Step", MuscleGroup.QUADS, MuscleGroup.GLUTES, "Step", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=sQ5RjbpPirY", defaultImageKey = "ex_passada_avanco_no_step"),
 
         // Posterior de Coxa
         SeedExercise("Mesa Flexora", MuscleGroup.HAMSTRINGS, null, "Mesa Flexora", youtubeUrl = "https://www.youtube.com/watch?v=2-ULaRrQa7c", defaultImageKey = "ex_mesa_flexora"),
         SeedExercise("Cadeira Flexora", MuscleGroup.HAMSTRINGS, null, "Cadeira Flexora", youtubeUrl = "https://www.youtube.com/watch?v=Zss6E3VU6X0", defaultImageKey = "ex_cadeira_flexora"),
-        SeedExercise("Flexora em Pé Unilateral", MuscleGroup.HAMSTRINGS, null, "Caneleira", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=KomsEmm5oxA"),
-        SeedExercise("Stiff com Barra", MuscleGroup.HAMSTRINGS, MuscleGroup.GLUTES, "Barra Reta", youtubeUrl = "https://www.youtube.com/watch?v=u1E3_u2gJYE"),
-        SeedExercise("Stiff com Halteres", MuscleGroup.HAMSTRINGS, MuscleGroup.GLUTES, "Halteres", youtubeUrl = "https://www.youtube.com/watch?v=u1E3_u2gJYE"),
-        SeedExercise("Levantamento Terra Romeno (RDL)", MuscleGroup.HAMSTRINGS, MuscleGroup.GLUTES, "Barra Reta", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=50AkPBZwACQ"),
-        SeedExercise("Levantamento Terra na Barra Hexagonal", MuscleGroup.HAMSTRINGS, MuscleGroup.QUADS, "Barra Hexagonal (Trap Bar)", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=50AkPBZwACQ"),
+        SeedExercise("Flexora em Pé Unilateral", MuscleGroup.HAMSTRINGS, null, "Caneleira", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=KomsEmm5oxA", defaultImageKey = "ex_flexora_em_pe_unilateral"),
+        SeedExercise("Stiff com Barra", MuscleGroup.HAMSTRINGS, MuscleGroup.GLUTES, "Barra Reta", youtubeUrl = "https://www.youtube.com/watch?v=u1E3_u2gJYE", defaultImageKey = "ex_stiff_com_barra"),
+        SeedExercise("Stiff com Halteres", MuscleGroup.HAMSTRINGS, MuscleGroup.GLUTES, "Halteres", youtubeUrl = "https://www.youtube.com/watch?v=u1E3_u2gJYE", defaultImageKey = "ex_stiff_com_halteres"),
+        SeedExercise("Levantamento Terra Romeno (RDL)", MuscleGroup.HAMSTRINGS, MuscleGroup.GLUTES, "Barra Reta", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=50AkPBZwACQ", defaultImageKey = "ex_levantamento_terra_romeno_rdl"),
+        SeedExercise("Levantamento Terra na Barra Hexagonal", MuscleGroup.HAMSTRINGS, MuscleGroup.QUADS, "Barra Hexagonal (Trap Bar)", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=50AkPBZwACQ", defaultImageKey = "ex_levantamento_terra_na_barra_hexagonal"),
 
         // Glúteos
-        SeedExercise("Elevação Pélvica com Barra", MuscleGroup.GLUTES, MuscleGroup.HAMSTRINGS, "Barra Reta", youtubeUrl = "https://www.youtube.com/watch?v=SXjYxozrJL4"),
-        SeedExercise("Elevação Pélvica Máquina", MuscleGroup.GLUTES, MuscleGroup.HAMSTRINGS, "Elevação Pélvica Máquina", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=ptK0azwOXwM"),
-        SeedExercise("Cadeira Abdutora", MuscleGroup.GLUTES, null, "Cadeira Abdutora", youtubeUrl = "https://www.youtube.com/watch?v=e2gmqTG1OgQ"),
-        SeedExercise("Cadeira Adutora", MuscleGroup.QUADS, MuscleGroup.GLUTES, "Cadeira Adutora", youtubeUrl = "https://www.youtube.com/watch?v=Wf602gn_9zU"),
-        SeedExercise("Glúteo Coice Máquina", MuscleGroup.GLUTES, null, "Glúteo Coice Máquina", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=JhodVO0l1vw"),
-        SeedExercise("Glúteo Coice na Polia", MuscleGroup.GLUTES, null, "Polia Baixa", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=JdHbXlggr6Q"),
-        SeedExercise("Glúteo Coice com Caneleira", MuscleGroup.GLUTES, null, "Caneleira", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=JdHbXlggr6Q"),
-        SeedExercise("Kettlebell Swing", MuscleGroup.GLUTES, MuscleGroup.HAMSTRINGS, "Kettlebell", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=MB87gQFA_y0"),
+        SeedExercise("Elevação Pélvica com Barra", MuscleGroup.GLUTES, MuscleGroup.HAMSTRINGS, "Barra Reta", youtubeUrl = "https://www.youtube.com/watch?v=SXjYxozrJL4", defaultImageKey = "ex_elevacao_pelvica_com_barra"),
+        SeedExercise("Elevação Pélvica Máquina", MuscleGroup.GLUTES, MuscleGroup.HAMSTRINGS, "Elevação Pélvica Máquina", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=ptK0azwOXwM", defaultImageKey = "ex_elevacao_pelvica_maquina"),
+        SeedExercise("Cadeira Abdutora", MuscleGroup.GLUTES, null, "Cadeira Abdutora", youtubeUrl = "https://www.youtube.com/watch?v=e2gmqTG1OgQ", defaultImageKey = "ex_cadeira_abdutora"),
+        SeedExercise("Cadeira Adutora", MuscleGroup.QUADS, MuscleGroup.GLUTES, "Cadeira Adutora", youtubeUrl = "https://www.youtube.com/watch?v=Wf602gn_9zU", defaultImageKey = "ex_cadeira_adutora"),
+        SeedExercise("Glúteo Coice Máquina", MuscleGroup.GLUTES, null, "Glúteo Coice Máquina", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=JhodVO0l1vw", defaultImageKey = "ex_gluteo_coice_maquina"),
+        SeedExercise("Glúteo Coice na Polia", MuscleGroup.GLUTES, null, "Polia Baixa", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=JdHbXlggr6Q", defaultImageKey = "ex_gluteo_coice_na_polia"),
+        SeedExercise("Glúteo Coice com Caneleira", MuscleGroup.GLUTES, null, "Caneleira", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=JdHbXlggr6Q", defaultImageKey = "ex_gluteo_coice_com_caneleira"),
+        SeedExercise("Kettlebell Swing", MuscleGroup.GLUTES, MuscleGroup.HAMSTRINGS, "Kettlebell", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=MB87gQFA_y0", defaultImageKey = "ex_kettlebell_swing"),
 
         // Panturrilha
-        SeedExercise("Panturrilha em Pé na Máquina", MuscleGroup.CALVES, null, "Panturrilha em Pé", youtubeUrl = "https://www.youtube.com/watch?v=BPpM8bq-LqM"),
-        SeedExercise("Panturrilha Sentada (Gêmeos)", MuscleGroup.CALVES, null, "Panturrilha Sentada (Gêmeos)", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=uKBE0L4IZOA"),
-        SeedExercise("Panturrilha no Leg Press", MuscleGroup.CALVES, null, "Leg Press 45°", youtubeUrl = "https://www.youtube.com/watch?v=wCXvfH_-BLg"),
-        SeedExercise("Panturrilha Unilateral no Step", MuscleGroup.CALVES, null, "Step", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=sv-eyvgdruo"),
+        SeedExercise("Panturrilha em Pé na Máquina", MuscleGroup.CALVES, null, "Panturrilha em Pé", youtubeUrl = "https://www.youtube.com/watch?v=BPpM8bq-LqM", defaultImageKey = "ex_panturrilha_em_pe_na_maquina"),
+        SeedExercise("Panturrilha Sentada (Gêmeos)", MuscleGroup.CALVES, null, "Panturrilha Sentada (Gêmeos)", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=uKBE0L4IZOA", defaultImageKey = "ex_panturrilha_sentada_gemeos"),
+        SeedExercise("Panturrilha no Leg Press", MuscleGroup.CALVES, null, "Leg Press 45°", youtubeUrl = "https://www.youtube.com/watch?v=wCXvfH_-BLg", defaultImageKey = "ex_panturrilha_no_leg_press"),
+        SeedExercise("Panturrilha Unilateral no Step", MuscleGroup.CALVES, null, "Step", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=sv-eyvgdruo", defaultImageKey = "ex_panturrilha_unilateral_no_step"),
 
         // Abdômen / Core e Corpo Inteiro
         SeedExercise("Abdominal Máquina", MuscleGroup.CORE, null, "Abdominal Máquina", introducedInVersion = 2, youtubeUrl = "https://www.youtube.com/watch?v=T-kDIxPlMY8"),
@@ -235,10 +235,10 @@ object CatalogSeedData {
         SeedExercise("Farmer's Walk", MuscleGroup.FULL_BODY, MuscleGroup.CORE, "Halteres", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=4d-4gKn_lKk"),
         SeedExercise("Barra Fixa Assistida com Elástico", MuscleGroup.FULL_BODY, MuscleGroup.BACK, "Elástico / Superband", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=thg6cGXSlvY", trackingType = ExerciseTrackingType.BODYWEIGHT_REPS),
         SeedExercise("Burpee", MuscleGroup.FULL_BODY, null, "Peso Corporal", youtubeUrl = "https://www.youtube.com/watch?v=ApxlA_sn2yc", trackingType = ExerciseTrackingType.BODYWEIGHT_REPS),
-        SeedExercise("Agachamento Livre (Peso Corporal)", MuscleGroup.QUADS, MuscleGroup.GLUTES, "Peso Corporal", introducedInVersion = 5, youtubeUrl = "https://www.youtube.com/watch?v=Svwrs2CAcXE", trackingType = ExerciseTrackingType.BODYWEIGHT_REPS),
-        SeedExercise("Afundo (Peso Corporal)", MuscleGroup.QUADS, MuscleGroup.GLUTES, "Peso Corporal", introducedInVersion = 5, youtubeUrl = "https://www.youtube.com/watch?v=Umzor-_g-tQ", trackingType = ExerciseTrackingType.BODYWEIGHT_REPS),
-        SeedExercise("Elevação Pélvica no Solo", MuscleGroup.GLUTES, MuscleGroup.HAMSTRINGS, "Peso Corporal", introducedInVersion = 5, youtubeUrl = "https://www.youtube.com/watch?v=SXjYxozrJL4", trackingType = ExerciseTrackingType.BODYWEIGHT_REPS),
-        SeedExercise("Panturrilha em Pé (Peso Corporal)", MuscleGroup.CALVES, null, "Peso Corporal", introducedInVersion = 5, youtubeUrl = "https://www.youtube.com/watch?v=sv-eyvgdruo", trackingType = ExerciseTrackingType.BODYWEIGHT_REPS),
+        SeedExercise("Agachamento Livre (Peso Corporal)", MuscleGroup.QUADS, MuscleGroup.GLUTES, "Peso Corporal", introducedInVersion = 5, youtubeUrl = "https://www.youtube.com/watch?v=Svwrs2CAcXE", trackingType = ExerciseTrackingType.BODYWEIGHT_REPS, defaultImageKey = "ex_agachamento_livre_peso_corporal"),
+        SeedExercise("Afundo (Peso Corporal)", MuscleGroup.QUADS, MuscleGroup.GLUTES, "Peso Corporal", introducedInVersion = 5, youtubeUrl = "https://www.youtube.com/watch?v=Umzor-_g-tQ", trackingType = ExerciseTrackingType.BODYWEIGHT_REPS, defaultImageKey = "ex_afundo_peso_corporal"),
+        SeedExercise("Elevação Pélvica no Solo", MuscleGroup.GLUTES, MuscleGroup.HAMSTRINGS, "Peso Corporal", introducedInVersion = 5, youtubeUrl = "https://www.youtube.com/watch?v=SXjYxozrJL4", trackingType = ExerciseTrackingType.BODYWEIGHT_REPS, defaultImageKey = "ex_elevacao_pelvica_no_solo"),
+        SeedExercise("Panturrilha em Pé (Peso Corporal)", MuscleGroup.CALVES, null, "Peso Corporal", introducedInVersion = 5, youtubeUrl = "https://www.youtube.com/watch?v=sv-eyvgdruo", trackingType = ExerciseTrackingType.BODYWEIGHT_REPS, defaultImageKey = "ex_panturrilha_em_pe_peso_corporal"),
         SeedExercise("Flexão Inclinada", MuscleGroup.CHEST, MuscleGroup.TRICEPS, "Peso Corporal", "Mãos apoiadas em banco ou parede — progressão para iniciantes", introducedInVersion = 5, youtubeUrl = "https://www.youtube.com/watch?v=dHgoYiCraCw", trackingType = ExerciseTrackingType.BODYWEIGHT_REPS, defaultImageKey = "ex_flexao_inclinada"),
         SeedExercise("Polichinelo", MuscleGroup.FULL_BODY, MuscleGroup.CALVES, "Peso Corporal", introducedInVersion = 5, youtubeUrl = "https://www.youtube.com/watch?v=S2uqQ9zHZMc", trackingType = ExerciseTrackingType.BODYWEIGHT_REPS),
         SeedExercise("Corrida / Caminhada ao Ar Livre", MuscleGroup.FULL_BODY, MuscleGroup.QUADS, "Peso Corporal", introducedInVersion = 5, youtubeUrl = "https://www.youtube.com/watch?v=msGx6m-Q6Ro", trackingType = ExerciseTrackingType.CARDIO_TIME_DISTANCE)
