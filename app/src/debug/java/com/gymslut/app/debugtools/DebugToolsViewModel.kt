@@ -73,7 +73,8 @@ class DebugToolsViewModel internal constructor(
     private val workoutNotificationController: ActiveWorkoutNotificationController? = null,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val appContext: Context? = null,
-    private val reminderManager: ReminderManager? = null
+    private val reminderManager: ReminderManager? = null,
+    private val healthSimulator: DebugHealthSimulator? = null
 ) : ViewModel() {
 
     @Inject
@@ -95,7 +96,8 @@ class DebugToolsViewModel internal constructor(
         cloudBackupScheduler: CloudBackupScheduler?,
         workoutNotificationController: ActiveWorkoutNotificationController,
         @ApplicationContext appContext: Context,
-        reminderManager: ReminderManager
+        reminderManager: ReminderManager,
+        healthSimulator: DebugHealthSimulator
     ) : this(
         diagnosticsRepository = diagnosticsRepository,
         debugDataManager = debugDataManager,
@@ -115,7 +117,8 @@ class DebugToolsViewModel internal constructor(
         workoutNotificationController = workoutNotificationController,
         ioDispatcher = Dispatchers.IO,
         appContext = appContext,
-        reminderManager = reminderManager
+        reminderManager = reminderManager,
+        healthSimulator = healthSimulator
     )
 
     private val _uiState = MutableStateFlow(
@@ -430,6 +433,23 @@ class DebugToolsViewModel internal constructor(
             successMessage = "Dados da Gym Academy limpos (catálogo, treinos e dieta preservados)."
         ) {
             debugDataManager.resetAcademyOnly()
+        }
+    }
+
+    fun loadTwentyEightDayHealthScenario() {
+        val simulator = healthSimulator ?: return
+        runDataActionWithDynamicMessage {
+            val days = simulator.loadTwentyEightDayScenario()
+            "Cenário de Saúde ($days dias: Sono, Passos e Água) carregado."
+        }
+    }
+
+    fun clearHealthDataOnly() {
+        val simulator = healthSimulator ?: return
+        runDataAction(
+            successMessage = "Dados de Saúde limpos (treinos, dieta e catálogo preservados)."
+        ) {
+            simulator.clearHealthDataOnly()
         }
     }
 

@@ -177,6 +177,7 @@ class DebugDataManager internal constructor(
         cloudBackupPreferencesStore?.resetToDefaults()
         applyPreset(DebugMockPreset.EMPTY_FRESH)
         preferencesRepository.resetToDefaults()
+        preferencesRepository.setHealthConnectLastSyncEpochMs(null)
         debugCloudBackupClient?.clearFakeBucket()
     }
 

@@ -33,6 +33,7 @@ com.gymslut.app
 │   ├── debug          # Contratos e entry points de ferramentas Debug/no-op Release
 │   ├── designsystem   # Tema Material 3 (escuro padrão, claro, tipografia e cores)
 │   ├── gamification   # Motor puro v2 (GamificationEngine, GamificationLevelCurve, patentes, semanas ISO e 35 conquistas)
+│   ├── health         # Android Health Connect (gateway, normalizador de sono, sync manager e HealthInsightsCalculator)
 │   ├── media          # CatalogMediaStorage, CatalogImageResolver, CatalogBitmapMemoryCache e YouTubeLinkHelper
 │   ├── navigation     # Rotas e NavHost da navegação principal e fluxos secundários
 │   ├── notification   # Controle do treino, parser RemoteInput, estado e ForegroundService unificado
@@ -57,6 +58,7 @@ com.gymslut.app
     ├── history        # Histórico de sessões concluídas, detalhes e evolução por exercício
     ├── bodyweight     # Hub Medidas Corporais (Peso e Cintura): série diária, MeasurementTrendCalculator e gráfico Canvas
     ├── gamification   # Tela Progresso & Conquistas (patentes, constância, próximos marcos, filtros) e card discreto em Hoje
+    ├── health         # Tela Saúde (tríade Sono/Passos/Hidratação, gráficos, cruzamentos, HealthTodayCard e Rationale Activity)
     └── settings       # Preferência de tema e exportação/restauração de backup JSON
 ```
 
@@ -124,6 +126,12 @@ com.gymslut.app
 - **Preferências e Backup v18:** `AcademyPreferences` em `PreferencesRepository` (`dailyNewLimit = 5` em `[1..100]`, `desiredRetention = 0.90` em `[0.70..0.97]`, `reminderEnabled = false`, `reminderTimeLocal = "20:00"`) valida entradas na escrita e aplica fallback seguro na leitura. `BackupPayload` (`CURRENT_SCHEMA_VERSION = 18`) exporta/restaura `academyCards`, `academyReviewLogs` e `academyPreferences` com limpeza/inserção respeitando FK em `BackupDao`, validação estrita em `BackupManager.validateJson` e retrocompatibilidade total com backups v1–v17.
 - **Gerador idempotente, Fila e UI (`core/academy`, `feature/academy`):** `AcademyCardGenerator` e `AcademyCatalogSynchronizer` sincronizam as 6 categorias (`EQUIPMENT`, `EXERCISE`, `MUSCLE_GROUP`, `ACCESSORY`, `ANATOMY`, `TERMINOLOGY`) por `stableKey` determinística sem índice de lista (`(sourceType, sourceId, category)` para o catálogo; `accessory:<slug>`, `anatomy:<MuscleGroup>` e `term:<slug>` para conteúdos curados), preservando progresso FSRS em renomeações e arquivando itens excluídos (`ARCHIVED`) sem perder `academy_review_logs`. `AcademyFallbackPromptBuilder` usa `CatalogImageResolver.resolveEquipment` / `resolveExerciseOwnOrNull`, nunca renderiza placeholders nem foto herdada de aparelho em cartões de exercício e sanitiza pistas textuais para não vazar o nome do item na frente. `AcademyQueueBuilder` ordena revisões devidas (inclusive intradiárias) antes de novos (respeitando `dailyNewLimit` descontado por revisões de novos no dia civil local) e prioriza novos pela próxima ficha do plano ativo e histórico de séries sem alterar `dueEpochMs`. As rotas `Academy`, `AcademyStudy` e `AcademySettings` integram-se sem adicionar 6ª aba, com atalho no topo do `CatalogScreen` e card compacto condicional em `TodayScreen` (apenas quando `academyDueCount > 0`).
 - **Conteúdos curados offline (`data/local/Academy*SeedData.kt`):** `AcademyTerminologySeedData` (20 termos essenciais de musculação em pt-BR), `AcademyAccessoryGuideSeedData` (12 guias de finalidade e uso seguro associados sem duplicação aos itens existentes de `equipment` nas categorias `FREE_WEIGHT`, `BODYWEIGHT` e `OTHER`, reutilizando foto própria via `CatalogImageResolver.resolveEquipment` ou fallback textual) e `AcademyAnatomySeedData` (todos os 11 valores de `MuscleGroup` em modo textual com exemplos reais do catálogo e ponto de extensão `optionalAssetKey` integrado ao `CatalogAssetRegistry` para SVGs licenciados futuros).
+
+### Android Health Connect (Sono, Passos & Hidratação)
+- **Integração somente leitura (`core/health`, `feature/health`):** utiliza `androidx.health.connect:connect-client:1.1.0` com `READ_SLEEP`, `READ_STEPS`, `READ_HYDRATION` e `READ_HEALTH_DATA_HISTORY` (opcional), além de `HealthConnectPrivacyRationaleActivity` compatível com Android 13 e 14+.
+- **Normalização e sync:** `HealthSleepNormalizer` atribui sessões ao dia civil de acordar e mescla estágios via união de intervalos; `AndroidHealthConnectGateway` agrega passos e hidratação com `LocalDateTime` em `aggregateGroupByPeriod`; `HealthSyncManager` aplica throttle foreground de 15 min, janela inicial de 30d/180d, incremental deslizante de 14d e preservação de colunas não autorizadas em permissões parciais.
+- **Persistência, cruzamentos e Debug Tools:** `DailyHealthMetricEntity` (`daily_health_metrics`, Room `version = 20`, `MIGRATION_19_20`) e `BackupPayload` (`schemaVersion = 20`, mantendo `healthConnectLastSyncEpochMs` fora do backup). `HealthInsightsCalculator` calcula os 5 cruzamentos educativos e anexa notas contextuais ao `DietAdherenceAndReviewCalculator` sem afetar XP/streak na v1. O simulador de 28 dias (`DebugHealthSimulator`) e diagnósticos ficam isolados em `app/src/debug/`.
+- **Contrato completo e guia Samsung Health / Galaxy Fit 3:** [`HEALTH_CONNECT.md`](HEALTH_CONNECT.md).
 
 ---
 

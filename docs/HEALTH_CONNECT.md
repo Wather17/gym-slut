@@ -1,0 +1,127 @@
+# Integração com Android Health Connect (Sono, Passos e Hidratação)
+
+Este documento descreve a política de privacidade, o passo a passo de configuração com **Galaxy Fit 3 / Galaxy Watch → Samsung Health → Health Connect → Gym Slut**, o contrato técnico da integração e o guia de teste local nas **Debug Tools**.
+
+---
+
+## 1. Visão Geral e Privacidade (Offline-First)
+
+- **100% on-device:** todos os dados lidos do Android Health Connect são gravados exclusivamente no banco local Room (`daily_health_metrics`) do seu aparelho.
+- **Sem servidores do Gym Slut:** o aplicativo não possui backend próprio e não envia dados de saúde para nenhum serviço externo.
+- **Somente leitura:** o Gym Slut **nunca** escreve, altera ou apaga registros dentro do Health Connect.
+- **Backup sob controle do usuário:** se você exportar manualmente um backup `.zip` ou ativar o backup automático na sua própria conta **Cloudflare R2**, a tabela `daily_health_metrics` acompanha esse backup. O timestamp local `healthConnectLastSyncEpochMs` **não** é incluído no backup.
+- **Opt-in granular:** você pode conceder apenas parte das permissões (ex.: somente Sono e Passos) e revogá-las a qualquer momento nas configurações do Android / Health Connect.
+
+---
+
+## 2. Como Conectar (Galaxy Fit 3 / Galaxy Watch → Samsung Health → Health Connect → Gym Slut)
+
+1. **Verifique o Health Connect no celular:**
+   - No Android 14+, o Health Connect já vem integrado ao sistema (**Configurações → Segurança e privacidade → Health Connect** ou pela busca do sistema).
+   - No Android 13 ou anterior, instale o app **Health Connect (Google)** pela Play Store (`com.google.android.apps.healthdata`).
+2. **Ative o compartilhamento no Samsung Health:**
+   - Abra o **Samsung Health** no celular emparelhado com seu **Galaxy Fit 3** ou **Galaxy Watch**.
+   - Acesse **Menu (≡) → Configurações (⚙) → Health Connect**.
+   - Ative o compartilhamento para **Gym Slut** (ou permita que o Samsung Health **grave** **Sono**, **Passos** e **Água/Hidratação** no Health Connect).
+   - *Dica:* abra o Samsung Health após acordar para garantir que a última sincronização Bluetooth do relógio/pulseira já foi enviada ao Health Connect.
+3. **Conceda permissões no Gym Slut:**
+   - Abra **Configurações → Saúde (Android Health Connect)** (ou o atalho em **Hoje → Saúde**).
+   - Toque em **Conectar Health Connect**.
+   - Marque as permissões de leitura desejadas (**Sono**, **Passos**, **Hidratação**).
+   - Quando disponível no aparelho, marque também **Ler dados históricos (> 30 dias)** para importar até **180 dias** na primeira sincronização.
+4. **Confirme a sincronização:**
+   - Ao voltar ao app, a sincronização foreground é executada automaticamente.
+   - A tela **Saúde** exibe a tríade (**Sono**, **Passos (NEAT)** e **Hidratação**) nas janelas **7d**, **14d** e **28d**, além da seção **Cruzamentos com sua Rotina**.
+
+---
+
+## 3. Contrato Técnico
+
+### Dependência e Permissões no Manifest
+- Dependência: `androidx.health.connect:connect-client:1.1.0` (`gradle/libs.versions.toml` → `healthConnect = "1.1.0"`).
+- Permissões declaradas em `app/src/main/AndroidManifest.xml`:
+  - `android.permission.health.READ_SLEEP`
+  - `android.permission.health.READ_STEPS`
+  - `android.permission.health.READ_HYDRATION`
+  - `android.permission.health.READ_HEALTH_DATA_HISTORY` (opcional, verificada em runtime via `HealthConnectFeatures.FEATURE_READ_HEALTH_DATA_HISTORY`)
+- Bloco `<queries>`: `<package android:name="com.google.android.apps.healthdata" />`.
+- **Rationale Activity** (`feature/health/HealthConnectPrivacyRationaleActivity.kt`):
+  - Android 13: intent filter `androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE`.
+  - Android 14+: `activity-alias` `ViewPermissionUsageActivity` com permissão `android.permission.START_VIEW_PERMISSION_USAGE`, action `android.intent.action.VIEW_PERMISSION_USAGE` e categoria `android.intent.category.HEALTH_PERMISSIONS`.
+
+### Regras de Leitura e Normalização
+- **Sono (`HealthSleepNormalizer.kt`):**
+  - Cada sessão é atribuída ao **dia civil local do término** (`endEpochMs`, ou seja, o dia em que você acordou). Noites que cruzam a meia-noite (ex.: `23:30 → 07:10`) pertencem ao dia seguinte.
+  - Quando há estágios efetivos de sono (`DEEP`, `REM`, `LIGHT`, `SLEEPING`), `sleepDurationMinutes` usa a **união** desses intervalos (excluindo `AWAKE`, `AWAKE_IN_BED` e `OUT_OF_BED`).
+  - Quando não há estágios efetivos, usa `[startEpochMs, endEpochMs]` descontando períodos explicitamente `AWAKE`/`AWAKE_IN_BED`/`OUT_OF_BED`.
+  - Múltiplas sessões no mesmo dia são mescladas via união de intervalos para evitar dupla contagem; `sleepStartEpochMs`/`sleepEndEpochMs` preservam a sessão mais longa (noite principal).
+  - Média de horário de dormir/acordar usa **média circular** (`HealthInsightsCalculator.circularMeanMinuteOfDay`) para evitar distorção na travessia da meia-noite.
+- **Passos e Hidratação (`AndroidHealthConnectGateway.kt`):**
+  - Leitura agregada deduplicada por dia civil via `aggregateGroupByPeriod` (`StepsRecord.COUNT_TOTAL` e `HydrationRecord.VOLUME_TOTAL`, `Period.ofDays(1)`).
+  - **Restrição obrigatória do SDK:** `TimeRangeFilter.between(...)` em `aggregateGroupByPeriod` exige `LocalDateTime` (não `Instant`).
+  - Limites defensivos aplicados na leitura: passos em `0..300_000`, hidratação em `0..30_000 mL`.
+- **Permissões parciais (`HealthSyncManager.kt`):**
+  - Se o usuário autorizar apenas parte dos domínios (ex.: Sono e Passos, sem Hidratação), colunas de domínios não concedidos **não** são sobrescritas com `null` — valores anteriores gravados no Room são preservados.
+- **Janelas de sincronização e throttle:**
+  - **Primeira sincronização:** `180 dias` com `READ_HEALTH_DATA_HISTORY` disponível e concedida; `30 dias` sem ela (respeitando o floor de 30 dias do Health Connect).
+  - **Sincronizações incrementais subsequentes:** janela deslizante de **`14 dias`**, preservando todo o histórico anterior em `daily_health_metrics`.
+  - **Throttle foreground:** **`15 minutos`** (`THROTTLE_WINDOW_MS = 15 * 60_000L`) quando `force = false`, serializado por `Mutex`. Ação manual "Sincronizar agora" usa `force = true`.
+
+---
+
+## 4. Persistência, Migração e Backup
+
+- **Entidade Room:** `DailyHealthMetricEntity` (tabela `daily_health_metrics`, `@PrimaryKey val dateEpochDay: Long`).
+  - Colunas: `sleepDurationMinutes`, `sleepStartEpochMs`, `sleepEndEpochMs`, `sleepDeepMinutes`, `sleepRemMinutes`, `sleepLightMinutes`, `sleepAwakeMinutes`, `stepsCount`, `hydrationMl` (todas anuláveis para suportar dados parciais) e `syncedAtEpochMs` (`NOT NULL`).
+- **Migração Room:** `GymSlutDatabase.version = 20` com `MIGRATION_19_20` criando `daily_health_metrics`.
+- **Backup portátil (`.zip` / `.json`):** `BackupPayload.CURRENT_SCHEMA_VERSION = 20`, retrocompatível com backups `v1..v19`. `BackupManager.validateHealthMetrics` valida datas válidas/únicas, intervalos não negativos e limites máximos.
+- **Exclusão explícita do backup:** a chave `healthConnectLastSyncEpochMs` (`PreferencesRepository` / DataStore) fica **fora** do `BackupPayload` por representar apenas o controle local de throttle e janela incremental daquele dispositivo.
+
+---
+
+## 5. Regras dos 5 Cruzamentos Educativos e Notas na Dieta
+
+Todos os cálculos ficam em `core/health/HealthInsightsCalculator.kt` (função pura determinística, sem I/O e sem acesso direto ao relógio do sistema). Os cruzamentos **nunca** alteram metas, porções ou cronograma automaticamente.
+
+### Limiares e Referências
+- **Sono curto:** `< 6h` (`< 360 min`).
+- **Sono adequado:** `>= 7h` (`>= 420 min`).
+- **Amostra mínima nos cruzamentos em faixas:** `>= 3` dias válidos em **cada** faixa.
+- **Comparação semanal de passos (NEAT):** `>= 4` dias com passos nos últimos 7d **e** `>= 4` dias nos 7d anteriores; delta relevante quando `|Δ| >= 20%`.
+- **Meta de referência de hidratação:** `35 mL/kg` usando a pesagem mais recente até hoje (arredondada de 50 em 50 mL e limitada a `1.500–5.000 mL`). Sem pesagens, usa fallback **`2.000 mL`**. Baixa hidratação = `< 75%` da referência.
+
+### Os 5 Cruzamentos
+1. **Sono × Dieta** (28d): compara aderência média (%) dos check-ins de dieta entre dias com sono `>= 7h` e dias com sono `< 6h` (`>= 3` dias com sono + check-in em cada faixa).
+2. **Sono × Treinos** (28d): compara a taxa (%) de dias com treino concluído entre noites `>= 7h` e `< 6h` (`>= 3` noites em cada faixa).
+3. **Sono × Oscilação de Peso** (28d): compara a variação média diária de peso (1ª pesagem cronológica do dia vs pesagem anterior) após noites `>= 7h` vs `< 6h` (`>= 3` pares em cada faixa).
+4. **Passos (NEAT) × Peso** (14d): compara a média diária de passos dos últimos 7d vs os 7d anteriores (`>= 4` dias em cada semana) junto da variação semanal da média móvel de peso quando disponível.
+5. **Hidratação × Rotina** (28d): compara taxa de treino e aderência da dieta (quando há check-ins) entre dias `>= meta` e dias `< 75% da meta` (`>= 3` dias em cada faixa).
+
+### Notas Educativas em `DietAdherenceAndReviewCalculator`
+`HealthInsightsCalculator.buildDietContextNotes(...)` anexa até 3 observações contextuais em PT-BR à revisão da dieta:
+- **Queda ou alta de NEAT (`|Δ| >= 20%`):** recomenda avaliar o gasto fora do treino antes de ajustar calorias.
+- **Sono médio `< 6h` nos últimos 7d** (com `>= 4` dias registrados): alerta sobre retenção hídrica e impacto na aderência.
+- **Hidratação média `< 75%` da referência nos últimos 7d** (com `>= 4` dias registrados): alerta sobre recuperação, desempenho, saciedade e flutuação de peso.
+
+### Separação Intencional de XP / Streak (v1)
+Na v1, métricas do Health Connect **não** geram XP, **não** afetam streak global e **não** criam conquistas na Gamificação v2. O objetivo é manter a tríade como ferramenta educativa de contexto e autoconhecimento sem penalizar quem não usa wearable ou não concede permissões.
+
+---
+
+## 6. Guia de Teste Local nas Debug Tools
+
+O simulador `DebugHealthSimulator` fica **100% isolado em `app/src/debug/`** (ausente na variante `release`).
+
+1. Abra o app **Gym Slut (Debug)** → **Configurações → Ferramentas Debug**.
+2. Na seção **Saúde (Sono, Passos & Hidratação)**, toque em **Popular cenário Saúde — 28 dias**.
+   - São gravados 28 dias determinísticos em `daily_health_metrics` ancorados na data efetiva atual (`CurrentDateProvider.today()`):
+     - Noites adequadas (`7h20–8h15`) com estágios (`Deep`, `REM`, `Light`, `Awake`) atravessando a meia-noite.
+     - `>= 5` noites curtas (`4h50–5h40`), mantendo a média dos últimos 7 dias `< 6h` para acionar a nota de sono curto na dieta.
+     - Passos da semana anterior com média exata **`8.500/dia`** e últimos 7 dias com média **`4.500/dia`** (queda de **`-47,1%`**, acima do gatilho de `20%`).
+     - Dias com hidratação adequada (`2.500–3.200 mL`) e dias baixos (`1.100–1.400 mL`).
+     - **`offset = 4` (4 dias atrás):** noite sem estágios (`sleepDeep/Rem/Light/Awake = null`).
+     - **`offset = 3` (3 dias atrás):** registro parcial sem água (`hydrationMl = null`).
+3. Para exercitar os 5 cruzamentos na íntegra, combine o cenário de Saúde com um preset que contenha histórico de treinos, dieta e pesagens (ou carregue os simuladores de Peso/Cintura) e navegue até **Saúde** e **Dieta → Reavaliação**.
+4. Use **Debug Time Travel** (`+1 dia`, `+7 dias` ou `Hoje real`) para conferir atualização de janelas e diagnósticos.
+5. Para inspecionar o estado, use **Atualizar** / **Copiar resumo** no **Inspetor de Banco (Room)** — o relatório inclui `daily_health_metrics` e a seção `Saúde (Health Connect):` (disponibilidade, total de dias, última noite de sono, passos de hoje, água de hoje e última sync).
+6. Para limpar apenas os dados de Saúde sem afetar treinos, dieta ou catálogo, toque em **Limpar dados de Saúde**. O **Reset completo de fábrica** (`DebugDataManager.factoryReset()`) também limpa `daily_health_metrics` e `healthConnectLastSyncEpochMs`.
