@@ -1,16 +1,43 @@
 package com.gymslut.app.debugtools
 
+import com.gymslut.app.core.academy.AcademyCardGenerator
+import com.gymslut.app.core.academy.fsrs.AcademyCardState
+import com.gymslut.app.core.academy.fsrs.AcademyRating
+import com.gymslut.app.core.academy.fsrs.Fsrs6Parameters
+import com.gymslut.app.core.academy.fsrs.Fsrs6Scheduler
+import com.gymslut.app.core.academy.fsrs.FsrsCardSnapshot
 import com.gymslut.app.data.local.CatalogSeedData
+import com.gymslut.app.data.local.FoodSeedData
 import com.gymslut.app.data.local.dao.DatabaseBackupSnapshot
+import com.gymslut.app.data.local.entity.AcademyCardCategory
+import com.gymslut.app.data.local.entity.AcademyCardEntity
+import com.gymslut.app.data.local.entity.AcademyCardSourceType
+import com.gymslut.app.data.local.entity.AcademyCardStatus
+import com.gymslut.app.data.local.entity.AcademyReviewLogEntity
+import com.gymslut.app.data.local.entity.BodyWeightEntity
 import com.gymslut.app.data.local.entity.EquipmentEntity
 import com.gymslut.app.data.local.entity.ExerciseEntity
 import com.gymslut.app.data.local.entity.ExerciseTrackingType
+import com.gymslut.app.data.local.entity.FoodItemEntity
+import com.gymslut.app.data.local.entity.FoodPrepState
+import com.gymslut.app.data.local.entity.FoodUnit
+import com.gymslut.app.data.local.entity.MealCheckInEntity
+import com.gymslut.app.data.local.entity.MealCheckInStatus
+import com.gymslut.app.data.local.entity.MealDayScheduleEntity
+import com.gymslut.app.data.local.entity.MealOptionEntity
+import com.gymslut.app.data.local.entity.MealOptionItemEntity
+import com.gymslut.app.data.local.entity.MealPlanEntity
+import com.gymslut.app.data.local.entity.MealPracticality
+import com.gymslut.app.data.local.entity.MealSlotEntity
+import com.gymslut.app.data.local.entity.MealType
 import com.gymslut.app.data.local.entity.SessionSetEntity
 import com.gymslut.app.data.local.entity.TrainingPlanEntity
+import com.gymslut.app.data.local.entity.WaistMeasurementEntity
 import com.gymslut.app.data.local.entity.WeeklyScheduleEntity
 import com.gymslut.app.data.local.entity.WorkoutExerciseEntity
 import com.gymslut.app.data.local.entity.WorkoutSessionEntity
 import com.gymslut.app.data.local.entity.WorkoutTemplateEntity
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.ZoneOffset
 import javax.inject.Inject
@@ -53,6 +80,15 @@ class DebugMockDatasetGenerator @Inject constructor() {
                 equipmentById = equipmentById,
                 referenceDate = referenceDate,
                 referenceEpochMs = referenceEpochMs
+            )
+        }
+
+        if (preset == DebugMockPreset.GAMIFICATION_CONSISTENCY_SHOWCASE) {
+            return generateGamificationConsistencyShowcaseDataset(
+                equipment = equipment,
+                exercises = exercises,
+                equipmentById = equipmentById,
+                referenceDate = referenceDate
             )
         }
 
@@ -251,7 +287,8 @@ class DebugMockDatasetGenerator @Inject constructor() {
             DebugMockPreset.ONE_YEAR_STRESS -> 180
             DebugMockPreset.IN_PROGRESS_EDGE_CASES -> 6
             DebugMockPreset.EMPTY_FRESH,
-            DebugMockPreset.MIXED_TRACKING_MODES -> 0
+            DebugMockPreset.MIXED_TRACKING_MODES,
+            DebugMockPreset.GAMIFICATION_CONSISTENCY_SHOWCASE -> 0
         }
 
         val spanDays = when (preset) {
@@ -259,7 +296,8 @@ class DebugMockDatasetGenerator @Inject constructor() {
             DebugMockPreset.ONE_YEAR_STRESS -> 360L
             DebugMockPreset.IN_PROGRESS_EDGE_CASES -> 14L
             DebugMockPreset.EMPTY_FRESH,
-            DebugMockPreset.MIXED_TRACKING_MODES -> 0L
+            DebugMockPreset.MIXED_TRACKING_MODES,
+            DebugMockPreset.GAMIFICATION_CONSISTENCY_SHOWCASE -> 0L
         }
 
         for (index in 0 until completedSessionsCount) {
@@ -534,6 +572,363 @@ class DebugMockDatasetGenerator @Inject constructor() {
             sessions = sessions,
             sessionSets = sessionSets,
             bodyWeights = emptyList()
+        )
+    }
+
+    private fun generateGamificationConsistencyShowcaseDataset(
+        equipment: List<EquipmentEntity>,
+        exercises: List<ExerciseEntity>,
+        equipmentById: Map<Long, EquipmentEntity>,
+        referenceDate: LocalDate
+    ): DatabaseBackupSnapshot {
+        fun findExercise(name: String): ExerciseEntity =
+            requireNotNull(exercises.firstOrNull { it.name.equals(name, ignoreCase = true) }) {
+                "Exercício seed não encontrado: $name"
+            }
+
+        fun noonUtcMs(date: LocalDate, hourOffset: Int = 0, minute: Int = 0): Long =
+            date.atTime(12 + hourOffset, minute).toInstant(ZoneOffset.UTC).toEpochMilli()
+
+        val planId = 1L
+        val plan = TrainingPlanEntity(
+            id = planId,
+            name = "ABC Constância (Gamificação)",
+            isActive = true,
+            createdAtEpochMs = referenceDate.minusDays(45).atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli()
+        )
+        val templates = listOf(
+            WorkoutTemplateEntity(1L, planId, "Treino A — Peito e Tríceps", 0),
+            WorkoutTemplateEntity(2L, planId, "Treino B — Costas e Bíceps", 1),
+            WorkoutTemplateEntity(3L, planId, "Treino C — Pernas e Ombros", 2)
+        )
+        val tplExercises = mapOf(
+            1L to listOf(
+                PrescriptionSpec(findExercise("Supino Reto com Barra"), 4, 8, 90, 70.0, targetRepsMin = 6),
+                PrescriptionSpec(findExercise("Tríceps Corda na Polia"), 3, 12, 60, 25.0)
+            ),
+            2L to listOf(
+                PrescriptionSpec(findExercise("Puxada Frontal Aberta"), 4, 10, 90, 50.0),
+                PrescriptionSpec(findExercise("Rosca Direta com Barra W"), 3, 12, 60, 26.0)
+            ),
+            3L to listOf(
+                PrescriptionSpec(findExercise("Leg Press 45°"), 4, 10, 120, 130.0),
+                PrescriptionSpec(findExercise("Elevação Lateral com Halteres"), 3, 15, 45, 10.0)
+            )
+        )
+
+        val workoutExercises = mutableListOf<WorkoutExerciseEntity>()
+        var nextWeId = 1L
+        tplExercises.forEach { (tplId, specs) ->
+            specs.forEachIndexed { idx, spec ->
+                workoutExercises += WorkoutExerciseEntity(
+                    id = nextWeId++,
+                    workoutTemplateId = tplId,
+                    exerciseId = spec.exercise.id,
+                    orderIndex = idx,
+                    targetSets = spec.sets,
+                    targetReps = spec.reps,
+                    restSeconds = spec.restSeconds,
+                    targetRepsMin = spec.targetRepsMin
+                )
+            }
+        }
+
+        // Quarta (3) e Domingo (7) são descanso explícito
+        val weeklySchedule = listOf(
+            WeeklyScheduleEntity(planId, 1, 1L),
+            WeeklyScheduleEntity(planId, 2, 2L),
+            WeeklyScheduleEntity(planId, 3, null),
+            WeeklyScheduleEntity(planId, 4, 3L),
+            WeeklyScheduleEntity(planId, 5, 1L),
+            WeeklyScheduleEntity(planId, 6, 2L),
+            WeeklyScheduleEntity(planId, 7, null)
+        )
+        val templateIdByDayOfWeek = weeklySchedule
+            .mapNotNull { entry -> entry.workoutTemplateId?.let { entry.dayOfWeek to it } }
+            .toMap()
+        val templateById = templates.associateBy { it.id }
+
+        val spanDays = 45L
+        val dates = (spanDays - 1L downTo 0L).map { referenceDate.minusDays(it) }
+        // Domingo mais recente (<= referenceDate - 1) fica SOMENTE com medida corporal
+        // para demonstrar que BODY_MEASUREMENT dá XP sem contar como dia ativo de constância.
+        val measurementOnlyDay = dates
+            .filter { it.dayOfWeek == DayOfWeek.SUNDAY && it.isBefore(referenceDate) }
+            .maxOrNull() ?: referenceDate.minusDays(2)
+
+        val sessions = mutableListOf<WorkoutSessionEntity>()
+        val sessionSets = mutableListOf<SessionSetEntity>()
+        var nextSessionId = 1L
+        var nextSetId = 1L
+        val bodyWeights = mutableListOf<BodyWeightEntity>()
+        var nextWeightId = 1L
+        val waistMeasurements = mutableListOf<WaistMeasurementEntity>()
+        var nextWaistId = 1L
+
+        // Catálogo alimentar base + plano alimentar ativo com 2 refeições/dia
+        val foodItems: List<FoodItemEntity> = FoodSeedData.defaultFoods.mapIndexed { idx, seed ->
+            seed.copy(id = (idx + 1).toLong())
+        }
+        val foodIdByKey = foodItems.associate { it.stableKey to it.id }
+        val mealPlan = MealPlanEntity(
+            id = 1L,
+            name = "Plano Alimentar Constância",
+            isActive = true,
+            notes = "Dataset de vitrine para Gamificação v2 (inclui dias aderentes e OFF_PLAN).",
+            targetKcal = 2_200.0,
+            targetProteinGrams = 160.0,
+            targetCarbsGrams = 250.0,
+            targetFatGrams = 65.0
+        )
+        val mealSlots = listOf(
+            MealSlotEntity(id = 1L, mealPlanId = 1L, mealType = MealType.BREAKFAST, label = "Café da manhã", orderIndex = 0),
+            MealSlotEntity(id = 2L, mealPlanId = 1L, mealType = MealType.LUNCH, label = "Almoço", orderIndex = 1)
+        )
+        val mealOptions = listOf(
+            MealOptionEntity(1L, 1L, "Pão com Ovo", orderIndex = 0, occurrencesPerWeek = 4, prepTimeMinutes = 10, practicalityLevel = MealPracticality.QUICK),
+            MealOptionEntity(2L, 1L, "Aveia com Banana", orderIndex = 1, occurrencesPerWeek = 3, prepTimeMinutes = 8, practicalityLevel = MealPracticality.QUICK),
+            MealOptionEntity(3L, 2L, "Arroz, Frango e Salada", orderIndex = 0, occurrencesPerWeek = 5, prepTimeMinutes = 30, practicalityLevel = MealPracticality.MODERATE),
+            MealOptionEntity(4L, 2L, "Batata e Carne Bovina", orderIndex = 1, occurrencesPerWeek = 2, prepTimeMinutes = 35, practicalityLevel = MealPracticality.MODERATE)
+        )
+        val mealOptionItems = listOf(
+            MealOptionItemEntity(1L, 1L, foodIdByKey.getValue("pao_frances"), 0, 2.0, FoodUnit.UNIT, FoodPrepState.PREPARED),
+            MealOptionItemEntity(2L, 1L, foodIdByKey.getValue("ovo"), 1, 2.0, FoodUnit.UNIT, FoodPrepState.RAW),
+            MealOptionItemEntity(3L, 2L, foodIdByKey.getValue("aveia"), 0, 50.0, FoodUnit.GRAM, FoodPrepState.RAW),
+            MealOptionItemEntity(4L, 2L, foodIdByKey.getValue("banana"), 1, 1.0, FoodUnit.UNIT, FoodPrepState.RAW),
+            MealOptionItemEntity(5L, 3L, foodIdByKey.getValue("arroz"), 0, 250.0, FoodUnit.GRAM, FoodPrepState.PREPARED),
+            MealOptionItemEntity(6L, 3L, foodIdByKey.getValue("frango"), 1, 150.0, FoodUnit.GRAM, FoodPrepState.PREPARED),
+            MealOptionItemEntity(7L, 4L, foodIdByKey.getValue("batata"), 0, 220.0, FoodUnit.GRAM, FoodPrepState.RAW),
+            MealOptionItemEntity(8L, 4L, foodIdByKey.getValue("carne_bovina"), 1, 150.0, FoodUnit.GRAM, FoodPrepState.PREPARED)
+        )
+        val mealDaySchedules = buildList {
+            var scheduleId = 1L
+            for (day in 1..7) {
+                add(
+                    MealDayScheduleEntity(
+                        id = scheduleId++,
+                        mealPlanId = 1L,
+                        mealSlotId = 1L,
+                        dayOfWeek = day,
+                        mealOptionId = if (day in listOf(1, 3, 5, 7)) 1L else 2L
+                    )
+                )
+                add(
+                    MealDayScheduleEntity(
+                        id = scheduleId++,
+                        mealPlanId = 1L,
+                        mealSlotId = 2L,
+                        dayOfWeek = day,
+                        mealOptionId = if (day in listOf(2, 6)) 4L else 3L
+                    )
+                )
+            }
+        }
+
+        val offPlanDates = dates
+            .filter { it != measurementOnlyDay && it.isBefore(referenceDate) }
+            .let { candidates ->
+                setOfNotNull(
+                    candidates.getOrNull(candidates.size / 3),
+                    candidates.getOrNull((candidates.size * 2) / 3)
+                )
+            }
+        val mealCheckIns = mutableListOf<MealCheckInEntity>()
+        var nextCheckInId = 1L
+
+        // Gym Academy: 10 cartões ativos com revisões válidas espalhadas ao longo dos 45 dias
+        val scheduler = Fsrs6Scheduler()
+        val desiredRetention = 0.90
+        val academyCards = mutableListOf<AcademyCardEntity>()
+        val academyReviewLogs = mutableListOf<AcademyReviewLogEntity>()
+        val cardStates = mutableListOf<FsrsCardSnapshot>()
+        val startMs = noonUtcMs(dates.first())
+        val selectedEquipments = equipment.take(4)
+        val selectedExercises = exercises.take(6)
+        var nextCardId = 1L
+        selectedEquipments.forEach { eq ->
+            val cardId = nextCardId++
+            cardStates += FsrsCardSnapshot(dueEpochMs = startMs)
+            academyCards += AcademyCardEntity(
+                id = cardId,
+                stableKey = AcademyCardGenerator.buildStableKey(AcademyCardSourceType.EQUIPMENT, eq.id, AcademyCardCategory.EQUIPMENT),
+                sourceType = AcademyCardSourceType.EQUIPMENT,
+                sourceId = eq.id,
+                category = AcademyCardCategory.EQUIPMENT,
+                status = AcademyCardStatus.ACTIVE,
+                state = AcademyCardState.NEW,
+                dueEpochMs = startMs,
+                schedulerVersion = Fsrs6Parameters.SCHEDULER_VERSION,
+                parametersJson = Fsrs6Parameters.DEFAULT_PARAMETERS_JSON,
+                createdAtEpochMs = startMs,
+                updatedAtEpochMs = startMs
+            )
+        }
+        selectedExercises.forEach { ex ->
+            val cardId = nextCardId++
+            cardStates += FsrsCardSnapshot(dueEpochMs = startMs)
+            academyCards += AcademyCardEntity(
+                id = cardId,
+                stableKey = AcademyCardGenerator.buildStableKey(AcademyCardSourceType.EXERCISE, ex.id, AcademyCardCategory.EXERCISE),
+                sourceType = AcademyCardSourceType.EXERCISE,
+                sourceId = ex.id,
+                category = AcademyCardCategory.EXERCISE,
+                status = AcademyCardStatus.ACTIVE,
+                state = AcademyCardState.NEW,
+                dueEpochMs = startMs,
+                schedulerVersion = Fsrs6Parameters.SCHEDULER_VERSION,
+                parametersJson = Fsrs6Parameters.DEFAULT_PARAMETERS_JSON,
+                createdAtEpochMs = startMs,
+                updatedAtEpochMs = startMs
+            )
+        }
+        var nextLogId = 1L
+
+        dates.forEachIndexed { dayIndex, date ->
+            val isMeasurementOnly = date == measurementOnlyDay
+            val weightDay = isMeasurementOnly || date.dayOfWeek == DayOfWeek.MONDAY || date.dayOfWeek == DayOfWeek.THURSDAY
+            if (weightDay) {
+                val weightKg = ((84.0 - (dayIndex * 0.055)) * 10.0).roundToInt() / 10.0
+                bodyWeights += BodyWeightEntity(
+                    id = nextWeightId++,
+                    weightKg = weightKg,
+                    measuredAtEpochMs = noonUtcMs(date, hourOffset = -4)
+                )
+            }
+            if (!isMeasurementOnly && date.dayOfWeek == DayOfWeek.MONDAY) {
+                val waistCm = ((92.0 - (dayIndex * 0.045)) * 10.0).roundToInt() / 10.0
+                waistMeasurements += WaistMeasurementEntity(
+                    id = nextWaistId++,
+                    circumferenceCm = waistCm,
+                    measuredAtEpochMs = noonUtcMs(date, hourOffset = -4, minute = 15)
+                )
+            }
+
+            if (isMeasurementOnly) {
+                return@forEachIndexed
+            }
+
+            // Treino conforme cronograma semanal (Seg, Ter, Qui, Sex, Sáb)
+            val tplId = templateIdByDayOfWeek[date.dayOfWeek.value]
+            if (tplId != null) {
+                val tpl = templateById.getValue(tplId)
+                val workoutStart = noonUtcMs(date, hourOffset = 4)
+                val workoutFinish = workoutStart + 50 * 60_000L
+                val sessionId = nextSessionId++
+                sessions += WorkoutSessionEntity(
+                    id = sessionId,
+                    planId = planId,
+                    workoutTemplateId = tplId,
+                    workoutNameSnapshot = tpl.name,
+                    startedAtEpochMs = workoutStart,
+                    finishedAtEpochMs = workoutFinish
+                )
+                val ratio = dayIndex.toDouble() / (dates.size - 1).coerceAtLeast(1)
+                tplExercises.getValue(tplId).forEachIndexed { exOrder, spec ->
+                    val eqName = equipmentById[spec.exercise.equipmentId]?.name ?: "Aparelho"
+                    val weight = roundToHalfKg(spec.baseWeightKg + ratio * 10.0)
+                    for (setNum in 1..spec.sets) {
+                        sessionSets += SessionSetEntity(
+                            id = nextSetId++,
+                            sessionId = sessionId,
+                            exerciseId = spec.exercise.id,
+                            exerciseNameSnapshot = spec.exercise.name,
+                            equipmentNameSnapshot = eqName,
+                            exerciseOrderIndex = exOrder,
+                            setNumber = setNum,
+                            weightKg = weight,
+                            reps = spec.reps,
+                            completed = true,
+                            completedAtEpochMs = workoutStart + (exOrder * 8 + setNum * 2) * 60_000L,
+                            restSeconds = spec.restSeconds
+                        )
+                    }
+                }
+            }
+
+            // Check-ins de dieta (2 slots/dia; dias em offPlanDates têm slot 2 como OFF_PLAN)
+            val isOffPlanDay = date in offPlanDates
+            mealCheckIns += MealCheckInEntity(
+                id = nextCheckInId++,
+                dateEpochDay = date.toEpochDay(),
+                mealPlanId = 1L,
+                mealSlotId = 1L,
+                status = if (dayIndex % 3 == 0) MealCheckInStatus.SWAPPED_OPTION else MealCheckInStatus.FOLLOWED_PLAN,
+                followedOptionId = if (dayIndex % 3 == 0) 2L else 1L,
+                updatedAtEpochMs = noonUtcMs(date, hourOffset = -2)
+            )
+            mealCheckIns += MealCheckInEntity(
+                id = nextCheckInId++,
+                dateEpochDay = date.toEpochDay(),
+                mealPlanId = 1L,
+                mealSlotId = 2L,
+                status = if (isOffPlanDay) MealCheckInStatus.OFF_PLAN else MealCheckInStatus.FOLLOWED_PLAN,
+                followedOptionId = if (isOffPlanDay) null else 3L,
+                updatedAtEpochMs = noonUtcMs(date, hourOffset = 1)
+            )
+
+            // 2 revisões da Gym Academy por dia (chaves requestKey únicas e determinísticas)
+            repeat(2) { revIdx ->
+                val cardIdx = (dayIndex * 2 + revIdx) % academyCards.size
+                val currentCard = academyCards[cardIdx]
+                val reviewedAt = noonUtcMs(date, hourOffset = 6, minute = revIdx * 5)
+                val outcome = scheduler.review(
+                    card = cardStates[cardIdx],
+                    rating = if ((dayIndex + revIdx) % 4 == 0) AcademyRating.EASY else AcademyRating.GOOD,
+                    reviewedAtEpochMs = reviewedAt,
+                    desiredRetention = desiredRetention
+                )
+                cardStates[cardIdx] = outcome.updatedCard
+                academyCards[cardIdx] = currentCard.copy(
+                    state = outcome.updatedCard.state,
+                    stability = outcome.updatedCard.stability,
+                    difficulty = outcome.updatedCard.difficulty,
+                    reps = outcome.updatedCard.reps,
+                    lapses = outcome.updatedCard.lapses,
+                    lastReviewEpochMs = outcome.updatedCard.lastReviewEpochMs,
+                    dueEpochMs = outcome.updatedCard.dueEpochMs,
+                    updatedAtEpochMs = reviewedAt
+                )
+                academyReviewLogs += AcademyReviewLogEntity(
+                    id = nextLogId++,
+                    cardId = currentCard.id,
+                    requestKey = "debug-gamif-$dayIndex-$revIdx",
+                    rating = if ((dayIndex + revIdx) % 4 == 0) AcademyRating.EASY else AcademyRating.GOOD,
+                    reviewedAtEpochMs = reviewedAt,
+                    previousState = outcome.previousState,
+                    nextState = outcome.nextState,
+                    previousIntervalDays = outcome.previousIntervalDays,
+                    nextIntervalDays = outcome.nextIntervalDays,
+                    stabilityBefore = outcome.stabilityBefore,
+                    stabilityAfter = outcome.stabilityAfter,
+                    difficultyBefore = outcome.difficultyBefore,
+                    difficultyAfter = outcome.difficultyAfter,
+                    elapsedDays = outcome.elapsedDays,
+                    scheduledDays = outcome.scheduledDays,
+                    desiredRetention = outcome.desiredRetention
+                )
+            }
+        }
+
+        return DatabaseBackupSnapshot(
+            equipment = equipment,
+            exercises = exercises,
+            plans = listOf(plan),
+            templates = templates,
+            workoutExercises = workoutExercises,
+            weeklySchedule = weeklySchedule,
+            sessions = sessions,
+            sessionSets = sessionSets,
+            bodyWeights = bodyWeights,
+            waistMeasurements = waistMeasurements,
+            foodItems = foodItems,
+            mealPlans = listOf(mealPlan),
+            mealSlots = mealSlots,
+            mealOptions = mealOptions,
+            mealOptionItems = mealOptionItems,
+            mealDaySchedules = mealDaySchedules,
+            mealCheckIns = mealCheckIns,
+            academyCards = academyCards,
+            academyReviewLogs = academyReviewLogs
         )
     }
 

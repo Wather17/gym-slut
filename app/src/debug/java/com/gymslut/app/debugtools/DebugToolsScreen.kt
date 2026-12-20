@@ -924,6 +924,27 @@ internal fun DebugToolsScreenContent(
                     diag.cloud.fakeSnapshotCount?.let { count ->
                         KeyValueMonoRow("Snapshots simulados", count.toString())
                     }
+                    HorizontalDivider(
+                        thickness = spacing.hairline,
+                        color = MaterialTheme.colorScheme.outlineVariant
+                    )
+                    KeyValueMonoRow(
+                        "Gamificação",
+                        "N${diag.gamification.level} • ${diag.gamification.rankTierLabel}" +
+                            if (diag.gamification.enabled) "" else " (off)"
+                    )
+                    KeyValueMonoRow(
+                        "XP",
+                        "${diag.gamification.totalXp} total (${diag.gamification.todayXp}/${diag.gamification.todayCapXp} hoje)"
+                    )
+                    KeyValueMonoRow(
+                        "Streak / Sem. firmes",
+                        "${diag.gamification.currentStreakDays}/${diag.gamification.bestStreakDays}d • ${diag.gamification.currentFirmWorkoutWeeks}/${diag.gamification.totalFirmWorkoutWeeks}"
+                    )
+                    KeyValueMonoRow(
+                        "Conquistas",
+                        "${diag.gamification.unlockedAchievements}/${diag.gamification.totalAchievements}"
+                    )
                 }
             }
 

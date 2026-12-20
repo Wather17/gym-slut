@@ -32,5 +32,10 @@ enum class DebugMockPreset(
         title = "Treino Misto (4 Modos)",
         subtitle = "Plano ativo combinando Carga × Reps, Peso Corporal, Tempo (Prancha) e Cardio (Esteira), com histórico e sessão aberta.",
         badge = "4 modos"
+    ),
+    GAMIFICATION_CONSISTENCY_SHOWCASE(
+        title = "Vitrine Gamificação (Constância)",
+        subtitle = "45 dias multi-domínio (Treino, Dieta, Medidas e Academy), dias de descanso, OFF_PLAN e dia só de medida.",
+        badge = "Gamificação"
     )
 }

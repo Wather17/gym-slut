@@ -605,6 +605,65 @@ class DebugDataManagerTest {
         assertTrue(viewModel.uiState.value.feedbackMessage!!.contains("Dados da Gym Academy limpos"))
     }
 
+    @Test
+    fun gamificationPresetPersistsDietAndAcademyAndFactoryResetClearsAll() = runTest(testDispatcher) {
+        val dao = InMemoryBackupDao()
+        val prefs = InMemoryPreferencesRepository()
+        val notifier = object : RestAlertNotifier {
+            override fun notifyRestFinished(exerciseName: String, vibrate: Boolean) = Unit
+            override fun cancelNotification() = Unit
+        }
+        val timerManager = RestTimerSessionManager(
+            elapsedTimeProvider = ElapsedTimeProvider { 0L },
+            preferencesRepository = prefs,
+            restAlertNotifier = notifier,
+            serviceController = object : RestTimerServiceController {
+                override fun start() = Unit
+                override fun stop() = Unit
+            },
+            scope = backgroundScope
+        )
+        val manager = DebugDataManager(
+            backupDao = dao,
+            preferencesRepository = prefs,
+            currentDateProvider = CurrentDateProvider { LocalDate.of(2026, 12, 19) },
+            restTimerSessionManager = timerManager,
+            datasetGenerator = DebugMockDatasetGenerator(),
+            simulatedWeightStore = DebugSimulatedWeightStore.inMemory(),
+            simulatedWaistStore = DebugSimulatedWaistStore.inMemory(),
+            ioDispatcher = testDispatcher
+        )
+
+        manager.applyPreset(DebugMockPreset.GAMIFICATION_CONSISTENCY_SHOWCASE)
+
+        assertTrue(dao.getAllSessions().isNotEmpty())
+        assertTrue(dao.getAllBodyWeights().isNotEmpty())
+        assertTrue(dao.getAllWaistMeasurements().isNotEmpty())
+        assertTrue(dao.getAllFoodItems().isNotEmpty())
+        assertEquals(1, dao.getAllMealPlans().size)
+        assertTrue(dao.getAllMealSlots().isNotEmpty())
+        assertTrue(dao.getAllMealOptions().isNotEmpty())
+        assertTrue(dao.getAllMealOptionItems().isNotEmpty())
+        assertTrue(dao.getAllMealDaySchedules().isNotEmpty())
+        assertTrue(dao.getAllMealCheckIns().isNotEmpty())
+        assertTrue(dao.getAllAcademyCards().isNotEmpty())
+        assertTrue(dao.getAllAcademyReviewLogs().isNotEmpty())
+
+        prefs.setGamificationEnabled(false)
+        manager.factoryReset()
+
+        assertTrue(dao.getAllPlans().isEmpty())
+        assertTrue(dao.getAllSessions().isEmpty())
+        assertTrue(dao.getAllBodyWeights().isEmpty())
+        assertTrue(dao.getAllWaistMeasurements().isEmpty())
+        assertTrue(dao.getAllFoodItems().isEmpty())
+        assertTrue(dao.getAllMealPlans().isEmpty())
+        assertTrue(dao.getAllMealCheckIns().isEmpty())
+        assertTrue(dao.getAllAcademyCards().isEmpty())
+        assertTrue(dao.getAllAcademyReviewLogs().isEmpty())
+        assertTrue(prefs.gamificationEnabled.first())
+    }
+
     private class InMemoryPreferencesRepository(
         initialTheme: ThemeMode = ThemeMode.DARK,
         initialWorkout: WorkoutPreferences = WorkoutPreferences()

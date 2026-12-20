@@ -3,10 +3,13 @@ package com.gymslut.app.debugtools
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
-import com.gymslut.app.data.local.CatalogSeedData
+import com.gymslut.app.core.gamification.GamificationEngine
+import com.gymslut.app.core.gamification.GamificationInput
+import com.gymslut.app.core.gamification.GamificationRankTier
 import com.gymslut.app.core.workout.ProgressionSuggestionEngine
-import com.gymslut.app.data.local.entity.ExerciseTrackingType
+import com.gymslut.app.data.local.CatalogSeedData
 import com.gymslut.app.data.local.GymSlutDatabase
+import com.gymslut.app.data.local.entity.ExerciseTrackingType
 import com.gymslut.app.data.repository.RoomBackupRepository
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -19,7 +22,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneOffset
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -56,7 +61,24 @@ class DebugMockDatasetGeneratorTest {
                 workoutExercises = snapshot.workoutExercises,
                 weeklySchedule = snapshot.weeklySchedule,
                 sessions = snapshot.sessions,
-                sessionSets = snapshot.sessionSets
+                sessionSets = snapshot.sessionSets,
+                bodyWeights = snapshot.bodyWeights,
+                waistMeasurements = snapshot.waistMeasurements,
+                foodItems = snapshot.foodItems,
+                mealPlans = snapshot.mealPlans,
+                mealSlots = snapshot.mealSlots,
+                mealOptions = snapshot.mealOptions,
+                mealOptionItems = snapshot.mealOptionItems,
+                foodPrices = snapshot.foodPrices,
+                foodShoppingPreferences = snapshot.foodShoppingPreferences,
+                shoppingManualItems = snapshot.shoppingManualItems,
+                shoppingCheckedStates = snapshot.shoppingCheckedStates,
+                mealDaySchedules = snapshot.mealDaySchedules,
+                mealCheckIns = snapshot.mealCheckIns,
+                reminders = snapshot.reminders,
+                metabolicProfile = snapshot.metabolicProfile,
+                academyCards = snapshot.academyCards,
+                academyReviewLogs = snapshot.academyReviewLogs
             )
 
             val json = backupRepository.exportToJson(exportedAtEpochMs = 1_760_000_000_000L)
@@ -167,5 +189,68 @@ class DebugMockDatasetGeneratorTest {
         assertEquals(com.gymslut.app.data.local.entity.ExerciseTrackingType.entries.toSet(), types)
         assertTrue(snapshot.sessionSets.any { it.durationSeconds == 45 })
         assertTrue(snapshot.sessionSets.any { it.durationSeconds == 1200 && it.distanceKm == 2.5 })
+    }
+
+    @Test
+    fun gamificationConsistencyShowcasePreset_meetsV2EngineExpectations() {
+        val dbSnapshot = generator.generate(DebugMockPreset.GAMIFICATION_CONSISTENCY_SHOWCASE, refDate)
+        val activePlanId = dbSnapshot.plans.single { it.isActive }.id
+        val activeSchedule = dbSnapshot.weeklySchedule.filter { it.planId == activePlanId }
+
+        val gamification = GamificationEngine.calculate(
+            GamificationInput(
+                today = refDate,
+                zoneId = ZoneOffset.UTC,
+                workoutSessions = dbSnapshot.sessions,
+                mealCheckIns = dbSnapshot.mealCheckIns,
+                bodyWeights = dbSnapshot.bodyWeights,
+                waistMeasurements = dbSnapshot.waistMeasurements,
+                academyReviewLogs = dbSnapshot.academyReviewLogs,
+                activeWeeklySchedule = activeSchedule
+            )
+        )
+
+        assertTrue(
+            "Expected rank >= CONSISTENT but got ${gamification.levelProgress.rankTier} (L${gamification.levelProgress.level}, ${gamification.totalXp} XP)",
+            gamification.levelProgress.rankTier.minLevel >= GamificationRankTier.CONSISTENT.minLevel
+        )
+        assertTrue("Expected streak >= 30 but got ${gamification.streak.currentDays}", gamification.streak.currentDays >= 30)
+        assertTrue(
+            "Expected firm weeks >= 4 but got ${gamification.consistency.totalFirmWorkoutWeeks}",
+            gamification.consistency.totalFirmWorkoutWeeks >= 4
+        )
+        assertTrue(
+            "Expected completeDays >= 7 but got ${gamification.consistency.completeDaysCount}",
+            gamification.consistency.completeDaysCount >= 7
+        )
+        assertTrue(
+            "Expected OFF_PLAN days so registered (${gamification.consistency.dietRegisteredDaysCount}) > adherent (${gamification.consistency.dietAdherentDaysCount})",
+            gamification.consistency.dietRegisteredDaysCount > gamification.consistency.dietAdherentDaysCount
+        )
+
+        // Confirms at least 1 measurement-only day exists in the showcase dataset
+        val weightDates = dbSnapshot.bodyWeights.map {
+            Instant.ofEpochMilli(it.measuredAtEpochMs).atZone(ZoneOffset.UTC).toLocalDate()
+        }.toSet()
+        val nonMeasurementActiveDates = (
+            dbSnapshot.sessions.mapNotNull { it.finishedAtEpochMs }.map {
+                Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()
+            } +
+                dbSnapshot.mealCheckIns.map { LocalDate.ofEpochDay(it.dateEpochDay) } +
+                dbSnapshot.academyReviewLogs.map {
+                    Instant.ofEpochMilli(it.reviewedAtEpochMs).atZone(ZoneOffset.UTC).toLocalDate()
+                }
+            ).toSet()
+        assertTrue(
+            "Expected at least one measurement-only day",
+            weightDates.any { it !in nonMeasurementActiveDates }
+        )
+
+        val unlocked = gamification.achievements.filter { it.unlocked }
+        val locked = gamification.achievements.filterNot { it.unlocked }
+        assertTrue(unlocked.map { it.category }.toSet().size >= 3)
+        assertTrue(locked.map { it.category }.toSet().size >= 3)
+        assertTrue(gamification.nextMilestones.isNotEmpty())
+        assertTrue(gamification.nextMilestones.size <= 3)
     }
 }
