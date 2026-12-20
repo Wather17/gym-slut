@@ -11,7 +11,7 @@ class CatalogAssetRegistryTest {
     @Test
     fun registeredKeys_allResolveToValidDrawableResources() {
         val keys = CatalogAssetRegistry.registeredKeys
-        assertEquals(121, keys.size)
+        assertEquals(153, keys.size)
         keys.forEach { key ->
             val resId = CatalogAssetRegistry.resolveDrawableRes(key)
             assertNotNull("Drawable ausente para chave: $key", resId)
