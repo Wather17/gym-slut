@@ -63,6 +63,7 @@ import com.gymslut.app.feature.academy.AcademyTodayDueCard
 import com.gymslut.app.feature.bodyweight.BodyWeightFormatters
 import com.gymslut.app.feature.bodyweight.BodyWeightShortcutCard
 import com.gymslut.app.feature.gamification.GamificationTodayCard
+import com.gymslut.app.feature.health.HealthTodayCard
 import com.gymslut.app.feature.meals.MealTodaySummaryCard
 import com.gymslut.app.feature.meals.MealTodaySummaryState
 import com.gymslut.app.feature.meals.MealTodaySummaryViewModel
@@ -75,6 +76,7 @@ fun TodayScreen(
     onOpenBodyWeight: () -> Unit = {},
     onOpenAcademy: () -> Unit = {},
     onOpenGamification: () -> Unit = {},
+    onOpenHealth: () -> Unit = {},
     viewModel: TodayViewModel = hiltViewModel(),
     mealTodaySummaryViewModel: MealTodaySummaryViewModel = hiltViewModel()
 ) {
@@ -94,6 +96,7 @@ fun TodayScreen(
         onOpenBodyWeight = onOpenBodyWeight,
         onOpenAcademy = onOpenAcademy,
         onOpenGamification = onOpenGamification,
+        onOpenHealth = onOpenHealth,
         todayDietState = todayDietState,
         onOpenMeals = onNavigateToMeals,
         onStartWorkout = { templateId ->
@@ -117,6 +120,7 @@ internal fun TodayScreenContent(
     onOpenBodyWeight: () -> Unit = {},
     onOpenAcademy: () -> Unit = {},
     onOpenGamification: () -> Unit = {},
+    onOpenHealth: () -> Unit = {},
     todayDietState: MealTodaySummaryState = MealTodaySummaryState(),
     onOpenMeals: () -> Unit = {},
     onStartWorkout: (Long) -> Unit,
@@ -181,6 +185,12 @@ internal fun TodayScreenContent(
                         GamificationTodayCard(
                             state = gamificationCard,
                             onClick = onOpenGamification
+                        )
+                    }
+                    state.healthCardState?.let { healthCard ->
+                        HealthTodayCard(
+                            state = healthCard,
+                            onClick = onOpenHealth
                         )
                     }
                     MealTodaySummaryCard(todayDietState, onOpenMeals)
@@ -535,6 +545,14 @@ internal fun TodayScreenContent(
                 GamificationTodayCard(
                     state = gamificationCard,
                     onClick = onOpenGamification
+                )
+            }
+        }
+        state.healthCardState?.let { healthCard ->
+            item {
+                HealthTodayCard(
+                    state = healthCard,
+                    onClick = onOpenHealth
                 )
             }
         }

@@ -6,6 +6,9 @@ import com.gymslut.app.core.academy.AcademyQueueBuilder
 import com.gymslut.app.core.academy.fsrs.AcademyCardState
 import com.gymslut.app.core.gamification.GamificationEngine
 import com.gymslut.app.core.gamification.GamificationInput
+import com.gymslut.app.core.health.HealthConnectAvailability
+import com.gymslut.app.core.health.HealthConnectGateway
+import com.gymslut.app.core.health.HealthSyncManager
 import com.gymslut.app.core.preferences.PreferencesRepository
 import com.gymslut.app.core.time.CurrentDateProvider
 import com.gymslut.app.core.time.CurrentTimeProvider
@@ -20,6 +23,7 @@ import com.gymslut.app.data.model.WorkoutExerciseDetail
 import com.gymslut.app.data.repository.AcademyRepository
 import com.gymslut.app.data.repository.BodyWeightRepository
 import com.gymslut.app.data.repository.CatalogRepository
+import com.gymslut.app.data.repository.HealthMetricRepository
 import com.gymslut.app.data.repository.MealPlanRepository
 import com.gymslut.app.data.repository.PlanRepository
 import com.gymslut.app.data.repository.SessionRepository
@@ -27,6 +31,7 @@ import com.gymslut.app.data.repository.WaistMeasurementRepository
 import com.gymslut.app.feature.bodyweight.BodyWeightFormatters
 import com.gymslut.app.feature.gamification.GamificationSummaryFormatter
 import com.gymslut.app.feature.gamification.GamificationTodayCardState
+import com.gymslut.app.feature.health.HealthTodayCardState
 import com.gymslut.app.feature.workout.RestTimerSessionManager
 import java.time.ZoneId
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -57,7 +62,10 @@ class TodayViewModel @Inject constructor(
     private val catalogRepository: CatalogRepository? = null,
     private val currentTimeProvider: CurrentTimeProvider? = null,
     private val mealPlanRepository: MealPlanRepository? = null,
-    private val preferencesRepository: PreferencesRepository? = null
+    private val preferencesRepository: PreferencesRepository? = null,
+    private val healthMetricRepository: HealthMetricRepository? = null,
+    private val healthConnectGateway: HealthConnectGateway? = null,
+    private val healthSyncManager: HealthSyncManager? = null
 ) : ViewModel() {
 
     private data class TodayCoreSnapshot(
@@ -78,6 +86,7 @@ class TodayViewModel @Inject constructor(
     private val selectedDayOverride = MutableStateFlow<Int?>(null)
     private val errorMessage = MutableStateFlow<String?>(null)
     private val academyRefreshTick = MutableStateFlow(0L)
+    private val healthConnectedFlow = MutableStateFlow(false)
     private val selectedDayOfWeek = combine(currentDate, selectedDayOverride) { date, override ->
         override ?: date.dayOfWeek.value
     }.distinctUntilChanged()
@@ -224,13 +233,37 @@ class TodayViewModel @Inject constructor(
         )
     }
 
+    private val healthMetricsFlow = healthMetricRepository?.observeAll() ?: flowOf(emptyList())
+
+    private val healthCardStateFlow: Flow<HealthTodayCardState?> = combine(
+        healthMetricsFlow,
+        healthConnectedFlow,
+        currentDate
+    ) { metrics, connected, today ->
+        if (!connected && metrics.isEmpty()) return@combine null
+        val todayEpochDay = today.toEpochDay()
+        val todayMetric = metrics.firstOrNull { it.dateEpochDay == todayEpochDay }
+        val latestSleep = todayMetric?.sleepDurationMinutes
+            ?: metrics.firstOrNull { it.dateEpochDay <= todayEpochDay && it.sleepDurationMinutes != null }
+                ?.sleepDurationMinutes
+        HealthTodayCardState(
+            sleepMinutes = latestSleep,
+            stepsCount = todayMetric?.stepsCount,
+            hydrationMl = todayMetric?.hydrationMl
+        )
+    }
+
     val uiState: StateFlow<TodayUiState> = combine(
         baseUiStateFlow,
         gamificationExtrasFlow,
         activePlanBundle,
-        bodyWeightRepository.observeWeights(),
-        waistMeasurementRepository.observeMeasurements()
-    ) { state, extras, bundle, weights, waists ->
+        combine(
+            bodyWeightRepository.observeWeights(),
+            waistMeasurementRepository.observeMeasurements(),
+            healthCardStateFlow
+        ) { weights, waists, healthCard -> Triple(weights, waists, healthCard) }
+    ) { state, extras, bundle, extrasTriple ->
+        val (weights, waists, healthCard) = extrasTriple
         val cardState: GamificationTodayCardState? = if (!state.isLoading && extras.enabled) {
             val snapshot = GamificationEngine.calculate(
                 GamificationInput(
@@ -250,7 +283,8 @@ class TodayViewModel @Inject constructor(
         }
         state.copy(
             gamificationEnabled = extras.enabled,
-            gamificationCardState = cardState
+            gamificationCardState = cardState,
+            healthCardState = healthCard
         )
     }.stateIn(
         scope = viewModelScope,
@@ -264,6 +298,20 @@ class TodayViewModel @Inject constructor(
             currentDate.value = latest
         }
         academyRefreshTick.value += 1L
+        refreshHealthAndSyncIfConnected()
+    }
+
+    private fun refreshHealthAndSyncIfConnected() {
+        val gateway = healthConnectGateway ?: return
+        viewModelScope.launch {
+            val available = gateway.getAvailability() == HealthConnectAvailability.AVAILABLE
+            val granted = if (available) gateway.getGrantedPermissions() else null
+            val connected = granted?.hasAnyDataPermission == true
+            healthConnectedFlow.value = connected
+            if (connected) {
+                healthSyncManager?.syncIfNeeded(force = false)
+            }
+        }
     }
 
     fun selectDayOfWeek(dayOfWeek: Int) {

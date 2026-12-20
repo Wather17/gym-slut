@@ -13,6 +13,11 @@ import com.gymslut.app.core.cloud.NoOpCloudBackupScheduler
 import com.gymslut.app.core.cloud.R2Config
 import com.gymslut.app.core.cloud.R2CredentialsStore
 import com.gymslut.app.core.cloud.RemoteBackupObject
+import com.gymslut.app.core.health.HealthConnectAvailability
+import com.gymslut.app.core.health.HealthConnectGateway
+import com.gymslut.app.core.health.HealthPermissionsState
+import com.gymslut.app.core.health.HealthSyncManager
+import com.gymslut.app.core.health.HealthSyncResult
 import com.gymslut.app.core.preferences.PreferencesRepository
 import com.gymslut.app.core.preferences.ThemeMode
 import com.gymslut.app.core.preferences.WorkoutPreferences
@@ -75,6 +80,14 @@ data class CloudBackupUiState(
     }
 }
 
+data class HealthConnectSettingsUiState(
+    val availability: HealthConnectAvailability = HealthConnectAvailability.NOT_SUPPORTED,
+    val permissions: HealthPermissionsState = HealthPermissionsState(),
+    val historyFeatureAvailable: Boolean = false,
+    val lastSyncEpochMs: Long? = null,
+    val isSyncing: Boolean = false
+)
+
 data class SettingsUiState(
     val themeMode: ThemeMode = ThemeMode.DEFAULT,
     val workoutPreferences: WorkoutPreferences = WorkoutPreferences(),
@@ -83,7 +96,8 @@ data class SettingsUiState(
     val feedbackMessage: String? = null,
     val isError: Boolean = false,
     val cloudBackup: CloudBackupUiState = CloudBackupUiState(),
-    val bodyMeasurementReminders: List<ReminderConfig> = emptyList()
+    val bodyMeasurementReminders: List<ReminderConfig> = emptyList(),
+    val healthConnect: HealthConnectSettingsUiState = HealthConnectSettingsUiState()
 )
 
 private data class CloudDialogTransientState(
@@ -107,7 +121,9 @@ class SettingsViewModel @Inject constructor(
     private val cloudBackupManager: CloudBackupManager? = null,
     private val cloudBackupScheduler: CloudBackupScheduler = NoOpCloudBackupScheduler,
     private val reminderManager: ReminderManager? = null,
-    private val currentDateProvider: CurrentDateProvider? = null
+    private val currentDateProvider: CurrentDateProvider? = null,
+    private val healthConnectGateway: HealthConnectGateway? = null,
+    private val healthSyncManager: HealthSyncManager? = null
 ) : ViewModel() {
 
     private val pendingRestoreSummary = MutableStateFlow<PreparedBackupSummary?>(null)
@@ -118,6 +134,10 @@ class SettingsViewModel @Inject constructor(
     private var manualBackupJob: Job? = null
     private var cloudRestoreListJob: Job? = null
     private var cloudRestoreDownloadJob: Job? = null
+    private val healthAvailabilityFlow = MutableStateFlow(HealthConnectAvailability.NOT_SUPPORTED)
+    private val healthPermissionsFlow = MutableStateFlow(HealthPermissionsState())
+    private val healthHistoryAvailableFlow = MutableStateFlow(false)
+    private val healthIsSyncingFlow = MutableStateFlow(false)
 
     private val cloudConfigFlow: Flow<R2Config?> =
         r2CredentialsStore?.observeConfig() ?: flowOf(null)
@@ -139,6 +159,7 @@ class SettingsViewModel @Inject constructor(
                 )
             }
         }
+        refreshHealthConnectStatus()
     }
 
     private val cloudUiStateFlow: Flow<CloudBackupUiState> = combine(
@@ -186,14 +207,32 @@ class SettingsViewModel @Inject constructor(
         )
     }
 
+    private val healthConnectUiStateFlow: Flow<HealthConnectSettingsUiState> = combine(
+        healthAvailabilityFlow,
+        healthPermissionsFlow,
+        healthHistoryAvailableFlow,
+        preferencesRepository.healthConnectLastSyncEpochMs,
+        healthIsSyncingFlow
+    ) { availability, permissions, historyAvailable, lastSync, isSyncing ->
+        HealthConnectSettingsUiState(
+            availability = availability,
+            permissions = permissions,
+            historyFeatureAvailable = historyAvailable,
+            lastSyncEpochMs = lastSync,
+            isSyncing = isSyncing
+        )
+    }
+
     val uiState: StateFlow<SettingsUiState> = combine(
         baseUiState,
         bodyRemindersFlow,
-        preferencesRepository.gamificationEnabled
-    ) { state, bodyReminders, gamificationEnabled ->
+        preferencesRepository.gamificationEnabled,
+        healthConnectUiStateFlow
+    ) { state, bodyReminders, gamificationEnabled, healthConnect ->
         state.copy(
             bodyMeasurementReminders = bodyReminders,
-            gamificationEnabled = gamificationEnabled
+            gamificationEnabled = gamificationEnabled,
+            healthConnect = healthConnect
         )
     }.stateIn(
         scope = viewModelScope,
@@ -240,6 +279,75 @@ class SettingsViewModel @Inject constructor(
     fun setGamificationEnabled(enabled: Boolean) {
         viewModelScope.launch {
             preferencesRepository.setGamificationEnabled(enabled)
+        }
+    }
+
+    fun refreshHealthConnectStatus() {
+        val gateway = healthConnectGateway ?: return
+        viewModelScope.launch {
+            val availability = gateway.getAvailability()
+            healthAvailabilityFlow.value = availability
+            if (availability == HealthConnectAvailability.AVAILABLE) {
+                healthHistoryAvailableFlow.value = gateway.isHistoryFeatureAvailable()
+                healthPermissionsFlow.value = gateway.getGrantedPermissions()
+            } else {
+                healthHistoryAvailableFlow.value = false
+                healthPermissionsFlow.value = HealthPermissionsState()
+            }
+        }
+    }
+
+    suspend fun getHealthConnectRequiredPermissions(): Set<String> =
+        healthConnectGateway?.getRequiredPermissions(includeHistoryIfAvailable = true).orEmpty()
+
+    fun onHealthPermissionsResult() {
+        refreshHealthConnectStatus()
+        viewModelScope.launch {
+            val granted = healthConnectGateway?.getGrantedPermissions()
+            if (granted?.hasAnyDataPermission == true) {
+                syncHealthConnectNow()
+            }
+        }
+    }
+
+    fun syncHealthConnectNow() {
+        val manager = healthSyncManager ?: return
+        if (healthIsSyncingFlow.value) return
+        viewModelScope.launch {
+            healthIsSyncingFlow.value = true
+            try {
+                when (val result = manager.syncIfNeeded(force = true)) {
+                    is HealthSyncResult.Success -> {
+                        feedbackState.value = "Saúde sincronizada (${result.syncedDaysCount} dias)." to false
+                    }
+                    is HealthSyncResult.SkippedThrottled -> {
+                        feedbackState.value = "Aguarde alguns minutos antes de sincronizar novamente." to false
+                    }
+                    HealthSyncResult.MissingPermissions -> {
+                        feedbackState.value = "Autorize ao menos uma permissão no Health Connect." to true
+                    }
+                    is HealthSyncResult.Unavailable -> {
+                        feedbackState.value = when (result.availability) {
+                            HealthConnectAvailability.NOT_INSTALLED ->
+                                "Health Connect não está instalado neste dispositivo."
+                            else -> "Health Connect não suportado neste dispositivo."
+                        } to true
+                    }
+                    is HealthSyncResult.Error -> {
+                        feedbackState.value = "Erro ao sincronizar saúde: ${result.message}" to true
+                    }
+                }
+                refreshHealthConnectStatus()
+            } finally {
+                healthIsSyncingFlow.value = false
+            }
+        }
+    }
+
+    fun openHealthConnectApp() {
+        val opened = healthConnectGateway?.openHealthConnectSettingsOrStore() ?: false
+        if (!opened) {
+            feedbackState.value = "Não foi possível abrir o Health Connect neste aparelho." to true
         }
     }
 

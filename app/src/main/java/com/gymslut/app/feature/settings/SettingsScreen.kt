@@ -3,6 +3,7 @@ package com.gymslut.app.feature.settings
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.health.connect.client.PermissionController
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -36,11 +37,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gymslut.app.BuildConfig
 import com.gymslut.app.core.cloud.CloudBackupSettings
 import com.gymslut.app.core.cloud.CloudSyncStatus
 import com.gymslut.app.core.designsystem.GymSlutTheme
+import com.gymslut.app.core.health.HealthConnectAvailability
+import com.gymslut.app.feature.health.HealthFormatters
 import com.gymslut.app.core.designsystem.components.GymSlutAccentCard
 import com.gymslut.app.core.designsystem.components.GymSlutCard
 import com.gymslut.app.core.designsystem.components.GymSlutConfirmDialog
@@ -60,11 +64,23 @@ fun SettingsScreen(
     showDebugTools: Boolean = false,
     onOpenDebugTools: () -> Unit = {},
     onOpenBodyMeasurementReminders: () -> Unit = {},
+    onOpenHealth: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
+
+    LifecycleResumeEffect(Unit) {
+        viewModel.refreshHealthConnectStatus()
+        onPauseOrDispose {}
+    }
+
+    val healthPermissionsLauncher = rememberLauncherForActivityResult(
+        contract = PermissionController.createRequestPermissionResultContract()
+    ) {
+        viewModel.onHealthPermissionsResult()
+    }
 
     val createDocumentLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/zip")
@@ -139,7 +155,21 @@ fun SettingsScreen(
         onSelectRemoteBackup = viewModel::selectRemoteBackupForRestore,
         showDebugTools = showDebugTools,
         onOpenDebugTools = onOpenDebugTools,
-        onOpenBodyMeasurementReminders = onOpenBodyMeasurementReminders
+        onOpenBodyMeasurementReminders = onOpenBodyMeasurementReminders,
+        onOpenHealth = onOpenHealth,
+        onRequestHealthPermissions = {
+            coroutineScope.launch {
+                val perms = viewModel.getHealthConnectRequiredPermissions()
+                if (perms.isNotEmpty()) {
+                    runCatching { healthPermissionsLauncher.launch(perms) }
+                        .onFailure { viewModel.openHealthConnectApp() }
+                } else {
+                    viewModel.openHealthConnectApp()
+                }
+            }
+        },
+        onSyncHealthNow = viewModel::syncHealthConnectNow,
+        onOpenHealthConnectApp = viewModel::openHealthConnectApp
     )
 }
 
@@ -172,7 +202,11 @@ internal fun SettingsScreenContent(
     onSelectRemoteBackup: (String) -> Unit = {},
     showDebugTools: Boolean = false,
     onOpenDebugTools: () -> Unit = {},
-    onOpenBodyMeasurementReminders: () -> Unit = {}
+    onOpenBodyMeasurementReminders: () -> Unit = {},
+    onOpenHealth: () -> Unit = {},
+    onRequestHealthPermissions: () -> Unit = {},
+    onSyncHealthNow: () -> Unit = {},
+    onOpenHealthConnectApp: () -> Unit = {}
 ) {
     val spacing = GymSlutTheme.spacing
     val numeric = GymSlutTheme.numericTypography
@@ -365,6 +399,14 @@ internal fun SettingsScreenContent(
                 onSetRetentionCount = onSetRetentionCount,
                 onTriggerManualCloudBackup = onTriggerManualCloudBackup,
                 onOpenCloudRestore = onOpenCloudRestore
+            )
+
+            HealthConnectSectionCard(
+                healthState = state.healthConnect,
+                onRequestPermissions = onRequestHealthPermissions,
+                onSyncNow = onSyncHealthNow,
+                onOpenHealth = onOpenHealth,
+                onOpenHealthConnectApp = onOpenHealthConnectApp
             )
 
             GymSlutCard(modifier = Modifier.fillMaxWidth()) {
@@ -689,5 +731,142 @@ private fun PreferenceSwitchRow(
             checked = checked,
             onCheckedChange = onCheckedChange
         )
+    }
+}
+
+@Composable
+private fun HealthConnectSectionCard(
+    healthState: HealthConnectSettingsUiState,
+    onRequestPermissions: () -> Unit,
+    onSyncNow: () -> Unit,
+    onOpenHealth: () -> Unit,
+    onOpenHealthConnectApp: () -> Unit
+) {
+    val spacing = GymSlutTheme.spacing
+    val numeric = GymSlutTheme.numericTypography
+
+    val statusText = when {
+        healthState.availability == HealthConnectAvailability.NOT_INSTALLED ->
+            "Health Connect não instalado"
+        healthState.availability == HealthConnectAvailability.NOT_SUPPORTED ->
+            "Não suportado neste aparelho"
+        healthState.permissions.allDataPermissionsGranted ->
+            "Conectado"
+        healthState.permissions.hasAnyDataPermission ->
+            "Permissões parciais"
+        else ->
+            "Permissões pendentes"
+    }
+
+    val activePermissionsSummary = buildList {
+        if (healthState.permissions.sleepGranted) add("Sono")
+        if (healthState.permissions.stepsGranted) add("Passos")
+        if (healthState.permissions.hydrationGranted) add("Hidratação")
+        if (healthState.permissions.historyGranted) add("Histórico > 30d")
+    }.takeIf { it.isNotEmpty() }?.joinToString(" • ") ?: "Nenhuma permissão concedida"
+
+    GymSlutCard(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(spacing.lg),
+            verticalArrangement = Arrangement.spacedBy(spacing.sm)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Saúde (Health Connect)",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                GymSlutStatusBadge(
+                    text = statusText.uppercase(),
+                    containerColor = if (healthState.permissions.hasAnyDataPermission) {
+                        MaterialTheme.colorScheme.primaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerHighest
+                    },
+                    contentColor = if (healthState.permissions.hasAnyDataPermission) {
+                        MaterialTheme.colorScheme.onPrimaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    borderColor = if (healthState.permissions.hasAnyDataPermission) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.outlineVariant
+                    }
+                )
+            }
+
+            Text(
+                text = "Permissões ativas: $activePermissionsSummary",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = "Última sync: ${HealthFormatters.formatLastSync(healthState.lastSyncEpochMs)}",
+                style = numeric.metricSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = "Para Galaxy Fit/Watch, ative Configurações → Health Connect dentro do app Samsung Health.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            Spacer(modifier = Modifier.height(spacing.xs))
+
+            when (healthState.availability) {
+                HealthConnectAvailability.AVAILABLE -> {
+                    GymSlutPrimaryButton(
+                        onClick = onRequestPermissions,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            if (healthState.permissions.hasAnyDataPermission) {
+                                "Gerenciar permissões"
+                            } else {
+                                "Conectar Health Connect"
+                            }
+                        )
+                    }
+                    if (healthState.permissions.hasAnyDataPermission) {
+                        GymSlutSecondaryButton(
+                            onClick = onSyncNow,
+                            enabled = !healthState.isSyncing,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(if (healthState.isSyncing) "Sincronizando..." else "Sincronizar agora")
+                        }
+                    }
+                }
+                HealthConnectAvailability.NOT_INSTALLED -> {
+                    GymSlutSecondaryButton(
+                        onClick = onOpenHealthConnectApp,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Instalar Health Connect")
+                    }
+                }
+                HealthConnectAvailability.NOT_SUPPORTED -> {
+                    Text(
+                        text = "Este dispositivo não suporta a leitura do Android Health Connect.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            GymSlutTextButton(
+                onClick = onOpenHealth,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Abrir Saúde")
+            }
+        }
     }
 }

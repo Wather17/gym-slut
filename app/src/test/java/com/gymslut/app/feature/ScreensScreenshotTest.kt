@@ -67,6 +67,13 @@ import com.gymslut.app.core.gamification.GamificationInput
 import com.gymslut.app.feature.gamification.GamificationScreenContent
 import com.gymslut.app.feature.gamification.GamificationSummaryFormatter
 import com.gymslut.app.feature.gamification.GamificationUiState
+import com.gymslut.app.core.health.HealthConnectAvailability
+import com.gymslut.app.core.health.HealthInsightsCalculator
+import com.gymslut.app.core.health.HealthPermissionsState
+import com.gymslut.app.data.local.entity.DailyHealthMetricEntity
+import com.gymslut.app.feature.health.HealthScreenContent
+import com.gymslut.app.feature.health.HealthTodayCardState
+import com.gymslut.app.feature.health.HealthUiState
 import com.gymslut.app.feature.bodyweight.BodyMeasurementTab
 import com.gymslut.app.feature.bodyweight.BodyWeightDailyPoint
 import com.gymslut.app.feature.bodyweight.BodyWeightEntryItem
@@ -282,6 +289,95 @@ class ScreensScreenshotTest {
 
     @Test
     fun todayWithGamificationLight() = renderTodayWithGamification(ThemeMode.LIGHT)
+
+    @Test
+    fun healthScreenDark() = renderHealthScreen(ThemeMode.DARK)
+
+    @Test
+    fun healthScreenLight() = renderHealthScreen(ThemeMode.LIGHT)
+
+    @Test
+    fun todayWithHealthDark() = renderTodayWithHealth(ThemeMode.DARK)
+
+    @Test
+    fun todayWithHealthLight() = renderTodayWithHealth(ThemeMode.LIGHT)
+
+    private fun renderHealthScreen(mode: ThemeMode) {
+        val sampleDate = LocalDate.of(2026, 12, 19)
+        val zone = java.time.ZoneId.of("UTC")
+        val dayMs = { offset: Long, h: Int ->
+            sampleDate.minusDays(offset).atTime(h, 0).atZone(zone).toInstant().toEpochMilli()
+        }
+        val metrics = (13 downTo 0).map { offset ->
+            DailyHealthMetricEntity(
+                dateEpochDay = sampleDate.minusDays(offset.toLong()).toEpochDay(),
+                sleepDurationMinutes = if (offset % 3 == 0) 340 else 445,
+                sleepStartEpochMs = dayMs(offset.toLong() + 1L, 23),
+                sleepEndEpochMs = dayMs(offset.toLong(), 7),
+                sleepDeepMinutes = 90,
+                sleepRemMinutes = 95,
+                sleepLightMinutes = 235,
+                sleepAwakeMinutes = 25,
+                stepsCount = if (offset < 7) 6_420 else 8_900,
+                hydrationMl = if (offset < 7) 2_400 else 2_800,
+                syncedAtEpochMs = dayMs(0L, 9)
+            )
+        }
+        val insights = HealthInsightsCalculator.calculate(
+            metrics = metrics,
+            mealCheckIns = emptyList(),
+            workoutSessions = emptyList(),
+            bodyWeights = listOf(com.gymslut.app.data.local.entity.BodyWeightEntity(1L, 80.0, dayMs(0L, 8))),
+            today = sampleDate,
+            zoneId = zone
+        )
+        composeRule.setContent {
+            GymSlutTheme(themeMode = mode) {
+                HealthScreenContent(
+                    state = HealthUiState(
+                        isLoading = false,
+                        availability = HealthConnectAvailability.AVAILABLE,
+                        permissions = HealthPermissionsState(true, true, true, true),
+                        lastSyncEpochMs = dayMs(0L, 9),
+                        insights = insights,
+                        hasAnyMetrics = true,
+                        zoneId = zone
+                    )
+                )
+            }
+        }
+        composeRule.onNodeWithText("SONO").assertIsDisplayed()
+        composeRule.onNodeWithText("HIDRATAÇÃO").performScrollTo()
+        composeRule.onNodeWithText("HIDRATAÇÃO").assertIsDisplayed()
+        composeRule.onRoot().captureRoboImage()
+    }
+
+    private fun renderTodayWithHealth(mode: ThemeMode) {
+        composeRule.setContent {
+            GymSlutTheme(themeMode = mode) {
+                TodayScreenContent(
+                    state = sampleTodayState().copy(
+                        healthCardState = HealthTodayCardState(
+                            sleepMinutes = 444,
+                            stepsCount = 6_420,
+                            hydrationMl = 2_400
+                        )
+                    ),
+                    todayDietState = sampleMealTodaySummaryState(),
+                    onNavigateToPlans = {},
+                    onOpenActiveSession = {},
+                    onStartWorkout = {},
+                    onDiscardAndStartWorkout = { _, _ -> },
+                    onDiscardInProgressSession = {}
+                )
+            }
+        }
+        composeRule.onNodeWithText("ABC Hipertrofia").assertIsDisplayed()
+        composeRule.onNode(hasScrollAction())
+            .performScrollToNode(hasContentDescription("Saúde. Sono:", substring = true))
+        composeRule.onNodeWithContentDescription("Saúde. Sono:", substring = true).assertIsDisplayed()
+        composeRule.onRoot().captureRoboImage()
+    }
 
     private fun renderGamification(mode: ThemeMode) {
         val sampleDate = java.time.LocalDate.of(2026, 12, 19)
