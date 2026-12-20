@@ -25,4 +25,4 @@ A negação de `POST_NOTIFICATIONS` nunca bloqueia o acesso nem o estudo na Gym 
 
 ## Persistência e manutenção
 
-Room 14→15 cria a tabela sem tocar nos dados existentes. Backup schema 13+ exporta/restaura a lista `reminders` (incluindo `academy_review`) e reagenda lembretes habilitados ao concluir a restauração; backups antigos continuam válidos e recebem lista vazia. Após implementar novas rotas ou domínios de lembrete, registrar o checker por multibinding Hilt e cobrir a elegibilidade quando a notificação é disparada por alarme ou snooze.
+Room 14→15 cria a tabela `reminders` sem tocar nos dados existentes (e Room 15→16 adiciona a coluna `suppressIfSatisfiedToday`). Backup schema 13+ exporta/restaura a lista `reminders` (incluindo `academy_review`) e reagenda lembretes habilitados ao concluir a restauração; backups antigos continuam válidos e recebem lista vazia. Após implementar novas rotas ou domínios de lembrete, registrar o checker por multibinding Hilt e cobrir a elegibilidade quando a notificação é disparada por alarme ou snooze.
