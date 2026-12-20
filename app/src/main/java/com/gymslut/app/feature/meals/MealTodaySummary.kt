@@ -30,6 +30,8 @@ import com.gymslut.app.core.meals.MealDailyMenuCalculator
 import com.gymslut.app.core.meals.MealNutritionCalculator
 import com.gymslut.app.core.meals.NutritionSummary
 import com.gymslut.app.core.time.CurrentDateProvider
+import com.gymslut.app.core.time.CurrentTimeProvider
+import com.gymslut.app.core.time.SystemCurrentTimeProvider
 import com.gymslut.app.data.local.entity.BodyWeightEntity
 import com.gymslut.app.data.local.entity.MealCheckInEntity
 import com.gymslut.app.data.local.entity.MealCheckInStatus
@@ -98,7 +100,8 @@ class MealTodaySummaryViewModel @Inject constructor(
     foodRepository: FoodRepository,
     bodyWeightRepository: BodyWeightRepository,
     waistMeasurementRepository: WaistMeasurementRepository,
-    private val currentDateProvider: CurrentDateProvider
+    private val currentDateProvider: CurrentDateProvider,
+    private val currentTimeProvider: CurrentTimeProvider = SystemCurrentTimeProvider()
 ) : ViewModel() {
     private val today = MutableStateFlow(currentDateProvider.today())
     private val allWeights = bodyWeightRepository.observeWeights()
@@ -167,7 +170,7 @@ class MealTodaySummaryViewModel @Inject constructor(
                     mealSlotId = entry.slot.id,
                     status = status,
                     followedOptionId = followedOptionId,
-                    updatedAtEpochMs = System.currentTimeMillis()
+                    updatedAtEpochMs = currentTimeProvider.nowEpochMs()
                 )
             )
         }

@@ -443,7 +443,7 @@ class DebugDataManager internal constructor(
     suspend fun populateSampleFoodPrices(): Int = withContext(ioDispatcher) {
         restoreDefaultFoods()
         val foods = backupDao.getAllFoodItems().associateBy { it.stableKey }
-        val now = System.currentTimeMillis()
+        val now = currentTimeProvider.nowEpochMs()
         // Preços em BRL para itens do plano demo, deixando propositalmente Batata e Maçã sem preço
         val specs = listOf(
             Triple("ovo", 2400L, 30.0 to FoodUnit.UNIT),

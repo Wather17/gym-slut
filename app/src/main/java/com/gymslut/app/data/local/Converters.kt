@@ -29,19 +29,22 @@ class Converters {
     fun fromBiologicalSex(value: BiologicalSex): String = value.name
 
     @TypeConverter
-    fun toBiologicalSex(raw: String): BiologicalSex = BiologicalSex.valueOf(raw)
+    fun toBiologicalSex(raw: String): BiologicalSex =
+        runCatching { BiologicalSex.valueOf(raw) }.getOrDefault(BiologicalSex.MALE)
 
     @TypeConverter
     fun fromActivityLevel(value: ActivityLevel): String = value.name
 
     @TypeConverter
-    fun toActivityLevel(raw: String): ActivityLevel = ActivityLevel.valueOf(raw)
+    fun toActivityLevel(raw: String): ActivityLevel =
+        runCatching { ActivityLevel.valueOf(raw) }.getOrDefault(ActivityLevel.MODERATE)
 
     @TypeConverter
     fun fromNutritionGoal(value: NutritionGoal): String = value.name
 
     @TypeConverter
-    fun toNutritionGoal(raw: String): NutritionGoal = NutritionGoal.valueOf(raw)
+    fun toNutritionGoal(raw: String): NutritionGoal =
+        runCatching { NutritionGoal.valueOf(raw) }.getOrDefault(NutritionGoal.MAINTENANCE)
 
     @TypeConverter
     fun fromEquipmentCategory(value: EquipmentCategory): String = value.name

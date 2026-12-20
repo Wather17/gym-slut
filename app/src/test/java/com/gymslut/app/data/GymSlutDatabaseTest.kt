@@ -422,6 +422,14 @@ class GymSlutDatabaseTest {
         planRepo.renameWorkoutTemplate(firstTemplateId, "treino a")
         assertEquals("treino a", planRepo.getTemplateById(firstTemplateId)?.name)
 
+        // Unicidade PT-BR (normalizePtBrUniqueKey) preserva acentos e ignora caixa/espaços
+        planRepo.createWorkoutTemplate(planId, "Treino Pés")
+        try {
+            planRepo.createWorkoutTemplate(planId, " treino pés ")
+            fail("Nome duplicado com acento em PT-BR deveria falhar")
+        } catch (_: DuplicateResourceException) {
+        }
+
         val emptyPlanId = planRepo.createPlan("Plano sem fichas")
         try {
             planRepo.exportPlanToJson(emptyPlanId)

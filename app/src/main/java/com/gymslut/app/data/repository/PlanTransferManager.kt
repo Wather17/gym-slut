@@ -10,10 +10,10 @@ import com.gymslut.app.data.model.PlanTransferPayload
 import com.gymslut.app.data.model.PlanTransferValidationException
 import com.gymslut.app.data.model.PlanTransferWorkoutDto
 import com.gymslut.app.data.model.WorkoutExerciseDetail
+import com.gymslut.app.data.model.normalizePtBrSearch
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
-import java.text.Normalizer
 import java.util.Locale
 
 data class PlanImportExerciseItem(
@@ -95,15 +95,10 @@ data class PlanImportPreview(
 }
 
 object ExerciseCatalogMatcher {
-    private val combiningMarksRegex = Regex("\\p{InCombiningDiacriticalMarks}+")
     private val whitespaceRegex = Regex("\\s+")
 
-    fun normalize(value: String): String {
-        val decomposed = Normalizer.normalize(value.trim(), Normalizer.Form.NFD)
-        return combiningMarksRegex.replace(decomposed, "")
-            .replace(whitespaceRegex, " ")
-            .lowercase(Locale.ROOT)
-    }
+    fun normalize(value: String): String =
+        value.normalizePtBrSearch().replace(whitespaceRegex, " ")
 
     fun match(
         dto: PlanTransferExerciseDto,
