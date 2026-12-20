@@ -8,6 +8,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -27,6 +29,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -58,6 +62,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -69,6 +77,7 @@ import com.gymslut.app.core.notification.ReminderRecurrence
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gymslut.app.core.designsystem.GeistMonoFontFamily
 import com.gymslut.app.core.designsystem.GymSlutTheme
 import com.gymslut.app.core.designsystem.components.GymSlutCard
 import com.gymslut.app.core.designsystem.components.GymSlutConfirmDialog
@@ -83,6 +92,7 @@ import com.gymslut.app.core.designsystem.components.gymSlutSegmentedButtonColors
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.YearMonth
 import java.time.ZoneOffset
 import java.time.ZoneId
 
@@ -259,7 +269,8 @@ private data class MeasurementTabRenderModel(
     val fieldLabel: String,
     val fieldPlaceholder: String,
     val deleteDialogTitle: String,
-    val entries: List<MeasurementEntryRowModel>
+    val entries: List<MeasurementEntryRowModel>,
+    val expandedMonths: Set<YearMonth>
 )
 
 @Composable
@@ -305,7 +316,8 @@ fun BodyWeightScreen(
         onClearFormError = viewModel::clearFormError,
         onClearFeedbackMessage = viewModel::clearFeedbackMessage,
         onSaveReminder = saveReminder,
-        nextOccurrenceLabel = viewModel::reminderNextOccurrence
+        nextOccurrenceLabel = viewModel::reminderNextOccurrence,
+        onToggleHistoryMonth = viewModel::toggleHistoryMonth
     )
 }
 
@@ -321,7 +333,8 @@ internal fun BodyWeightScreenContent(
     onClearFormError: () -> Unit,
     onClearFeedbackMessage: () -> Unit,
     onSaveReminder: (ReminderConfig) -> Unit = {},
-    nextOccurrenceLabel: (ReminderConfig) -> String = { if (it.enabled) "Ativo" else "Desativado" }
+    nextOccurrenceLabel: (ReminderConfig) -> String = { if (it.enabled) "Ativo" else "Desativado" },
+    onToggleHistoryMonth: (BodyMeasurementTab, YearMonth) -> Unit = { _, _ -> }
 ) {
     val spacing = GymSlutTheme.spacing
     val numeric = GymSlutTheme.numericTypography
@@ -336,6 +349,9 @@ internal fun BodyWeightScreenContent(
     val currentReminder = state.reminders.firstOrNull { it.id == reminderId }
 
     val activeRenderModel = remember(state) { state.toActiveRenderModel() }
+    val groupedHistoryEntries = remember(activeRenderModel.entries) {
+        activeRenderModel.entries.groupBy { YearMonth.from(it.date) }
+    }
 
     LaunchedEffect(state.feedbackMessage) {
         val msg = state.feedbackMessage
@@ -553,74 +569,87 @@ internal fun BodyWeightScreenContent(
                     }
                 }
             } else {
-                items(activeRenderModel.entries, key = { "${state.selectedTab.name}:${it.id}" }) { entry ->
-                    GymSlutCard(modifier = Modifier.fillMaxWidth()) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = spacing.lg, vertical = spacing.md),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(spacing.sm)
-                        ) {
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(spacing.xs)
-                            ) {
+                groupedHistoryEntries.forEach { (yearMonth, monthEntries) ->
+                    val isExpanded = yearMonth in activeRenderModel.expandedMonths
+                    item(key = "${state.selectedTab.name}:month:$yearMonth") {
+                        HistoryMonthHeader(
+                            yearMonth = yearMonth,
+                            entryCount = monthEntries.size,
+                            isExpanded = isExpanded,
+                            onClick = { onToggleHistoryMonth(state.selectedTab, yearMonth) }
+                        )
+                    }
+                    if (isExpanded) {
+                        items(monthEntries, key = { "${state.selectedTab.name}:${it.id}" }) { entry ->
+                            GymSlutCard(modifier = Modifier.fillMaxWidth()) {
                                 Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = spacing.lg, vertical = spacing.md),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(spacing.sm)
                                 ) {
-                                    Text(
-                                        text = entry.formattedValue,
-                                        style = numeric.metricLarge,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                    if (entry.hasMultipleOnSameDay) {
-                                        GymSlutStatusBadge(
-                                            text = if (entry.isDayRepresentative) "1ª DO DIA" else "EXTRA DO DIA",
-                                            containerColor = if (entry.isDayRepresentative) {
-                                                MaterialTheme.colorScheme.primaryContainer
-                                            } else {
-                                                MaterialTheme.colorScheme.surfaceContainerHigh
-                                            },
-                                            contentColor = if (entry.isDayRepresentative) {
-                                                MaterialTheme.colorScheme.onPrimaryContainer
-                                            } else {
-                                                MaterialTheme.colorScheme.onSurfaceVariant
-                                            },
-                                            borderColor = if (entry.isDayRepresentative) {
-                                                MaterialTheme.colorScheme.primary
-                                            } else {
-                                                MaterialTheme.colorScheme.outlineVariant
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(spacing.xs)
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(spacing.sm)
+                                        ) {
+                                            Text(
+                                                text = entry.formattedValue,
+                                                style = numeric.metricLarge,
+                                                color = MaterialTheme.colorScheme.onSurface
+                                            )
+                                            if (entry.hasMultipleOnSameDay) {
+                                                GymSlutStatusBadge(
+                                                    text = if (entry.isDayRepresentative) "1ª DO DIA" else "EXTRA DO DIA",
+                                                    containerColor = if (entry.isDayRepresentative) {
+                                                        MaterialTheme.colorScheme.primaryContainer
+                                                    } else {
+                                                        MaterialTheme.colorScheme.surfaceContainerHigh
+                                                    },
+                                                    contentColor = if (entry.isDayRepresentative) {
+                                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                                    } else {
+                                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                                    },
+                                                    borderColor = if (entry.isDayRepresentative) {
+                                                        MaterialTheme.colorScheme.primary
+                                                    } else {
+                                                        MaterialTheme.colorScheme.outlineVariant
+                                                    }
+                                                )
                                             }
+                                        }
+                                        Text(
+                                            text = entry.formattedDateTime,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = {
+                                            onClearFormError()
+                                            editingEntry = entry
+                                            showFormDialog = true
+                                        }
+                                    ) {
+                                        Icon(
+                                            Icons.Outlined.Edit,
+                                            contentDescription = activeRenderModel.editContentDescription,
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    IconButton(onClick = { deletingEntry = entry }) {
+                                        Icon(
+                                            Icons.Outlined.Delete,
+                                            contentDescription = activeRenderModel.deleteContentDescription,
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
                                 }
-                                Text(
-                                    text = entry.formattedDateTime,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            IconButton(
-                                onClick = {
-                                    onClearFormError()
-                                    editingEntry = entry
-                                    showFormDialog = true
-                                }
-                            ) {
-                                Icon(
-                                    Icons.Outlined.Edit,
-                                    contentDescription = activeRenderModel.editContentDescription,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            IconButton(onClick = { deletingEntry = entry }) {
-                                Icon(
-                                    Icons.Outlined.Delete,
-                                    contentDescription = activeRenderModel.deleteContentDescription,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
                             }
                         }
                     }
@@ -689,39 +718,76 @@ internal fun BodyWeightScreenContent(
     }
 }
 
-private fun BodyWeightUiState.toActiveRenderModel(): MeasurementTabRenderModel = when (selectedTab) {
-    BodyMeasurementTab.WEIGHT -> MeasurementTabRenderModel(
-        currentValueTitle = "Peso do dia",
-        latestValueLabel = latestWeightLabel,
-        latestDateLabel = latestDateLabel,
-        latestTrendLabel = latestTrendLabel,
-        deltaLabel = deltaLabel,
-        seriesDeltaLabel = null,
-        validDaysCount = validDaysCount,
-        primaryButtonLabel = "Registrar pesagem",
-        chartPoints = dailyPoints.map { point ->
-            TrendChartPoint(
-                label = BodyWeightFormatters.formatShortDate(point.date),
-                dailyValue = point.weightKg,
-                movingAverage = point.movingAverageKg
+@Composable
+private fun HistoryMonthHeader(
+    yearMonth: YearMonth,
+    entryCount: Int,
+    isExpanded: Boolean,
+    onClick: () -> Unit
+) {
+    val spacing = GymSlutTheme.spacing
+    val monthLabel = BodyWeightFormatters.formatMonthYear(yearMonth)
+    val countLabel = BodyWeightFormatters.formatEntryCount(entryCount)
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clickable(onClick = onClick)
+            .semantics(mergeDescendants = true) {
+                role = Role.Button
+                stateDescription = if (isExpanded) "Expandido" else "Recolhido"
+            },
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = spacing.lg, vertical = spacing.md),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(spacing.sm)
+        ) {
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(spacing.xs)
+            ) {
+                Text(
+                    text = monthLabel,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = "•",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = countLabel,
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontFamily = GeistMonoFontFamily,
+                        fontFeatureSettings = "tnum"
+                    ),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Icon(
+                imageVector = if (isExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
-        },
-        dailyLegendLabel = "1ª pesagem do dia",
-        chartEmptyStateText = "Registre sua primeira pesagem para visualizar a curva diária e a média móvel de 7 dias.",
-        unitSuffix = "kg",
-        historySectionTitle = "Histórico de pesagens",
-        historySectionSubtitle = "Todas as medições ficam salvas aqui. Apenas a 1ª pesagem do dia representa o dia no gráfico.",
-        emptyHistoryTitle = "Nenhuma pesagem registrada",
-        emptyHistorySubtitle = "Toque em Registrar pesagem para lançar sua primeira medida pela manhã.",
-        editContentDescription = "Editar pesagem",
-        deleteContentDescription = "Excluir pesagem",
-        dialogCreateTitle = "Registrar pesagem",
-        dialogEditTitle = "Editar pesagem",
-        dialogGuideText = "Pesagem padronizada: pese-se pela manhã, após ir ao banheiro, antes de comer, beber ou treinar, usando a mesma balança e roupas semelhantes.",
-        fieldLabel = "Peso (kg)",
-        fieldPlaceholder = "Ex.: 78,5",
-        deleteDialogTitle = "Excluir pesagem",
-        entries = entries.map {
+        }
+    }
+}
+
+private fun BodyWeightUiState.toActiveRenderModel(): MeasurementTabRenderModel = when (selectedTab) {
+    BodyMeasurementTab.WEIGHT -> {
+        val rowModels = entries.map {
             MeasurementEntryRowModel(
                 id = it.id,
                 rawValue = it.weightKg,
@@ -733,40 +799,47 @@ private fun BodyWeightUiState.toActiveRenderModel(): MeasurementTabRenderModel =
                 hasMultipleOnSameDay = it.hasMultipleOnSameDay
             )
         }
-    )
+        val resolvedExpanded = expandedWeightMonths ?: resolveExpandedHistoryMonths(
+            months = rowModels.mapTo(linkedSetOf()) { YearMonth.from(it.date) }
+        )
+        MeasurementTabRenderModel(
+            currentValueTitle = "Peso do dia",
+            latestValueLabel = latestWeightLabel,
+            latestDateLabel = latestDateLabel,
+            latestTrendLabel = latestTrendLabel,
+            deltaLabel = deltaLabel,
+            seriesDeltaLabel = null,
+            validDaysCount = validDaysCount,
+            primaryButtonLabel = "Registrar pesagem",
+            chartPoints = dailyPoints.map { point ->
+                TrendChartPoint(
+                    label = BodyWeightFormatters.formatShortDate(point.date),
+                    dailyValue = point.weightKg,
+                    movingAverage = point.movingAverageKg
+                )
+            },
+            dailyLegendLabel = "1ª pesagem do dia",
+            chartEmptyStateText = "Registre sua primeira pesagem para visualizar a curva diária e a média móvel de 7 dias.",
+            unitSuffix = "kg",
+            historySectionTitle = "Histórico de pesagens",
+            historySectionSubtitle = "Todas as medições ficam salvas aqui. Apenas a 1ª pesagem do dia representa o dia no gráfico.",
+            emptyHistoryTitle = "Nenhuma pesagem registrada",
+            emptyHistorySubtitle = "Toque em Registrar pesagem para lançar sua primeira medida pela manhã.",
+            editContentDescription = "Editar pesagem",
+            deleteContentDescription = "Excluir pesagem",
+            dialogCreateTitle = "Registrar pesagem",
+            dialogEditTitle = "Editar pesagem",
+            dialogGuideText = "Pesagem padronizada: pese-se pela manhã, após ir ao banheiro, antes de comer, beber ou treinar, usando a mesma balança e roupas semelhantes.",
+            fieldLabel = "Peso (kg)",
+            fieldPlaceholder = "Ex.: 78,5",
+            deleteDialogTitle = "Excluir pesagem",
+            entries = rowModels,
+            expandedMonths = resolvedExpanded
+        )
+    }
 
-    BodyMeasurementTab.WAIST -> MeasurementTabRenderModel(
-        currentValueTitle = "Cintura do dia",
-        latestValueLabel = latestWaistLabel,
-        latestDateLabel = latestWaistDateLabel,
-        latestTrendLabel = latestWaistTrendLabel,
-        deltaLabel = waistDeltaLabel,
-        seriesDeltaLabel = waistSeriesDeltaLabel,
-        validDaysCount = waistValidDaysCount,
-        primaryButtonLabel = "Registrar cintura",
-        chartPoints = waistDailyPoints.map { point ->
-            TrendChartPoint(
-                label = BodyWeightFormatters.formatShortDate(point.date),
-                dailyValue = point.value,
-                movingAverage = point.movingAverage
-            )
-        },
-        dailyLegendLabel = "1ª medida do dia",
-        chartEmptyStateText = "Registre sua primeira medida da cintura para visualizar a curva diária e a média móvel de 7 dias.",
-        unitSuffix = "cm",
-        historySectionTitle = "Histórico de cintura",
-        historySectionSubtitle = "Todas as medições ficam salvas aqui. Apenas a 1ª medida do dia representa o dia no gráfico.",
-        emptyHistoryTitle = "Nenhuma medida registrada",
-        emptyHistorySubtitle = "Toque em Registrar cintura para lançar sua primeira medição padronizada.",
-        editContentDescription = "Editar medida",
-        deleteContentDescription = "Excluir medida",
-        dialogCreateTitle = "Registrar cintura",
-        dialogEditTitle = "Editar cintura",
-        dialogGuideText = "Medição padronizada: meça pela manhã em jejum, com o abdômen relaxado após expirar normalmente e a fita nivelada na altura do umbigo sem comprimir a pele.",
-        fieldLabel = "Cintura (cm)",
-        fieldPlaceholder = "Ex.: 93,5",
-        deleteDialogTitle = "Excluir medida",
-        entries = waistEntries.map {
+    BodyMeasurementTab.WAIST -> {
+        val rowModels = waistEntries.map {
             MeasurementEntryRowModel(
                 id = it.id,
                 rawValue = it.circumferenceCm,
@@ -778,7 +851,44 @@ private fun BodyWeightUiState.toActiveRenderModel(): MeasurementTabRenderModel =
                 hasMultipleOnSameDay = it.hasMultipleOnSameDay
             )
         }
-    )
+        val resolvedExpanded = expandedWaistMonths ?: resolveExpandedHistoryMonths(
+            months = rowModels.mapTo(linkedSetOf()) { YearMonth.from(it.date) }
+        )
+        MeasurementTabRenderModel(
+            currentValueTitle = "Cintura do dia",
+            latestValueLabel = latestWaistLabel,
+            latestDateLabel = latestWaistDateLabel,
+            latestTrendLabel = latestWaistTrendLabel,
+            deltaLabel = waistDeltaLabel,
+            seriesDeltaLabel = waistSeriesDeltaLabel,
+            validDaysCount = waistValidDaysCount,
+            primaryButtonLabel = "Registrar cintura",
+            chartPoints = waistDailyPoints.map { point ->
+                TrendChartPoint(
+                    label = BodyWeightFormatters.formatShortDate(point.date),
+                    dailyValue = point.value,
+                    movingAverage = point.movingAverage
+                )
+            },
+            dailyLegendLabel = "1ª medida do dia",
+            chartEmptyStateText = "Registre sua primeira medida da cintura para visualizar a curva diária e a média móvel de 7 dias.",
+            unitSuffix = "cm",
+            historySectionTitle = "Histórico de cintura",
+            historySectionSubtitle = "Todas as medições ficam salvas aqui. Apenas a 1ª medida do dia representa o dia no gráfico.",
+            emptyHistoryTitle = "Nenhuma medida registrada",
+            emptyHistorySubtitle = "Toque em Registrar cintura para lançar sua primeira medição padronizada.",
+            editContentDescription = "Editar medida",
+            deleteContentDescription = "Excluir medida",
+            dialogCreateTitle = "Registrar cintura",
+            dialogEditTitle = "Editar cintura",
+            dialogGuideText = "Medição padronizada: meça pela manhã em jejum, com o abdômen relaxado após expirar normalmente e a fita nivelada na altura do umbigo sem comprimir a pele.",
+            fieldLabel = "Cintura (cm)",
+            fieldPlaceholder = "Ex.: 93,5",
+            deleteDialogTitle = "Excluir medida",
+            entries = rowModels,
+            expandedMonths = resolvedExpanded
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

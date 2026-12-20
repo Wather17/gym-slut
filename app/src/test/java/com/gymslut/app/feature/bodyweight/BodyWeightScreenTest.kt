@@ -3,12 +3,17 @@ package com.gymslut.app.feature.bodyweight
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -28,6 +33,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.YearMonth
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -202,5 +208,127 @@ class BodyWeightScreenTest {
 
         composeRule.onNodeWithContentDescription("Gráfico de Evolução do peso", substring = true)
             .assertExists()
+    }
+
+    @Test
+    fun collapsibleHistory_groupsByMonthPreservesStatePerTabAndSupportsAccessibility() {
+        val dec = YearMonth.of(2026, 12)
+        val nov = YearMonth.of(2026, 11)
+        var deletedWeightId: Long? = null
+        var uiState by mutableStateOf(
+            BodyWeightUiState(
+                selectedTab = BodyMeasurementTab.WEIGHT,
+                effectiveToday = LocalDate.of(2026, 12, 4),
+                entries = listOf(
+                    BodyWeightEntryItem(1L, 80.0, "80 kg", 4_000L, LocalDate.of(2026, 12, 4), LocalTime.of(7, 0), "04/12/2026 • 07:00", true, false),
+                    BodyWeightEntryItem(2L, 80.4, "80,4 kg", 3_000L, LocalDate.of(2026, 12, 1), LocalTime.of(7, 0), "01/12/2026 • 07:00", true, false),
+                    BodyWeightEntryItem(3L, 81.2, "81,2 kg", 2_000L, LocalDate.of(2026, 11, 20), LocalTime.of(7, 0), "20/11/2026 • 07:00", true, false)
+                ),
+                waistEntries = listOf(
+                    WaistEntryItem(10L, 92.5, "92,5 cm", 4_000L, LocalDate.of(2026, 12, 4), LocalTime.of(7, 0), "04/12/2026 • 07:00", true, false),
+                    WaistEntryItem(11L, 93.4, "93,4 cm", 2_000L, LocalDate.of(2026, 11, 15), LocalTime.of(7, 0), "15/11/2026 • 07:00", true, false)
+                ),
+                expandedWeightMonths = setOf(dec),
+                expandedWaistMonths = setOf(dec)
+            )
+        )
+
+        fun toggle(tab: BodyMeasurementTab, ym: YearMonth) {
+            uiState = when (tab) {
+                BodyMeasurementTab.WEIGHT -> {
+                    val current = uiState.expandedWeightMonths ?: setOf(dec)
+                    uiState.copy(expandedWeightMonths = if (ym in current) current - ym else current + ym)
+                }
+                BodyMeasurementTab.WAIST -> {
+                    val current = uiState.expandedWaistMonths ?: setOf(dec)
+                    uiState.copy(expandedWaistMonths = if (ym in current) current - ym else current + ym)
+                }
+            }
+        }
+
+        composeRule.setContent {
+            GymSlutTheme(themeMode = ThemeMode.DARK) {
+                BodyWeightScreenContent(
+                    state = uiState,
+                    onSelectTab = { uiState = uiState.copy(selectedTab = it) },
+                    onSaveWeight = { _, _, _, _, _ -> },
+                    onDeleteWeight = { deletedWeightId = it },
+                    onClearFormError = {},
+                    onClearFeedbackMessage = {},
+                    onToggleHistoryMonth = ::toggle
+                )
+            }
+        }
+
+        // Dezembro inicia expandido com 2 registros; Novembro inicia recolhido com 1 registro
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Dezembro 2026"))
+        composeRule.onNodeWithText("Dezembro 2026", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithText("2 registros", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNode(
+            hasText("Dezembro 2026") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)
+        ).assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Expandido"))
+
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("80 kg"))
+        composeRule.onNodeWithText("80 kg").assertIsDisplayed()
+        composeRule.onNodeWithText("81,2 kg").assertDoesNotExist()
+
+        // Expande Novembro e confere que a ação de exclusão fica acessível
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Novembro 2026"))
+        composeRule.onNode(
+            hasText("Novembro 2026") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)
+        ).assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Recolhido"))
+            .performClick()
+
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("81,2 kg"))
+        composeRule.onNodeWithText("81,2 kg").assertIsDisplayed()
+        composeRule.onNode(
+            hasText("Novembro 2026") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)
+        ).assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Expandido"))
+
+        // Recolhe Dezembro em Peso; Cintura mantém Dezembro expandido e Novembro recolhido
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Dezembro 2026"))
+        composeRule.onNodeWithText("Dezembro 2026").performClick()
+        composeRule.onNodeWithText("80 kg").assertDoesNotExist()
+
+        // Excluir item do mês expandido (Novembro)
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasContentDescription("Excluir pesagem"))
+        composeRule.onNodeWithContentDescription("Excluir pesagem").performClick()
+        composeRule.onNodeWithText("Excluir").performClick()
+        assertEquals(3L, deletedWeightId)
+
+        // Troca para Cintura: Dezembro segue expandido e Novembro recolhido
+        composeRule.onNodeWithText("Cintura").performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("92,5 cm"))
+        composeRule.onNodeWithText("92,5 cm").assertIsDisplayed()
+        composeRule.onNodeWithText("93,4 cm").assertDoesNotExist()
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Novembro 2026"))
+        composeRule.onNodeWithText("Novembro 2026").performClick()
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("93,4 cm"))
+        composeRule.onNodeWithText("93,4 cm").assertIsDisplayed()
+
+        // Volta para Peso: estado anterior preservado (Dezembro recolhido, Novembro expandido)
+        composeRule.onNodeWithText("Peso").performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.onNodeWithText("80 kg").assertDoesNotExist()
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("81,2 kg"))
+        composeRule.onNodeWithText("81,2 kg").assertIsDisplayed()
+    }
+
+    @Test
+    fun collapsibleHistory_emptyState_showsNoMonthHeader() {
+        composeRule.setContent {
+            GymSlutTheme(themeMode = ThemeMode.DARK) {
+                BodyWeightScreenContent(
+                    state = BodyWeightUiState(effectiveToday = LocalDate.of(2026, 12, 4)),
+                    onSaveWeight = { _, _, _, _, _ -> },
+                    onDeleteWeight = {},
+                    onClearFormError = {},
+                    onClearFeedbackMessage = {}
+                )
+            }
+        }
+
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Nenhuma pesagem registrada"))
+        composeRule.onNodeWithText("Nenhuma pesagem registrada").assertIsDisplayed()
+        composeRule.onNodeWithText("Dezembro 2026").assertDoesNotExist()
     }
 }
