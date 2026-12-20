@@ -35,9 +35,10 @@ internal fun GamificationTodayCard(
 ) {
     val spacing = GymSlutTheme.spacing
     val numeric = GymSlutTheme.numericTypography
+    val levelTitle = GamificationSummaryFormatter.formatLevelTitle(state.level, state.rankTierLabel)
     val subtitle = GamificationSummaryFormatter.formatLevelXpSubtitle(state)
     val a11yDescription =
-        "Progresso e conquistas. Nível ${state.level}. $subtitle. Toque para abrir detalhes."
+        "Progresso e conquistas. $levelTitle. $subtitle. Toque para abrir detalhes."
 
     GymSlutCard(
         onClick = onClick,
@@ -69,7 +70,7 @@ internal fun GamificationTodayCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Nível ${state.level}",
+                        text = levelTitle,
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.onSurface
                     )
