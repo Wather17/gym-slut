@@ -117,3 +117,11 @@
     public static **[] values();
     public static ** valueOf(java.lang.String);
 }
+-keepclassmembers enum com.gymslut.app.core.gamification.GamificationDomain {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}
+-keepclassmembers enum com.gymslut.app.core.gamification.GamificationAchievementId {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}

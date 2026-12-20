@@ -155,8 +155,24 @@ class DataStorePreferencesRepositoryTest {
             override suspend fun setRestTimerVibrationEnabled(enabled: Boolean) = Unit
         }
         assertEquals(AcademyPreferences(), minimalImpl.academyPreferences.first())
+        assertEquals(true, minimalImpl.gamificationEnabled.first())
         minimalImpl.resetToDefaults()
         assertTrue(AcademyPreferences.isValidReminderTimeLocal("00:00"))
+    }
+
+    @Test
+    fun gamificationEnabled_defaultsTruePersistsAndResets() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val repo = DataStorePreferencesRepository(context)
+        repo.resetToDefaults()
+
+        assertEquals(true, repo.gamificationEnabled.first())
+
+        repo.setGamificationEnabled(false)
+        assertEquals(false, repo.gamificationEnabled.first())
+
+        repo.resetToDefaults()
+        assertEquals(true, repo.gamificationEnabled.first())
     }
 
     private suspend fun assertRejects(block: suspend () -> Unit) {
@@ -178,6 +194,7 @@ class DataStorePreferencesRepositoryTest {
         val repo = DataStorePreferencesRepository(ioFailingStore)
         assertEquals(ThemeMode.DEFAULT, repo.themeMode.first())
         assertEquals(WorkoutPreferences(), repo.workoutPreferences.first())
+        assertEquals(true, repo.gamificationEnabled.first())
 
         val cancellingStore = object : DataStore<Preferences> {
             override val data: Flow<Preferences> = flow { throw CancellationException("cancelled") }

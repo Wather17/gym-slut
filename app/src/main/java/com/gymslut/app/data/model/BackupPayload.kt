@@ -83,7 +83,7 @@ data class BackupPayload(
     val academyPreferences: AcademyPreferencesBackupDto? = null
 ) {
     companion object {
-        const val CURRENT_SCHEMA_VERSION = 18
+        const val CURRENT_SCHEMA_VERSION = 19
     }
 }
 
@@ -268,7 +268,8 @@ data class UserPreferencesBackupDto(
     val hapticFeedbackEnabled: Boolean,
     val autoStartRestTimer: Boolean,
     val restTimerVibrationEnabled: Boolean,
-    val workoutNotificationControlEnabled: Boolean
+    val workoutNotificationControlEnabled: Boolean,
+    val gamificationEnabled: Boolean? = null
 ) {
     fun toWorkoutPreferences() = WorkoutPreferences(
         keepScreenOn = keepScreenOn,
@@ -281,13 +282,18 @@ data class UserPreferencesBackupDto(
     fun toThemeMode(): ThemeMode = ThemeMode.valueOf(themeMode)
 
     companion object {
-        fun from(themeMode: ThemeMode, preferences: WorkoutPreferences) = UserPreferencesBackupDto(
+        fun from(
+            themeMode: ThemeMode,
+            preferences: WorkoutPreferences,
+            gamificationEnabled: Boolean = true
+        ) = UserPreferencesBackupDto(
             themeMode = themeMode.name,
             keepScreenOn = preferences.keepScreenOn,
             hapticFeedbackEnabled = preferences.hapticFeedbackEnabled,
             autoStartRestTimer = preferences.autoStartRestTimer,
             restTimerVibrationEnabled = preferences.restTimerVibrationEnabled,
-            workoutNotificationControlEnabled = preferences.workoutNotificationControlEnabled
+            workoutNotificationControlEnabled = preferences.workoutNotificationControlEnabled,
+            gamificationEnabled = gamificationEnabled
         )
     }
 }
