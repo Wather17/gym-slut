@@ -14,7 +14,7 @@ import com.gymslut.app.data.local.entity.MuscleGroup
  */
 object CatalogSeedData {
 
-    const val SEED_VERSION: Int = 8
+    const val SEED_VERSION: Int = 9
 
     private val DEPRECATED_WRONG_YOUTUBE_URLS: Map<String, String> = mapOf(
         "Pullover com Halter" to "https://www.youtube.com/watch?v=m4h4jT9patY",
@@ -47,15 +47,15 @@ object CatalogSeedData {
     )
 
     val defaultEquipment: List<SeedEquipment> = listOf(
-        SeedEquipment("Supino Reto", EquipmentCategory.BENCH_RACK),
-        SeedEquipment("Supino Inclinado", EquipmentCategory.BENCH_RACK),
+        SeedEquipment("Supino Reto", EquipmentCategory.BENCH_RACK, defaultImageKey = "eq_supino_reto"),
+        SeedEquipment("Supino Inclinado", EquipmentCategory.BENCH_RACK, defaultImageKey = "eq_supino_inclinado"),
         SeedEquipment("Supino Máquina", EquipmentCategory.MACHINE, "Pegadores na linha do meio do peito", introducedInVersion = 2, defaultImageKey = "eq_supino_maquina"),
         SeedEquipment("Supino Inclinado Máquina", EquipmentCategory.MACHINE, introducedInVersion = 2, defaultImageKey = "eq_supino_inclinado_maquina"),
         SeedEquipment("Supino Declinado Máquina", EquipmentCategory.MACHINE, introducedInVersion = 3, defaultImageKey = "eq_supino_declinado_maquina"),
-        SeedEquipment("Polia Alta", EquipmentCategory.CABLE),
-        SeedEquipment("Polia Baixa", EquipmentCategory.CABLE),
+        SeedEquipment("Polia Alta", EquipmentCategory.CABLE, defaultImageKey = "eq_polia_alta"),
+        SeedEquipment("Polia Baixa", EquipmentCategory.CABLE, defaultImageKey = "eq_polia_baixa"),
         SeedEquipment("Polia Regulável", EquipmentCategory.CABLE, "Ajuste a altura conforme o ângulo do exercício", introducedInVersion = 3, defaultImageKey = "eq_polia_regulavel"),
-        SeedEquipment("Cross Over", EquipmentCategory.CABLE),
+        SeedEquipment("Cross Over", EquipmentCategory.CABLE, defaultImageKey = "eq_cross_over"),
         SeedEquipment("Leg Press 45°", EquipmentCategory.MACHINE, defaultImageKey = "eq_leg_press_45"),
         SeedEquipment("Leg Press Horizontal", EquipmentCategory.MACHINE, "Não tire a lombar do banco e não trave o joelho", introducedInVersion = 2, defaultImageKey = "eq_leg_press_horizontal"),
         SeedEquipment("Cadeira Extensora", EquipmentCategory.MACHINE, defaultImageKey = "eq_cadeira_extensora"),
@@ -85,23 +85,23 @@ object CatalogSeedData {
         SeedEquipment("Bicicleta Ergométrica", EquipmentCategory.MACHINE, "Ajuste o selim na altura do quadril", introducedInVersion = 3, defaultImageKey = "eq_bicicleta_ergometrica"),
         SeedEquipment("Elíptico", EquipmentCategory.MACHINE, introducedInVersion = 3, defaultImageKey = "eq_eliptico"),
         SeedEquipment("Simulador de Escada", EquipmentCategory.MACHINE, "Mantenha postura ereta sem apoiar o peso nos corrimãos", introducedInVersion = 3, defaultImageKey = "eq_simulador_de_escada"),
-        SeedEquipment("Barra Reta", EquipmentCategory.FREE_WEIGHT),
-        SeedEquipment("Barra W", EquipmentCategory.FREE_WEIGHT),
-        SeedEquipment("Barra Hexagonal (Trap Bar)", EquipmentCategory.FREE_WEIGHT, introducedInVersion = 3),
-        SeedEquipment("Halteres", EquipmentCategory.FREE_WEIGHT),
-        SeedEquipment("Kettlebell", EquipmentCategory.FREE_WEIGHT, introducedInVersion = 3),
-        SeedEquipment("Caneleira", EquipmentCategory.FREE_WEIGHT, introducedInVersion = 3),
-        SeedEquipment("Banco Regulável", EquipmentCategory.BENCH_RACK),
-        SeedEquipment("Banco Supino Declinado", EquipmentCategory.BENCH_RACK, introducedInVersion = 3),
-        SeedEquipment("Banco Scott", EquipmentCategory.BENCH_RACK),
-        SeedEquipment("Banco Romano (Lombar)", EquipmentCategory.BENCH_RACK, "Apoio logo abaixo da crista ilíaca", introducedInVersion = 3),
-        SeedEquipment("Gaiola de Agachamento", EquipmentCategory.BENCH_RACK, "Configure as travas de segurança antes da série", introducedInVersion = 3),
-        SeedEquipment("Barra Fixa", EquipmentCategory.BODYWEIGHT),
-        SeedEquipment("Paralelas", EquipmentCategory.BODYWEIGHT),
-        SeedEquipment("Peso Corporal", EquipmentCategory.BODYWEIGHT),
-        SeedEquipment("Elástico / Superband", EquipmentCategory.OTHER, introducedInVersion = 3),
-        SeedEquipment("Roda Abdominal", EquipmentCategory.OTHER, "Mantenha o core contraído sem hiperestender a lombar", introducedInVersion = 3),
-        SeedEquipment("Step", EquipmentCategory.OTHER, introducedInVersion = 3)
+        SeedEquipment("Barra Reta", EquipmentCategory.FREE_WEIGHT, defaultImageKey = "eq_barra_reta"),
+        SeedEquipment("Barra W", EquipmentCategory.FREE_WEIGHT, defaultImageKey = "eq_barra_w"),
+        SeedEquipment("Barra Hexagonal (Trap Bar)", EquipmentCategory.FREE_WEIGHT, introducedInVersion = 3, defaultImageKey = "eq_barra_hexagonal_trap_bar"),
+        SeedEquipment("Halteres", EquipmentCategory.FREE_WEIGHT, defaultImageKey = "eq_halteres"),
+        SeedEquipment("Kettlebell", EquipmentCategory.FREE_WEIGHT, introducedInVersion = 3, defaultImageKey = "eq_kettlebell"),
+        SeedEquipment("Caneleira", EquipmentCategory.FREE_WEIGHT, introducedInVersion = 3, defaultImageKey = "eq_caneleira"),
+        SeedEquipment("Banco Regulável", EquipmentCategory.BENCH_RACK, defaultImageKey = "eq_banco_regulavel"),
+        SeedEquipment("Banco Supino Declinado", EquipmentCategory.BENCH_RACK, introducedInVersion = 3, defaultImageKey = "eq_banco_supino_declinado"),
+        SeedEquipment("Banco Scott", EquipmentCategory.BENCH_RACK, defaultImageKey = "eq_banco_scott"),
+        SeedEquipment("Banco Romano (Lombar)", EquipmentCategory.BENCH_RACK, "Apoio logo abaixo da crista ilíaca", introducedInVersion = 3, defaultImageKey = "eq_banco_romano_lombar"),
+        SeedEquipment("Gaiola de Agachamento", EquipmentCategory.BENCH_RACK, "Configure as travas de segurança antes da série", introducedInVersion = 3, defaultImageKey = "eq_gaiola_de_agachamento"),
+        SeedEquipment("Barra Fixa", EquipmentCategory.BODYWEIGHT, defaultImageKey = "eq_barra_fixa"),
+        SeedEquipment("Paralelas", EquipmentCategory.BODYWEIGHT, defaultImageKey = "eq_paralelas"),
+        SeedEquipment("Peso Corporal", EquipmentCategory.BODYWEIGHT, defaultImageKey = "eq_peso_corporal"),
+        SeedEquipment("Elástico / Superband", EquipmentCategory.OTHER, introducedInVersion = 3, defaultImageKey = "eq_elastico_superband"),
+        SeedEquipment("Roda Abdominal", EquipmentCategory.OTHER, "Mantenha o core contraído sem hiperestender a lombar", introducedInVersion = 3, defaultImageKey = "eq_roda_abdominal"),
+        SeedEquipment("Step", EquipmentCategory.OTHER, introducedInVersion = 3, defaultImageKey = "eq_step")
     )
 
     val defaultExercises: List<SeedExercise> = listOf(
