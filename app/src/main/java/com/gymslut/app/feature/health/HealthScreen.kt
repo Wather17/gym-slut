@@ -1,0 +1,604 @@
+package com.gymslut.app.feature.health
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Sync
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gymslut.app.core.designsystem.GymSlutTheme
+import com.gymslut.app.core.designsystem.components.GymSlutCard
+import com.gymslut.app.core.designsystem.components.GymSlutEmptyState
+import com.gymslut.app.core.designsystem.components.GymSlutFilterChip
+import com.gymslut.app.core.designsystem.components.GymSlutPrimaryButton
+import com.gymslut.app.core.designsystem.components.GymSlutSecondaryButton
+import com.gymslut.app.core.health.CorrelationResult
+import com.gymslut.app.core.health.HealthConnectAvailability
+import com.gymslut.app.core.health.HealthRoutineCorrelations
+import com.gymslut.app.core.health.HealthWindowSummary
+import com.gymslut.app.core.health.HydrationReference
+import com.gymslut.app.data.local.entity.DailyHealthMetricEntity
+import java.time.ZoneId
+import kotlin.math.roundToInt
+
+@Composable
+fun HealthScreen(
+    onOpenSettings: () -> Unit = {},
+    viewModel: HealthViewModel = hiltViewModel()
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+
+    LifecycleResumeEffect(Unit) {
+        viewModel.refreshDate()
+        viewModel.refreshStatus()
+        onPauseOrDispose {}
+    }
+
+    HealthScreenContent(
+        state = state,
+        onSelectWindow = viewModel::selectWindow,
+        onSyncNow = viewModel::syncNow,
+        onOpenSettings = onOpenSettings,
+        onOpenHealthConnect = viewModel::openHealthConnect,
+        onClearFeedback = viewModel::clearFeedback
+    )
+}
+
+@Composable
+internal fun HealthScreenContent(
+    state: HealthUiState,
+    onSelectWindow: (HealthWindowOption) -> Unit = {},
+    onSyncNow: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
+    onOpenHealthConnect: () -> Unit = {},
+    onClearFeedback: () -> Unit = {}
+) {
+    val spacing = GymSlutTheme.spacing
+    val numeric = GymSlutTheme.numericTypography
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(state.feedbackMessage) {
+        val message = state.feedbackMessage ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(message)
+        onClearFeedback()
+    }
+
+    if (state.isLoading) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background),
+            contentAlignment = Alignment.Center
+        ) {
+            CircularProgressIndicator()
+        }
+        return
+    }
+
+    Scaffold(
+        contentWindowInsets = WindowInsets(0),
+        containerColor = MaterialTheme.colorScheme.background,
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) }
+    ) { innerPadding ->
+        val insights = state.insights
+        val windowSummary = state.activeWindowSummary
+
+        if (!state.hasAnyMetrics || insights == null || windowSummary == null) {
+            GymSlutEmptyState(
+                title = "Nenhum dado de saúde ainda",
+                description = "Conecte o Android Health Connect para acompanhar Sono, Passos (NEAT) e Hidratação junto com sua dieta, treinos e peso. Tudo fica 100% local no seu aparelho.",
+                modifier = Modifier
+                    .padding(innerPadding)
+                    .background(MaterialTheme.colorScheme.background),
+                action = {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(spacing.sm),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        if (state.permissions.hasAnyDataPermission &&
+                            state.availability == HealthConnectAvailability.AVAILABLE
+                        ) {
+                            GymSlutPrimaryButton(onClick = onSyncNow, enabled = !state.isSyncing) {
+                                Text(if (state.isSyncing) "Sincronizando..." else "Sincronizar agora")
+                            }
+                        } else {
+                            GymSlutPrimaryButton(onClick = onOpenSettings) {
+                                Text("Conectar em Configurações")
+                            }
+                        }
+                        if (state.availability == HealthConnectAvailability.NOT_INSTALLED) {
+                            GymSlutSecondaryButton(onClick = onOpenHealthConnect) {
+                                Text("Instalar Health Connect")
+                            }
+                        }
+                    }
+                }
+            )
+            return@Scaffold
+        }
+
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .background(MaterialTheme.colorScheme.background),
+            contentPadding = PaddingValues(spacing.lg),
+            verticalArrangement = Arrangement.spacedBy(spacing.md)
+        ) {
+            // Cabeçalho / Barra de sincronização
+            item {
+                GymSlutCard(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(spacing.md),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "ÚLTIMA SINCRONIZAÇÃO",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = HealthFormatters.formatLastSync(state.lastSyncEpochMs, state.zoneId),
+                                style = numeric.metricSmall,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                        GymSlutSecondaryButton(
+                            onClick = onSyncNow,
+                            enabled = !state.isSyncing && state.availability == HealthConnectAvailability.AVAILABLE
+                        ) {
+                            if (state.isSyncing) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    strokeWidth = 2.dp
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Outlined.Sync,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                            Text(
+                                text = if (state.isSyncing) " Sincronizando" else " Sincronizar",
+                                style = MaterialTheme.typography.labelLarge
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Seletor global de janela (7d / 14d / 28d)
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                    HealthWindowOption.entries.forEach { option ->
+                        GymSlutFilterChip(
+                            selected = state.selectedWindow == option,
+                            onClick = { onSelectWindow(option) },
+                            label = option.label
+                        )
+                    }
+                }
+            }
+
+            // Card Principal — Sono (destaque)
+            item {
+                SleepSectionCard(
+                    latest = insights.latestMetric,
+                    summary = windowSummary,
+                    windowDays = state.selectedWindow.days,
+                    zoneId = state.zoneId
+                )
+            }
+
+            // Card — Passos (NEAT)
+            item {
+                StepsSectionCard(
+                    summary = windowSummary,
+                    windowDays = state.selectedWindow.days
+                )
+            }
+
+            // Card — Hidratação
+            item {
+                HydrationSectionCard(
+                    summary = windowSummary,
+                    reference = insights.hydrationReference,
+                    windowDays = state.selectedWindow.days
+                )
+            }
+
+            // Seção — Cruzamentos com sua Rotina
+            item {
+                Text(
+                    text = "Cruzamentos com sua Rotina",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.padding(top = spacing.xs)
+                )
+            }
+
+            item {
+                CorrelationsSection(correlations = insights.correlations)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SleepSectionCard(
+    latest: DailyHealthMetricEntity?,
+    summary: HealthWindowSummary,
+    windowDays: Int,
+    zoneId: ZoneId
+) {
+    val spacing = GymSlutTheme.spacing
+    val numeric = GymSlutTheme.numericTypography
+
+    GymSlutCard(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(spacing.lg),
+            verticalArrangement = Arrangement.spacedBy(spacing.sm)
+        ) {
+            Text(
+                text = "SONO",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Bottom
+            ) {
+                Column {
+                    Text(
+                        text = HealthFormatters.formatDurationMinutes(latest?.sleepDurationMinutes),
+                        style = numeric.metricLarge,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    val windowLabel = if (latest?.sleepStartEpochMs != null && latest.sleepEndEpochMs != null) {
+                        "${HealthFormatters.formatTime(latest.sleepStartEpochMs, zoneId)} → ${
+                            HealthFormatters.formatTime(latest.sleepEndEpochMs, zoneId)
+                        }"
+                    } else {
+                        "Última noite registrada"
+                    }
+                    Text(
+                        text = windowLabel,
+                        style = numeric.metricSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(
+                        text = "MÉDIA ${windowDays}D",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = HealthFormatters.formatDurationMinutes(summary.averageSleepMinutes?.roundToInt()),
+                        style = numeric.metricMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+            }
+
+            val hasStages = latest != null && (
+                latest.sleepDeepMinutes != null ||
+                    latest.sleepRemMinutes != null ||
+                    latest.sleepLightMinutes != null ||
+                    latest.sleepAwakeMinutes != null
+                )
+            if (hasStages) {
+                SleepStagesBar(
+                    deepMinutes = latest.sleepDeepMinutes ?: 0,
+                    remMinutes = latest.sleepRemMinutes ?: 0,
+                    lightMinutes = latest.sleepLightMinutes ?: 0,
+                    awakeMinutes = latest.sleepAwakeMinutes ?: 0
+                )
+            } else {
+                Text(
+                    text = "Sem estágios detalhados para a última noite.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            HorizontalDivider(
+                thickness = spacing.hairline,
+                color = MaterialTheme.colorScheme.outlineVariant
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                MiniMetric("≥ 7H", "${summary.adequateNightsCount} noites")
+                MiniMetric("< 6H", "${summary.shortNightsCount} noites")
+                MiniMetric(
+                    "HORÁRIO MÉDIO",
+                    "${HealthFormatters.formatMinuteOfDay(summary.averageBedtimeMinuteOfDay)} → ${
+                        HealthFormatters.formatMinuteOfDay(summary.averageWakeTimeMinuteOfDay)
+                    }"
+                )
+            }
+
+            val sleepPoints = summary.metrics.mapNotNull { entry ->
+                entry.sleepDurationMinutes?.let {
+                    HealthBarPoint(
+                        epochDay = entry.dateEpochDay,
+                        label = HealthFormatters.formatShortDate(entry.dateEpochDay),
+                        value = it.toDouble()
+                    )
+                }
+            }
+            HealthBarTrendChart(
+                points = sleepPoints,
+                referenceValue = 420.0,
+                referenceLabel = "Ref. 7h",
+                barColor = MaterialTheme.colorScheme.primary,
+                emptyStateText = "Sem registros de sono nesta janela.",
+                a11ySummary = "Gráfico de sono dos últimos $windowDays dias com referência de 7 horas."
+            )
+        }
+    }
+}
+
+@Composable
+private fun StepsSectionCard(
+    summary: HealthWindowSummary,
+    windowDays: Int
+) {
+    val spacing = GymSlutTheme.spacing
+    val numeric = GymSlutTheme.numericTypography
+
+    GymSlutCard(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(spacing.lg),
+            verticalArrangement = Arrangement.spacedBy(spacing.sm)
+        ) {
+            Text(
+                text = "PASSOS (NEAT)",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Bottom
+            ) {
+                MiniMetric("HOJE", HealthFormatters.formatSteps(summary.todaySteps))
+                MiniMetric("MÉDIA ${windowDays}D", HealthFormatters.formatSteps(summary.averageSteps?.roundToInt()))
+                MiniMetric("7D VS ANT.", HealthFormatters.formatSignedPercent(summary.stepsWeeklyDeltaPercent))
+            }
+
+            val points = summary.metrics.mapNotNull { entry ->
+                entry.stepsCount?.let {
+                    HealthBarPoint(
+                        epochDay = entry.dateEpochDay,
+                        label = HealthFormatters.formatShortDate(entry.dateEpochDay),
+                        value = it.toDouble()
+                    )
+                }
+            }
+            HealthBarTrendChart(
+                points = points,
+                barColor = MaterialTheme.colorScheme.secondary,
+                emptyStateText = "Sem registros de passos nesta janela.",
+                a11ySummary = "Gráfico de passos diários dos últimos $windowDays dias."
+            )
+        }
+    }
+}
+
+@Composable
+private fun HydrationSectionCard(
+    summary: HealthWindowSummary,
+    reference: HydrationReference,
+    windowDays: Int
+) {
+    val spacing = GymSlutTheme.spacing
+    val refLabel = if (reference.isWeightBased) {
+        "Ref. ${HealthFormatters.formatHydrationLiters(reference.targetMl)} • 35 mL/kg"
+    } else {
+        "Ref. ${HealthFormatters.formatHydrationLiters(reference.targetMl)}"
+    }
+
+    GymSlutCard(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(spacing.lg),
+            verticalArrangement = Arrangement.spacedBy(spacing.sm)
+        ) {
+            Text(
+                text = "HIDRATAÇÃO",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Bottom
+            ) {
+                MiniMetric("HOJE", HealthFormatters.formatHydrationLiters(summary.todayHydrationMl))
+                MiniMetric("MÉDIA ${windowDays}D", HealthFormatters.formatHydrationLiters(summary.averageHydrationMl))
+                MiniMetric("META ATINGIDA", "${summary.hydrationTargetMetDaysCount} dias")
+            }
+            Text(
+                text = refLabel,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            val points = summary.metrics.mapNotNull { entry ->
+                entry.hydrationMl?.let {
+                    HealthBarPoint(
+                        epochDay = entry.dateEpochDay,
+                        label = HealthFormatters.formatShortDate(entry.dateEpochDay),
+                        value = it.toDouble()
+                    )
+                }
+            }
+            HealthBarTrendChart(
+                points = points,
+                referenceValue = reference.targetMl.toDouble(),
+                referenceLabel = refLabel,
+                barColor = MaterialTheme.colorScheme.primary,
+                emptyStateText = "Sem registros de hidratação nesta janela.",
+                a11ySummary = "Gráfico de hidratação dos últimos $windowDays dias com referência de ${
+                    HealthFormatters.formatHydrationLiters(reference.targetMl)
+                }."
+            )
+        }
+    }
+}
+
+@Composable
+private fun CorrelationsSection(correlations: HealthRoutineCorrelations) {
+    val spacing = GymSlutTheme.spacing
+    Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+        CorrelationCard(
+            title = "Sono × Dieta",
+            result = correlations.sleepVsDiet
+        ) { data ->
+            "Aderência ≥ 7h: ${HealthFormatters.formatPercent(data.adequateSleepAdherencePercent)} (${data.adequateSleepDays}d) • " +
+                "< 6h: ${HealthFormatters.formatPercent(data.shortSleepAdherencePercent)} (${data.shortSleepDays}d)."
+        }
+
+        CorrelationCard(
+            title = "Sono × Treinos",
+            result = correlations.sleepVsWorkouts
+        ) { data ->
+            "Treinos após ≥ 7h: ${HealthFormatters.formatPercent(data.adequateSleepWorkoutRatePercent)} " +
+                "(${data.adequateSleepWorkoutDays}/${data.adequateSleepDays}) • " +
+                "< 6h: ${HealthFormatters.formatPercent(data.shortSleepWorkoutRatePercent)} " +
+                "(${data.shortSleepWorkoutDays}/${data.shortSleepDays})."
+        }
+
+        CorrelationCard(
+            title = "Sono × Oscilação de Peso",
+            result = correlations.sleepVsWeightFluctuation
+        ) { data ->
+            "Variação média ≥ 7h: ${HealthFormatters.formatSignedKg(data.adequateSleepAverageDeltaKg)} (${data.adequateSleepPairs} pares) • " +
+                "< 6h: ${HealthFormatters.formatSignedKg(data.shortSleepAverageDeltaKg)} (${data.shortSleepPairs} pares)."
+        }
+
+        CorrelationCard(
+            title = "Passos (NEAT) × Peso",
+            result = correlations.stepsVsWeight
+        ) { data ->
+            val weightText = data.weightWeeklyDeltaKg?.let {
+                " • peso ${HealthFormatters.formatSignedKg(it)}/sem"
+            }.orEmpty()
+            "Últimos 7d: ${HealthFormatters.formatSteps(data.recentWeekAverageSteps.roundToInt())}/dia vs " +
+                "${HealthFormatters.formatSteps(data.previousWeekAverageSteps.roundToInt())}/dia " +
+                "(${HealthFormatters.formatSignedPercent(data.stepsDeltaPercent)})$weightText."
+        }
+
+        CorrelationCard(
+            title = "Hidratação × Rotina",
+            result = correlations.hydrationVsRoutine
+        ) { data ->
+            val dietPart = if (
+                data.wellHydratedDietAdherencePercent != null &&
+                data.lowHydrationDietAdherencePercent != null
+            ) {
+                " Dieta: ${HealthFormatters.formatPercent(data.wellHydratedDietAdherencePercent)} vs " +
+                    "${HealthFormatters.formatPercent(data.lowHydrationDietAdherencePercent)}."
+            } else {
+                ""
+            }
+            "Treinos (≥ ${HealthFormatters.formatHydrationLiters(data.referenceMl)}): " +
+                "${HealthFormatters.formatPercent(data.wellHydratedWorkoutRatePercent)} vs baixa: " +
+                "${HealthFormatters.formatPercent(data.lowHydrationWorkoutRatePercent)}.$dietPart"
+        }
+    }
+}
+
+@Composable
+private fun <T> CorrelationCard(
+    title: String,
+    result: CorrelationResult<T>,
+    formatAvailable: (T) -> String
+) {
+    val spacing = GymSlutTheme.spacing
+    val numeric = GymSlutTheme.numericTypography
+    GymSlutCard(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(spacing.md),
+            verticalArrangement = Arrangement.spacedBy(spacing.xs)
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            when (result) {
+                is CorrelationResult.Available -> Text(
+                    text = formatAvailable(result.data),
+                    style = numeric.metricSmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                is CorrelationResult.InsufficientData -> Text(
+                    text = result.message,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MiniMetric(label: String, value: String) {
+    val numeric = GymSlutTheme.numericTypography
+    Column {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            text = value,
+            style = numeric.metricSmall,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+    }
+}

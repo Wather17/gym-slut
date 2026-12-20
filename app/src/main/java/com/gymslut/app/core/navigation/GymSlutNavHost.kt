@@ -33,6 +33,7 @@ import com.gymslut.app.feature.academy.AcademyStudyScreen
 import com.gymslut.app.feature.bodyweight.BodyWeightScreen
 import com.gymslut.app.feature.catalog.CatalogScreen
 import com.gymslut.app.feature.gamification.GamificationScreen
+import com.gymslut.app.feature.health.HealthScreen
 import com.gymslut.app.feature.history.ExerciseHistoryScreen
 import com.gymslut.app.feature.history.HistoryScreen
 import com.gymslut.app.feature.history.SessionDetailScreen
@@ -113,6 +114,7 @@ fun GymSlutAppShell(
         AppDestination.AcademyStudy.route -> stringResource(R.string.nav_academy_study)
         AppDestination.AcademySettings.route -> stringResource(R.string.nav_academy_settings)
         AppDestination.Gamification.route -> stringResource(R.string.nav_gamification)
+        AppDestination.Health.route -> stringResource(R.string.nav_health)
         AppDestination.DebugTools.route -> stringResource(R.string.nav_debug_tools)
         AppDestination.DebugUiShowcase.route -> stringResource(R.string.nav_debug_ui_showcase)
         else -> stringResource(R.string.app_name)
@@ -226,6 +228,20 @@ fun GymSlutAppShell(
                     },
                     onOpenGamification = {
                         navController.navigate(AppDestination.Gamification.route) {
+                            launchSingleTop = true
+                        }
+                    },
+                    onOpenHealth = {
+                        navController.navigate(AppDestination.Health.route) {
+                            launchSingleTop = true
+                        }
+                    }
+                )
+            }
+            composable(AppDestination.Health.route) {
+                HealthScreen(
+                    onOpenSettings = {
+                        navController.navigate(AppDestination.Settings.route) {
                             launchSingleTop = true
                         }
                     }
@@ -368,6 +384,11 @@ fun GymSlutAppShell(
                         navController.navigate(AppDestination.BodyWeight.route) {
                             launchSingleTop = true
                         }
+                    },
+                    onOpenHealth = {
+                        navController.navigate(AppDestination.Health.route) {
+                            launchSingleTop = true
+                        }
                     }
                 )
             }
@@ -409,6 +430,11 @@ fun GymSlutAppShell(
                     },
                     onOpenBodyMeasurementReminders = {
                         navController.navigate(AppDestination.BodyWeight.route) {
+                            launchSingleTop = true
+                        }
+                    },
+                    onOpenHealth = {
+                        navController.navigate(AppDestination.Health.route) {
                             launchSingleTop = true
                         }
                     }

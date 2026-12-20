@@ -46,6 +46,7 @@ fun HistoryScreen(
     onOpenSessionDetail: (Long) -> Unit,
     onOpenExerciseHistory: (Long) -> Unit,
     onOpenBodyWeight: () -> Unit = {},
+    onOpenHealth: () -> Unit = {},
     viewModel: HistoryViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -59,7 +60,8 @@ fun HistoryScreen(
         state = state,
         onOpenSessionDetail = onOpenSessionDetail,
         onOpenExerciseHistory = onOpenExerciseHistory,
-        onOpenBodyWeight = onOpenBodyWeight
+        onOpenBodyWeight = onOpenBodyWeight,
+        onOpenHealth = onOpenHealth
     )
 }
 
@@ -69,7 +71,8 @@ internal fun HistoryScreenContent(
     state: HistoryUiState,
     onOpenSessionDetail: (Long) -> Unit,
     onOpenExerciseHistory: (Long) -> Unit,
-    onOpenBodyWeight: () -> Unit = {}
+    onOpenBodyWeight: () -> Unit = {},
+    onOpenHealth: () -> Unit = {}
 ) {
     val spacing = GymSlutTheme.spacing
     val numeric = GymSlutTheme.numericTypography
@@ -95,6 +98,12 @@ internal fun HistoryScreenContent(
                 ),
                 onClick = onOpenBodyWeight
             )
+            GymSlutSecondaryButton(
+                onClick = onOpenHealth,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Saúde (Sono, Passos e Água)")
+            }
             state.analytics?.let { analytics ->
                 GymSlutCard(modifier = Modifier.fillMaxWidth()) {
                     Column(
