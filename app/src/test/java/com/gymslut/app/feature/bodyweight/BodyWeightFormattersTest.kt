@@ -8,6 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.YearMonth
 import java.time.ZoneOffset
 
 class BodyWeightFormattersTest {
@@ -100,5 +101,17 @@ class BodyWeightFormattersTest {
             )
         )
         assertEquals("Vazio", BodyWeightFormatters.formatBodyMeasurementsSubtitle(null, null, "Vazio"))
+    }
+
+    @Test
+    fun formatMonthYearAndEntryCount_renderExpectedPtBrStrings() {
+        assertEquals("Dezembro 2026", BodyWeightFormatters.formatMonthYear(YearMonth.of(2026, 12)))
+        assertEquals("Janeiro 2026", BodyWeightFormatters.formatMonthYear(YearMonth.of(2026, 1)))
+        assertEquals("Março 2025", BodyWeightFormatters.formatMonthYear(YearMonth.of(2025, 3)))
+
+        assertEquals("0 registros", BodyWeightFormatters.formatEntryCount(0))
+        assertEquals("1 registro", BodyWeightFormatters.formatEntryCount(1))
+        assertEquals("2 registros", BodyWeightFormatters.formatEntryCount(2))
+        assertEquals("12 registros", BodyWeightFormatters.formatEntryCount(12))
     }
 }

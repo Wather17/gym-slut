@@ -27,6 +27,7 @@ import org.junit.Before
 import org.junit.Test
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.YearMonth
 import java.time.ZoneOffset
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -245,6 +246,82 @@ class BodyWeightViewModelTest {
             ZoneOffset.UTC
         )
         assertEquals(expectedLabel, vm.reminderNextOccurrence(reminder))
+
+        job.cancel()
+    }
+
+    @Test
+    fun historyMonthExpansion_defaultsToMostRecentEntryMonthAndPreservesOverridesPerTab() = runTest(testDispatcher) {
+        val dec = YearMonth.of(2026, 12)
+        val nov = YearMonth.of(2026, 11)
+        val oct = YearMonth.of(2026, 10)
+        // Hoje é dezembro/2026, mas os registros mais recentes ainda estão em novembro/2026
+        val vm = BodyWeightViewModel(
+            bodyWeightRepository = repo,
+            waistMeasurementRepository = waistRepo,
+            currentDateProvider = CurrentDateProvider { LocalDate.of(2026, 12, 4) },
+            zoneId = ZoneOffset.UTC,
+            currentTimeProvider = { LocalTime.of(7, 30) }
+        )
+        val job = launch { vm.uiState.collect() }
+        advanceUntilIdle()
+
+        assertEquals(emptySet<YearMonth>(), vm.uiState.value.expandedWeightMonths)
+        assertEquals(emptySet<YearMonth>(), vm.uiState.value.expandedWaistMonths)
+
+        var ok = 0
+        vm.saveWeight(null, "82,0", LocalDate.of(2026, 10, 15), LocalTime.of(7, 0)) { ok++ }
+        advanceUntilIdle()
+        vm.saveWeight(null, "81,0", LocalDate.of(2026, 11, 20), LocalTime.of(7, 0)) { ok++ }
+        advanceUntilIdle()
+        vm.saveWaist(null, "95,0", LocalDate.of(2026, 10, 15), LocalTime.of(7, 0)) { ok++ }
+        advanceUntilIdle()
+        vm.saveWaist(null, "94,0", LocalDate.of(2026, 11, 20), LocalTime.of(7, 0)) { ok++ }
+        advanceUntilIdle()
+        assertEquals(4, ok)
+
+        // Mês mais recente presente nos registros (nov/2026) inicia expandido em ambas as abas
+        assertEquals(setOf(nov), vm.uiState.value.expandedWeightMonths)
+        assertEquals(setOf(nov), vm.uiState.value.expandedWaistMonths)
+
+        // Expande out/2026 e recolhe nov/2026 apenas em Peso; Cintura permanece inalterada
+        vm.toggleHistoryMonth(BodyMeasurementTab.WEIGHT, oct)
+        advanceUntilIdle()
+        assertEquals(setOf(nov, oct), vm.uiState.value.expandedWeightMonths)
+        assertEquals(setOf(nov), vm.uiState.value.expandedWaistMonths)
+
+        vm.toggleHistoryMonth(BodyMeasurementTab.WEIGHT, nov)
+        advanceUntilIdle()
+        assertEquals(setOf(oct), vm.uiState.value.expandedWeightMonths)
+
+        // Trocar de aba e voltar preserva o estado em memória
+        vm.selectTab(BodyMeasurementTab.WAIST)
+        advanceUntilIdle()
+        assertEquals(setOf(nov), vm.uiState.value.expandedWaistMonths)
+        vm.selectTab(BodyMeasurementTab.WEIGHT)
+        advanceUntilIdle()
+        assertEquals(setOf(oct), vm.uiState.value.expandedWeightMonths)
+
+        // Novo registro em dez/2026 expande dez/2026 automaticamente preservando overrides anteriores
+        vm.saveWeight(null, "80,0", LocalDate.of(2026, 12, 4), LocalTime.of(7, 0)) { ok++ }
+        advanceUntilIdle()
+        assertEquals(setOf(dec, oct), vm.uiState.value.expandedWeightMonths)
+
+        // Excluir o único registro de dez/2026 remove o mês da lista de expandidos
+        val decEntryId = vm.uiState.value.entries.first { YearMonth.from(it.date) == dec }.id
+        vm.deleteWeight(decEntryId)
+        advanceUntilIdle()
+        assertEquals(setOf(oct), vm.uiState.value.expandedWeightMonths)
+
+        // Recolher explicitamente o último mês aberto resulta em conjunto vazio (não-nulo)
+        vm.toggleHistoryMonth(BodyMeasurementTab.WEIGHT, oct)
+        advanceUntilIdle()
+        assertEquals(emptySet<YearMonth>(), vm.uiState.value.expandedWeightMonths)
+
+        // Ignora toggle de mês inexistente sem poluir o estado
+        vm.toggleHistoryMonth(BodyMeasurementTab.WEIGHT, YearMonth.of(2025, 1))
+        advanceUntilIdle()
+        assertEquals(emptySet<YearMonth>(), vm.uiState.value.expandedWeightMonths)
 
         job.cancel()
     }
