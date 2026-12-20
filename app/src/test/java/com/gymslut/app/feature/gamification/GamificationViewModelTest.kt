@@ -2,6 +2,9 @@ package com.gymslut.app.feature.gamification
 
 import com.gymslut.app.core.academy.fsrs.AcademyRating
 import com.gymslut.app.core.academy.fsrs.FsrsIntervalPrediction
+import com.gymslut.app.core.gamification.GamificationAchievement
+import com.gymslut.app.core.gamification.GamificationAchievementCategory
+import com.gymslut.app.core.gamification.GamificationAchievementId
 import com.gymslut.app.core.gamification.GamificationDomain
 import com.gymslut.app.core.preferences.PreferencesRepository
 import com.gymslut.app.core.preferences.ThemeMode
@@ -177,6 +180,67 @@ class GamificationViewModelTest {
 
         val maxLevel = normal.copy(level = 10_000, xpRequiredForNextLevel = 0L, totalXp = 9_999_999L)
         assertEquals("9999999 XP • nível máximo", GamificationSummaryFormatter.formatLevelXpSubtitle(maxLevel))
+        assertEquals("Nível 5", GamificationSummaryFormatter.formatLevelTitle(5, ""))
+        assertEquals("Nível 5 • Consistente", GamificationSummaryFormatter.formatLevelTitle(5, "Consistente"))
+        assertEquals("Atual 2 • Recorde 4 • Total 5", GamificationSummaryFormatter.formatWeekStreakSummary(2, 4, 5))
+        assertEquals("10 reg. • 8 ader.", GamificationSummaryFormatter.formatDietDaysSummary(10, 8))
+    }
+
+    @Test
+    fun achievementFilter_filtersByStatusAndCategoryAndGroupsInOrder() {
+        fun sample(id: GamificationAchievementId, unlocked: Boolean) = GamificationAchievement(
+            id = id,
+            titlePtBr = id.titlePtBr,
+            descriptionPtBr = id.descriptionPtBr,
+            targetValue = id.targetValue,
+            currentValue = if (unlocked) id.targetValue else 0,
+            unlocked = unlocked,
+            category = id.category
+        )
+
+        val all = listOf(
+            sample(GamificationAchievementId.FIRST_WORKOUT, unlocked = true),
+            sample(GamificationAchievementId.TEN_WORKOUTS, unlocked = false),
+            sample(GamificationAchievementId.FIRST_WEEK_STREAK, unlocked = true),
+            sample(GamificationAchievementId.FIRST_DIET_CHECK_IN, unlocked = false)
+        )
+
+        assertEquals(
+            4,
+            GamificationAchievementFilter.filter(all, AchievementStatusFilter.ALL, null).size
+        )
+        assertEquals(
+            listOf(GamificationAchievementId.FIRST_WORKOUT, GamificationAchievementId.FIRST_WEEK_STREAK),
+            GamificationAchievementFilter.filter(all, AchievementStatusFilter.UNLOCKED, null).map { it.id }
+        )
+        assertEquals(
+            listOf(GamificationAchievementId.TEN_WORKOUTS),
+            GamificationAchievementFilter.filter(
+                all,
+                AchievementStatusFilter.IN_PROGRESS,
+                GamificationAchievementCategory.WORKOUT
+            ).map { it.id }
+        )
+        assertTrue(
+            GamificationAchievementFilter.filter(
+                all,
+                AchievementStatusFilter.UNLOCKED,
+                GamificationAchievementCategory.DIET
+            ).isEmpty()
+        )
+
+        val groups = GamificationAchievementFilter.groupByCategory(all)
+        assertEquals(
+            listOf(
+                GamificationAchievementCategory.CONSISTENCY,
+                GamificationAchievementCategory.WORKOUT,
+                GamificationAchievementCategory.DIET
+            ),
+            groups.map { it.category }
+        )
+        val workoutGroup = groups.first { it.category == GamificationAchievementCategory.WORKOUT }
+        assertEquals(1, workoutGroup.unlockedCount)
+        assertEquals(2, workoutGroup.totalCount)
     }
 
     private class FakePreferencesRepository : PreferencesRepository {

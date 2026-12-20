@@ -2,9 +2,12 @@ package com.gymslut.app.feature
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -317,7 +320,10 @@ class ScreensScreenshotTest {
             }
         }
         composeRule.onNodeWithText("Nível ${snapshot.levelProgress.level}").assertIsDisplayed()
-        composeRule.onNodeWithText("Conquistas").performScrollTo()
+        composeRule.onNodeWithText(snapshot.levelProgress.rankTier.labelPtBr).assertIsDisplayed()
+        composeRule.onNodeWithText("Sequência & Constância").assertIsDisplayed()
+        composeRule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
+            .performScrollToNode(hasText("Conquistas"))
         composeRule.onNodeWithText("Conquistas").assertIsDisplayed()
         composeRule.onRoot().captureRoboImage()
     }

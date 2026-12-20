@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircle
@@ -25,10 +26,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -36,11 +41,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gymslut.app.core.designsystem.GymSlutTheme
 import com.gymslut.app.core.designsystem.components.GymSlutCard
 import com.gymslut.app.core.designsystem.components.GymSlutEmptyState
+import com.gymslut.app.core.designsystem.components.GymSlutFilterChip
 import com.gymslut.app.core.designsystem.components.GymSlutPrimaryButton
 import com.gymslut.app.core.designsystem.components.GymSlutSectionHeader
 import com.gymslut.app.core.designsystem.components.GymSlutStatusBadge
 import com.gymslut.app.core.gamification.DomainXpSummary
 import com.gymslut.app.core.gamification.GamificationAchievement
+import com.gymslut.app.core.gamification.GamificationAchievementCategory
+import com.gymslut.app.core.gamification.GamificationConsistencyStats
 import com.gymslut.app.core.gamification.GamificationSnapshot
 
 @Composable
@@ -95,7 +103,26 @@ internal fun GamificationScreenContent(
         return
     }
 
+    var selectedStatusName by rememberSaveable { mutableStateOf(AchievementStatusFilter.ALL.name) }
+    var selectedCategoryName by rememberSaveable { mutableStateOf<String?>(null) }
+
+    val selectedStatus = AchievementStatusFilter.entries.find { it.name == selectedStatusName }
+        ?: AchievementStatusFilter.ALL
+    val selectedCategory = selectedCategoryName?.let { name ->
+        GamificationAchievementCategory.entries.find { it.name == name }
+    }
+
     val unlockedCount = snapshot.achievements.count { it.unlocked }
+    val filteredAchievements = GamificationAchievementFilter.filter(
+        achievements = snapshot.achievements,
+        statusFilter = selectedStatus,
+        categoryFilter = selectedCategory
+    )
+    val groupedAchievements = if (selectedCategory == null) {
+        GamificationAchievementFilter.groupByCategory(filteredAchievements)
+    } else {
+        emptyList()
+    }
 
     LazyColumn(
         modifier = Modifier
@@ -104,31 +131,121 @@ internal fun GamificationScreenContent(
         contentPadding = PaddingValues(spacing.lg),
         verticalArrangement = Arrangement.spacedBy(spacing.lg)
     ) {
-        item {
+        item(key = "level_hero") {
             LevelHeroCard(snapshot = snapshot)
         }
 
-        item {
+        item(key = "streak_consistency") {
             StreakSummaryCard(
                 currentDays = snapshot.streak.currentDays,
                 bestDays = snapshot.streak.bestDays,
-                activeDaysCount = snapshot.streak.activeDaysCount
+                activeDaysCount = snapshot.streak.activeDaysCount,
+                consistency = snapshot.consistency
             )
         }
 
-        item {
+        item(key = "domain_xp") {
             DomainXpBreakdownCard(domains = snapshot.domainSummaries)
         }
 
-        item {
+        if (snapshot.nextMilestones.isNotEmpty()) {
+            item(key = "next_milestones_header") {
+                GymSlutSectionHeader(
+                    title = "Próximos marcos",
+                    subtitle = "Mais perto de desbloquear"
+                )
+            }
+            items(
+                items = snapshot.nextMilestones,
+                key = { "next_${it.id.name}" }
+            ) { achievement ->
+                AchievementRowCard(achievement = achievement)
+            }
+        }
+
+        item(key = "achievements_header") {
             GymSlutSectionHeader(
                 title = "Conquistas",
                 subtitle = "$unlockedCount de ${snapshot.achievements.size} desbloqueadas"
             )
         }
 
-        items(snapshot.achievements, key = { it.id.name }) { achievement ->
-            AchievementRowCard(achievement = achievement)
+        item(key = "achievements_filters") {
+            Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                    items(AchievementStatusFilter.entries, key = { it.name }) { filter ->
+                        GymSlutFilterChip(
+                            selected = selectedStatus == filter,
+                            onClick = { selectedStatusName = filter.name },
+                            label = filter.labelPtBr
+                        )
+                    }
+                }
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                    item(key = "cat_all") {
+                        GymSlutFilterChip(
+                            selected = selectedCategory == null,
+                            onClick = { selectedCategoryName = null },
+                            label = "Todas"
+                        )
+                    }
+                    items(GamificationAchievementCategory.entries, key = { it.name }) { category ->
+                        GymSlutFilterChip(
+                            selected = selectedCategory == category,
+                            onClick = { selectedCategoryName = category.name },
+                            label = category.labelPtBr
+                        )
+                    }
+                }
+            }
+        }
+
+        if (filteredAchievements.isEmpty()) {
+            item(key = "achievements_empty") {
+                GymSlutCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(spacing.lg),
+                        verticalArrangement = Arrangement.spacedBy(spacing.xs),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = "Nenhuma conquista neste filtro",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "Ajuste o status ou a categoria para ver outras conquistas.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        } else if (selectedCategory == null) {
+            groupedAchievements.forEach { group ->
+                item(key = "group_${group.category.name}") {
+                    AchievementCategoryHeader(
+                        categoryLabel = group.category.labelPtBr,
+                        unlockedCount = group.unlockedCount,
+                        totalCount = group.totalCount
+                    )
+                }
+                items(
+                    items = group.achievements,
+                    key = { it.id.name }
+                ) { achievement ->
+                    AchievementRowCard(achievement = achievement)
+                }
+            }
+        } else {
+            items(
+                items = filteredAchievements,
+                key = { it.id.name }
+            ) { achievement ->
+                AchievementRowCard(achievement = achievement)
+            }
         }
     }
 }
@@ -164,11 +281,18 @@ private fun LevelHeroCard(snapshot: GamificationSnapshot) {
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary
                     )
-                    Text(
-                        text = "Nível ${progress.level}",
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
+                    Column {
+                        Text(
+                            text = "Nível ${progress.level}",
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = progress.rankTier.labelPtBr,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
                 GymSlutStatusBadge(text = "${snapshot.todayXp}/${snapshot.todayCapXp} XP hoje")
             }
@@ -210,7 +334,8 @@ private fun LevelHeroCard(snapshot: GamificationSnapshot) {
 private fun StreakSummaryCard(
     currentDays: Int,
     bestDays: Int,
-    activeDaysCount: Int
+    activeDaysCount: Int,
+    consistency: GamificationConsistencyStats
 ) {
     val spacing = GymSlutTheme.spacing
     val numeric = GymSlutTheme.numericTypography
@@ -236,7 +361,7 @@ private fun StreakSummaryCard(
                     tint = MaterialTheme.colorScheme.primary
                 )
                 Text(
-                    text = "Sequência de consistência",
+                    text = "Sequência & Constância",
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface
                 )
@@ -250,11 +375,96 @@ private fun StreakSummaryCard(
                 StreakMetric(label = "Dias ativos", value = "$activeDaysCount", numericStyle = numeric.metricLarge)
             }
             Text(
-                text = "Dias de descanso do plano semanal ativo preservam a sequência sem contar como falta.",
+                text = "Dias de descanso do plano ativo preservam a sequência. A constância considera Treinos, Dieta e Gym Academy; medidas somam XP sem exigir pesagem diária.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+
+            HorizontalDivider(
+                thickness = spacing.hairline,
+                color = MaterialTheme.colorScheme.outlineVariant
+            )
+
+            Text(
+                text = "Semanas consistentes (Seg–Dom)",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            ConsistencySummaryRow(
+                label = "Semanas firmes (≥ 3 treinos)",
+                value = GamificationSummaryFormatter.formatWeekStreakSummary(
+                    current = consistency.currentFirmWorkoutWeeks,
+                    best = consistency.bestFirmWorkoutWeeks,
+                    total = consistency.totalFirmWorkoutWeeks
+                )
+            )
+            ConsistencySummaryRow(
+                label = "Semanas ativas (≥ 5 dias)",
+                value = GamificationSummaryFormatter.formatWeekStreakSummary(
+                    current = consistency.currentActiveWeeks,
+                    best = consistency.bestActiveWeeks,
+                    total = consistency.totalActiveWeeks
+                )
+            )
+
+            HorizontalDivider(
+                thickness = spacing.hairline,
+                color = MaterialTheme.colorScheme.outlineVariant
+            )
+
+            Text(
+                text = "Dias por domínio",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            ConsistencySummaryRow(
+                label = "Treinos",
+                value = "${consistency.workoutDaysCount}"
+            )
+            ConsistencySummaryRow(
+                label = "Dieta",
+                value = GamificationSummaryFormatter.formatDietDaysSummary(
+                    registeredDays = consistency.dietRegisteredDaysCount,
+                    adherentDays = consistency.dietAdherentDaysCount
+                )
+            )
+            ConsistencySummaryRow(
+                label = "Medidas",
+                value = "${consistency.bodyMeasurementDaysCount}"
+            )
+            ConsistencySummaryRow(
+                label = "Gym Academy",
+                value = "${consistency.academyStudyDaysCount}"
+            )
+            ConsistencySummaryRow(
+                label = "Dias completos",
+                value = "${consistency.completeDaysCount}"
+            )
         }
+    }
+}
+
+@Composable
+private fun ConsistencySummaryRow(
+    label: String,
+    value: String
+) {
+    val numeric = GymSlutTheme.numericTypography
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            text = value,
+            style = numeric.metricSmall,
+            color = MaterialTheme.colorScheme.onSurface
+        )
     }
 }
 
@@ -262,7 +472,7 @@ private fun StreakSummaryCard(
 private fun StreakMetric(
     label: String,
     value: String,
-    numericStyle: androidx.compose.ui.text.TextStyle
+    numericStyle: TextStyle
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(
@@ -274,6 +484,34 @@ private fun StreakMetric(
             text = value,
             style = numericStyle,
             color = MaterialTheme.colorScheme.onSurface
+        )
+    }
+}
+
+@Composable
+private fun AchievementCategoryHeader(
+    categoryLabel: String,
+    unlockedCount: Int,
+    totalCount: Int
+) {
+    val numeric = GymSlutTheme.numericTypography
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = GymSlutTheme.spacing.xs)
+            .semantics(mergeDescendants = true) {},
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = categoryLabel,
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Text(
+            text = "$unlockedCount/$totalCount",
+            style = numeric.metricSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }
@@ -348,59 +586,82 @@ private fun DomainXpBreakdownCard(domains: List<DomainXpSummary>) {
 private fun AchievementRowCard(achievement: GamificationAchievement) {
     val spacing = GymSlutTheme.spacing
     val numeric = GymSlutTheme.numericTypography
+    val progressFraction = if (achievement.targetValue > 0) {
+        (achievement.currentValue.toFloat() / achievement.targetValue.toFloat()).coerceIn(0f, 1f)
+    } else {
+        0f
+    }
 
     GymSlutCard(
         modifier = Modifier
             .fillMaxWidth()
             .semantics(mergeDescendants = true) {}
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(spacing.md),
-            horizontalArrangement = Arrangement.spacedBy(spacing.md),
-            verticalAlignment = Alignment.CenterVertically
+            verticalArrangement = Arrangement.spacedBy(spacing.xs)
         ) {
-            Icon(
-                imageVector = if (achievement.unlocked) {
-                    Icons.Outlined.CheckCircle
-                } else {
-                    Icons.Outlined.Lock
-                },
-                contentDescription = null,
-                tint = if (achievement.unlocked) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                }
-            )
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(spacing.md),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = achievement.titlePtBr,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = if (achievement.unlocked) {
-                        MaterialTheme.colorScheme.onSurface
+                Icon(
+                    imageVector = if (achievement.unlocked) {
+                        Icons.Outlined.CheckCircle
+                    } else {
+                        Icons.Outlined.Lock
+                    },
+                    contentDescription = null,
+                    tint = if (achievement.unlocked) {
+                        MaterialTheme.colorScheme.primary
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant
                     }
                 )
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        text = achievement.titlePtBr,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = if (achievement.unlocked) {
+                            MaterialTheme.colorScheme.onSurface
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+                    )
+                    Text(
+                        text = achievement.descriptionPtBr,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
                 Text(
-                    text = achievement.descriptionPtBr,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    text = "${achievement.currentValue}/${achievement.targetValue}",
+                    style = numeric.metricSmall,
+                    color = if (achievement.unlocked) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    }
                 )
             }
-            Text(
-                text = "${achievement.currentValue}/${achievement.targetValue}",
-                style = numeric.metricSmall,
+            LinearProgressIndicator(
+                progress = { progressFraction },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(4.dp)
+                    .clip(MaterialTheme.shapes.extraSmall),
                 color = if (achievement.unlocked) {
                     MaterialTheme.colorScheme.primary
                 } else {
                     MaterialTheme.colorScheme.onSurfaceVariant
-                }
+                },
+                trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
             )
         }
     }
