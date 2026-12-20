@@ -38,6 +38,8 @@ import com.gymslut.app.data.model.AcademyCardBackupDto
 import com.gymslut.app.data.model.AcademyPreferencesBackupDto
 import com.gymslut.app.data.model.AcademyReviewLogBackupDto
 import com.gymslut.app.data.model.BackupPayload
+import com.gymslut.app.data.model.DailyHealthMetricBackupDto
+import com.gymslut.app.data.model.toEntity
 import com.gymslut.app.data.model.FoodItemBackupDto
 import com.gymslut.app.data.model.FoodPriceBackupDto
 import com.gymslut.app.data.model.FoodShoppingPreferenceBackupDto
@@ -211,7 +213,7 @@ class BackupManagerTest {
         )
 
         val exportedJson = backupRepo.exportToJson(exportedAtEpochMs = 5_000L)
-        assertTrue(exportedJson.contains("\"schemaVersion\": 19"))
+        assertTrue(exportedJson.contains("\"schemaVersion\": 20"))
         assertTrue(exportedJson.contains("\"bodyWeights\""))
         assertTrue(exportedJson.contains("\"waistMeasurements\""))
         assertTrue(exportedJson.contains("\"restSeconds\": 90"))
@@ -927,7 +929,8 @@ class BackupManagerTest {
                 reminders: List<com.gymslut.app.data.local.entity.ReminderEntity>,
                 metabolicProfile: com.gymslut.app.data.local.entity.MetabolicProfileEntity?,
                 academyCards: List<com.gymslut.app.data.local.entity.AcademyCardEntity>,
-                academyReviewLogs: List<com.gymslut.app.data.local.entity.AcademyReviewLogEntity>
+                academyReviewLogs: List<com.gymslut.app.data.local.entity.AcademyReviewLogEntity>,
+                dailyHealthMetrics: List<com.gymslut.app.data.local.entity.DailyHealthMetricEntity>
             ) {
                 throw IllegalStateException("Simulated DB failure")
             }
@@ -1236,7 +1239,7 @@ class BackupManagerTest {
         cloudPreferences.current = CloudBackupSettings(false, false, 20)
 
         val json = backupRepo.exportToJson(2_000L)
-        assertTrue(json.contains("\"schemaVersion\": 19"))
+        assertTrue(json.contains("\"schemaVersion\": 20"))
         assertTrue(json.contains("\"themeMode\": \"LIGHT\""))
         assertTrue(json.contains("\"gamificationEnabled\": false"))
         assertTrue(json.contains("\"retentionCount\": 20"))
@@ -1265,14 +1268,14 @@ class BackupManagerTest {
         assertTrue(legacyV16.mealCheckIns.isEmpty())
 
         val current = backupRepo.exportToJson(3_000L)
-        val oldVersionWithSettings = current.replaceFirst("\"schemaVersion\": 19", "\"schemaVersion\": 14")
+        val oldVersionWithSettings = current.replaceFirst("\"schemaVersion\": 20", "\"schemaVersion\": 14")
         try {
             backupRepo.validateJson(oldVersionWithSettings)
             fail("v14 não pode conter os novos campos de preferências")
         } catch (_: BackupValidationException) {
         }
 
-        val v18WithGamification = current.replaceFirst("\"schemaVersion\": 19", "\"schemaVersion\": 18")
+        val v18WithGamification = current.replaceFirst("\"schemaVersion\": 20", "\"schemaVersion\": 18")
         try {
             backupRepo.validateJson(v18WithGamification)
             fail("v18 não pode conter gamificationEnabled")
@@ -1506,7 +1509,7 @@ class BackupManagerTest {
         )
 
         val jsonExport = backupRepo.exportToJson(exportedAtEpochMs = 60_000L)
-        assertTrue(jsonExport.contains("\"schemaVersion\": 19"))
+        assertTrue(jsonExport.contains("\"schemaVersion\": 20"))
         assertTrue(jsonExport.contains("\"academyCards\""))
         assertTrue(jsonExport.contains("\"academyReviewLogs\""))
         assertTrue(jsonExport.contains("\"academyPreferences\""))
@@ -1723,6 +1726,97 @@ class BackupManagerTest {
         assertBackupRejected(
             basePayload.copy(academyReviewLogs = listOf(validLog.copy(elapsedDays = -0.1))),
             "valores numéricos inválidos"
+        )
+    }
+
+    @Test
+    fun healthMetrics_backupV20RoundTripLegacyV19AndValidation() = runTest {
+        val validMetric = DailyHealthMetricBackupDto(
+            dateEpochDay = 20_500L,
+            sleepDurationMinutes = 435,
+            sleepStartEpochMs = 1_700_000_000_000L,
+            sleepEndEpochMs = 1_700_026_100_000L,
+            sleepDeepMinutes = 95,
+            sleepRemMinutes = 100,
+            sleepLightMinutes = 240,
+            sleepAwakeMinutes = 25,
+            stepsCount = 8_420,
+            hydrationMl = 2_400,
+            syncedAtEpochMs = 1_700_030_000_000L
+        )
+        val payloadV20 = BackupPayload(
+            schemaVersion = BackupPayload.CURRENT_SCHEMA_VERSION,
+            exportedAtEpochMs = 10_000L,
+            dailyHealthMetrics = listOf(validMetric)
+        )
+
+        // Round-trip ZIP v20
+        val zipBytes = ByteArrayOutputStream().use { out ->
+            db.backupDao().insertDailyHealthMetrics(listOf(validMetric.toEntity()))
+            backupRepo.exportToZip(out, exportedAtEpochMs = 10_000L)
+            out.toByteArray()
+        }
+        db.backupDao().clearDailyHealthMetrics()
+        assertTrue(db.backupDao().getAllDailyHealthMetrics().isEmpty())
+
+        val prepared = backupRepo.prepareRestore(ByteArrayInputStream(zipBytes))
+        assertEquals(20, prepared.summary.schemaVersion)
+        assertEquals(1, prepared.summary.dailyHealthMetricCount)
+        backupRepo.confirmRestore(prepared)
+        assertEquals(listOf(validMetric.toEntity()), db.backupDao().getAllDailyHealthMetrics())
+
+        // Retrocompatibilidade: payload v19 sem dailyHealthMetrics é aceito e restaura lista vazia
+        val legacyV19 = BackupPayload(
+            schemaVersion = 19,
+            exportedAtEpochMs = 10_000L,
+            dailyHealthMetrics = emptyList()
+        )
+        val validatedV19 = backupRepo.validateJson(encodePayload(legacyV19))
+        assertTrue(validatedV19.dailyHealthMetrics.isEmpty())
+
+        // Rejeições de schema < 20 e faixas inválidas
+        assertBackupRejected(
+            payloadV20.copy(schemaVersion = 19),
+            "não suporta métricas de saúde"
+        )
+        assertBackupRejected(
+            payloadV20.copy(dailyHealthMetrics = listOf(validMetric, validMetric.copy(stepsCount = 5_000))),
+            "datas duplicadas"
+        )
+        assertBackupRejected(
+            payloadV20.copy(dailyHealthMetrics = listOf(validMetric.copy(sleepDurationMinutes = 1_500))),
+            "limites permitidos"
+        )
+        assertBackupRejected(
+            payloadV20.copy(dailyHealthMetrics = listOf(validMetric.copy(sleepDurationMinutes = -1))),
+            "limites permitidos"
+        )
+        assertBackupRejected(
+            payloadV20.copy(dailyHealthMetrics = listOf(validMetric.copy(sleepDeepMinutes = 1_500))),
+            "limites permitidos"
+        )
+        assertBackupRejected(
+            payloadV20.copy(dailyHealthMetrics = listOf(validMetric.copy(stepsCount = 300_001))),
+            "limites permitidos"
+        )
+        assertBackupRejected(
+            payloadV20.copy(dailyHealthMetrics = listOf(validMetric.copy(hydrationMl = 30_001))),
+            "limites permitidos"
+        )
+        assertBackupRejected(
+            payloadV20.copy(
+                dailyHealthMetrics = listOf(
+                    validMetric.copy(
+                        sleepStartEpochMs = 1_700_050_000_000L,
+                        sleepEndEpochMs = 1_700_020_000_000L
+                    )
+                )
+            ),
+            "limites permitidos"
+        )
+        assertBackupRejected(
+            payloadV20.copy(dailyHealthMetrics = listOf(validMetric.copy(syncedAtEpochMs = -5L))),
+            "limites permitidos"
         )
     }
 

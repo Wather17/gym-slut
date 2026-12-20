@@ -684,6 +684,9 @@ class DebugDiagnosticsTest {
         override suspend fun clearAcademyCards() = Unit
         override suspend fun insertAcademyCards(items: List<com.gymslut.app.data.local.entity.AcademyCardEntity>) = Unit
         override suspend fun insertAcademyReviewLogs(items: List<com.gymslut.app.data.local.entity.AcademyReviewLogEntity>) = Unit
+        override suspend fun getAllDailyHealthMetrics() = emptyList<com.gymslut.app.data.local.entity.DailyHealthMetricEntity>()
+        override suspend fun clearDailyHealthMetrics() = Unit
+        override suspend fun insertDailyHealthMetrics(items: List<com.gymslut.app.data.local.entity.DailyHealthMetricEntity>) = Unit
         override suspend fun clearReminders() = Unit
         override suspend fun insertReminders(items: List<com.gymslut.app.data.local.entity.ReminderEntity>) = Unit
         override suspend fun clearMealDaySchedules() = Unit

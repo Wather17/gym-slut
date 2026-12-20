@@ -60,4 +60,16 @@
     <string name="asset_feedback_copied_snackbar">Relatório copiado para a área de transferência.</string>
     <string name="asset_feedback_clipboard_label">Relatório de imagem Gym Slut</string>
     <string name="asset_feedback_no_browser_message">Nenhum navegador encontrado para abrir o GitHub. Use \"Copiar relatório\" para enviar depois.</string>
+
+    <!-- Health Connect Privacy Rationale -->
+    <string name="health_connect_privacy_title">Privacidade — Saúde</string>
+    <string name="health_connect_privacy_heading">Seus dados de saúde ficam no seu aparelho</string>
+    <string name="health_connect_privacy_intro">O Gym Slut lê dados do Android Health Connect exclusivamente em modo somente leitura e somente quando você autoriza explicitamente.</string>
+    <string name="health_connect_privacy_data_title">Quais dados são lidos</string>
+    <string name="health_connect_privacy_data_body">• Sono: duração, horários de dormir/acordar e estágios (quando enviados pelo wearable).\n• Passos diários: total agregado por dia para acompanhar seu NEAT.\n• Hidratação: total diário de água em mL.\n• Histórico (&gt; 30 dias, opcional): usado apenas na primeira sincronização para importar até 180 dias.\n\nO Gym Slut nunca escreve, altera ou apaga registros no Health Connect.</string>
+    <string name="health_connect_privacy_storage_title">Onde os dados ficam</string>
+    <string name="health_connect_privacy_storage_body">Todos os dados lidos são armazenados localmente no banco Room do seu dispositivo. Eles nunca são enviados para servidores do Gym Slut. Se você optar por exportar um backup .zip ou ativar o backup na nuvem na sua própria conta Cloudflare R2, as métricas diárias acompanham esse backup.</string>
+    <string name="health_connect_privacy_control_title">Controle total</string>
+    <string name="health_connect_privacy_control_body">Você pode conceder apenas parte das permissões ou revogá-las a qualquer momento nas configurações do Android / Health Connect.</string>
+    <string name="health_connect_privacy_close">Fechar</string>
 </resources>

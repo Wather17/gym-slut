@@ -254,6 +254,10 @@ dependencies {
     implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.androidx.hilt.work)
     ksp(libs.androidx.hilt.compiler)
+    implementation(libs.androidx.health.connect.client)
+    // Expõe ListenableFuture no compileClasspath (connect-client 1.1.0 traz guava:31.1-android em runtime,
+    // promovendo listenablefuture para 9999.0-empty e quebrando work-runtime na compilação).
+    implementation(libs.guava.android)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.android)
 

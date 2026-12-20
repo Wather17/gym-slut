@@ -708,6 +708,7 @@ class DebugDataManagerTest {
         private var metabolicProfile: com.gymslut.app.data.local.entity.MetabolicProfileEntity? = null
         private var academyCards = emptyList<com.gymslut.app.data.local.entity.AcademyCardEntity>()
         private var academyReviewLogs = emptyList<com.gymslut.app.data.local.entity.AcademyReviewLogEntity>()
+        private var dailyHealthMetrics = emptyList<com.gymslut.app.data.local.entity.DailyHealthMetricEntity>()
 
         override suspend fun getAllEquipment() = equipment
         override suspend fun getAllExercises() = exercises
@@ -737,6 +738,9 @@ class DebugDataManagerTest {
         override suspend fun clearAcademyCards() { academyCards = emptyList() }
         override suspend fun insertAcademyCards(items: List<com.gymslut.app.data.local.entity.AcademyCardEntity>) { academyCards = items }
         override suspend fun insertAcademyReviewLogs(items: List<com.gymslut.app.data.local.entity.AcademyReviewLogEntity>) { academyReviewLogs = items }
+        override suspend fun getAllDailyHealthMetrics() = dailyHealthMetrics
+        override suspend fun clearDailyHealthMetrics() { dailyHealthMetrics = emptyList() }
+        override suspend fun insertDailyHealthMetrics(items: List<com.gymslut.app.data.local.entity.DailyHealthMetricEntity>) { dailyHealthMetrics = items }
         override suspend fun clearReminders() { reminders = emptyList() }
         override suspend fun insertReminders(items: List<com.gymslut.app.data.local.entity.ReminderEntity>) { reminders = items }
         override suspend fun clearMealDaySchedules() { mealDaySchedules = emptyList() }

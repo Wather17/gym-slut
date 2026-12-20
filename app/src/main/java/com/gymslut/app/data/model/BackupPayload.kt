@@ -12,6 +12,7 @@ import com.gymslut.app.data.local.entity.AcademyCardSourceType
 import com.gymslut.app.data.local.entity.AcademyCardStatus
 import com.gymslut.app.data.local.entity.AcademyReviewLogEntity
 import com.gymslut.app.data.local.entity.BodyWeightEntity
+import com.gymslut.app.data.local.entity.DailyHealthMetricEntity
 import com.gymslut.app.data.local.entity.ActivityLevel
 import com.gymslut.app.data.local.entity.BiologicalSex
 import com.gymslut.app.data.local.entity.EquipmentCategory
@@ -80,12 +81,56 @@ data class BackupPayload(
     val metabolicProfile: MetabolicProfileBackupDto? = null,
     val academyCards: List<AcademyCardBackupDto> = emptyList(),
     val academyReviewLogs: List<AcademyReviewLogBackupDto> = emptyList(),
-    val academyPreferences: AcademyPreferencesBackupDto? = null
+    val academyPreferences: AcademyPreferencesBackupDto? = null,
+    val dailyHealthMetrics: List<DailyHealthMetricBackupDto> = emptyList()
 ) {
     companion object {
-        const val CURRENT_SCHEMA_VERSION = 19
+        const val CURRENT_SCHEMA_VERSION = 20
     }
 }
+
+@Serializable
+data class DailyHealthMetricBackupDto(
+    val dateEpochDay: Long,
+    val sleepDurationMinutes: Int? = null,
+    val sleepStartEpochMs: Long? = null,
+    val sleepEndEpochMs: Long? = null,
+    val sleepDeepMinutes: Int? = null,
+    val sleepRemMinutes: Int? = null,
+    val sleepLightMinutes: Int? = null,
+    val sleepAwakeMinutes: Int? = null,
+    val stepsCount: Int? = null,
+    val hydrationMl: Int? = null,
+    val syncedAtEpochMs: Long
+)
+
+fun DailyHealthMetricEntity.toBackupDto() = DailyHealthMetricBackupDto(
+    dateEpochDay = dateEpochDay,
+    sleepDurationMinutes = sleepDurationMinutes,
+    sleepStartEpochMs = sleepStartEpochMs,
+    sleepEndEpochMs = sleepEndEpochMs,
+    sleepDeepMinutes = sleepDeepMinutes,
+    sleepRemMinutes = sleepRemMinutes,
+    sleepLightMinutes = sleepLightMinutes,
+    sleepAwakeMinutes = sleepAwakeMinutes,
+    stepsCount = stepsCount,
+    hydrationMl = hydrationMl,
+    syncedAtEpochMs = syncedAtEpochMs
+)
+
+fun DailyHealthMetricBackupDto.toEntity() = DailyHealthMetricEntity(
+    dateEpochDay = dateEpochDay,
+    sleepDurationMinutes = sleepDurationMinutes,
+    sleepStartEpochMs = sleepStartEpochMs,
+    sleepEndEpochMs = sleepEndEpochMs,
+    sleepDeepMinutes = sleepDeepMinutes,
+    sleepRemMinutes = sleepRemMinutes,
+    sleepLightMinutes = sleepLightMinutes,
+    sleepAwakeMinutes = sleepAwakeMinutes,
+    stepsCount = stepsCount,
+    hydrationMl = hydrationMl,
+    syncedAtEpochMs = syncedAtEpochMs
+)
 
 @Serializable
 data class AcademyPreferencesBackupDto(
