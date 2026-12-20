@@ -81,7 +81,8 @@ jobs:
           cache-read-only: ${{ github.ref != 'refs/heads/main' || github.job != 'tests-and-coverage' }}
 
       - name: Run Android Lint and build Debug APK
-        run: ./gradlew lintDebug assembleDebug --stacktrace
+        # APK packaging can exhaust the 2 GiB heap used for local builds.
+        run: ./gradlew lintDebug assembleDebug --stacktrace '-Dorg.gradle.jvmargs=-Xmx3584m -Dfile.encoding=UTF-8'
 
       - name: Upload Debug APK artifact for PR review
         if: github.event_name == 'pull_request'
