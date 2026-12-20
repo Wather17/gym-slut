@@ -1,6 +1,8 @@
 package com.gymslut.app.core.meals
 
+import com.gymslut.app.core.health.HealthInsightsCalculator
 import com.gymslut.app.data.local.entity.BodyWeightEntity
+import com.gymslut.app.data.local.entity.DailyHealthMetricEntity
 import com.gymslut.app.data.local.entity.MealCheckInEntity
 import com.gymslut.app.data.local.entity.MealCheckInStatus
 import com.gymslut.app.data.local.entity.MetabolicProfileEntity
@@ -24,7 +26,8 @@ data class DietReview(
     val message: String,
     val weightChangePercentPerWeek: Double? = null,
     val waistChangeCmPerWeek: Double? = null,
-    val missingData: List<String> = emptyList()
+    val missingData: List<String> = emptyList(),
+    val healthContextNotes: List<String> = emptyList()
 )
 
 data class DietAdherenceAndReview(
@@ -47,7 +50,8 @@ object DietAdherenceAndReviewCalculator {
         waistMeasurements: List<WaistMeasurementEntity>,
         profile: MetabolicProfileEntity?,
         today: LocalDate,
-        zoneId: ZoneId = ZoneId.systemDefault()
+        zoneId: ZoneId = ZoneId.systemDefault(),
+        healthMetrics: List<DailyHealthMetricEntity> = emptyList()
     ): DietAdherenceAndReview {
         val adherence = windows.associateWith { days ->
             adherenceFor(checkIns, today, days)
@@ -111,11 +115,17 @@ object DietAdherenceAndReviewCalculator {
             )
             else -> recommendation(profile.goal, weightChange, waistChange)
         }
+        val healthNotes = HealthInsightsCalculator.buildDietContextNotes(
+            metrics = healthMetrics,
+            bodyWeights = bodyWeights,
+            today = today,
+            zoneId = zoneId
+        )
         return DietAdherenceAndReview(
             last7Days = adherence.getValue(7),
             last14Days = adherence.getValue(14),
             last28Days = adherence.getValue(28),
-            review = review
+            review = review.copy(healthContextNotes = healthNotes)
         )
     }
 

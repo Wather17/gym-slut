@@ -19,6 +19,7 @@ import com.gymslut.app.data.local.entity.MealSlotEntity
 import com.gymslut.app.data.local.entity.MealType
 import com.gymslut.app.data.repository.RoomBodyWeightRepository
 import com.gymslut.app.data.repository.RoomFoodRepository
+import com.gymslut.app.data.repository.RoomHealthMetricRepository
 import com.gymslut.app.data.repository.RoomMealPlanRepository
 import com.gymslut.app.data.repository.RoomWaistMeasurementRepository
 import java.time.LocalDate
@@ -139,7 +140,8 @@ class MealTodaySummaryViewModelTest {
             foodRepository = foodRepository,
             bodyWeightRepository = RoomBodyWeightRepository(database.bodyWeightDao()),
             waistMeasurementRepository = RoomWaistMeasurementRepository(database.waistMeasurementDao()),
-            currentDateProvider = CurrentDateProvider { today }
+            currentDateProvider = CurrentDateProvider { today },
+            healthMetricRepository = RoomHealthMetricRepository(database.healthMetricDao())
         )
         val collection = backgroundScope.launch { viewModel.uiState.collect() }
         advanceUntilIdle()
