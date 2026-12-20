@@ -72,6 +72,8 @@ interface PreferencesRepository {
     val workoutPreferences: Flow<WorkoutPreferences>
     val academyPreferences: Flow<AcademyPreferences>
         get() = flowOf(AcademyPreferences())
+    val gamificationEnabled: Flow<Boolean>
+        get() = flowOf(true)
 
     suspend fun setThemeMode(mode: ThemeMode)
     suspend fun setKeepScreenOn(enabled: Boolean)
@@ -83,6 +85,7 @@ interface PreferencesRepository {
     suspend fun setAcademyDesiredRetention(retention: Double) = Unit
     suspend fun setAcademyReminderEnabled(enabled: Boolean) = Unit
     suspend fun setAcademyReminderTimeLocal(timeLocal: String) = Unit
+    suspend fun setGamificationEnabled(enabled: Boolean) = Unit
     suspend fun resetToDefaults() {
         setThemeMode(ThemeMode.DEFAULT)
         setKeepScreenOn(true)
@@ -94,6 +97,7 @@ interface PreferencesRepository {
         setAcademyDesiredRetention(AcademyPreferences.DEFAULT_DESIRED_RETENTION)
         setAcademyReminderEnabled(false)
         setAcademyReminderTimeLocal(AcademyPreferences.DEFAULT_REMINDER_TIME_LOCAL)
+        setGamificationEnabled(true)
     }
 }
 
@@ -169,6 +173,11 @@ class DataStorePreferencesRepository internal constructor(
             )
         }
 
+    override val gamificationEnabled: Flow<Boolean> =
+        safeData.map { prefs ->
+            prefs[GAMIFICATION_ENABLED_KEY] ?: true
+        }
+
     override suspend fun setThemeMode(mode: ThemeMode) {
         dataStore.edit { prefs ->
             prefs[THEME_MODE_KEY] = mode.name
@@ -238,6 +247,12 @@ class DataStorePreferencesRepository internal constructor(
         }
     }
 
+    override suspend fun setGamificationEnabled(enabled: Boolean) {
+        dataStore.edit { prefs ->
+            prefs[GAMIFICATION_ENABLED_KEY] = enabled
+        }
+    }
+
     override suspend fun resetToDefaults() {
         dataStore.edit { prefs ->
             prefs.clear()
@@ -255,5 +270,6 @@ class DataStorePreferencesRepository internal constructor(
         val ACADEMY_DESIRED_RETENTION_KEY = doublePreferencesKey("academy_desired_retention")
         val ACADEMY_REMINDER_ENABLED_KEY = booleanPreferencesKey("academy_reminder_enabled")
         val ACADEMY_REMINDER_TIME_LOCAL_KEY = stringPreferencesKey("academy_reminder_time_local")
+        val GAMIFICATION_ENABLED_KEY = booleanPreferencesKey("gamification_enabled")
     }
 }

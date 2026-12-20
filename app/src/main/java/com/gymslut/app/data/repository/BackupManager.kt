@@ -268,7 +268,8 @@ class RoomBackupRepository internal constructor(
         val userPreferences = preferencesRepository?.let { repository ->
             UserPreferencesBackupDto.from(
                 themeMode = repository.themeMode.first(),
-                preferences = repository.workoutPreferences.first()
+                preferences = repository.workoutPreferences.first(),
+                gamificationEnabled = repository.gamificationEnabled.first()
             )
         }
         val academyPreferences = preferencesRepository?.let { repository ->
@@ -449,6 +450,9 @@ class RoomBackupRepository internal constructor(
                     repository.setAutoStartRestTimer(workout.autoStartRestTimer)
                     repository.setRestTimerVibrationEnabled(workout.restTimerVibrationEnabled)
                     repository.setWorkoutNotificationControlEnabled(workout.workoutNotificationControlEnabled)
+                    restored.gamificationEnabled?.let { enabled ->
+                        repository.setGamificationEnabled(enabled)
+                    }
                 }
             }
             prepared.payload.cloudBackupSettings?.let { restored ->
@@ -691,6 +695,13 @@ class RoomBackupRepository internal constructor(
         ) {
             throw BackupValidationException(
                 "Backup inválido: versão ${payload.schemaVersion} não suporta dados da Gym Academy."
+            )
+        }
+        if (payload.schemaVersion < GAMIFICATION_BACKUP_SCHEMA_VERSION &&
+            payload.userPreferences?.gamificationEnabled != null
+        ) {
+            throw BackupValidationException(
+                "Backup inválido: versão ${payload.schemaVersion} não suporta preferência de gamificação."
             )
         }
         payload.userPreferences?.let { preferences ->
@@ -1345,6 +1356,7 @@ class RoomBackupRepository internal constructor(
         private const val METABOLIC_PROFILE_BACKUP_SCHEMA_VERSION = 16
         private const val MEAL_CHECK_INS_BACKUP_SCHEMA_VERSION = 17
         private const val ACADEMY_BACKUP_SCHEMA_VERSION = 18
+        private const val GAMIFICATION_BACKUP_SCHEMA_VERSION = 19
         private const val BACKUP_JSON_ENTRY = "backup.json"
         private const val MEDIA_ENTRY_PREFIX = "media/"
         private const val IO_BUFFER_SIZE = 8192

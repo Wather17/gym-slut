@@ -211,7 +211,7 @@ class BackupManagerTest {
         )
 
         val exportedJson = backupRepo.exportToJson(exportedAtEpochMs = 5_000L)
-        assertTrue(exportedJson.contains("\"schemaVersion\": 18"))
+        assertTrue(exportedJson.contains("\"schemaVersion\": 19"))
         assertTrue(exportedJson.contains("\"bodyWeights\""))
         assertTrue(exportedJson.contains("\"waistMeasurements\""))
         assertTrue(exportedJson.contains("\"restSeconds\": 90"))
@@ -1232,17 +1232,20 @@ class BackupManagerTest {
     fun portableJsonAndZipRoundTripIncludeUserAndCloudBackupSettings() = runTest {
         preferences.theme = ThemeMode.LIGHT
         preferences.workout = WorkoutPreferences(false, false, false, false, false)
+        preferences.gamification = false
         cloudPreferences.current = CloudBackupSettings(false, false, 20)
 
         val json = backupRepo.exportToJson(2_000L)
-        assertTrue(json.contains("\"schemaVersion\": 18"))
+        assertTrue(json.contains("\"schemaVersion\": 19"))
         assertTrue(json.contains("\"themeMode\": \"LIGHT\""))
+        assertTrue(json.contains("\"gamificationEnabled\": false"))
         assertTrue(json.contains("\"retentionCount\": 20"))
 
         val zipBytes = ByteArrayOutputStream()
         backupRepo.exportToZip(zipBytes, 2_001L)
         preferences.theme = ThemeMode.DARK
         preferences.workout = WorkoutPreferences()
+        preferences.gamification = true
         cloudPreferences.current = CloudBackupSettings()
 
         val prepared = backupRepo.prepareRestore(ByteArrayInputStream(zipBytes.toByteArray()))
@@ -1251,6 +1254,7 @@ class BackupManagerTest {
 
         assertEquals(ThemeMode.LIGHT, preferences.theme)
         assertEquals(WorkoutPreferences(false, false, false, false, false), preferences.workout)
+        assertEquals(false, preferences.gamification)
         assertEquals(CloudBackupSettings(false, false, 20), cloudPreferences.current)
         assertEquals(1, cloudScheduler.syncCalls)
     }
@@ -1261,12 +1265,39 @@ class BackupManagerTest {
         assertTrue(legacyV16.mealCheckIns.isEmpty())
 
         val current = backupRepo.exportToJson(3_000L)
-        val oldVersionWithSettings = current.replaceFirst("\"schemaVersion\": 18", "\"schemaVersion\": 14")
+        val oldVersionWithSettings = current.replaceFirst("\"schemaVersion\": 19", "\"schemaVersion\": 14")
         try {
             backupRepo.validateJson(oldVersionWithSettings)
             fail("v14 não pode conter os novos campos de preferências")
         } catch (_: BackupValidationException) {
         }
+
+        val v18WithGamification = current.replaceFirst("\"schemaVersion\": 19", "\"schemaVersion\": 18")
+        try {
+            backupRepo.validateJson(v18WithGamification)
+            fail("v18 não pode conter gamificationEnabled")
+        } catch (_: BackupValidationException) {
+        }
+
+        val v18WithoutGamification = """
+            {
+              "schemaVersion": 18,
+              "exportedAtEpochMs": 3001,
+              "userPreferences": {
+                "themeMode": "LIGHT",
+                "keepScreenOn": true,
+                "hapticFeedbackEnabled": true,
+                "autoStartRestTimer": true,
+                "restTimerVibrationEnabled": true,
+                "workoutNotificationControlEnabled": true
+              }
+            }
+        """.trimIndent()
+        preferences.gamification = false
+        val preparedV18 = backupRepo.prepareRestore(ByteArrayInputStream(v18WithoutGamification.toByteArray()))
+        backupRepo.confirmRestore(preparedV18)
+        assertEquals(false, preferences.gamification)
+        assertEquals(ThemeMode.LIGHT, preferences.theme)
 
         val invalidRetention = current.replace("\"retentionCount\": 5", "\"retentionCount\": 51")
         try {
@@ -1475,7 +1506,7 @@ class BackupManagerTest {
         )
 
         val jsonExport = backupRepo.exportToJson(exportedAtEpochMs = 60_000L)
-        assertTrue(jsonExport.contains("\"schemaVersion\": 18"))
+        assertTrue(jsonExport.contains("\"schemaVersion\": 19"))
         assertTrue(jsonExport.contains("\"academyCards\""))
         assertTrue(jsonExport.contains("\"academyReviewLogs\""))
         assertTrue(jsonExport.contains("\"academyPreferences\""))
@@ -1699,9 +1730,11 @@ class BackupManagerTest {
         var theme = ThemeMode.SYSTEM
         var workout = WorkoutPreferences()
         var academy = AcademyPreferences()
+        var gamification = true
         override val themeMode: Flow<ThemeMode> get() = flowOf(theme)
         override val workoutPreferences: Flow<WorkoutPreferences> get() = flowOf(workout)
         override val academyPreferences: Flow<AcademyPreferences> get() = flowOf(academy)
+        override val gamificationEnabled: Flow<Boolean> get() = flowOf(gamification)
         override suspend fun setThemeMode(mode: ThemeMode) {
             theme = mode
         }
@@ -1731,6 +1764,9 @@ class BackupManagerTest {
         }
         override suspend fun setAcademyReminderTimeLocal(timeLocal: String) {
             academy = academy.copy(reminderTimeLocal = timeLocal)
+        }
+        override suspend fun setGamificationEnabled(enabled: Boolean) {
+            gamification = enabled
         }
     }
 
