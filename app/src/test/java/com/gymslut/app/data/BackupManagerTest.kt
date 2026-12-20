@@ -213,7 +213,7 @@ class BackupManagerTest {
         )
 
         val exportedJson = backupRepo.exportToJson(exportedAtEpochMs = 5_000L)
-        assertTrue(exportedJson.contains("\"schemaVersion\": 19"))
+        assertTrue(exportedJson.contains("\"schemaVersion\": 20"))
         assertTrue(exportedJson.contains("\"bodyWeights\""))
         assertTrue(exportedJson.contains("\"waistMeasurements\""))
         assertTrue(exportedJson.contains("\"restSeconds\": 90"))
@@ -1239,7 +1239,7 @@ class BackupManagerTest {
         cloudPreferences.current = CloudBackupSettings(false, false, 20)
 
         val json = backupRepo.exportToJson(2_000L)
-        assertTrue(json.contains("\"schemaVersion\": 19"))
+        assertTrue(json.contains("\"schemaVersion\": 20"))
         assertTrue(json.contains("\"themeMode\": \"LIGHT\""))
         assertTrue(json.contains("\"gamificationEnabled\": false"))
         assertTrue(json.contains("\"retentionCount\": 20"))
@@ -1268,14 +1268,14 @@ class BackupManagerTest {
         assertTrue(legacyV16.mealCheckIns.isEmpty())
 
         val current = backupRepo.exportToJson(3_000L)
-        val oldVersionWithSettings = current.replaceFirst("\"schemaVersion\": 19", "\"schemaVersion\": 14")
+        val oldVersionWithSettings = current.replaceFirst("\"schemaVersion\": 20", "\"schemaVersion\": 14")
         try {
             backupRepo.validateJson(oldVersionWithSettings)
             fail("v14 não pode conter os novos campos de preferências")
         } catch (_: BackupValidationException) {
         }
 
-        val v18WithGamification = current.replaceFirst("\"schemaVersion\": 19", "\"schemaVersion\": 18")
+        val v18WithGamification = current.replaceFirst("\"schemaVersion\": 20", "\"schemaVersion\": 18")
         try {
             backupRepo.validateJson(v18WithGamification)
             fail("v18 não pode conter gamificationEnabled")
@@ -1509,7 +1509,7 @@ class BackupManagerTest {
         )
 
         val jsonExport = backupRepo.exportToJson(exportedAtEpochMs = 60_000L)
-        assertTrue(jsonExport.contains("\"schemaVersion\": 19"))
+        assertTrue(jsonExport.contains("\"schemaVersion\": 20"))
         assertTrue(jsonExport.contains("\"academyCards\""))
         assertTrue(jsonExport.contains("\"academyReviewLogs\""))
         assertTrue(jsonExport.contains("\"academyPreferences\""))
