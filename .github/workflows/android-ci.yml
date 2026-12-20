@@ -40,14 +40,14 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          # Keep one cache writer on main; PRs and parallel jobs only consume it.
-          cache-read-only: ${{ github.ref != 'refs/heads/main' || github.job != 'tests-and-coverage' }}
+          # Each job owns an independent cache; PRs never write caches.
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
 
       - name: Run unit tests and Kover coverage gate
-        run: ./gradlew testDebugUnitTest koverVerifyDebug koverLogDebug --stacktrace
+        run: bash scripts/run-gradle-with-network-retry.sh ./gradlew testDebugUnitTest koverVerifyDebug koverLogDebug --stacktrace
 
       - name: Verify Roborazzi screenshot tests
-        run: ./gradlew verifyRoborazziDebug --tests '*ScreenshotTest' --stacktrace
+        run: bash scripts/run-gradle-with-network-retry.sh ./gradlew verifyRoborazziDebug --tests '*ScreenshotTest' --stacktrace
 
       - name: Upload test and coverage reports on failure
         if: failure()
@@ -78,11 +78,11 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          cache-read-only: ${{ github.ref != 'refs/heads/main' || github.job != 'tests-and-coverage' }}
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
 
       - name: Run Android Lint and build Debug APK
         # APK packaging can exhaust the 2 GiB heap used for local builds.
-        run: ./gradlew lintDebug assembleDebug --stacktrace '-Dorg.gradle.jvmargs=-Xmx3584m -Dfile.encoding=UTF-8'
+        run: bash scripts/run-gradle-with-network-retry.sh ./gradlew lintDebug assembleDebug --stacktrace '-Dorg.gradle.jvmargs=-Xmx3584m -Dfile.encoding=UTF-8'
 
       - name: Upload Debug APK artifact for PR review
         if: github.event_name == 'pull_request'
@@ -121,10 +121,10 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          cache-read-only: ${{ github.ref != 'refs/heads/main' || github.job != 'tests-and-coverage' }}
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
 
       - name: Build Release APK (R8 check without signing)
-        run: ./gradlew assembleRelease --stacktrace
+        run: bash scripts/run-gradle-with-network-retry.sh ./gradlew assembleRelease --stacktrace
 
       - name: Detect release packaging changes in PR
         id: packaging_changes
