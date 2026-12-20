@@ -3,6 +3,7 @@ package com.gymslut.app.core.meals
 import com.gymslut.app.data.local.entity.ActivityLevel
 import com.gymslut.app.data.local.entity.BiologicalSex
 import com.gymslut.app.data.local.entity.BodyWeightEntity
+import com.gymslut.app.data.local.entity.DailyHealthMetricEntity
 import com.gymslut.app.data.local.entity.MealCheckInEntity
 import com.gymslut.app.data.local.entity.MealCheckInStatus
 import com.gymslut.app.data.local.entity.MetabolicProfileEntity
@@ -144,6 +145,77 @@ class DietAdherenceAndReviewCalculatorTest {
         assertTrue(result.review.message.contains("Evolução controlada"))
         assertEquals(NutritionGoal.BULKING, profile.goal)
         assertFalse(result.review.message.contains("altere automaticamente"))
+        assertTrue(result.review.healthContextNotes.isEmpty())
+    }
+
+    @Test
+    fun healthContextNotes_emitsNeatDropNeatRiseShortSleepAndLowHydration() {
+        val dropMetrics = (13 downTo 0).map { offset ->
+            val isRecent = offset <= 6
+            DailyHealthMetricEntity(
+                dateEpochDay = today.minusDays(offset.toLong()).toEpochDay(),
+                sleepDurationMinutes = if (isRecent) 320 else 440,
+                stepsCount = if (isRecent) 5_000 else 8_000, // -37.5%
+                hydrationMl = if (isRecent) 1_200 else 2_500, // < 75% de 2.800 mL (2.100 mL)
+                syncedAtEpochMs = 1_000L
+            )
+        }
+        val dropResult = DietAdherenceAndReviewCalculator.calculate(
+            checkIns = (0..13).map { checkIn(today.minusDays(it.toLong())) },
+            bodyWeights = (13 downTo 0).map { weight(today.minusDays(it.toLong()), 80.0) },
+            waistMeasurements = emptyList(),
+            profile = profile(NutritionGoal.CUTTING),
+            today = today,
+            zoneId = zone,
+            healthMetrics = dropMetrics
+        )
+        assertEquals(3, dropResult.review.healthContextNotes.size)
+        assertTrue(dropResult.review.healthContextNotes.any { it.contains("Queda") && it.contains("NEAT") })
+        assertTrue(dropResult.review.healthContextNotes.any { it.contains("abaixo de 6h") })
+        assertTrue(dropResult.review.healthContextNotes.any { it.contains("Hidratação média baixa") })
+
+        val riseMetrics = (13 downTo 0).map { offset ->
+            val isRecent = offset <= 6
+            DailyHealthMetricEntity(
+                dateEpochDay = today.minusDays(offset.toLong()).toEpochDay(),
+                sleepDurationMinutes = 450,
+                stepsCount = if (isRecent) 10_000 else 7_000, // +42.8%
+                hydrationMl = 2_800,
+                syncedAtEpochMs = 1_000L
+            )
+        }
+        val riseResult = DietAdherenceAndReviewCalculator.calculate(
+            checkIns = (0..13).map { checkIn(today.minusDays(it.toLong())) },
+            bodyWeights = (13 downTo 0).map { weight(today.minusDays(it.toLong()), 80.0) },
+            waistMeasurements = emptyList(),
+            profile = profile(NutritionGoal.MAINTENANCE),
+            today = today,
+            zoneId = zone,
+            healthMetrics = riseMetrics
+        )
+        assertEquals(1, riseResult.review.healthContextNotes.size)
+        assertTrue(riseResult.review.healthContextNotes.single().contains("Alta") && riseResult.review.healthContextNotes.single().contains("NEAT"))
+
+        // Abaixo da amostra mínima → zero notas
+        val tinyMetrics = listOf(
+            DailyHealthMetricEntity(
+                dateEpochDay = today.toEpochDay(),
+                sleepDurationMinutes = 250,
+                stepsCount = 500,
+                hydrationMl = 500,
+                syncedAtEpochMs = 1_000L
+            )
+        )
+        val tinyResult = DietAdherenceAndReviewCalculator.calculate(
+            checkIns = (0..13).map { checkIn(today.minusDays(it.toLong())) },
+            bodyWeights = (13 downTo 0).map { weight(today.minusDays(it.toLong()), 80.0) },
+            waistMeasurements = emptyList(),
+            profile = profile(NutritionGoal.CUTTING),
+            today = today,
+            zoneId = zone,
+            healthMetrics = tinyMetrics
+        )
+        assertTrue(tinyResult.review.healthContextNotes.isEmpty())
     }
 
     private fun calculate(

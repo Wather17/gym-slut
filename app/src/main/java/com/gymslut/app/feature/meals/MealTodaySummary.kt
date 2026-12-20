@@ -33,6 +33,7 @@ import com.gymslut.app.core.time.CurrentDateProvider
 import com.gymslut.app.core.time.CurrentTimeProvider
 import com.gymslut.app.core.time.SystemCurrentTimeProvider
 import com.gymslut.app.data.local.entity.BodyWeightEntity
+import com.gymslut.app.data.local.entity.DailyHealthMetricEntity
 import com.gymslut.app.data.local.entity.MealCheckInEntity
 import com.gymslut.app.data.local.entity.MealCheckInStatus
 import com.gymslut.app.data.local.entity.MealDayScheduleEntity
@@ -43,6 +44,7 @@ import com.gymslut.app.data.local.entity.MetabolicProfileEntity
 import com.gymslut.app.data.local.entity.WaistMeasurementEntity
 import com.gymslut.app.data.repository.BodyWeightRepository
 import com.gymslut.app.data.repository.FoodRepository
+import com.gymslut.app.data.repository.HealthMetricRepository
 import com.gymslut.app.data.repository.MealPlanRepository
 import com.gymslut.app.data.repository.WaistMeasurementRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -90,7 +92,8 @@ private data class MealTodaySource(
     val checkIns: List<MealCheckInEntity>,
     val weights: List<BodyWeightEntity>,
     val waistMeasurements: List<WaistMeasurementEntity>,
-    val profile: MetabolicProfileEntity?
+    val profile: MetabolicProfileEntity?,
+    val healthMetrics: List<DailyHealthMetricEntity> = emptyList()
 )
 
 @HiltViewModel
@@ -101,11 +104,13 @@ class MealTodaySummaryViewModel @Inject constructor(
     bodyWeightRepository: BodyWeightRepository,
     waistMeasurementRepository: WaistMeasurementRepository,
     private val currentDateProvider: CurrentDateProvider,
-    private val currentTimeProvider: CurrentTimeProvider = SystemCurrentTimeProvider()
+    private val currentTimeProvider: CurrentTimeProvider = SystemCurrentTimeProvider(),
+    healthMetricRepository: HealthMetricRepository
 ) : ViewModel() {
     private val today = MutableStateFlow(currentDateProvider.today())
     private val allWeights = bodyWeightRepository.observeWeights()
     private val allWaistMeasurements = waistMeasurementRepository.observeMeasurements()
+    private val allHealthMetrics = healthMetricRepository.observeAll()
 
     val uiState: StateFlow<MealTodaySummaryState> = mealPlanRepository.observeActivePlan()
         .flatMapLatest { plan ->
@@ -129,8 +134,8 @@ class MealTodaySummaryViewModel @Inject constructor(
             combine(content, checkIns, allWeights, allWaistMeasurements, mealPlanRepository.observeMetabolicProfile()) {
                     source, records, weights, waist, profile ->
                 MealTodaySource(source, records, weights, waist, profile)
-            }.let { mealSource ->
-                combine(mealSource, today) { source, date ->
+            }.let { baseSource ->
+                combine(baseSource, allHealthMetrics, today) { source, healthMetrics, date ->
                     buildState(
                         plan = plan,
                         content = source.content,
@@ -138,6 +143,7 @@ class MealTodaySummaryViewModel @Inject constructor(
                         weights = source.weights,
                         waist = source.waistMeasurements,
                         profile = source.profile,
+                        healthMetrics = healthMetrics,
                         date = date
                     )
                 }
@@ -183,6 +189,7 @@ class MealTodaySummaryViewModel @Inject constructor(
         weights: List<BodyWeightEntity>,
         waist: List<WaistMeasurementEntity>,
         profile: MetabolicProfileEntity?,
+        healthMetrics: List<DailyHealthMetricEntity>,
         date: LocalDate
     ): MealTodaySummaryState {
         val foodsById = content.foods.associateBy { it.id }
@@ -235,7 +242,8 @@ class MealTodaySummaryViewModel @Inject constructor(
             bodyWeights = weights,
             waistMeasurements = waist,
             profile = profile,
-            today = date
+            today = date,
+            healthMetrics = healthMetrics
         )
         return MealTodaySummaryState(
             date = date,
@@ -394,6 +402,15 @@ private fun MealAdherenceSummary(adherence: DietAdherenceAndReview, showOpenDiet
             )
         }
         Text(adherence.review.message, style = MaterialTheme.typography.bodySmall)
+        if (adherence.review.healthContextNotes.isNotEmpty()) {
+            adherence.review.healthContextNotes.forEach { note ->
+                Text(
+                    text = note,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
         if (showOpenDietHint) {
             Text("Toque para abrir Dieta e registrar refeições.", style = MaterialTheme.typography.labelSmall)
         }
