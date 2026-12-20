@@ -78,6 +78,7 @@ Na aba **Histórico**:
   - **Padronização (Peso):** pese-se preferencialmente pela manhã, após ir ao banheiro e antes de comer, beber ou treinar.
   - **Padronização (Cintura):** meça pela manhã em jejum, com o abdômen relaxado após expirar normalmente e com a fita nivelada na altura do umbigo sem comprimir a pele.
   - **Múltiplas medições no mesmo dia:** todas ficam listadas no histórico para consulta, edição ou exclusão, mas apenas a **1ª medição cronológica do dia** representa o dia no gráfico e na curva de tendência.
+  - **Histórico recolhível por mês:** nas duas abas (**Peso** e **Cintura**), os registros são agrupados por mês (com contagem no cabeçalho). Apenas o mês mais recente presente nos registros inicia expandido; meses anteriores começam recolhidos e podem ser expandidos com um toque. O estado de expansão é preservado enquanto o app está aberto e é independente entre as abas.
   - **Tendência de 7 dias:** a linha de média móvel aparece a partir de 2 dias válidos na janela dos últimos 7 dias (`[D-6 .. D]`), sem inventar valores para dias sem registro, destacando também a variação recente em `kg` ou `cm`.
 
 ---

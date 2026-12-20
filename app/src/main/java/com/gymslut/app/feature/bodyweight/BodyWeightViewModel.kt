@@ -19,10 +19,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.YearMonth
 import java.time.ZoneId
 import javax.inject.Inject
 
@@ -80,7 +82,14 @@ data class BodyWeightUiState(
     val waistValidDaysCount: Int = 0,
     val formError: String? = null,
     val feedbackMessage: String? = null,
-    val reminders: List<ReminderConfig> = emptyList()
+    val reminders: List<ReminderConfig> = emptyList(),
+    /**
+     * Meses expandidos no histórico por aba.
+     * `null` indica o padrão automático (apenas o mês mais recente presente nos registros);
+     * `emptySet()` indica que o usuário recolheu explicitamente todos os meses.
+     */
+    val expandedWeightMonths: Set<YearMonth>? = null,
+    val expandedWaistMonths: Set<YearMonth>? = null
 )
 
 @HiltViewModel
@@ -137,6 +146,8 @@ class BodyWeightViewModel internal constructor(
     private val referenceDate = MutableStateFlow(currentDateProvider.today())
     private val formError = MutableStateFlow<String?>(null)
     private val feedbackMessage = MutableStateFlow<String?>(null)
+    private val historyMonthOverrides =
+        MutableStateFlow<Map<BodyMeasurementTab, Map<YearMonth, Boolean>>>(emptyMap())
     private var isSaving = false
     private val remindersFlow = reminderManager?.observeAll() ?: flowOf(emptyList())
 
@@ -150,20 +161,23 @@ class BodyWeightViewModel internal constructor(
         val selectedTab: BodyMeasurementTab,
         val referenceDate: LocalDate,
         val formError: String?,
-        val feedbackMessage: String?
+        val feedbackMessage: String?,
+        val historyMonthOverrides: Map<BodyMeasurementTab, Map<YearMonth, Boolean>>
     )
 
     private val controlFlow: Flow<ControlState> = combine(
         selectedTab,
         referenceDate,
         formError,
-        feedbackMessage
-    ) { tab, today, error, feedback ->
+        feedbackMessage,
+        historyMonthOverrides
+    ) { tab, today, error, feedback, overrides ->
         ControlState(
             selectedTab = tab,
             referenceDate = today,
             formError = error,
-            feedbackMessage = feedback
+            feedbackMessage = feedback,
+            historyMonthOverrides = overrides
         )
     }
 
@@ -222,6 +236,17 @@ class BodyWeightViewModel internal constructor(
         }
         val latestWaistPoint = waistAnalysis.latestDailyPoint
 
+        val weightMonths = weightEntriesUi.mapTo(linkedSetOf()) { YearMonth.from(it.date) }
+        val waistMonths = waistEntriesUi.mapTo(linkedSetOf()) { YearMonth.from(it.date) }
+        val expandedWeightMonths = resolveExpandedHistoryMonths(
+            months = weightMonths,
+            overrides = control.historyMonthOverrides[BodyMeasurementTab.WEIGHT].orEmpty()
+        )
+        val expandedWaistMonths = resolveExpandedHistoryMonths(
+            months = waistMonths,
+            overrides = control.historyMonthOverrides[BodyMeasurementTab.WAIST].orEmpty()
+        )
+
         BodyWeightUiState(
             selectedTab = control.selectedTab,
             effectiveToday = today,
@@ -242,7 +267,9 @@ class BodyWeightViewModel internal constructor(
             waistValidDaysCount = waistAnalysis.dailyPoints.size,
             formError = control.formError,
             feedbackMessage = control.feedbackMessage,
-            reminders = reminders
+            reminders = reminders,
+            expandedWeightMonths = expandedWeightMonths,
+            expandedWaistMonths = expandedWaistMonths
         )
     }.stateIn(
         scope = viewModelScope,
@@ -257,6 +284,21 @@ class BodyWeightViewModel internal constructor(
         if (selectedTab.value != tab) {
             selectedTab.value = tab
             formError.value = null
+        }
+    }
+
+    fun toggleHistoryMonth(tab: BodyMeasurementTab, yearMonth: YearMonth) {
+        val currentMonths = when (tab) {
+            BodyMeasurementTab.WEIGHT -> uiState.value.entries.mapTo(linkedSetOf()) { YearMonth.from(it.date) }
+            BodyMeasurementTab.WAIST -> uiState.value.waistEntries.mapTo(linkedSetOf()) { YearMonth.from(it.date) }
+        }
+        if (yearMonth !in currentMonths) return
+        val mostRecent = currentMonths.maxOrNull()
+        historyMonthOverrides.update { all ->
+            val tabOverrides = all[tab].orEmpty().toMutableMap()
+            val currentExpanded = tabOverrides[yearMonth] ?: (yearMonth == mostRecent)
+            tabOverrides[yearMonth] = !currentExpanded
+            all + (tab to tabOverrides)
         }
     }
 
@@ -410,5 +452,16 @@ class BodyWeightViewModel internal constructor(
 
     fun reportReminderPermissionDenied() {
         feedbackMessage.value = "Notificações desativadas. Ative a permissão nas configurações do app para receber lembretes; você ainda pode registrar medidas normalmente."
+    }
+}
+
+internal fun resolveExpandedHistoryMonths(
+    months: Set<YearMonth>,
+    overrides: Map<YearMonth, Boolean> = emptyMap()
+): Set<YearMonth> {
+    if (months.isEmpty()) return emptySet()
+    val mostRecent = months.maxOrNull()
+    return months.filterTo(linkedSetOf()) { month ->
+        overrides[month] ?: (month == mostRecent)
     }
 }

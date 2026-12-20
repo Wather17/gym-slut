@@ -8,6 +8,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.YearMonth
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -31,6 +32,8 @@ object BodyWeightFormatters {
         DateTimeFormatter.ofPattern("HH:mm", ptBrLocale)
     private val dateTimeFormatter: DateTimeFormatter =
         DateTimeFormatter.ofPattern("dd/MM/yyyy • HH:mm", ptBrLocale)
+    private val monthYearFormatter: DateTimeFormatter =
+        DateTimeFormatter.ofPattern("MMMM yyyy", ptBrLocale)
 
     fun parseWeightKgInput(rawInput: String): BodyWeightInputResult = parsePositiveMeasurement(
         rawInput = rawInput,
@@ -137,6 +140,16 @@ object BodyWeightFormatters {
     fun formatShortDate(date: LocalDate): String = date.format(shortDateFormatter)
 
     fun formatTime(time: LocalTime): String = time.format(timeFormatter)
+
+    fun formatMonthYear(yearMonth: YearMonth): String {
+        val raw = yearMonth.format(monthYearFormatter)
+        return raw.replaceFirstChar { ch ->
+            if (ch.isLowerCase()) ch.titlecase(ptBrLocale) else ch.toString()
+        }
+    }
+
+    fun formatEntryCount(count: Int): String =
+        if (count == 1) "1 registro" else "$count registros"
 
     fun formatEpochDateTime(epochMs: Long, zoneId: ZoneId = ZoneId.systemDefault()): String {
         return Instant.ofEpochMilli(epochMs).atZone(zoneId).format(dateTimeFormatter)
