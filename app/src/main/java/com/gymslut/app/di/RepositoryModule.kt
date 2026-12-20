@@ -2,6 +2,8 @@ package com.gymslut.app.di
 
 import com.gymslut.app.core.academy.fsrs.Fsrs6Scheduler
 import com.gymslut.app.core.academy.fsrs.SpacedRepetitionScheduler
+import com.gymslut.app.core.health.AndroidHealthConnectGateway
+import com.gymslut.app.core.health.HealthConnectGateway
 import com.gymslut.app.core.media.AndroidCatalogMediaStorage
 import com.gymslut.app.core.media.CatalogMediaStorage
 import com.gymslut.app.core.notification.AcademyReminderEligibilityChecker
@@ -24,6 +26,7 @@ import com.gymslut.app.data.repository.BodyWeightRepository
 import com.gymslut.app.data.repository.CatalogRepository
 import com.gymslut.app.data.repository.FoodRepository
 import com.gymslut.app.data.repository.FoodPriceRepository
+import com.gymslut.app.data.repository.HealthMetricRepository
 import com.gymslut.app.data.repository.MealPlanRepository
 import com.gymslut.app.data.repository.PlanRepository
 import com.gymslut.app.data.repository.RoomAcademyRepository
@@ -32,6 +35,7 @@ import com.gymslut.app.data.repository.RoomBodyWeightRepository
 import com.gymslut.app.data.repository.RoomCatalogRepository
 import com.gymslut.app.data.repository.RoomFoodRepository
 import com.gymslut.app.data.repository.RoomFoodPriceRepository
+import com.gymslut.app.data.repository.RoomHealthMetricRepository
 import com.gymslut.app.data.repository.RoomMealPlanRepository
 import com.gymslut.app.data.repository.RoomPlanRepository
 import com.gymslut.app.data.repository.RoomSessionRepository
@@ -184,4 +188,16 @@ abstract class RepositoryModule {
     abstract fun bindAcademyRepository(
         impl: RoomAcademyRepository
     ): AcademyRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindHealthMetricRepository(
+        impl: RoomHealthMetricRepository
+    ): HealthMetricRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindHealthConnectGateway(
+        impl: AndroidHealthConnectGateway
+    ): HealthConnectGateway
 }

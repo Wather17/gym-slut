@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -74,6 +75,8 @@ interface PreferencesRepository {
         get() = flowOf(AcademyPreferences())
     val gamificationEnabled: Flow<Boolean>
         get() = flowOf(true)
+    val healthConnectLastSyncEpochMs: Flow<Long?>
+        get() = flowOf(null)
 
     suspend fun setThemeMode(mode: ThemeMode)
     suspend fun setKeepScreenOn(enabled: Boolean)
@@ -86,6 +89,7 @@ interface PreferencesRepository {
     suspend fun setAcademyReminderEnabled(enabled: Boolean) = Unit
     suspend fun setAcademyReminderTimeLocal(timeLocal: String) = Unit
     suspend fun setGamificationEnabled(enabled: Boolean) = Unit
+    suspend fun setHealthConnectLastSyncEpochMs(epochMs: Long?) = Unit
     suspend fun resetToDefaults() {
         setThemeMode(ThemeMode.DEFAULT)
         setKeepScreenOn(true)
@@ -98,6 +102,7 @@ interface PreferencesRepository {
         setAcademyReminderEnabled(false)
         setAcademyReminderTimeLocal(AcademyPreferences.DEFAULT_REMINDER_TIME_LOCAL)
         setGamificationEnabled(true)
+        setHealthConnectLastSyncEpochMs(null)
     }
 }
 
@@ -178,6 +183,11 @@ class DataStorePreferencesRepository internal constructor(
             prefs[GAMIFICATION_ENABLED_KEY] ?: true
         }
 
+    override val healthConnectLastSyncEpochMs: Flow<Long?> =
+        safeData.map { prefs ->
+            prefs[HEALTH_CONNECT_LAST_SYNC_EPOCH_MS_KEY]
+        }
+
     override suspend fun setThemeMode(mode: ThemeMode) {
         dataStore.edit { prefs ->
             prefs[THEME_MODE_KEY] = mode.name
@@ -253,6 +263,16 @@ class DataStorePreferencesRepository internal constructor(
         }
     }
 
+    override suspend fun setHealthConnectLastSyncEpochMs(epochMs: Long?) {
+        dataStore.edit { prefs ->
+            if (epochMs == null) {
+                prefs.remove(HEALTH_CONNECT_LAST_SYNC_EPOCH_MS_KEY)
+            } else {
+                prefs[HEALTH_CONNECT_LAST_SYNC_EPOCH_MS_KEY] = epochMs
+            }
+        }
+    }
+
     override suspend fun resetToDefaults() {
         dataStore.edit { prefs ->
             prefs.clear()
@@ -271,5 +291,6 @@ class DataStorePreferencesRepository internal constructor(
         val ACADEMY_REMINDER_ENABLED_KEY = booleanPreferencesKey("academy_reminder_enabled")
         val ACADEMY_REMINDER_TIME_LOCAL_KEY = stringPreferencesKey("academy_reminder_time_local")
         val GAMIFICATION_ENABLED_KEY = booleanPreferencesKey("gamification_enabled")
+        val HEALTH_CONNECT_LAST_SYNC_EPOCH_MS_KEY = longPreferencesKey("health_connect_last_sync_epoch_ms")
     }
 }

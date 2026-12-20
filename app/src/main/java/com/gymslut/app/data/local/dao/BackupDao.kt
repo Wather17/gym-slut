@@ -8,6 +8,7 @@ import androidx.room.Transaction
 import com.gymslut.app.data.local.entity.AcademyCardEntity
 import com.gymslut.app.data.local.entity.AcademyReviewLogEntity
 import com.gymslut.app.data.local.entity.BodyWeightEntity
+import com.gymslut.app.data.local.entity.DailyHealthMetricEntity
 import com.gymslut.app.data.local.entity.EquipmentEntity
 import com.gymslut.app.data.local.entity.ExerciseEntity
 import com.gymslut.app.data.local.entity.FoodItemEntity
@@ -56,7 +57,8 @@ data class DatabaseBackupSnapshot(
     val reminders: List<ReminderEntity> = emptyList(),
     val metabolicProfile: MetabolicProfileEntity? = null,
     val academyCards: List<AcademyCardEntity> = emptyList(),
-    val academyReviewLogs: List<AcademyReviewLogEntity> = emptyList()
+    val academyReviewLogs: List<AcademyReviewLogEntity> = emptyList(),
+    val dailyHealthMetrics: List<DailyHealthMetricEntity> = emptyList()
 )
 
 @Dao
@@ -88,7 +90,8 @@ interface BackupDao {
         reminders = getAllReminders(),
         metabolicProfile = getMetabolicProfile(),
         academyCards = getAllAcademyCards(),
-        academyReviewLogs = getAllAcademyReviewLogs()
+        academyReviewLogs = getAllAcademyReviewLogs(),
+        dailyHealthMetrics = getAllDailyHealthMetrics()
     )
 
     @Query("SELECT * FROM equipment ORDER BY id ASC")
@@ -153,6 +156,15 @@ interface BackupDao {
 
     @Query("SELECT * FROM academy_review_logs ORDER BY id ASC")
     suspend fun getAllAcademyReviewLogs(): List<AcademyReviewLogEntity>
+
+    @Query("SELECT * FROM daily_health_metrics ORDER BY dateEpochDay ASC")
+    suspend fun getAllDailyHealthMetrics(): List<DailyHealthMetricEntity>
+
+    @Query("DELETE FROM daily_health_metrics")
+    suspend fun clearDailyHealthMetrics()
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertDailyHealthMetrics(items: List<DailyHealthMetricEntity>)
 
     @Query("DELETE FROM academy_review_logs")
     suspend fun clearAcademyReviewLogs()
@@ -348,8 +360,10 @@ interface BackupDao {
         reminders: List<ReminderEntity> = emptyList(),
         metabolicProfile: MetabolicProfileEntity? = null,
         academyCards: List<AcademyCardEntity> = emptyList(),
-        academyReviewLogs: List<AcademyReviewLogEntity> = emptyList()
+        academyReviewLogs: List<AcademyReviewLogEntity> = emptyList(),
+        dailyHealthMetrics: List<DailyHealthMetricEntity> = emptyList()
     ) {
+        clearDailyHealthMetrics()
         clearAcademyReviewLogs()
         clearAcademyCards()
         clearMetabolicProfile()
@@ -403,5 +417,6 @@ interface BackupDao {
         }
         insertAcademyCards(academyCards)
         insertAcademyReviewLogs(academyReviewLogs)
+        insertDailyHealthMetrics(dailyHealthMetrics)
     }
 }

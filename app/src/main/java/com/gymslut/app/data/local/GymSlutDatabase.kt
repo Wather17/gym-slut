@@ -12,6 +12,7 @@ import com.gymslut.app.data.local.dao.EquipmentDao
 import com.gymslut.app.data.local.dao.ExerciseDao
 import com.gymslut.app.data.local.dao.FoodDao
 import com.gymslut.app.data.local.dao.FoodPriceDao
+import com.gymslut.app.data.local.dao.HealthMetricDao
 import com.gymslut.app.data.local.dao.MealPlanDao
 import com.gymslut.app.data.local.entity.MealCheckInEntity
 import com.gymslut.app.data.local.dao.PlanDao
@@ -23,6 +24,7 @@ import com.gymslut.app.data.local.dao.ReminderDao
 import com.gymslut.app.data.local.entity.AcademyCardEntity
 import com.gymslut.app.data.local.entity.AcademyReviewLogEntity
 import com.gymslut.app.data.local.entity.BodyWeightEntity
+import com.gymslut.app.data.local.entity.DailyHealthMetricEntity
 import com.gymslut.app.data.local.entity.EquipmentEntity
 import com.gymslut.app.data.local.entity.ExerciseEntity
 import com.gymslut.app.data.local.entity.FoodItemEntity
@@ -74,9 +76,10 @@ import com.gymslut.app.data.local.entity.WorkoutTemplateEntity
         ReminderEntity::class,
         MetabolicProfileEntity::class,
         AcademyCardEntity::class,
-        AcademyReviewLogEntity::class
+        AcademyReviewLogEntity::class,
+        DailyHealthMetricEntity::class
     ],
-    version = 19,
+    version = 20,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -95,6 +98,7 @@ abstract class GymSlutDatabase : RoomDatabase() {
     abstract fun backupDao(): BackupDao
     abstract fun reminderDao(): ReminderDao
     abstract fun academyDao(): AcademyDao
+    abstract fun healthMetricDao(): HealthMetricDao
 
     companion object {
         val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -514,6 +518,29 @@ abstract class GymSlutDatabase : RoomDatabase() {
                 )
                 db.execSQL(
                     "CREATE INDEX IF NOT EXISTS `index_academy_review_logs_reviewedAtEpochMs` ON `academy_review_logs` (`reviewedAtEpochMs`)"
+                )
+            }
+        }
+
+        val MIGRATION_19_20 = object : Migration(19, 20) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `daily_health_metrics` (
+                        `dateEpochDay` INTEGER NOT NULL,
+                        `sleepDurationMinutes` INTEGER,
+                        `sleepStartEpochMs` INTEGER,
+                        `sleepEndEpochMs` INTEGER,
+                        `sleepDeepMinutes` INTEGER,
+                        `sleepRemMinutes` INTEGER,
+                        `sleepLightMinutes` INTEGER,
+                        `sleepAwakeMinutes` INTEGER,
+                        `stepsCount` INTEGER,
+                        `hydrationMl` INTEGER,
+                        `syncedAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`dateEpochDay`)
+                    )
+                    """.trimIndent()
                 )
             }
         }
