@@ -25,6 +25,11 @@ object GamificationLevelCurve {
         return BASE_LEVEL_XP + (clamped - 1L) * LEVEL_STEP_XP
     }
 
+    fun rankTierForLevel(level: Int): GamificationRankTier {
+        val clamped = level.coerceIn(1, MAX_LEVEL)
+        return GamificationRankTier.entries.last { clamped >= it.minLevel }
+    }
+
     fun evaluate(rawTotalXp: Long): GamificationLevelProgress {
         val totalXp = rawTotalXp.coerceAtLeast(0L)
         val maxLevelMinXp = minXpForLevel(MAX_LEVEL)
@@ -37,7 +42,8 @@ object GamificationLevelCurve {
                 nextLevelMinXp = maxLevelMinXp,
                 xpIntoLevel = totalXp - maxLevelMinXp,
                 xpRequiredForNextLevel = 0L,
-                progressFraction = 1f
+                progressFraction = 1f,
+                rankTier = rankTierForLevel(MAX_LEVEL)
             )
         }
 
@@ -66,7 +72,8 @@ object GamificationLevelCurve {
             nextLevelMinXp = nextMin,
             xpIntoLevel = intoLevel,
             xpRequiredForNextLevel = required,
-            progressFraction = fraction
+            progressFraction = fraction,
+            rankTier = rankTierForLevel(low)
         )
     }
 }

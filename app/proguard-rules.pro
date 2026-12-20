@@ -125,3 +125,11 @@
     public static **[] values();
     public static ** valueOf(java.lang.String);
 }
+-keepclassmembers enum com.gymslut.app.core.gamification.GamificationRankTier {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}
+-keepclassmembers enum com.gymslut.app.core.gamification.GamificationAchievementCategory {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}
