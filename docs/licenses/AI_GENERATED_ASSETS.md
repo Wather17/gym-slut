@@ -21,4 +21,12 @@ Este documento registra a proveniência técnica e os cuidados aplicáveis às i
   - `ex_cadeira_flexora.webp` (exercício: `Cadeira Flexora`)
   - `ex_face_pull_polia.webp` (exercício: `Face Pull na Polia`)
 
-*(Se um lote parcial for entregue por limite de quota, apenas os arquivos efetivamente presentes no repositório e registrados em `CatalogAssetRegistry.kt` compõem o commit atual.)*
+*(Se um lote parcial for entregue por limite de quota, apenas os arquivos efetivamente presentes no repositório e registrados em `CatalogAssetRegistry.kt` compõem o commit atual.*)
+
+## Onda 6 (Issue #253)
+
+- **Data de geração:** 2026-12-20
+- **Ferramenta / modelo:** ferramenta de geração de imagens OpenAI usada pelo Codex; o identificador do modelo não foi exposto pela interface.
+- **Pós-processamento:** recorte das pranchas temporárias em 20 ilustrações, remoção do fundo branco conectado às bordas com alfa, redimensionamento para `512 × 512 px` e exportação para WebP transparente via Python/Pillow.
+- **Referências de terceiros:** nenhuma imagem externa foi usada ou incorporada. As pranchas brutas e prévias ficaram fora do repositório e foram removidas antes do commit.
+- **Escopo:** 10 exercícios de bíceps e 10 de tríceps, conforme a lista da issue #253.
