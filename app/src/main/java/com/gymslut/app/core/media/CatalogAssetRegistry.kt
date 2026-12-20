@@ -46,7 +46,29 @@ object CatalogAssetRegistry {
         "eq_esteira" to R.drawable.eq_esteira,
         "eq_bicicleta_ergometrica" to R.drawable.eq_bicicleta_ergometrica,
         "eq_eliptico" to R.drawable.eq_eliptico,
-        "eq_simulador_de_escada" to R.drawable.eq_simulador_de_escada
+        "eq_simulador_de_escada" to R.drawable.eq_simulador_de_escada,
+        "eq_supino_reto" to R.drawable.eq_supino_reto,
+        "eq_supino_inclinado" to R.drawable.eq_supino_inclinado,
+        "eq_polia_alta" to R.drawable.eq_polia_alta,
+        "eq_polia_baixa" to R.drawable.eq_polia_baixa,
+        "eq_cross_over" to R.drawable.eq_cross_over,
+        "eq_barra_reta" to R.drawable.eq_barra_reta,
+        "eq_barra_w" to R.drawable.eq_barra_w,
+        "eq_barra_hexagonal_trap_bar" to R.drawable.eq_barra_hexagonal_trap_bar,
+        "eq_halteres" to R.drawable.eq_halteres,
+        "eq_kettlebell" to R.drawable.eq_kettlebell,
+        "eq_caneleira" to R.drawable.eq_caneleira,
+        "eq_banco_regulavel" to R.drawable.eq_banco_regulavel,
+        "eq_banco_supino_declinado" to R.drawable.eq_banco_supino_declinado,
+        "eq_banco_scott" to R.drawable.eq_banco_scott,
+        "eq_banco_romano_lombar" to R.drawable.eq_banco_romano_lombar,
+        "eq_gaiola_de_agachamento" to R.drawable.eq_gaiola_de_agachamento,
+        "eq_barra_fixa" to R.drawable.eq_barra_fixa,
+        "eq_paralelas" to R.drawable.eq_paralelas,
+        "eq_peso_corporal" to R.drawable.eq_peso_corporal,
+        "eq_elastico_superband" to R.drawable.eq_elastico_superband,
+        "eq_roda_abdominal" to R.drawable.eq_roda_abdominal,
+        "eq_step" to R.drawable.eq_step
     )
 
     val registeredKeys: Set<String>
