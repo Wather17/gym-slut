@@ -32,6 +32,7 @@ com.gymslut.app
 │   ├── cloud          # Cliente Cloudflare R2 leve (AwsSigV4Signer, R2S3Client, R2Config, SecretCipher, R2CredentialsStore)
 │   ├── debug          # Contratos e entry points de ferramentas Debug/no-op Release
 │   ├── designsystem   # Tema Material 3 (escuro padrão, claro, tipografia e cores)
+│   ├── gamification   # Motor puro v2 (GamificationEngine, GamificationLevelCurve, patentes, semanas ISO e 35 conquistas)
 │   ├── media          # CatalogMediaStorage, CatalogImageResolver, CatalogBitmapMemoryCache e YouTubeLinkHelper
 │   ├── navigation     # Rotas e NavHost da navegação principal e fluxos secundários
 │   ├── notification   # Controle do treino, parser RemoteInput, estado e ForegroundService unificado
@@ -55,6 +56,7 @@ com.gymslut.app
     ├── workout        # Execução de treino ativo (substituição/exclusão na sessão), sugestão de carga e RestTimerController
     ├── history        # Histórico de sessões concluídas, detalhes e evolução por exercício
     ├── bodyweight     # Hub Medidas Corporais (Peso e Cintura): série diária, MeasurementTrendCalculator e gráfico Canvas
+    ├── gamification   # Tela Progresso & Conquistas (patentes, constância, próximos marcos, filtros) e card discreto em Hoje
     └── settings       # Preferência de tema e exportação/restauração de backup JSON
 ```
 
@@ -108,12 +110,12 @@ com.gymslut.app
 ### Importação e Exportação Aditiva de Planos (`PlanTransferPayload`, `schemaVersion = 2`)
 - `PlanTransferManager` extrai blocos JSON (incluindo ` ```json ``` `), valida estrutura/cronograma (`MON..SUN`, `SEG..DOM`, `1..7`), faz matching tolerante no catálogo (`ExerciseCatalogMatcher`), suporta `schemaVersion` `1..2` (incluindo `durationSeconds` / `durationMinutes` / `distanceKm`) e persiste via `PlanDao.importPlanTransactional` sem afetar planos existentes ou histórico; `PlanAiPromptBuilder` gera prompt com o catálogo atual do usuário.
 
-### Gamificação v1 — Motor Determinístico e Preferência no Backup v19
-- **Motor puro (`core/gamification/`):** calcula XP, níveis, streaks e conquistas de forma 100% determinística a partir do histórico existente (`WorkoutSessionEntity`, `MealCheckInEntity`, `BodyWeightEntity`, `WaistMeasurementEntity`, `AcademyReviewLogEntity` e `WeeklyScheduleEntity`) com `today: LocalDate` e `zoneId: ZoneId` injetados — zero nova tabela Room e zero migração.
-- **Anti-farming:** deduplicação por data civil local / chave natural (`requestKey` na Academy, `(dateEpochDay, mealSlotId)` na dieta, 1x/dia para treino concluído, 1x/dia peso + 1x/dia cintura) e tetos diários explícitos (`WORKOUT` 50, `DIET` 30, `BODY_MEASUREMENT` 30, `ACADEMY` 25; total 135 XP/dia). Edições, replays e restauração do mesmo backup geram exatamente o mesmo XP.
-- **Curva de níveis e streaks:** `minXpForLevel(L) = 25 * (L - 1) * (L + 2)` em `Long` (busca binária inteira, monotônica até `MAX_LEVEL = 10_000`). Streaks respeitam dias de descanso do cronograma semanal ativo (preservando sem inflar) e não quebram quando `today` ainda não tem registro.
-- **Preferência e Backup v19:** `gamificationEnabled` (default `true`, opt-out) em `PreferencesRepository` (`DataStore`) e campo opcional `UserPreferencesBackupDto.gamificationEnabled` em `BackupPayload` (`CURRENT_SCHEMA_VERSION = 19`). Backups v1–v18 continuam restauráveis preservando o valor atual quando o campo está ausente; payloads com `schemaVersion < 19` contendo `gamificationEnabled` são rejeitados na validação.
-- **UI opcional (`feature/gamification/`):** card discreto condicional em `TodayScreen` (`gamificationEnabled == true`), toggle em `SettingsScreen` e rota secundária `AppDestination.Gamification` (`"gamification"`, mantendo 5 abas na barra inferior). `GamificationViewModel` e `TodayViewModel` usam `CurrentDateProvider` (compatível com Debug time-travel) e `MealPlanDao.observeAllMealCheckIns()`. `DebugDataManager.factoryReset()` reseta `gamificationEnabled` para `true` via `preferencesRepository.resetToDefaults()`.
+### Gamificação v2 — Motor Determinístico, Constância e Preferência no Backup v19
+- **Motor puro (`core/gamification/`):** calcula XP, níveis, patentes (`GamificationRankTier`), streaks, semanas ISO (`GamificationConsistencyStats`), `nextMilestones` e **35 conquistas em 6 categorias** (`GamificationAchievementCategory`) de forma 100% determinística a partir do histórico existente (`WorkoutSessionEntity`, `MealCheckInEntity`, `BodyWeightEntity`, `WaistMeasurementEntity`, `AcademyReviewLogEntity` e `WeeklyScheduleEntity`) com `today: LocalDate` e `zoneId: ZoneId` injetados — zero nova tabela Room, zero migração e zero XP bônus por conquista.
+- **Anti-farming e balanceamento:** deduplicação por data civil local / chave natural e tetos diários explícitos (`WORKOUT` 50, `DIET` 30, `BODY_MEASUREMENT` 30, `ACADEMY` 25; total `135 XP/dia`). `BODY_MEASUREMENT` soma XP e conquistas próprias, mas fica fora de `activeDates`, streak global, `Semana Ativa` e `Dia Completo`.
+- **Curva de níveis, semanas ISO e dieta:** `minXpForLevel(L) = 25 * (L - 1) * (L + 2)` em `Long` (busca binária inteira até `MAX_LEVEL = 10_000`) com 6 patentes discretas. Semanas firmes (`>= 3` treinos) e ativas (`>= 5` dias ativos) usam `WeekFields.ISO` (Seg–Dom). Dieta separa dias registrados (inclui `OFF_PLAN`) de dias aderentes (sem `OFF_PLAN` após deduplicação por `(updatedAtEpochMs, id)`).
+- **Preferência, ProGuard e Debug Tools:** `gamificationEnabled` (default `true`, opt-out) é salva em `DataStore` e `UserPreferencesBackupDto.gamificationEnabled` (`BackupPayload.CURRENT_SCHEMA_VERSION = 19`). Novos enums (`GamificationRankTier`, `GamificationAchievementCategory`) estão mantidos em `app/proguard-rules.pro`. O preset `GAMIFICATION_CONSISTENCY_SHOWCASE` e o resumo em `DebugDiagnosticsRepository` / `DebugToolsScreen` permanecem isolados em `app/src/debug/`.
+- **Especificação completa:** [`GAMIFICATION.md`](GAMIFICATION.md).
 
 ### Gym Academy — Núcleo FSRS-6, Room v19 e Backup v18
 - **Motor FSRS-6 (`core/academy/fsrs`):** port puro Kotlin sem dependências Android baseado em `open-spaced-repetition/FSRS-Kotlin` (aviso legal MIT em `docs/licenses/FSRS_KOTLIN_MIT.txt`) e na especificação FSRS-6 de 21 parâmetros (`SCHEDULER_VERSION = "fsrs-6"`). Isolado atrás de `SpacedRepetitionScheduler`, com agendamento determinístico (sem fuzzing aleatório) para garantir paridade exata entre `predictIntervals` e `review` sem mutação de estado.

@@ -140,6 +140,12 @@ class DebugDiagnosticsTest {
         assertTrue(report.contains("Timer: active=false"))
         assertTrue(report.contains("workoutNotificationControl=true"))
         assertTrue(report.contains("Notificação de treino: mode=INACTIVE"))
+        assertEquals(35, snapshot.gamification.totalAchievements)
+        assertTrue(report.contains("Gamificação:"))
+        assertTrue(report.contains("level=${snapshot.gamification.level}"))
+        assertTrue(report.contains("rank=${snapshot.gamification.rankTierLabel}"))
+        assertTrue(report.contains("streak=${snapshot.gamification.currentStreakDays}/${snapshot.gamification.bestStreakDays}d"))
+        assertTrue(report.contains("achievements=${snapshot.gamification.unlockedAchievements}/35"))
     }
 
     @Test
