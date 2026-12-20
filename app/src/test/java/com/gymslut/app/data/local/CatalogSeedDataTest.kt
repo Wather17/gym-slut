@@ -248,11 +248,11 @@ class CatalogSeedDataTest {
 
     @Test
     fun pilotEmbeddedAssets_resolveInRegistryAndBackfillWithoutOverwritingCustomOrDeletedItems() = runTest {
-        assertEquals(7, CatalogSeedData.SEED_VERSION)
+        assertEquals(8, CatalogSeedData.SEED_VERSION)
 
         val equipmentWithKeys = CatalogSeedData.defaultEquipment.filter { it.defaultImageKey != null }
         val exercisesWithKeys = CatalogSeedData.defaultExercises.filter { it.defaultImageKey != null }
-        assertEquals(4, equipmentWithKeys.size)
+        assertEquals(33, equipmentWithKeys.size)
         assertEquals(4, exercisesWithKeys.size)
 
         (equipmentWithKeys.mapNotNull { it.defaultImageKey } +
