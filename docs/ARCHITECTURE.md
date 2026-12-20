@@ -42,7 +42,7 @@ com.gymslut.app
 │   ├── local
 │   │   ├── dao        # EquipmentDao, ExerciseDao, PlanDao, ScheduleDao, SessionDao, BodyWeightDao, WaistMeasurementDao, BackupDao
 │   │   ├── entity     # 10 entidades Room + Enums (EquipmentCategory, MuscleGroup, ExerciseTrackingType)
-│   │   ├── CatalogSeedData.kt   # Seed idempotente versionado (SEED_VERSION = 11)
+│   │   ├── CatalogSeedData.kt   # Seed idempotente versionado (SEED_VERSION = 12)
 │   │   ├── Converters.kt        # TypeConverters para enums
 │   │   └── GymSlutDatabase.kt   # @Database(version = 7, exportSchema = true) + MIGRATION_1_2..6_7
 │   ├── model          # DTOs de leitura, exceções de domínio e BackupPayload (JSON)
@@ -83,8 +83,8 @@ com.gymslut.app
 - **Schemas exportados:** KSP exporta os JSONs de schema em `app/schemas/` para rastreamento seguro de migrações e validação local com base nos schemas exportados.
 
 ### Seed Versionado em Upgrades
-- Dois seeds independentes são coordenados por `CatalogSeedCoordinator` (`gym_slut_seed_prefs`): `CatalogSeedData` (`SEED_VERSION = 11`) para aparelhos/exercícios e `FoodSeedData` (`SEED_VERSION = 2`) para alimentos.
-- Cada item de `CatalogSeedData.defaultEquipment` e `defaultExercises` declara `introducedInVersion` (`1`..`8`, com `SEED_VERSION = 8`), e `FoodSeedData` usa o mesmo padrão incremental (`SEED_VERSION = 2`).
+- Dois seeds independentes são coordenados por `CatalogSeedCoordinator` (`gym_slut_seed_prefs`): `CatalogSeedData` (`SEED_VERSION = 12`) para aparelhos/exercícios e `FoodSeedData` (`SEED_VERSION = 2`) para alimentos.
+- Cada item de `CatalogSeedData.defaultEquipment` e `defaultExercises` declara `introducedInVersion` (`1`..`12`, com `SEED_VERSION = 12`), e `FoodSeedData` usa o mesmo padrão incremental (`SEED_VERSION = 2`).
 - `CatalogSeedData.seedIfNeeded(..., fromVersion)` é **incremental e idempotente**: em upgrades, insere apenas itens com `introducedInVersion > effectiveFromVersion` (detectando bancos v1 pré-existentes sem preferência gravada), evitando ressuscitar itens padrão apagados ou duplicar itens renomeados pelo usuário.
 - Em `DatabaseModule`, o callback `RoomDatabase.Callback.onOpen` serializa o seed via `Mutex` e só atualiza a versão em `SharedPreferences` (`commit()`, não `apply()`) quando a transação conclui com sucesso.
 
