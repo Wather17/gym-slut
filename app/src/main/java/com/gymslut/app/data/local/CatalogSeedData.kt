@@ -14,7 +14,7 @@ import com.gymslut.app.data.local.entity.MuscleGroup
  */
 object CatalogSeedData {
 
-    const val SEED_VERSION: Int = 9
+    const val SEED_VERSION: Int = 10
 
     private val DEPRECATED_WRONG_YOUTUBE_URLS: Map<String, String> = mapOf(
         "Pullover com Halter" to "https://www.youtube.com/watch?v=m4h4jT9patY",
@@ -106,37 +106,37 @@ object CatalogSeedData {
 
     val defaultExercises: List<SeedExercise> = listOf(
         // Peito
-        SeedExercise("Supino Reto com Barra", MuscleGroup.CHEST, MuscleGroup.TRICEPS, "Supino Reto", youtubeUrl = "https://www.youtube.com/watch?v=EZMYCLKuGow"),
-        SeedExercise("Supino Inclinado com Barra", MuscleGroup.CHEST, MuscleGroup.SHOULDERS, "Supino Inclinado", youtubeUrl = "https://www.youtube.com/watch?v=WP1VLAt8hbM"),
-        SeedExercise("Supino Declinado com Barra", MuscleGroup.CHEST, MuscleGroup.TRICEPS, "Banco Supino Declinado", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=J2g6qPBJfqo"),
-        SeedExercise("Supino Máquina", MuscleGroup.CHEST, MuscleGroup.TRICEPS, "Supino Máquina", introducedInVersion = 2, youtubeUrl = "https://www.youtube.com/watch?v=bKSvckCwvh4"),
-        SeedExercise("Supino Inclinado Máquina", MuscleGroup.CHEST, MuscleGroup.SHOULDERS, "Supino Inclinado Máquina", introducedInVersion = 2, youtubeUrl = "https://www.youtube.com/watch?v=WP1VLAt8hbM"),
-        SeedExercise("Supino Declinado Máquina", MuscleGroup.CHEST, MuscleGroup.TRICEPS, "Supino Declinado Máquina", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=J2g6qPBJfqo"),
-        SeedExercise("Supino Reto com Halteres", MuscleGroup.CHEST, MuscleGroup.TRICEPS, "Halteres", youtubeUrl = "https://www.youtube.com/watch?v=Cjh2fIMQHk0"),
-        SeedExercise("Supino Inclinado com Halteres", MuscleGroup.CHEST, MuscleGroup.SHOULDERS, "Banco Regulável", youtubeUrl = "https://www.youtube.com/watch?v=WP1VLAt8hbM"),
-        SeedExercise("Crucifixo com Halteres", MuscleGroup.CHEST, null, "Banco Regulável", youtubeUrl = "https://www.youtube.com/watch?v=uDMmccuPVPQ"),
-        SeedExercise("Crucifixo Inclinado com Halteres", MuscleGroup.CHEST, MuscleGroup.SHOULDERS, "Banco Regulável", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=uy9Xk3SVrms"),
-        SeedExercise("Crucifixo no Cross Over", MuscleGroup.CHEST, null, "Cross Over", youtubeUrl = "https://www.youtube.com/watch?v=jqTlJt3JXzQ"),
-        SeedExercise("Voador (Peck Deck)", MuscleGroup.CHEST, null, "Peck Deck", youtubeUrl = "https://www.youtube.com/watch?v=wjlX-5DTjBQ"),
-        SeedExercise("Flexão de Braço", MuscleGroup.CHEST, MuscleGroup.TRICEPS, "Peso Corporal", youtubeUrl = "https://www.youtube.com/watch?v=dHgoYiCraCw", trackingType = ExerciseTrackingType.BODYWEIGHT_REPS),
-        SeedExercise("Mergulho para Peito", MuscleGroup.CHEST, MuscleGroup.TRICEPS, "Paralelas", youtubeUrl = "https://www.youtube.com/watch?v=TCVj8cliLNo", trackingType = ExerciseTrackingType.BODYWEIGHT_REPS),
+        SeedExercise("Supino Reto com Barra", MuscleGroup.CHEST, MuscleGroup.TRICEPS, "Supino Reto", youtubeUrl = "https://www.youtube.com/watch?v=EZMYCLKuGow", defaultImageKey = "ex_supino_reto_com_barra"),
+        SeedExercise("Supino Inclinado com Barra", MuscleGroup.CHEST, MuscleGroup.SHOULDERS, "Supino Inclinado", youtubeUrl = "https://www.youtube.com/watch?v=WP1VLAt8hbM", defaultImageKey = "ex_supino_inclinado_com_barra"),
+        SeedExercise("Supino Declinado com Barra", MuscleGroup.CHEST, MuscleGroup.TRICEPS, "Banco Supino Declinado", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=J2g6qPBJfqo", defaultImageKey = "ex_supino_declinado_com_barra"),
+        SeedExercise("Supino Máquina", MuscleGroup.CHEST, MuscleGroup.TRICEPS, "Supino Máquina", introducedInVersion = 2, youtubeUrl = "https://www.youtube.com/watch?v=bKSvckCwvh4", defaultImageKey = "ex_supino_maquina"),
+        SeedExercise("Supino Inclinado Máquina", MuscleGroup.CHEST, MuscleGroup.SHOULDERS, "Supino Inclinado Máquina", introducedInVersion = 2, youtubeUrl = "https://www.youtube.com/watch?v=WP1VLAt8hbM", defaultImageKey = "ex_supino_inclinado_maquina"),
+        SeedExercise("Supino Declinado Máquina", MuscleGroup.CHEST, MuscleGroup.TRICEPS, "Supino Declinado Máquina", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=J2g6qPBJfqo", defaultImageKey = "ex_supino_declinado_maquina"),
+        SeedExercise("Supino Reto com Halteres", MuscleGroup.CHEST, MuscleGroup.TRICEPS, "Halteres", youtubeUrl = "https://www.youtube.com/watch?v=Cjh2fIMQHk0", defaultImageKey = "ex_supino_reto_com_halteres"),
+        SeedExercise("Supino Inclinado com Halteres", MuscleGroup.CHEST, MuscleGroup.SHOULDERS, "Banco Regulável", youtubeUrl = "https://www.youtube.com/watch?v=WP1VLAt8hbM", defaultImageKey = "ex_supino_inclinado_com_halteres"),
+        SeedExercise("Crucifixo com Halteres", MuscleGroup.CHEST, null, "Banco Regulável", youtubeUrl = "https://www.youtube.com/watch?v=uDMmccuPVPQ", defaultImageKey = "ex_crucifixo_com_halteres"),
+        SeedExercise("Crucifixo Inclinado com Halteres", MuscleGroup.CHEST, MuscleGroup.SHOULDERS, "Banco Regulável", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=uy9Xk3SVrms", defaultImageKey = "ex_crucifixo_inclinado_com_halteres"),
+        SeedExercise("Crucifixo no Cross Over", MuscleGroup.CHEST, null, "Cross Over", youtubeUrl = "https://www.youtube.com/watch?v=jqTlJt3JXzQ", defaultImageKey = "ex_crucifixo_no_cross_over"),
+        SeedExercise("Voador (Peck Deck)", MuscleGroup.CHEST, null, "Peck Deck", youtubeUrl = "https://www.youtube.com/watch?v=wjlX-5DTjBQ", defaultImageKey = "ex_voador_peck_deck"),
+        SeedExercise("Flexão de Braço", MuscleGroup.CHEST, MuscleGroup.TRICEPS, "Peso Corporal", youtubeUrl = "https://www.youtube.com/watch?v=dHgoYiCraCw", trackingType = ExerciseTrackingType.BODYWEIGHT_REPS, defaultImageKey = "ex_flexao_de_braco"),
+        SeedExercise("Mergulho para Peito", MuscleGroup.CHEST, MuscleGroup.TRICEPS, "Paralelas", youtubeUrl = "https://www.youtube.com/watch?v=TCVj8cliLNo", trackingType = ExerciseTrackingType.BODYWEIGHT_REPS, defaultImageKey = "ex_mergulho_para_peito"),
 
         // Costas
-        SeedExercise("Puxada Frontal Aberta", MuscleGroup.BACK, MuscleGroup.BICEPS, "Polia Alta", youtubeUrl = "https://www.youtube.com/watch?v=pJM_rHhluK8"),
-        SeedExercise("Puxada Triângulo", MuscleGroup.BACK, MuscleGroup.BICEPS, "Polia Alta", youtubeUrl = "https://www.youtube.com/watch?v=pJM_rHhluK8"),
-        SeedExercise("Puxada Articulada", MuscleGroup.BACK, MuscleGroup.BICEPS, "Puxada Articulada", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=xSSle0N-364"),
-        SeedExercise("Remada Máquina", MuscleGroup.BACK, MuscleGroup.BICEPS, "Remada Máquina", introducedInVersion = 2, youtubeUrl = "https://www.youtube.com/watch?v=QyvIEdEHzHc"),
-        SeedExercise("Remada Cavalinho", MuscleGroup.BACK, MuscleGroup.BICEPS, "Remada Cavalinho (T-Bar)", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=QyvIEdEHzHc"),
-        SeedExercise("Remada Baixa Sentada", MuscleGroup.BACK, MuscleGroup.BICEPS, "Polia Baixa", youtubeUrl = "https://www.youtube.com/watch?v=QyvIEdEHzHc"),
-        SeedExercise("Remada Curvada com Barra", MuscleGroup.BACK, MuscleGroup.BICEPS, "Barra Reta", youtubeUrl = "https://www.youtube.com/watch?v=TfxJMertfsw"),
-        SeedExercise("Remada Unilateral (Serrote)", MuscleGroup.BACK, MuscleGroup.BICEPS, "Halteres", youtubeUrl = "https://www.youtube.com/watch?v=m4h4jT9patY"),
-        SeedExercise("Pull-down com Corda", MuscleGroup.BACK, null, "Polia Alta", youtubeUrl = "https://www.youtube.com/watch?v=v6-QIOY0nW0"),
-        SeedExercise("Pullover com Halter", MuscleGroup.BACK, MuscleGroup.CHEST, "Halteres", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=UicU0kXYKTI"),
-        SeedExercise("Barra Fixa Pronada", MuscleGroup.BACK, MuscleGroup.BICEPS, "Barra Fixa", youtubeUrl = "https://www.youtube.com/watch?v=thg6cGXSlvY", trackingType = ExerciseTrackingType.BODYWEIGHT_REPS),
-        SeedExercise("Barra Fixa Supinada", MuscleGroup.BACK, MuscleGroup.BICEPS, "Barra Fixa", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=thg6cGXSlvY", trackingType = ExerciseTrackingType.BODYWEIGHT_REPS),
-        SeedExercise("Barra Fixa no Graviton", MuscleGroup.BACK, MuscleGroup.BICEPS, "Graviton", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=thg6cGXSlvY"),
-        SeedExercise("Levantamento Terra", MuscleGroup.BACK, MuscleGroup.HAMSTRINGS, "Barra Reta", youtubeUrl = "https://www.youtube.com/watch?v=50AkPBZwACQ"),
-        SeedExercise("Hiperextensão Lombar", MuscleGroup.BACK, MuscleGroup.GLUTES, "Banco Romano (Lombar)", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=z0rx9swRDR0"),
+        SeedExercise("Puxada Frontal Aberta", MuscleGroup.BACK, MuscleGroup.BICEPS, "Polia Alta", youtubeUrl = "https://www.youtube.com/watch?v=pJM_rHhluK8", defaultImageKey = "ex_puxada_frontal_aberta"),
+        SeedExercise("Puxada Triângulo", MuscleGroup.BACK, MuscleGroup.BICEPS, "Polia Alta", youtubeUrl = "https://www.youtube.com/watch?v=pJM_rHhluK8", defaultImageKey = "ex_puxada_triangulo"),
+        SeedExercise("Puxada Articulada", MuscleGroup.BACK, MuscleGroup.BICEPS, "Puxada Articulada", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=xSSle0N-364", defaultImageKey = "ex_puxada_articulada"),
+        SeedExercise("Remada Máquina", MuscleGroup.BACK, MuscleGroup.BICEPS, "Remada Máquina", introducedInVersion = 2, youtubeUrl = "https://www.youtube.com/watch?v=QyvIEdEHzHc", defaultImageKey = "ex_remada_maquina"),
+        SeedExercise("Remada Cavalinho", MuscleGroup.BACK, MuscleGroup.BICEPS, "Remada Cavalinho (T-Bar)", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=QyvIEdEHzHc", defaultImageKey = "ex_remada_cavalinho"),
+        SeedExercise("Remada Baixa Sentada", MuscleGroup.BACK, MuscleGroup.BICEPS, "Polia Baixa", youtubeUrl = "https://www.youtube.com/watch?v=QyvIEdEHzHc", defaultImageKey = "ex_remada_baixa_sentada"),
+        SeedExercise("Remada Curvada com Barra", MuscleGroup.BACK, MuscleGroup.BICEPS, "Barra Reta", youtubeUrl = "https://www.youtube.com/watch?v=TfxJMertfsw", defaultImageKey = "ex_remada_curvada_com_barra"),
+        SeedExercise("Remada Unilateral (Serrote)", MuscleGroup.BACK, MuscleGroup.BICEPS, "Halteres", youtubeUrl = "https://www.youtube.com/watch?v=m4h4jT9patY", defaultImageKey = "ex_remada_unilateral_serrote"),
+        SeedExercise("Pull-down com Corda", MuscleGroup.BACK, null, "Polia Alta", youtubeUrl = "https://www.youtube.com/watch?v=v6-QIOY0nW0", defaultImageKey = "ex_pull_down_com_corda"),
+        SeedExercise("Pullover com Halter", MuscleGroup.BACK, MuscleGroup.CHEST, "Halteres", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=UicU0kXYKTI", defaultImageKey = "ex_pullover_com_halter"),
+        SeedExercise("Barra Fixa Pronada", MuscleGroup.BACK, MuscleGroup.BICEPS, "Barra Fixa", youtubeUrl = "https://www.youtube.com/watch?v=thg6cGXSlvY", trackingType = ExerciseTrackingType.BODYWEIGHT_REPS, defaultImageKey = "ex_barra_fixa_pronada"),
+        SeedExercise("Barra Fixa Supinada", MuscleGroup.BACK, MuscleGroup.BICEPS, "Barra Fixa", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=thg6cGXSlvY", trackingType = ExerciseTrackingType.BODYWEIGHT_REPS, defaultImageKey = "ex_barra_fixa_supinada"),
+        SeedExercise("Barra Fixa no Graviton", MuscleGroup.BACK, MuscleGroup.BICEPS, "Graviton", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=thg6cGXSlvY", defaultImageKey = "ex_barra_fixa_no_graviton"),
+        SeedExercise("Levantamento Terra", MuscleGroup.BACK, MuscleGroup.HAMSTRINGS, "Barra Reta", youtubeUrl = "https://www.youtube.com/watch?v=50AkPBZwACQ", defaultImageKey = "ex_levantamento_terra"),
+        SeedExercise("Hiperextensão Lombar", MuscleGroup.BACK, MuscleGroup.GLUTES, "Banco Romano (Lombar)", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=z0rx9swRDR0", defaultImageKey = "ex_hiperextensao_lombar"),
 
         // Ombros
         SeedExercise("Desenvolvimento Máquina", MuscleGroup.SHOULDERS, MuscleGroup.TRICEPS, "Desenvolvimento Máquina", introducedInVersion = 2, youtubeUrl = "https://www.youtube.com/watch?v=eufDL9MmF8A"),
@@ -239,7 +239,7 @@ object CatalogSeedData {
         SeedExercise("Afundo (Peso Corporal)", MuscleGroup.QUADS, MuscleGroup.GLUTES, "Peso Corporal", introducedInVersion = 5, youtubeUrl = "https://www.youtube.com/watch?v=Umzor-_g-tQ", trackingType = ExerciseTrackingType.BODYWEIGHT_REPS),
         SeedExercise("Elevação Pélvica no Solo", MuscleGroup.GLUTES, MuscleGroup.HAMSTRINGS, "Peso Corporal", introducedInVersion = 5, youtubeUrl = "https://www.youtube.com/watch?v=SXjYxozrJL4", trackingType = ExerciseTrackingType.BODYWEIGHT_REPS),
         SeedExercise("Panturrilha em Pé (Peso Corporal)", MuscleGroup.CALVES, null, "Peso Corporal", introducedInVersion = 5, youtubeUrl = "https://www.youtube.com/watch?v=sv-eyvgdruo", trackingType = ExerciseTrackingType.BODYWEIGHT_REPS),
-        SeedExercise("Flexão Inclinada", MuscleGroup.CHEST, MuscleGroup.TRICEPS, "Peso Corporal", "Mãos apoiadas em banco ou parede — progressão para iniciantes", introducedInVersion = 5, youtubeUrl = "https://www.youtube.com/watch?v=dHgoYiCraCw", trackingType = ExerciseTrackingType.BODYWEIGHT_REPS),
+        SeedExercise("Flexão Inclinada", MuscleGroup.CHEST, MuscleGroup.TRICEPS, "Peso Corporal", "Mãos apoiadas em banco ou parede — progressão para iniciantes", introducedInVersion = 5, youtubeUrl = "https://www.youtube.com/watch?v=dHgoYiCraCw", trackingType = ExerciseTrackingType.BODYWEIGHT_REPS, defaultImageKey = "ex_flexao_inclinada"),
         SeedExercise("Polichinelo", MuscleGroup.FULL_BODY, MuscleGroup.CALVES, "Peso Corporal", introducedInVersion = 5, youtubeUrl = "https://www.youtube.com/watch?v=S2uqQ9zHZMc", trackingType = ExerciseTrackingType.BODYWEIGHT_REPS),
         SeedExercise("Corrida / Caminhada ao Ar Livre", MuscleGroup.FULL_BODY, MuscleGroup.QUADS, "Peso Corporal", introducedInVersion = 5, youtubeUrl = "https://www.youtube.com/watch?v=msGx6m-Q6Ro", trackingType = ExerciseTrackingType.CARDIO_TIME_DISTANCE)
     )
