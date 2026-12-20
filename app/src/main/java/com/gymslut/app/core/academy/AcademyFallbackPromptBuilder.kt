@@ -13,9 +13,8 @@ import com.gymslut.app.data.local.entity.AcademyCardCategory
 import com.gymslut.app.data.local.entity.AcademyCardEntity
 import com.gymslut.app.data.local.entity.EquipmentEntity
 import com.gymslut.app.data.model.ExerciseWithEquipment
+import com.gymslut.app.data.model.normalizePtBrSearch
 import java.io.File
-import java.text.Normalizer
-import java.util.Locale
 
 /**
  * Conteúdo pronto para exibição de frente e verso de um cartão da Gym Academy.
@@ -42,7 +41,6 @@ data class AcademyCardContent(
  */
 object AcademyFallbackPromptBuilder {
 
-    private val DIACRITICS_REGEX = Regex("\\p{Mn}+")
     private val NON_ALNUM_REGEX = Regex("[^\\p{L}\\p{Nd}]+")
     private val MULTI_SPACE_REGEX = Regex("\\s+")
     private val WORD_REGEX = Regex("[\\p{L}\\p{Nd}]+")
@@ -515,14 +513,11 @@ object AcademyFallbackPromptBuilder {
         return if (remainingWords.size >= 2) collapsed else null
     }
 
-    internal fun normalizeForComparison(value: String): String {
-        val nfd = Normalizer.normalize(value.trim(), Normalizer.Form.NFD)
-        return DIACRITICS_REGEX.replace(nfd, "")
-            .lowercase(Locale.ROOT)
+    internal fun normalizeForComparison(value: String): String =
+        value.normalizePtBrSearch()
             .replace(NON_ALNUM_REGEX, " ")
             .replace(MULTI_SPACE_REGEX, " ")
             .trim()
-    }
 
     private fun extractDistinctiveTokens(normalizedAnswer: String): Set<String> {
         val allTokens = normalizedAnswer.split(' ').filter { it.length >= 3 }

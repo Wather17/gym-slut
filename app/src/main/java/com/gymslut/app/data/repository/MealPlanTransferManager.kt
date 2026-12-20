@@ -13,11 +13,11 @@ import com.gymslut.app.data.model.MealPlanTransferOptionDto
 import com.gymslut.app.data.model.MealPlanTransferPayload
 import com.gymslut.app.data.model.MealPlanTransferPlanDto
 import com.gymslut.app.data.model.MealPlanTransferValidationException
+import com.gymslut.app.data.model.normalizePtBrSearch
 import com.gymslut.app.data.model.normalizePtBrUniqueKey
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
-import java.text.Normalizer
 import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -609,8 +609,7 @@ class MealPlanTransferManager @Inject constructor(
         const val MAX_IMPORT_BYTES = 1_048_576
 
         fun suggestExportFileName(planName: String): String {
-            val slug = Normalizer.normalize(planName.trim().lowercase(Locale.ROOT), Normalizer.Form.NFD)
-                .replace(Regex("\\p{Mn}+"), "")
+            val slug = planName.normalizePtBrSearch()
                 .replace(Regex("[^a-z0-9]+"), "-")
                 .trim('-')
                 .take(64)

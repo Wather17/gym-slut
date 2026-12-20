@@ -16,6 +16,10 @@ import com.gymslut.app.core.preferences.ThemeMode
 import com.gymslut.app.data.local.DatabaseTransactionRunner
 import com.gymslut.app.data.local.FoodSeedData
 import com.gymslut.app.data.local.GymSlutDatabase
+import com.gymslut.app.data.local.entity.FoodCategory
+import com.gymslut.app.data.local.entity.FoodItemEntity
+import com.gymslut.app.data.local.entity.FoodPrepState
+import com.gymslut.app.data.local.entity.FoodUnit
 import com.gymslut.app.data.repository.MealPlanImportItemAction
 import com.gymslut.app.data.repository.MealPlanTransferManager
 import com.gymslut.app.data.repository.RoomFoodRepository
@@ -230,6 +234,32 @@ class MealPlanImportUiAndViewModelTest {
         composeRule.onNodeWithText("1 PENDÊNCIA(S)").assertIsDisplayed()
         composeRule.onNodeWithText("1 NOVO(S) ALIMENTO(S)").assertIsDisplayed()
         composeRule.onNodeWithText("Importar plano").assertIsNotEnabled()
+    }
+
+    @Test
+    fun `filterLocalFoodsForPicker matches accented names and variants without accents`() {
+        val acai = FoodItemEntity(
+            id = 999L,
+            stableKey = "acai_test",
+            name = "Açaí",
+            variant = "Polpa pura",
+            category = FoodCategory.FRUIT,
+            referenceQuantity = 100.0,
+            referenceUnit = FoodUnit.GRAM,
+            referencePrepState = FoodPrepState.RAW,
+            kcal = 60.0,
+            proteinGrams = 1.0,
+            carbsGrams = 6.0,
+            fatGrams = 3.5
+        )
+        val pao = acai.copy(id = 1000L, stableKey = "pao_test", name = "Pão francês", variant = "Integral")
+        val foods = listOf(acai, pao)
+
+        assertEquals(listOf(acai), filterLocalFoodsForPicker(foods, "acai"))
+        assertEquals(listOf(acai), filterLocalFoodsForPicker(foods, "AÇAÍ"))
+        assertEquals(listOf(pao), filterLocalFoodsForPicker(foods, "pao frances"))
+        assertEquals(listOf(pao), filterLocalFoodsForPicker(foods, "integral"))
+        assertEquals(foods, filterLocalFoodsForPicker(foods, "   "))
     }
 
     private suspend fun managerAnalyze(json: String) = transferManager.analyzeJson(json)
