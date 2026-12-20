@@ -161,3 +161,37 @@ Acompanhe XP, nível, patente, sequência de consistência, semanas firmes/ativa
 - **Próximos marcos, categorias e filtros:** a tela **Progresso & Conquistas** destaca até **3 próximos marcos** mais perto do desbloqueio e permite filtrar as 35 conquistas por status (`Todas`, `Em progresso`, `Desbloqueadas`) e por categoria (`Constância`, `Treinos`, `Dieta`, `Medidas`, `Gym Academy`, `Dia Completo`). Conquistas não concedem XP bônus.
 - **Card discreto em Hoje e opt-out:** o card compacto aparece na aba **Hoje** somente quando a gamificação está ativa. Para ligar ou desligar, use **Configurações → Gamificação (XP, níveis e streaks)** (ligada por padrão e incluída no backup `.zip`).
 - **Detalhes técnicos:** consulte [GAMIFICATION.md](GAMIFICATION.md).
+
+---
+
+## 11. Saúde via Android Health Connect (Sono, Passos e Hidratação)
+
+A integração com o **Android Health Connect** é opcional, somente leitura e 100% local no aparelho: o Gym Slut nunca envia seus dados de saúde para servidores externos.
+
+### Como conectar (inclusive Galaxy Fit 3 / Galaxy Watch)
+
+1. No **Samsung Health**, abra **Menu (≡) → Configurações (⚙) → Health Connect** e permita que o Samsung Health compartilhe **Sono**, **Passos** e **Água/Hidratação**.
+2. No **Gym Slut**, acesse **Configurações → Saúde (Android Health Connect)** (ou o cartão de **Saúde** na aba **Hoje**) e toque em **Conectar Health Connect**.
+3. Autorize as métricas desejadas (você pode conceder permissões parciais) e, se disponível no seu Android, marque **Ler dados históricos (> 30 dias)** para importar até 180 dias na primeira sincronização.
+
+### Lendo os gráficos da tríade
+
+Na tela **Saúde**, alterne entre as janelas **7d**, **14d** e **28d**:
+
+- **Sono (destaque):** duração total atribuída ao dia em que você acordou (noites que cruzam a meia-noite contam no dia seguinte), média de dormir/acordar, contagem de noites adequadas (`>= 7h`) e curtas (`< 6h`), além da distribuição de estágios (**Profundo**, **REM**, **Leve** e **Acordado**) quando enviados pelo relógio/pulseira.
+- **Passos (NEAT):** total diário de passos e comparação dos últimos 7 dias com os 7 dias anteriores para acompanhar variações no gasto fora do treino.
+- **Hidratação:** total diário em mL comparado à referência educativa de `35 mL/kg` (usando seu peso mais recente, entre `1,5 L` e `5,0 L`; fallback de `2,0 L` sem pesagens).
+
+### Interpretando os cruzamentos educativos
+
+Quando há dados suficientes nas duas faixas comparadas, a seção **Cruzamentos com sua Rotina** exibe:
+
+- **Sono × Dieta:** aderência média dos check-ins alimentares em dias com sono `>= 7h` vs `< 6h`.
+- **Sono × Treinos:** taxa de dias com treino concluído após noites `>= 7h` vs `< 6h`.
+- **Sono × Oscilação de Peso:** variação média diária na balança após noites `>= 7h` vs `< 6h` (útil para reconhecer retenção hídrica).
+- **Passos (NEAT) × Peso:** mudança semanal dos passos lado a lado com a variação da média móvel de peso.
+- **Hidratação × Rotina:** comparação de treinos e aderência da dieta entre dias na meta e dias abaixo de `75%` da referência.
+
+Os cruzamentos e as notas exibidas na revisão da dieta são apenas informativos — nunca alteram suas metas, porções ou treinos automaticamente, e na v1 não afetam XP nem streak da Gamificação.
+
+- **Detalhes técnicos e troubleshooting:** consulte [HEALTH_CONNECT.md](HEALTH_CONNECT.md).

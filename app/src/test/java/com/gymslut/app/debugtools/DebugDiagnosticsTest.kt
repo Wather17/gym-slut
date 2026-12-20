@@ -613,19 +613,101 @@ class DebugDiagnosticsTest {
         assertEquals(2, shifted.academy.dueNowCards)
     }
 
+    @Test
+    fun repositoryLoadsHealthDiagnosticsAndIncludesClipboardSection() = runTest(testDispatcher) {
+        val baseDate = LocalDate.of(2026, 12, 20)
+        val baseNow = baseDate.atTime(10, 0).atZone(java.time.ZoneId.systemDefault()).toInstant()
+        val syncEpochMs = baseNow.minusSeconds(1800).toEpochMilli()
+        val prefs = FakePreferencesRepository().apply {
+            setHealthConnectLastSyncEpochMs(syncEpochMs)
+        }
+        val healthDao = object : FakeBackupDao() {
+            override suspend fun getAllDailyHealthMetrics() = listOf(
+                com.gymslut.app.data.local.entity.DailyHealthMetricEntity(
+                    dateEpochDay = baseDate.minusDays(1).toEpochDay(),
+                    sleepDurationMinutes = 460,
+                    stepsCount = 8_500,
+                    hydrationMl = 2_800,
+                    syncedAtEpochMs = syncEpochMs
+                ),
+                com.gymslut.app.data.local.entity.DailyHealthMetricEntity(
+                    dateEpochDay = baseDate.toEpochDay(),
+                    sleepDurationMinutes = 315,
+                    stepsCount = 4_300,
+                    hydrationMl = 1_250,
+                    syncedAtEpochMs = syncEpochMs
+                )
+            )
+        }
+        val fakeGateway = object : com.gymslut.app.core.health.HealthConnectGateway {
+            override fun getAvailability() = com.gymslut.app.core.health.HealthConnectAvailability.AVAILABLE
+            override fun isHistoryFeatureAvailable() = true
+            override suspend fun getGrantedPermissions() = com.gymslut.app.core.health.HealthPermissionsState()
+            override suspend fun getRequiredPermissions(includeHistoryIfAvailable: Boolean) = emptySet<String>()
+            override suspend fun readSleepSessions(startInstant: java.time.Instant, endInstant: java.time.Instant) =
+                emptyList<com.gymslut.app.core.health.RawSleepSession>()
+            override suspend fun readDailySteps(startDate: LocalDate, endDateInclusive: LocalDate, zoneId: java.time.ZoneId) =
+                emptyMap<Long, Int>()
+            override suspend fun readDailyHydrationMl(startDate: LocalDate, endDateInclusive: LocalDate, zoneId: java.time.ZoneId) =
+                emptyMap<Long, Int>()
+            override fun openHealthConnectSettingsOrStore() = true
+        }
+        val timerManager = RestTimerSessionManager(
+            elapsedTimeProvider = ElapsedTimeProvider { 1_000L },
+            preferencesRepository = prefs,
+            restAlertNotifier = object : RestAlertNotifier {
+                override fun notifyRestFinished(exerciseName: String, vibrate: Boolean) = Unit
+                override fun cancelNotification() = Unit
+            },
+            serviceController = object : RestTimerServiceController {
+                override fun start() = Unit
+                override fun stop() = Unit
+            },
+            scope = backgroundScope
+        )
+        val repository = DebugDiagnosticsRepository(
+            backupDao = healthDao,
+            preferencesRepository = prefs,
+            restTimerSessionManager = timerManager,
+            ioDispatcher = testDispatcher,
+            currentTimeProvider = object : com.gymslut.app.core.time.CurrentTimeProvider {
+                override fun nowInstant() = baseNow
+            },
+            healthConnectGateway = fakeGateway
+        )
+
+        val snapshot = repository.loadSnapshot()
+        assertEquals(2, snapshot.tableCounts.dailyHealthMetrics)
+        assertEquals(com.gymslut.app.core.health.HealthConnectAvailability.AVAILABLE, snapshot.health.availability)
+        assertEquals(2, snapshot.health.totalDays)
+        assertEquals(315, snapshot.health.latestSleepMinutes)
+        assertEquals(4_300, snapshot.health.todaySteps)
+        assertEquals(1_250, snapshot.health.todayHydrationMl)
+        assertTrue(snapshot.health.lastSyncFormatted != "-")
+
+        val report = snapshot.formatAsClipboardReport()
+        assertTrue(report.contains("daily_health_metrics=2"))
+        assertTrue(report.contains("Saúde (Health Connect):"))
+        assertTrue(report.contains("availability=AVAILABLE, days=2"))
+        assertTrue(report.contains("last_sleep=5h15m, today_steps=4300, today_hydration_ml=1250"))
+    }
+
     private class FakePreferencesRepository(
         initialTheme: ThemeMode = ThemeMode.DARK,
         initialWorkoutPrefs: WorkoutPreferences = WorkoutPreferences()
     ) : PreferencesRepository {
         private val themeFlow = MutableStateFlow(initialTheme)
         private val workoutFlow = MutableStateFlow(initialWorkoutPrefs)
+        private val healthSyncFlow = MutableStateFlow<Long?>(null)
         override val themeMode: Flow<ThemeMode> = themeFlow
         override val workoutPreferences: Flow<WorkoutPreferences> = workoutFlow
+        override val healthConnectLastSyncEpochMs: Flow<Long?> = healthSyncFlow
         override suspend fun setThemeMode(mode: ThemeMode) { themeFlow.value = mode }
         override suspend fun setKeepScreenOn(enabled: Boolean) { workoutFlow.value = workoutFlow.value.copy(keepScreenOn = enabled) }
         override suspend fun setHapticFeedbackEnabled(enabled: Boolean) { workoutFlow.value = workoutFlow.value.copy(hapticFeedbackEnabled = enabled) }
         override suspend fun setAutoStartRestTimer(enabled: Boolean) { workoutFlow.value = workoutFlow.value.copy(autoStartRestTimer = enabled) }
         override suspend fun setRestTimerVibrationEnabled(enabled: Boolean) { workoutFlow.value = workoutFlow.value.copy(restTimerVibrationEnabled = enabled) }
+        override suspend fun setHealthConnectLastSyncEpochMs(epochMs: Long?) { healthSyncFlow.value = epochMs }
     }
 
     private open class FakeBackupDao : BackupDao {

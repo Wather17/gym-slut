@@ -664,6 +664,57 @@ class DebugDataManagerTest {
         assertTrue(prefs.gamificationEnabled.first())
     }
 
+    @Test
+    fun factoryReset_clearsDailyHealthMetricsAndLastSyncEpochMs() = runTest(testDispatcher) {
+        val dao = InMemoryBackupDao()
+        val prefs = InMemoryPreferencesRepository()
+        val notifier = object : RestAlertNotifier {
+            override fun notifyRestFinished(exerciseName: String, vibrate: Boolean) = Unit
+            override fun cancelNotification() = Unit
+        }
+        val timerManager = RestTimerSessionManager(
+            elapsedTimeProvider = ElapsedTimeProvider { 1_000L },
+            preferencesRepository = prefs,
+            restAlertNotifier = notifier,
+            serviceController = object : RestTimerServiceController {
+                override fun start() = Unit
+                override fun stop() = Unit
+            },
+            scope = TestScope(testDispatcher)
+        )
+        val manager = DebugDataManager(
+            backupDao = dao,
+            preferencesRepository = prefs,
+            currentDateProvider = CurrentDateProvider { LocalDate.of(2026, 12, 20) },
+            restTimerSessionManager = timerManager,
+            datasetGenerator = DebugMockDatasetGenerator(),
+            simulatedWeightStore = DebugSimulatedWeightStore.inMemory(),
+            simulatedWaistStore = DebugSimulatedWaistStore.inMemory(),
+            ioDispatcher = testDispatcher
+        )
+
+        val todayEpochDay = LocalDate.of(2026, 12, 20).toEpochDay()
+        dao.insertDailyHealthMetrics(
+            listOf(
+                com.gymslut.app.data.local.entity.DailyHealthMetricEntity(
+                    dateEpochDay = todayEpochDay,
+                    sleepDurationMinutes = 450,
+                    stepsCount = 8_200,
+                    hydrationMl = 2_600,
+                    syncedAtEpochMs = 1_797_724_800_000L
+                )
+            )
+        )
+        prefs.setHealthConnectLastSyncEpochMs(1_797_724_800_000L)
+        assertEquals(1, dao.getAllDailyHealthMetrics().size)
+        assertEquals(1_797_724_800_000L, prefs.healthConnectLastSyncEpochMs.first())
+
+        manager.factoryReset()
+
+        assertTrue(dao.getAllDailyHealthMetrics().isEmpty())
+        assertEquals(null, prefs.healthConnectLastSyncEpochMs.first())
+    }
+
     private class InMemoryPreferencesRepository(
         initialTheme: ThemeMode = ThemeMode.DARK,
         initialWorkout: WorkoutPreferences = WorkoutPreferences()
@@ -671,15 +722,18 @@ class DebugDataManagerTest {
         private val themeFlow = MutableStateFlow(initialTheme)
         private val workoutFlow = MutableStateFlow(initialWorkout)
         private val gamificationFlow = MutableStateFlow(true)
+        private val healthSyncFlow = MutableStateFlow<Long?>(null)
         override val themeMode: Flow<ThemeMode> = themeFlow
         override val workoutPreferences: Flow<WorkoutPreferences> = workoutFlow
         override val gamificationEnabled: Flow<Boolean> = gamificationFlow
+        override val healthConnectLastSyncEpochMs: Flow<Long?> = healthSyncFlow
         override suspend fun setThemeMode(mode: ThemeMode) { themeFlow.value = mode }
         override suspend fun setKeepScreenOn(enabled: Boolean) { workoutFlow.value = workoutFlow.value.copy(keepScreenOn = enabled) }
         override suspend fun setHapticFeedbackEnabled(enabled: Boolean) { workoutFlow.value = workoutFlow.value.copy(hapticFeedbackEnabled = enabled) }
         override suspend fun setAutoStartRestTimer(enabled: Boolean) { workoutFlow.value = workoutFlow.value.copy(autoStartRestTimer = enabled) }
         override suspend fun setRestTimerVibrationEnabled(enabled: Boolean) { workoutFlow.value = workoutFlow.value.copy(restTimerVibrationEnabled = enabled) }
         override suspend fun setGamificationEnabled(enabled: Boolean) { gamificationFlow.value = enabled }
+        override suspend fun setHealthConnectLastSyncEpochMs(epochMs: Long?) { healthSyncFlow.value = epochMs }
     }
 
     private open class InMemoryBackupDao : BackupDao {

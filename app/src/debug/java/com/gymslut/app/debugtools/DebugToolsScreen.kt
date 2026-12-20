@@ -56,6 +56,7 @@ private sealed interface PendingDestructiveAction {
     data object ResetPreferences : PendingDestructiveAction
     data object ClearLocalMedia : PendingDestructiveAction
     data object ResetAcademy : PendingDestructiveAction
+    data object ClearHealthData : PendingDestructiveAction
     data object FactoryReset : PendingDestructiveAction
 }
 
@@ -104,6 +105,8 @@ fun DebugToolsScreen(
         onPopulateSampleFoodPrices = viewModel::populateSampleFoodPrices,
         onPopulateAcademyDataset = viewModel::populateAcademyDataset,
         onResetAcademyOnly = viewModel::resetAcademyOnly,
+        onLoadHealthScenario = viewModel::loadTwentyEightDayHealthScenario,
+        onClearHealthDataOnly = viewModel::clearHealthDataOnly,
         onCopyValidMealPlanJson = {
             clipboardManager.setText(AnnotatedString(viewModel.buildSampleValidMealPlanJson()))
             viewModel.reportSampleMealPlanJsonCopied(valid = true)
@@ -161,6 +164,8 @@ internal fun DebugToolsScreenContent(
     onPopulateSampleFoodPrices: () -> Unit = {},
     onPopulateAcademyDataset: () -> Unit = {},
     onResetAcademyOnly: () -> Unit = {},
+    onLoadHealthScenario: () -> Unit = {},
+    onClearHealthDataOnly: () -> Unit = {},
     onCopyValidMealPlanJson: () -> Unit = {},
     onCopyInvalidMealPlanJson: () -> Unit = {},
     onGenerateMockCatalogPhotos: () -> Unit = {},
@@ -785,6 +790,81 @@ internal fun DebugToolsScreenContent(
                         .padding(spacing.lg),
                     verticalArrangement = Arrangement.spacedBy(spacing.sm)
                 ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Saúde (Sono, Passos & Hidratação)",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f)
+                        )
+                        GymSlutStatusBadge(
+                            text = "${diag.health.totalDays} DIAS",
+                            containerColor = if (diag.health.totalDays > 0) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceVariant
+                            },
+                            contentColor = if (diag.health.totalDays > 0) {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            borderColor = if (diag.health.totalDays > 0) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.outlineVariant
+                            }
+                        )
+                    }
+                    Text(
+                        text = "Popula 28 dias determinísticos em daily_health_metrics (sono com/sem estágios, >= 5 noites curtas, queda de NEAT > 20%, dias de baixa hidratação e 1 dia parcial sem água) ancorados na data efetiva atual.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    KeyValueMonoRow("Disponibilidade HC", diag.health.availability.name)
+                    KeyValueMonoRow(
+                        "Última noite de sono",
+                        diag.health.latestSleepMinutes?.let { mins ->
+                            "${mins / 60}h ${(mins % 60).toString().padStart(2, '0')}min"
+                        } ?: "-"
+                    )
+                    KeyValueMonoRow(
+                        "Passos hoje",
+                        diag.health.todaySteps?.toString() ?: "-"
+                    )
+                    KeyValueMonoRow(
+                        "Água hoje (mL)",
+                        diag.health.todayHydrationMl?.toString() ?: "-"
+                    )
+                    KeyValueMonoRow("Última sync", diag.health.lastSyncFormatted)
+                    GymSlutPrimaryButton(
+                        onClick = onLoadHealthScenario,
+                        enabled = !state.isBusy,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Popular cenário Saúde — 28 dias")
+                    }
+                    GymSlutDestructiveButton(
+                        onClick = { pendingAction = PendingDestructiveAction.ClearHealthData },
+                        enabled = !state.isBusy,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Limpar dados de Saúde")
+                    }
+                }
+            }
+
+            GymSlutCard(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(spacing.lg),
+                    verticalArrangement = Arrangement.spacedBy(spacing.sm)
+                ) {
                     Text(
                         text = "Mídia & Guia de Execução (Debug)",
                         style = MaterialTheme.typography.titleMedium,
@@ -977,6 +1057,7 @@ internal fun DebugToolsScreenContent(
                     KeyValueMonoRow("Escalas de refeições", counts.mealDaySchedules.toString())
                     KeyValueMonoRow("Lembretes", counts.reminders.toString())
                     TableCountPairRow("Academy cards", counts.academyCards, "Academy logs", counts.academyReviewLogs)
+                    KeyValueMonoRow("Saúde diária (daily_health_metrics)", counts.dailyHealthMetrics.toString())
                     GymSlutSecondaryButton(
                         onClick = onCheckRemindersNow,
                         modifier = Modifier.fillMaxWidth()
@@ -1065,6 +1146,11 @@ internal fun DebugToolsScreenContent(
                 "Apenas academy_cards e academy_review_logs serão apagados. Catálogo, treinos, dieta e medições serão preservados.",
                 "Resetar Academy"
             )
+            PendingDestructiveAction.ClearHealthData -> Triple(
+                "Limpar dados de Saúde?",
+                "Apenas daily_health_metrics e o timestamp da última sincronização serão apagados. Treinos, dieta e catálogo serão preservados.",
+                "Limpar Saúde"
+            )
             PendingDestructiveAction.FactoryReset -> Triple(
                 "Reset completo de fábrica?",
                 "Todos os planos, sessões e preferências desta versão Debug serão apagados, mantendo apenas o catálogo inicial.",
@@ -1085,6 +1171,7 @@ internal fun DebugToolsScreenContent(
                     PendingDestructiveAction.ResetPreferences -> onResetPreferences()
                     PendingDestructiveAction.ClearLocalMedia -> onClearLocalMediaOnly()
                     PendingDestructiveAction.ResetAcademy -> onResetAcademyOnly()
+                    PendingDestructiveAction.ClearHealthData -> onClearHealthDataOnly()
                     PendingDestructiveAction.FactoryReset -> onFactoryReset()
                 }
             }

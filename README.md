@@ -31,6 +31,7 @@ Baixe o APK oficial assinado diretamente na página de releases do GitHub:
 - **Histórico Objetivo e Medidas Corporais**: lista de sessões concluídas com detalhes por série, evolução por exercício (preservando snapshots históricos mesmo se um plano for apagado) e hub de **Peso (kg)** e **Cintura (cm)** com média móvel de 7 dias em gráfico `Canvas`.
 - **Tema, Backup Portátil (.zip) e Cloudflare R2**: tema escuro padrão (com alternância para claro ou seguir o sistema), exportação/restauração atômica em `.zip` (`schemaVersion = 6`, aceita `.json` legado `v1..v6`) e backup automático opcional em **Cloudflare R2** (via permissões opcionais `INTERNET` / `ACCESS_NETWORK_STATE`).
 - **Gamificação Opcional (v2)**: XP determinístico com tetos diários (`135 XP/dia`), patentes de nível, streak com respeito a dias de descanso, semanas ISO (firmes e ativas), constância por domínio e **35 conquistas em 6 categorias** com filtros e próximos marcos — opt-out em Configurações e sem tabelas extras no banco.
+- **Saúde via Android Health Connect (opcional)**: leitura 100% local de **Sono** (duração e estágios), **Passos (NEAT)** e **Hidratação**, compatível com **Samsung Health / Galaxy Fit 3**, com gráficos em 7d/14d/28d e 5 cruzamentos educativos com Dieta, Treinos e Peso (sem afetar XP/streak na v1).
 
 ---
 
@@ -54,6 +55,7 @@ Baixe o APK oficial assinado diretamente na página de releases do GitHub:
 | [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) | Identidade visual Industrial Neon, paleta, tipografia Geist, componentes e diretrizes de marca |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Arquitetura implementada, pacotes, Room, seed versionado e estratégia de testes |
 | [docs/GAMIFICATION.md](docs/GAMIFICATION.md) | Motor determinístico v2, XP, patentes, semanas ISO, constância por domínio e catálogo das 35 conquistas |
+| [docs/HEALTH_CONNECT.md](docs/HEALTH_CONNECT.md) | Integração somente leitura com Android Health Connect (Samsung Health / Galaxy Fit 3), privacidade, cruzamentos e simulador Debug |
 | [docs/RELEASE.md](docs/RELEASE.md) | Configuração de keystore, GitHub Secrets, tags SemVer e verificação de APK |
 | [docs/SPEC.md](docs/SPEC.md) | Especificação original de produto e requisitos do MVP |
 
