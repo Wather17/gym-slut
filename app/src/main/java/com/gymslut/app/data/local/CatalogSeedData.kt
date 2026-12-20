@@ -14,7 +14,7 @@ import com.gymslut.app.data.local.entity.MuscleGroup
  */
 object CatalogSeedData {
 
-    const val SEED_VERSION: Int = 12
+    const val SEED_VERSION: Int = 13
 
     private val DEPRECATED_WRONG_YOUTUBE_URLS: Map<String, String> = mapOf(
         "Pullover com Halter" to "https://www.youtube.com/watch?v=m4h4jT9patY",
@@ -156,28 +156,28 @@ object CatalogSeedData {
         SeedExercise("Encolhimento com Halteres", MuscleGroup.SHOULDERS, null, "Halteres", youtubeUrl = "https://www.youtube.com/watch?v=RhGjwIUe16E", defaultImageKey = "ex_encolhimento_com_halteres"),
 
         // Bíceps
-        SeedExercise("Rosca Bíceps Máquina", MuscleGroup.BICEPS, null, "Rosca Bíceps Máquina", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=Q8TqfD8E7BU"),
-        SeedExercise("Rosca Direta com Barra Reta", MuscleGroup.BICEPS, null, "Barra Reta", youtubeUrl = "https://www.youtube.com/watch?v=Q8TqfD8E7BU"),
-        SeedExercise("Rosca Direta com Barra W", MuscleGroup.BICEPS, null, "Barra W", youtubeUrl = "https://www.youtube.com/watch?v=Q8TqfD8E7BU"),
-        SeedExercise("Rosca Inversa com Barra", MuscleGroup.BICEPS, null, "Barra Reta", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=jbSr9CzJPmA"),
-        SeedExercise("Rosca Alternada com Halteres", MuscleGroup.BICEPS, null, "Halteres", youtubeUrl = "https://www.youtube.com/watch?v=S1HAcTVQVYE"),
-        SeedExercise("Rosca Concentrada", MuscleGroup.BICEPS, null, "Halteres", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=EEpvOQAAtRo"),
-        SeedExercise("Rosca Inclinada com Halteres", MuscleGroup.BICEPS, null, "Banco Regulável", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=SbAykzCE-xk"),
-        SeedExercise("Rosca Martelo", MuscleGroup.BICEPS, null, "Halteres", youtubeUrl = "https://www.youtube.com/watch?v=0qkQy8V2FC0"),
-        SeedExercise("Rosca Scott", MuscleGroup.BICEPS, null, "Banco Scott", youtubeUrl = "https://www.youtube.com/watch?v=zpTK6eihdSA"),
-        SeedExercise("Rosca na Polia Baixa", MuscleGroup.BICEPS, null, "Polia Baixa", youtubeUrl = "https://www.youtube.com/watch?v=jbSr9CzJPmA"),
+        SeedExercise("Rosca Bíceps Máquina", MuscleGroup.BICEPS, null, "Rosca Bíceps Máquina", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=Q8TqfD8E7BU", defaultImageKey = "ex_rosca_biceps_maquina"),
+        SeedExercise("Rosca Direta com Barra Reta", MuscleGroup.BICEPS, null, "Barra Reta", youtubeUrl = "https://www.youtube.com/watch?v=Q8TqfD8E7BU", defaultImageKey = "ex_rosca_direta_com_barra_reta"),
+        SeedExercise("Rosca Direta com Barra W", MuscleGroup.BICEPS, null, "Barra W", youtubeUrl = "https://www.youtube.com/watch?v=Q8TqfD8E7BU", defaultImageKey = "ex_rosca_direta_com_barra_w"),
+        SeedExercise("Rosca Inversa com Barra", MuscleGroup.BICEPS, null, "Barra Reta", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=jbSr9CzJPmA", defaultImageKey = "ex_rosca_inversa_com_barra"),
+        SeedExercise("Rosca Alternada com Halteres", MuscleGroup.BICEPS, null, "Halteres", youtubeUrl = "https://www.youtube.com/watch?v=S1HAcTVQVYE", defaultImageKey = "ex_rosca_alternada_com_halteres"),
+        SeedExercise("Rosca Concentrada", MuscleGroup.BICEPS, null, "Halteres", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=EEpvOQAAtRo", defaultImageKey = "ex_rosca_concentrada"),
+        SeedExercise("Rosca Inclinada com Halteres", MuscleGroup.BICEPS, null, "Banco Regulável", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=SbAykzCE-xk", defaultImageKey = "ex_rosca_inclinada_com_halteres"),
+        SeedExercise("Rosca Martelo", MuscleGroup.BICEPS, null, "Halteres", youtubeUrl = "https://www.youtube.com/watch?v=0qkQy8V2FC0", defaultImageKey = "ex_rosca_martelo"),
+        SeedExercise("Rosca Scott", MuscleGroup.BICEPS, null, "Banco Scott", youtubeUrl = "https://www.youtube.com/watch?v=zpTK6eihdSA", defaultImageKey = "ex_rosca_scott"),
+        SeedExercise("Rosca na Polia Baixa", MuscleGroup.BICEPS, null, "Polia Baixa", youtubeUrl = "https://www.youtube.com/watch?v=jbSr9CzJPmA", defaultImageKey = "ex_rosca_na_polia_baixa"),
 
         // Tríceps
-        SeedExercise("Tríceps Máquina", MuscleGroup.TRICEPS, null, "Tríceps Máquina", introducedInVersion = 2, youtubeUrl = "https://www.youtube.com/watch?v=dTqDKC0D6P4"),
-        SeedExercise("Tríceps Pulley (Barra)", MuscleGroup.TRICEPS, null, "Polia Alta", youtubeUrl = "https://www.youtube.com/watch?v=dTqDKC0D6P4"),
-        SeedExercise("Tríceps Corda na Polia", MuscleGroup.TRICEPS, null, "Polia Alta", youtubeUrl = "https://www.youtube.com/watch?v=re-ILvqD1RE"),
-        SeedExercise("Tríceps Unilateral na Polia", MuscleGroup.TRICEPS, null, "Polia Regulável", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=nTTTjbA0TSU"),
-        SeedExercise("Tríceps Testa com Barra W", MuscleGroup.TRICEPS, null, "Barra W", youtubeUrl = "https://www.youtube.com/watch?v=zznCYBVZOVA"),
-        SeedExercise("Tríceps Francês com Halter", MuscleGroup.TRICEPS, null, "Halteres", youtubeUrl = "https://www.youtube.com/watch?v=PyKv23F-fVM"),
-        SeedExercise("Tríceps Coice com Halter", MuscleGroup.TRICEPS, null, "Halteres", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=PyKv23F-fVM"),
-        SeedExercise("Tríceps Banco", MuscleGroup.TRICEPS, MuscleGroup.CHEST, "Banco Regulável", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=PyKv23F-fVM"),
-        SeedExercise("Mergulho nas Paralelas", MuscleGroup.TRICEPS, MuscleGroup.CHEST, "Paralelas", youtubeUrl = "https://www.youtube.com/watch?v=LJz40nTE_sI", trackingType = ExerciseTrackingType.BODYWEIGHT_REPS),
-        SeedExercise("Mergulho no Graviton", MuscleGroup.TRICEPS, MuscleGroup.CHEST, "Graviton", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=TCVj8cliLNo"),
+        SeedExercise("Tríceps Máquina", MuscleGroup.TRICEPS, null, "Tríceps Máquina", introducedInVersion = 2, youtubeUrl = "https://www.youtube.com/watch?v=dTqDKC0D6P4", defaultImageKey = "ex_triceps_maquina"),
+        SeedExercise("Tríceps Pulley (Barra)", MuscleGroup.TRICEPS, null, "Polia Alta", youtubeUrl = "https://www.youtube.com/watch?v=dTqDKC0D6P4", defaultImageKey = "ex_triceps_pulley_barra"),
+        SeedExercise("Tríceps Corda na Polia", MuscleGroup.TRICEPS, null, "Polia Alta", youtubeUrl = "https://www.youtube.com/watch?v=re-ILvqD1RE", defaultImageKey = "ex_triceps_corda_na_polia"),
+        SeedExercise("Tríceps Unilateral na Polia", MuscleGroup.TRICEPS, null, "Polia Regulável", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=nTTTjbA0TSU", defaultImageKey = "ex_triceps_unilateral_na_polia"),
+        SeedExercise("Tríceps Testa com Barra W", MuscleGroup.TRICEPS, null, "Barra W", youtubeUrl = "https://www.youtube.com/watch?v=zznCYBVZOVA", defaultImageKey = "ex_triceps_testa_com_barra_w"),
+        SeedExercise("Tríceps Francês com Halter", MuscleGroup.TRICEPS, null, "Halteres", youtubeUrl = "https://www.youtube.com/watch?v=PyKv23F-fVM", defaultImageKey = "ex_triceps_frances_com_halter"),
+        SeedExercise("Tríceps Coice com Halter", MuscleGroup.TRICEPS, null, "Halteres", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=PyKv23F-fVM", defaultImageKey = "ex_triceps_coice_com_halter"),
+        SeedExercise("Tríceps Banco", MuscleGroup.TRICEPS, MuscleGroup.CHEST, "Banco Regulável", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=PyKv23F-fVM", defaultImageKey = "ex_triceps_banco"),
+        SeedExercise("Mergulho nas Paralelas", MuscleGroup.TRICEPS, MuscleGroup.CHEST, "Paralelas", youtubeUrl = "https://www.youtube.com/watch?v=LJz40nTE_sI", trackingType = ExerciseTrackingType.BODYWEIGHT_REPS, defaultImageKey = "ex_mergulho_nas_paralelas"),
+        SeedExercise("Mergulho no Graviton", MuscleGroup.TRICEPS, MuscleGroup.CHEST, "Graviton", introducedInVersion = 3, youtubeUrl = "https://www.youtube.com/watch?v=TCVj8cliLNo", defaultImageKey = "ex_mergulho_no_graviton"),
 
         // Quadríceps
         SeedExercise("Agachamento Livre", MuscleGroup.QUADS, MuscleGroup.GLUTES, "Barra Reta", youtubeUrl = "https://www.youtube.com/watch?v=Svwrs2CAcXE", defaultImageKey = "ex_agachamento_livre"),
