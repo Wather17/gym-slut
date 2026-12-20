@@ -3,6 +3,7 @@ package com.gymslut.app.feature.settings
 import com.gymslut.app.core.preferences.PreferencesRepository
 import com.gymslut.app.core.preferences.ThemeMode
 import com.gymslut.app.core.preferences.WorkoutPreferences
+import com.gymslut.app.core.time.CurrentDateProvider
 import com.gymslut.app.data.model.BackupPayload
 import com.gymslut.app.data.repository.BackupRepository
 import com.gymslut.app.data.repository.BackupValidationException
@@ -31,6 +32,7 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.io.OutputStream
+import java.time.LocalDate
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SettingsViewModelTest {
@@ -106,6 +108,13 @@ class SettingsViewModelTest {
         viewModel.clearFeedback()
         advanceUntilIdle()
         assertNull(viewModel.uiState.value.feedbackMessage)
+
+        val fixedDateVm = SettingsViewModel(
+            prefsRepo,
+            backupRepo,
+            currentDateProvider = CurrentDateProvider { LocalDate.of(2026, 7, 19) }
+        )
+        assertEquals("gym-slut-backup-2026-07-19.zip", fixedDateVm.suggestedBackupFileName())
 
         // confirmRestore sem backup pendente é no-op
         viewModel.confirmRestore()

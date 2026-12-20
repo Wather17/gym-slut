@@ -1,0 +1,82 @@
+---
+name: gym-slut-invariants
+description: Checklist orientado a gatilhos com os invariantes arquiteturais, contratos implícitos e armadilhas recorrentes do gym-slut. Use ao planejar, refinar issues ou implementar mudanças envolvendo bugs, dados do usuário, backup/R2, Room, seeds, enums/R8, DataStore, coroutines, lembretes, tempo/data, UI/a11y/snapshots ou Debug Tools.
+---
+
+# Skill: Invariantes de Desenvolvimento do `gym-slut`
+
+Consulte apenas os gatilhos aplicáveis à tarefa atual. Quando um item **não** se aplicar, registre explicitamente `N/A — <motivo>` na issue ou no PR.
+
+## Matriz de Gatilhos ("Quando mexer em X → verifique Y")
+
+### 1. Bug corrigido → Teste de regressão
+- Adicione ou atualize um teste automatizado que **falharia no comportamento antigo** e passa após a correção.
+- Quando for impossível automatizar, registre o motivo e o passo manual de verificação na issue/PR.
+
+### 2. Dados do usuário → Backup `.zip`, Cloudflare R2, Auto Backup e Transfers
+- Para toda nova `@Entity` Room, coluna, preferência `DataStore` ou arquivo persistido em disco, decida explicitamente: **entra no backup ou fica excluído?**
+- Se entrar no backup:
+  - Atualize `BackupPayload` (`CURRENT_SCHEMA_VERSION`, em `app/src/main/java/com/gymslut/app/data/model/BackupPayload.kt`) e `BackupDao`.
+  - Lembre que `BackupManager` (`app/src/main/java/com/gymslut/app/data/repository/BackupManager.kt`) usa **`ignoreUnknownKeys = false`** e valida versões `1..N-1` (preservando a regra legada `schemaVersion < 7` para reseed de alimentos vazios).
+  - Mantenha limites Zip Slip/Zip Bomb, swap reversível de mídia e chamada a `reminderScheduler?.rescheduleAll()` após commit do restore.
+  - O Cloudflare R2 reutiliza o mesmo `.zip` — teste round-trip completo.
+- Se ficar excluído (ex.: segredos, caches, status local de sync):
+  - Registre o motivo na issue/PR.
+  - Confira exclusão em `app/src/main/res/xml/backup_rules.xml` e `app/src/main/res/xml/data_extraction_rules.xml` quando for arquivo/`SharedPreferences`.
+- Para contratos de import/export separados (`PlanTransferManager` e `MealPlanTransferManager`):
+  - Mantenha `isLenient = false`, `MAX_IMPORT_BYTES = 1 MB` e `ignoreUnknownKeys = true`.
+  - Em `FoodCatalogMatcher`, priorize `stableKey` exata antes de normalização e trate colisões como `Ambiguous`.
+
+### 3. Room, Transações & Seeds
+- Ao alterar schema em `app/src/main/java/com/gymslut/app/data/local/GymSlutDatabase.kt` (`version = 19`), incremente `version`, escreva `Migration(N, N+1)` explícita e cubra migração + integridade referencial em teste.
+- Escritas multi-DAO devem usar `DatabaseTransactionRunner` (`app/src/main/java/com/gymslut/app/data/local/DatabaseTransactionRunner.kt`), nunca depender de construtores no-op fora de testes.
+- Os dois seeds são independentes e coordenados por `CatalogSeedCoordinator` (`app/src/main/java/com/gymslut/app/data/local/CatalogSeedCoordinator.kt`):
+  - `CatalogSeedData.SEED_VERSION` (aparelhos/exercícios)
+  - `FoodSeedData.SEED_VERSION` (alimentos)
+  - Marque novos itens com `introducedInVersion`, incremente a versão correspondente e garanta `commit()` (não `apply()`) apenas após sucesso da transação.
+
+### 4. Enums, Persistência & R8/ProGuard
+- Todo enum persistido em Room (`Converters.kt`), DataStore ou lido via `.valueOf(String)` precisa de `-keepclassmembers enum <fqn> { public static **[] values(); public static ** valueOf(java.lang.String); }` em `app/proguard-rules.pro`.
+- Em `app/src/main/java/com/gymslut/app/data/local/Converters.kt`, use `runCatching { ... }.getOrDefault(...)` ou `.getOrNull()` — nunca `.valueOf(raw)` sem fallback.
+
+### 5. DataStore & Segredos (KeyStore / R2)
+- Todo `preferencesDataStore(...)` deve incluir `ReplaceFileCorruptionHandler { emptyPreferences() }` e `.catch { if (it is IOException) emit(emptyPreferences()) else throw it }`.
+- `R2CredentialsStore` não deve apagar credenciais em erros transitórios de KeyStore (apenas em erros permanentes de criptografia/formato).
+- Classes de configuração contendo segredos (ex.: `R2Config`) devem mascarar credenciais em `toString()` e validar esquema/endpoint.
+
+### 6. Coroutines, Cloud & I/O Seguro
+- Sempre relance `CancellationException` em blocos `runCatching` ou `catch (t: Throwable)` dentro de funções `suspend` / coroutines. Use `withContext(NonCancellable)` para cleanup crítico de estado.
+- Em `CloudBackupManager`, preserve `uploadMutex`, confira `credentialsStore.getConfig() == config` antes de gravar status ou rotacionar backups, e rotacione **somente após** upload bem-sucedido.
+- Em parsing externo e mídia (`S3ListXmlParser`, `YouTubeLinkHelper`, `CatalogMediaStorage`), mantenha limites de tamanho, bloqueio de DTD/XXE/path traversal, orientação EXIF, `recycle()` de bitmaps em `finally` e limpeza de arquivos temporários.
+
+### 7. Domínio (Treino, Nutrição, PT-BR e Tempo)
+- `ExerciseTrackingType`: ao tocar em prescrições, histórico, quick reply ou importação de planos, cubra os 4 modos via `WorkoutPrescriptionSanitizer.sanitizeForTrackingType(...)`.
+- Campos numéricos editáveis: formate `Double` com `BigDecimal.valueOf(value).stripTrailingZeros().toPlainString().replace('.', ',')` para não perder precisão ao re-salvar.
+- Normalização PT-BR (helpers em `app/src/main/java/com/gymslut/app/data/model/CatalogModels.kt`):
+  - Use `normalizePtBrSearch()` para busca/slugs (sem acento).
+  - Use `normalizePtBrUniqueKey()` para unicidade (preserva acentos, ignora caixa/espaços em `pt-BR`).
+- Tempo e data:
+  - Use `ElapsedTimeProvider` para timers monotônicos (`RestTimerController` sob `synchronized(lock)` preservando ownership `(ownerSessionId, ownerExerciseOrderIndex)`).
+  - Use `CurrentDateProvider` / `CurrentTimeProvider` para datas e timestamps de negócio (mantendo compatibilidade com testes e Debug Time Travel).
+
+### 8. Notificações, Lembretes, Navegação & WorkManager
+- Ao adicionar `@HiltWorker`, mantenha `WorkManagerInitializer` removido em `app/src/main/AndroidManifest.xml` (`tools:node="remove"`) e `Configuration.Provider` com `HiltWorkerFactory` em `GymSlutApplication`.
+- Ao adicionar um novo domínio de lembrete, registre o `ReminderEligibilityChecker` correspondente via `@Binds @IntoSet` em `app/src/main/java/com/gymslut/app/di/RepositoryModule.kt` (sem isso `ReminderDispatchWorker` avalia `eligible = false` em silêncio).
+- Verifique permissão `POST_NOTIFICATIONS` no momento do disparo (não apenas no agendamento).
+- Deep links e intents de notificação devem usar `launchSingleTop` e limpar extras após consumo.
+- Estado pendente de Storage Access Framework (SAF: `CreateDocument`/`OpenDocument`) deve ficar no `ViewModel`, não em `remember`.
+
+### 9. Debug Tools (`app/src/debug/...`)
+- Ao planejar ou implementar feature, avalie presets, simuladores, resets isolados, diagnósticos e atalhos de time-travel; mantenha tudo isolado da variante `release`.
+- Ao adicionar novo store persistido, scheduler ou client de teste/sync, garanta limpeza em `DebugDataManager.factoryReset()` (`app/src/debug/java/com/gymslut/app/debugtools/DebugDataManager.kt`).
+
+### 10. UI, Design System, A11y & Snapshots
+- Respeite `ColorContrastTest` e `docs/DESIGN_SYSTEM.md`: paleta Industrial Neon (sem `#C8FF3D`), `GeistSansFontFamily` / `GeistMonoFontFamily` com `fontFeatureSettings = "tnum"` em números/timers/cargas.
+- Revise semântica TalkBack (`contentDescription`, labels sem duplicação).
+- Atualize snapshots Roborazzi (`./gradlew recordRoborazziDebug`) apenas quando houver mudança visual intencional.
+
+### 11. Build, CI, Kover & Docs
+- A cobertura Kover tem dois níveis: **85%** global (`koverVerifyDebug`) e **90%** para `com.gymslut.app.core.*` e `com.gymslut.app.data.*` (`scripts/verify_kover_core_data.py`).
+- Scripts Python invocados pelo Gradle devem usar `python3 -B` para não gerar `__pycache__`.
+- Preserve separação estrita `Gym Slut` (`com.gymslut.app`) vs `Gym Slut (Debug)` (`com.gymslut.app.debug`) e keystores distintas.
+- Atualize `docs/ARCHITECTURE.md` e `docs/REMINDERS.md` sempre que versões de Room, `BackupPayload`, seeds ou contratos mudarem (seguindo a skill `project-docs`).

@@ -41,6 +41,7 @@ class ReminderSystemEventReceiver : BroadcastReceiver() {
 class ReminderActionReceiver : BroadcastReceiver() {
     @Inject lateinit var repository: com.gymslut.app.data.repository.ReminderRepository
     @Inject lateinit var scheduler: ReminderScheduler
+    @Inject lateinit var currentTimeProvider: com.gymslut.app.core.time.CurrentTimeProvider
 
     override fun onReceive(context: Context, intent: Intent) {
         val id = intent.getStringExtra(AlarmManagerReminderScheduler.EXTRA_REMINDER_ID) ?: return
@@ -51,7 +52,7 @@ class ReminderActionReceiver : BroadcastReceiver() {
                 val reminder = repository.get(id) ?: return@launch
                 if (minutes > 0 && reminder.snoozeEnabled) {
                     repository.upsert(reminder.copy(snoozedUntilEpochMs =
-                        ReminderScheduleCalculator.snoozeUntil(java.time.Instant.now(), minutes).toEpochMilli()
+                        ReminderScheduleCalculator.snoozeUntil(currentTimeProvider.nowInstant(), minutes).toEpochMilli()
                     ))
                     (context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager)
                         .cancel(id.hashCode())

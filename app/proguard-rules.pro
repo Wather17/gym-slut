@@ -73,3 +73,47 @@
     public static **[] values();
     public static ** valueOf(java.lang.String);
 }
+-keepclassmembers enum com.gymslut.app.core.notification.ReminderRecurrence {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}
+-keepclassmembers enum com.gymslut.app.data.local.entity.BiologicalSex {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}
+-keepclassmembers enum com.gymslut.app.data.local.entity.ActivityLevel {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}
+-keepclassmembers enum com.gymslut.app.data.local.entity.NutritionGoal {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}
+-keepclassmembers enum com.gymslut.app.data.local.entity.FoodUnit {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}
+-keepclassmembers enum com.gymslut.app.data.local.entity.FoodPrepState {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}
+-keepclassmembers enum com.gymslut.app.data.local.entity.FoodCategory {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}
+-keepclassmembers enum com.gymslut.app.data.local.entity.MealType {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}
+-keepclassmembers enum com.gymslut.app.data.local.entity.MealPracticality {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}
+-keepclassmembers enum com.gymslut.app.data.local.entity.MealCheckInStatus {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}
+-keepclassmembers enum com.gymslut.app.data.local.entity.ShoppingPriority {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}

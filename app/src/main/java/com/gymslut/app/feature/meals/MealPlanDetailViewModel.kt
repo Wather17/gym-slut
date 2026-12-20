@@ -12,6 +12,8 @@ import com.gymslut.app.core.meals.MealDailyMenu
 import com.gymslut.app.core.meals.MealDailyMenuCalculator
 import com.gymslut.app.core.meals.NutritionSummary
 import com.gymslut.app.core.time.CurrentDateProvider
+import com.gymslut.app.core.time.CurrentTimeProvider
+import com.gymslut.app.core.time.SystemCurrentTimeProvider
 import com.gymslut.app.data.local.entity.BodyWeightEntity
 import com.gymslut.app.data.local.entity.MetabolicProfileEntity
 import com.gymslut.app.data.local.entity.MealOptionEntity
@@ -68,7 +70,8 @@ class MealPlanDetailViewModel @Inject constructor(
     foodRepository: FoodRepository,
     foodPriceRepository: FoodPriceRepository,
     bodyWeightRepository: BodyWeightRepository,
-    private val currentDateProvider: CurrentDateProvider = com.gymslut.app.core.time.SystemCurrentDateProvider()
+    private val currentDateProvider: CurrentDateProvider = com.gymslut.app.core.time.SystemCurrentDateProvider(),
+    private val currentTimeProvider: CurrentTimeProvider = SystemCurrentTimeProvider()
 ) : ViewModel() {
 
     private val mealPlanId: Long = checkNotNull(savedStateHandle["mealPlanId"])
@@ -214,7 +217,7 @@ class MealPlanDetailViewModel @Inject constructor(
         viewModelScope.launch {
             runCatching {
                 mealPlanRepository.saveMetabolicProfile(
-                    profile.copy(updatedAtEpochMs = System.currentTimeMillis())
+                    profile.copy(updatedAtEpochMs = currentTimeProvider.nowEpochMs())
                 )
             }.onSuccess {
                 bannerMessage.value = "Perfil metabólico salvo."

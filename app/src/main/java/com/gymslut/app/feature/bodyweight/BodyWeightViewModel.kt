@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gymslut.app.core.time.CurrentDateProvider
+import com.gymslut.app.core.time.CurrentTimeProvider
 import com.gymslut.app.core.notification.ReminderConfig
 import com.gymslut.app.core.notification.ReminderManager
 import com.gymslut.app.core.notification.ReminderRecurrence
@@ -61,7 +62,7 @@ data class WaistEntryItem(
 
 data class BodyWeightUiState(
     val selectedTab: BodyMeasurementTab = BodyMeasurementTab.WEIGHT,
-    val effectiveToday: LocalDate = LocalDate.now(),
+    val effectiveToday: LocalDate,
     val dailyPoints: List<BodyWeightDailyPoint> = emptyList(),
     val entries: List<BodyWeightEntryItem> = emptyList(),
     val latestWeightLabel: String? = null,
@@ -117,13 +118,17 @@ class BodyWeightViewModel internal constructor(
         bodyWeightRepository: BodyWeightRepository,
         waistMeasurementRepository: WaistMeasurementRepository,
         currentDateProvider: CurrentDateProvider,
+        currentTimeProvider: CurrentTimeProvider,
         reminderManager: ReminderManager? = null
     ) : this(
         bodyWeightRepository = bodyWeightRepository,
         waistMeasurementRepository = waistMeasurementRepository,
         currentDateProvider = currentDateProvider,
         zoneIdProvider = { ZoneId.systemDefault() },
-        currentTimeProvider = { LocalTime.now().withSecond(0).withNano(0) },
+        currentTimeProvider = {
+            currentTimeProvider.nowInstant().atZone(ZoneId.systemDefault()).toLocalTime()
+                .withSecond(0).withNano(0)
+        },
         initialTab = BodyMeasurementTab.fromRouteArg(savedStateHandle["tab"]),
         reminderManager = reminderManager
     )
@@ -270,9 +275,11 @@ class BodyWeightViewModel internal constructor(
 
     fun reminderNextOccurrence(reminder: ReminderConfig): String {
         if (!reminder.enabled) return "Desativado"
-        val instant = ReminderScheduleCalculator.nextOccurrence(reminder, Instant.now(), zoneIdProvider())
+        val zone = zoneIdProvider()
+        val now = currentDateProvider.today().atTime(currentTimeProvider()).atZone(zone).toInstant()
+        val instant = ReminderScheduleCalculator.nextOccurrence(reminder, now, zone)
             ?: return "Sem próximas ocorrências"
-        return BodyWeightFormatters.formatEpochDateTime(instant.toEpochMilli(), zoneIdProvider())
+        return BodyWeightFormatters.formatEpochDateTime(instant.toEpochMilli(), zone)
     }
 
     fun refreshDate() {

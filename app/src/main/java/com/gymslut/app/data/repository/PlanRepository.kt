@@ -11,6 +11,7 @@ import com.gymslut.app.data.local.entity.WorkoutTemplateEntity
 import com.gymslut.app.data.model.DuplicateResourceException
 import com.gymslut.app.data.model.PlanTransferValidationException
 import com.gymslut.app.data.model.WorkoutExerciseDetail
+import com.gymslut.app.data.model.normalizePtBrUniqueKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import javax.inject.Inject
@@ -122,8 +123,8 @@ class RoomPlanRepository @Inject constructor(
     override suspend fun createWorkoutTemplate(planId: Long, name: String): Long {
         val cleanName = name.trim()
         require(cleanName.isNotEmpty()) { "Informe o nome do treino." }
-        val normalizedKey = cleanName.lowercase(java.util.Locale.ROOT)
-        if (planDao.getTemplatesForPlan(planId).any { it.name.trim().lowercase(java.util.Locale.ROOT) == normalizedKey }) {
+        val normalizedKey = cleanName.normalizePtBrUniqueKey()
+        if (planDao.getTemplatesForPlan(planId).any { it.name.normalizePtBrUniqueKey() == normalizedKey }) {
             throw DuplicateResourceException("Já existe uma ficha com o nome \"$cleanName\" neste plano.")
         }
         val nextOrder = (planDao.getTemplatesForPlan(planId).maxOfOrNull { it.orderIndex } ?: -1) + 1
@@ -140,9 +141,9 @@ class RoomPlanRepository @Inject constructor(
         val cleanName = newName.trim()
         require(cleanName.isNotEmpty()) { "Informe o nome do treino." }
         val current = planDao.getTemplateById(templateId) ?: return
-        val normalizedKey = cleanName.lowercase(java.util.Locale.ROOT)
+        val normalizedKey = cleanName.normalizePtBrUniqueKey()
         if (planDao.getTemplatesForPlan(current.planId).any {
-                it.id != templateId && it.name.trim().lowercase(java.util.Locale.ROOT) == normalizedKey
+                it.id != templateId && it.name.normalizePtBrUniqueKey() == normalizedKey
             }
         ) {
             throw DuplicateResourceException("Já existe uma ficha com o nome \"$cleanName\" neste plano.")

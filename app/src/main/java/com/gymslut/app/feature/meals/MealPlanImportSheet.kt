@@ -46,7 +46,7 @@ import com.gymslut.app.core.designsystem.components.GymSlutTextButton
 import com.gymslut.app.core.designsystem.components.GymSlutTextField
 import com.gymslut.app.data.local.entity.FoodItemEntity
 import com.gymslut.app.data.model.MealPlanTransferFoodDto
-import com.gymslut.app.data.model.normalizePtBrUniqueKey
+import com.gymslut.app.data.model.normalizePtBrSearch
 import com.gymslut.app.data.repository.FoodCatalogMatcher
 import com.gymslut.app.data.repository.MealPlanImportItemAction
 import com.gymslut.app.data.repository.MealPlanImportItemPreview
@@ -57,6 +57,18 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.nio.charset.StandardCharsets
+
+internal fun filterLocalFoodsForPicker(
+    foods: List<FoodItemEntity>,
+    query: String
+): List<FoodItemEntity> {
+    val normalizedQuery = query.trim().normalizePtBrSearch()
+    if (normalizedQuery.isEmpty()) return foods
+    return foods.filter { food ->
+        food.name.normalizePtBrSearch().contains(normalizedQuery) ||
+            food.variant.normalizePtBrSearch().contains(normalizedQuery)
+    }
+}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -319,16 +331,8 @@ internal fun MealPlanImportDialog(
         val suggestedCandidates = (targetItem?.resolution as? FoodCatalogMatcher.FoodResolution.Ambiguous)
             ?.candidates
             .orEmpty()
-        val normalizedQuery = pickerSearch.trim().normalizePtBrUniqueKey()
-        val filteredFoods = remember(localFoods, normalizedQuery) {
-            if (normalizedQuery.isEmpty()) {
-                localFoods
-            } else {
-                localFoods.filter { food ->
-                    food.name.normalizePtBrUniqueKey().contains(normalizedQuery) ||
-                        food.variant.normalizePtBrUniqueKey().contains(normalizedQuery)
-                }
-            }
+        val filteredFoods = remember(localFoods, pickerSearch) {
+            filterLocalFoodsForPicker(localFoods, pickerSearch)
         }
         GymSlutDialog(
             onDismissRequest = { pickingItemKey = null },

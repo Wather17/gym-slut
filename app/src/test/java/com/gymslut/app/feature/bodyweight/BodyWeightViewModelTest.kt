@@ -134,7 +134,11 @@ class BodyWeightViewModelTest {
             savedStateHandle = SavedStateHandle(mapOf("tab" to "WAIST")),
             bodyWeightRepository = repo,
             waistMeasurementRepository = waistRepo,
-            currentDateProvider = CurrentDateProvider { fixedDate }
+            currentDateProvider = CurrentDateProvider { fixedDate },
+            currentTimeProvider = object : com.gymslut.app.core.time.CurrentTimeProvider {
+                override fun nowInstant(): java.time.Instant =
+                    fixedDate.atTime(7, 0).atZone(ZoneOffset.UTC).toInstant()
+            }
         )
         val job = launch { vm.uiState.collect() }
         advanceUntilIdle()
@@ -223,6 +227,24 @@ class BodyWeightViewModelTest {
         advanceUntilIdle()
         assertEquals(1, successCount)
         assertEquals(1, vm.uiState.value.entries.size)
+
+        val reminder = com.gymslut.app.core.notification.ReminderConfig(
+            id = "body_weight",
+            title = "Pesar",
+            message = "Hora de registrar o peso",
+            domainKey = "body_weight",
+            route = "body_weight/WEIGHT",
+            recurrence = com.gymslut.app.core.notification.ReminderRecurrence.DAILY,
+            anchorDate = fixedDate,
+            localTime = LocalTime.of(8, 0),
+            enabled = true
+        )
+        // Com relógio injetado em fixedDate 07:30, a próxima ocorrência é às 08:00 do mesmo dia
+        val expectedLabel = BodyWeightFormatters.formatEpochDateTime(
+            fixedDate.atTime(8, 0).atZone(ZoneOffset.UTC).toInstant().toEpochMilli(),
+            ZoneOffset.UTC
+        )
+        assertEquals(expectedLabel, vm.reminderNextOccurrence(reminder))
 
         job.cancel()
     }
