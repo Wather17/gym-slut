@@ -31,6 +31,7 @@ import com.gymslut.app.data.local.entity.WorkoutExerciseEntity
 import com.gymslut.app.data.local.entity.WorkoutSessionEntity
 import com.gymslut.app.data.local.entity.WorkoutTemplateEntity
 import com.gymslut.app.data.local.entity.ReminderEntity
+import com.gymslut.app.data.local.entity.UsageEventEntity
 
 data class DatabaseBackupSnapshot(
     val equipment: List<EquipmentEntity>,
@@ -58,7 +59,8 @@ data class DatabaseBackupSnapshot(
     val metabolicProfile: MetabolicProfileEntity? = null,
     val academyCards: List<AcademyCardEntity> = emptyList(),
     val academyReviewLogs: List<AcademyReviewLogEntity> = emptyList(),
-    val dailyHealthMetrics: List<DailyHealthMetricEntity> = emptyList()
+    val dailyHealthMetrics: List<DailyHealthMetricEntity> = emptyList(),
+    val usageEvents: List<UsageEventEntity> = emptyList()
 )
 
 @Dao
@@ -91,7 +93,8 @@ interface BackupDao {
         metabolicProfile = getMetabolicProfile(),
         academyCards = getAllAcademyCards(),
         academyReviewLogs = getAllAcademyReviewLogs(),
-        dailyHealthMetrics = getAllDailyHealthMetrics()
+        dailyHealthMetrics = getAllDailyHealthMetrics(),
+        usageEvents = getAllUsageEvents()
     )
 
     @Query("SELECT * FROM equipment ORDER BY id ASC")
@@ -159,6 +162,15 @@ interface BackupDao {
 
     @Query("SELECT * FROM daily_health_metrics ORDER BY dateEpochDay ASC")
     suspend fun getAllDailyHealthMetrics(): List<DailyHealthMetricEntity>
+
+    @Query("SELECT * FROM usage_events ORDER BY occurredAtEpochMs ASC, id ASC")
+    suspend fun getAllUsageEvents(): List<UsageEventEntity>
+
+    @Query("DELETE FROM usage_events")
+    suspend fun clearUsageEvents()
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertUsageEvents(items: List<UsageEventEntity>)
 
     @Query("DELETE FROM daily_health_metrics")
     suspend fun clearDailyHealthMetrics()
@@ -361,8 +373,10 @@ interface BackupDao {
         metabolicProfile: MetabolicProfileEntity? = null,
         academyCards: List<AcademyCardEntity> = emptyList(),
         academyReviewLogs: List<AcademyReviewLogEntity> = emptyList(),
-        dailyHealthMetrics: List<DailyHealthMetricEntity> = emptyList()
+        dailyHealthMetrics: List<DailyHealthMetricEntity> = emptyList(),
+        usageEvents: List<UsageEventEntity>? = null
     ) {
+        if (usageEvents != null) clearUsageEvents()
         clearDailyHealthMetrics()
         clearAcademyReviewLogs()
         clearAcademyCards()
@@ -418,5 +432,6 @@ interface BackupDao {
         insertAcademyCards(academyCards)
         insertAcademyReviewLogs(academyReviewLogs)
         insertDailyHealthMetrics(dailyHealthMetrics)
+        usageEvents?.let { insertUsageEvents(it) }
     }
 }

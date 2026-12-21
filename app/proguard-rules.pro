@@ -41,6 +41,10 @@
     public static **[] values();
     public static ** valueOf(java.lang.String);
 }
+-keepclassmembers enum com.gymslut.app.core.telemetry.UsageEventType {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}
 -keepclassmembers enum com.gymslut.app.data.local.entity.ExerciseTrackingType {
     public static **[] values();
     public static ** valueOf(java.lang.String);

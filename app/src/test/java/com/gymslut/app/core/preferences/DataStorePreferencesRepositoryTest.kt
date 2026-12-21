@@ -30,6 +30,10 @@ class DataStorePreferencesRepositoryTest {
         val repo = DataStorePreferencesRepository(context)
 
         assertEquals(ThemeMode.DARK, repo.themeMode.first())
+        assertEquals(true, repo.includeTelemetryInBackup.first())
+        repo.setIncludeTelemetryInBackup(false)
+        assertEquals(false, repo.includeTelemetryInBackup.first())
+        repo.setIncludeTelemetryInBackup(true)
 
         repo.setThemeMode(ThemeMode.LIGHT)
         assertEquals(ThemeMode.LIGHT, repo.themeMode.first())
@@ -71,6 +75,7 @@ class DataStorePreferencesRepositoryTest {
         repo.resetToDefaults()
         assertEquals(ThemeMode.DARK, repo.themeMode.first())
         assertEquals(WorkoutPreferences(), repo.workoutPreferences.first())
+        assertEquals(true, repo.includeTelemetryInBackup.first())
     }
 
     @Test

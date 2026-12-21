@@ -27,6 +27,7 @@ import com.gymslut.app.core.time.CurrentDateProvider
 import com.gymslut.app.core.time.SystemCurrentDateProvider
 import com.gymslut.app.core.telemetry.NoOpUsageTelemetry
 import com.gymslut.app.core.telemetry.UsageEventType
+import com.gymslut.app.core.telemetry.UsageTelemetryExport
 import com.gymslut.app.core.telemetry.UsageTelemetry
 import com.gymslut.app.data.repository.BackupRepository
 import com.gymslut.app.data.repository.BackupValidationException
@@ -96,6 +97,7 @@ data class SettingsUiState(
     val workoutPreferences: WorkoutPreferences = WorkoutPreferences(),
     val gamificationEnabled: Boolean = true,
     val telemetryCollectionEnabled: Boolean = true,
+    val includeTelemetryInBackup: Boolean = true,
     val pendingRestore: PreparedBackupSummary? = null,
     val feedbackMessage: String? = null,
     val isError: Boolean = false,
@@ -113,6 +115,13 @@ private data class CloudDialogTransientState(
     val remoteBackupsError: String? = null,
     val remoteBackups: List<RemoteBackupObject> = emptyList(),
     val isDownloadingRestore: Boolean = false
+)
+
+private data class SettingsPreferencesUiState(
+    val themeMode: ThemeMode,
+    val workoutPreferences: WorkoutPreferences,
+    val telemetryCollectionEnabled: Boolean,
+    val includeTelemetryInBackup: Boolean
 )
 
 @HiltViewModel
@@ -198,9 +207,10 @@ class SettingsViewModel @Inject constructor(
     private val preferencesUiState = combine(
         preferencesRepository.themeMode,
         preferencesRepository.workoutPreferences,
-        preferencesRepository.telemetryCollectionEnabled
-    ) { theme, workoutPrefs, telemetryCollectionEnabled ->
-        Triple(theme, workoutPrefs, telemetryCollectionEnabled)
+        preferencesRepository.telemetryCollectionEnabled,
+        preferencesRepository.includeTelemetryInBackup
+    ) { theme, workoutPrefs, telemetryCollectionEnabled, includeTelemetryInBackup ->
+        SettingsPreferencesUiState(theme, workoutPrefs, telemetryCollectionEnabled, includeTelemetryInBackup)
     }
 
     private val restoreUiState = combine(
@@ -213,9 +223,10 @@ class SettingsViewModel @Inject constructor(
 
     private val baseUiState = combine(preferencesUiState, restoreUiState) { preferences, restore ->
         SettingsUiState(
-            themeMode = preferences.first,
-            workoutPreferences = preferences.second,
-            telemetryCollectionEnabled = preferences.third,
+            themeMode = preferences.themeMode,
+            workoutPreferences = preferences.workoutPreferences,
+            telemetryCollectionEnabled = preferences.telemetryCollectionEnabled,
+            includeTelemetryInBackup = preferences.includeTelemetryInBackup,
             pendingRestore = restore.first,
             feedbackMessage = restore.second.first,
             isError = restore.second.second,
@@ -301,6 +312,24 @@ class SettingsViewModel @Inject constructor(
     fun setTelemetryCollectionEnabled(enabled: Boolean) {
         viewModelScope.launch {
             preferencesRepository.setTelemetryCollectionEnabled(enabled)
+        }
+    }
+
+    fun setIncludeTelemetryInBackup(enabled: Boolean) {
+        viewModelScope.launch {
+            preferencesRepository.setIncludeTelemetryInBackup(enabled)
+        }
+    }
+
+    suspend fun exportUsageTelemetryCsv(): String = UsageTelemetryExport.toCsv(usageTelemetry.getAll())
+
+    suspend fun exportUsageTelemetryJson(): String = UsageTelemetryExport.toJson(usageTelemetry.getAll())
+
+    fun reportTelemetryExportCompleted(formatLabel: String, success: Boolean, errorMessage: String? = null) {
+        feedbackState.value = if (success) {
+            "Telemetria exportada em $formatLabel com sucesso." to false
+        } else {
+            (errorMessage ?: "Não foi possível salvar a exportação de telemetria.") to true
         }
     }
 
@@ -679,6 +708,10 @@ class SettingsViewModel @Inject constructor(
 
     fun suggestedBackupFileName(): String =
         "gym-slut-backup-${(currentDateProvider ?: SystemCurrentDateProvider()).today()}.zip"
+
+    fun suggestedTelemetryCsvFileName(): String = "gym-slut-usage-telemetry.csv"
+
+    fun suggestedTelemetryJsonFileName(): String = "gym-slut-usage-telemetry.json"
 
     fun clearFeedback() {
         feedbackState.value = null to false

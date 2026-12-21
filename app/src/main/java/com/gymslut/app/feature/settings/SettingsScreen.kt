@@ -103,6 +103,52 @@ fun SettingsScreen(
         }
     }
 
+    val createTelemetryCsvLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/csv")
+    ) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        coroutineScope.launch {
+            try {
+                val csv = viewModel.exportUsageTelemetryCsv()
+                withContext(Dispatchers.IO) {
+                    context.contentResolver.openOutputStream(uri)?.use { output ->
+                        output.write(csv.toByteArray(Charsets.UTF_8))
+                    } ?: throw IllegalStateException("Fluxo de saída indisponível.")
+                }
+                viewModel.reportTelemetryExportCompleted("CSV", success = true)
+            } catch (e: Exception) {
+                viewModel.reportTelemetryExportCompleted(
+                    "CSV",
+                    success = false,
+                    errorMessage = "Erro ao gravar CSV: ${e.message ?: "erro"}"
+                )
+            }
+        }
+    }
+
+    val createTelemetryJsonLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        coroutineScope.launch {
+            try {
+                val json = viewModel.exportUsageTelemetryJson()
+                withContext(Dispatchers.IO) {
+                    context.contentResolver.openOutputStream(uri)?.use { output ->
+                        output.write(json.toByteArray(Charsets.UTF_8))
+                    } ?: throw IllegalStateException("Fluxo de saída indisponível.")
+                }
+                viewModel.reportTelemetryExportCompleted("JSON", success = true)
+            } catch (e: Exception) {
+                viewModel.reportTelemetryExportCompleted(
+                    "JSON",
+                    success = false,
+                    errorMessage = "Erro ao gravar JSON: ${e.message ?: "erro"}"
+                )
+            }
+        }
+    }
+
     val openDocumentLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
@@ -132,6 +178,13 @@ fun SettingsScreen(
         onSetWorkoutNotificationControlEnabled = viewModel::setWorkoutNotificationControlEnabled,
         onSetGamificationEnabled = viewModel::setGamificationEnabled,
         onSetTelemetryCollectionEnabled = viewModel::setTelemetryCollectionEnabled,
+        onSetIncludeTelemetryInBackup = viewModel::setIncludeTelemetryInBackup,
+        onExportTelemetryCsvClick = {
+            createTelemetryCsvLauncher.launch(viewModel.suggestedTelemetryCsvFileName())
+        },
+        onExportTelemetryJsonClick = {
+            createTelemetryJsonLauncher.launch(viewModel.suggestedTelemetryJsonFileName())
+        },
         onExportBackupClick = {
             createDocumentLauncher.launch(viewModel.suggestedBackupFileName())
         },
@@ -186,6 +239,9 @@ internal fun SettingsScreenContent(
     onSetWorkoutNotificationControlEnabled: (Boolean) -> Unit = {},
     onSetGamificationEnabled: (Boolean) -> Unit = {},
     onSetTelemetryCollectionEnabled: (Boolean) -> Unit = {},
+    onSetIncludeTelemetryInBackup: (Boolean) -> Unit = {},
+    onExportTelemetryCsvClick: () -> Unit = {},
+    onExportTelemetryJsonClick: () -> Unit = {},
     onExportBackupClick: () -> Unit,
     onRestoreBackupClick: () -> Unit,
     onConfirmRestore: () -> Unit,
@@ -258,6 +314,24 @@ internal fun SettingsScreenContent(
                         checked = state.telemetryCollectionEnabled,
                         onCheckedChange = onSetTelemetryCollectionEnabled
                     )
+                    PreferenceSwitchRow(
+                        title = "Incluir telemetria nos backups",
+                        subtitle = "Desativar mantém eventos no aparelho e fora dos backups R2",
+                        checked = state.includeTelemetryInBackup,
+                        onCheckedChange = onSetIncludeTelemetryInBackup
+                    )
+                    GymSlutSecondaryButton(
+                        onClick = onExportTelemetryCsvClick,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Exportar telemetria (CSV)")
+                    }
+                    GymSlutSecondaryButton(
+                        onClick = onExportTelemetryJsonClick,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Exportar telemetria (JSON)")
+                    }
                 }
             }
 
