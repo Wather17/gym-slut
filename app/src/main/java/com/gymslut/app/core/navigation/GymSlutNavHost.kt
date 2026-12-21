@@ -23,6 +23,9 @@ import androidx.navigation.navArgument
 import com.gymslut.app.R
 import com.gymslut.app.core.debug.DebugToolsEntry
 import com.gymslut.app.core.debug.NoOpDebugToolsEntry
+import com.gymslut.app.core.telemetry.NoOpUsageTelemetry
+import com.gymslut.app.core.telemetry.UsageEventType
+import com.gymslut.app.core.telemetry.UsageTelemetry
 import com.gymslut.app.core.designsystem.components.GymSlutBottomBar
 import com.gymslut.app.core.designsystem.components.GymSlutBottomNavItem
 import com.gymslut.app.core.designsystem.components.GymSlutTopBar
@@ -53,12 +56,37 @@ internal fun shouldNavigateToActiveWorkout(
     requestedSessionId: Long
 ): Boolean = currentRoute != AppDestination.ActiveWorkout.route || currentSessionId != requestedSessionId
 
+internal fun usageEventForRoute(route: String?): UsageEventType? = when (route) {
+    AppDestination.Today.route -> UsageEventType.SCREEN_TODAY_OPENED
+    AppDestination.Plans.route -> UsageEventType.SCREEN_PLANS_OPENED
+    AppDestination.PlanDetail.route -> UsageEventType.SCREEN_PLAN_DETAIL_OPENED
+    AppDestination.WorkoutEditor.route -> UsageEventType.SCREEN_WORKOUT_EDITOR_OPENED
+    AppDestination.ActiveWorkout.route -> UsageEventType.SCREEN_ACTIVE_WORKOUT_OPENED
+    AppDestination.Catalog.route -> UsageEventType.SCREEN_CATALOG_OPENED
+    AppDestination.Meals.route -> UsageEventType.SCREEN_MEALS_OPENED
+    AppDestination.MealPlanDetail.route -> UsageEventType.SCREEN_MEAL_PLAN_DETAIL_OPENED
+    AppDestination.MealOptionEditor.route -> UsageEventType.SCREEN_MEAL_OPTION_EDITOR_OPENED
+    AppDestination.History.route -> UsageEventType.SCREEN_HISTORY_OPENED
+    AppDestination.SessionDetail.route -> UsageEventType.SCREEN_SESSION_DETAIL_OPENED
+    AppDestination.ExerciseHistory.route -> UsageEventType.SCREEN_EXERCISE_HISTORY_OPENED
+    AppDestination.BodyWeight.route,
+    AppDestination.BodyWeight.ROUTE_WITH_TAB -> UsageEventType.SCREEN_BODY_MEASUREMENTS_OPENED
+    AppDestination.Academy.route -> UsageEventType.SCREEN_ACADEMY_OPENED
+    AppDestination.AcademyStudy.route -> UsageEventType.SCREEN_ACADEMY_STUDY_OPENED
+    AppDestination.AcademySettings.route -> UsageEventType.SCREEN_ACADEMY_SETTINGS_OPENED
+    AppDestination.Gamification.route -> UsageEventType.SCREEN_GAMIFICATION_OPENED
+    AppDestination.Health.route -> UsageEventType.SCREEN_HEALTH_OPENED
+    AppDestination.Settings.route -> UsageEventType.SCREEN_SETTINGS_OPENED
+    else -> null
+}
+
 /**
  * Shell principal com barra de navegação inferior de 4 abas e rotas secundárias.
  */
 @Composable
 fun GymSlutAppShell(
     debugToolsEntry: DebugToolsEntry = NoOpDebugToolsEntry,
+    usageTelemetry: UsageTelemetry = NoOpUsageTelemetry,
     openActiveWorkoutSessionId: Long? = null,
     onActiveWorkoutNavigationConsumed: (Long) -> Unit = {},
     openReminderRoute: String? = null,
@@ -68,8 +96,13 @@ fun GymSlutAppShell(
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
     val currentRoute = currentDestination?.route
+    val currentUsageEvent = usageEventForRoute(currentRoute)
     val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     val isTopLevelTab = BottomNavTabs.any { it.destination.route == currentRoute }
+
+    LaunchedEffect(backStackEntry?.id, currentUsageEvent) {
+        if (currentUsageEvent != null) usageTelemetry.record(currentUsageEvent)
+    }
 
     LaunchedEffect(openActiveWorkoutSessionId) {
         val sessionId = openActiveWorkoutSessionId ?: return@LaunchedEffect

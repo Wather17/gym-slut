@@ -3,6 +3,9 @@ package com.gymslut.app.feature.meals
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gymslut.app.core.telemetry.NoOpUsageTelemetry
+import com.gymslut.app.core.telemetry.UsageEventType
+import com.gymslut.app.core.telemetry.UsageTelemetry
 import com.gymslut.app.core.meals.FoodNutritionCalculator
 import com.gymslut.app.core.meals.FoodNutritionResult
 import com.gymslut.app.core.meals.MealNutritionCalculator
@@ -58,7 +61,8 @@ data class MealOptionEditorUiState(
 class MealOptionEditorViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val mealPlanRepository: MealPlanRepository,
-    foodRepository: FoodRepository
+    foodRepository: FoodRepository,
+    private val usageTelemetry: UsageTelemetry = NoOpUsageTelemetry
 ) : ViewModel() {
 
     private val mealSlotId: Long = checkNotNull(savedStateHandle["mealSlotId"])
@@ -361,6 +365,7 @@ class MealOptionEditorViewModel @Inject constructor(
                     notes = form.notes,
                     items = drafts
                 )
+                usageTelemetry.record(UsageEventType.MEAL_OPTION_SAVED)
                 errorMessage.value = null
                 onSaved()
             } catch (e: IllegalArgumentException) {

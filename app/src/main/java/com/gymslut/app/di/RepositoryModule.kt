@@ -18,6 +18,8 @@ import com.gymslut.app.core.notification.RestAlertNotifier
 import com.gymslut.app.core.notification.RestTimerServiceController
 import com.gymslut.app.core.preferences.DataStorePreferencesRepository
 import com.gymslut.app.core.preferences.PreferencesRepository
+import com.gymslut.app.core.telemetry.RoomUsageTelemetry
+import com.gymslut.app.core.telemetry.UsageTelemetry
 import com.gymslut.app.feature.workout.ElapsedTimeProvider
 import com.gymslut.app.feature.workout.SystemElapsedTimeProvider
 import com.gymslut.app.data.repository.AcademyRepository
@@ -84,6 +86,12 @@ abstract class RepositoryModule {
     abstract fun bindPreferencesRepository(
         impl: DataStorePreferencesRepository
     ): PreferencesRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindUsageTelemetry(
+        impl: RoomUsageTelemetry
+    ): UsageTelemetry
 
     @Binds
     @Singleton

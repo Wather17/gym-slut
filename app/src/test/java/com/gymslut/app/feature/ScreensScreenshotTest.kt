@@ -864,7 +864,8 @@ class ScreensScreenshotTest {
                 )
             }
         }
-        composeRule.onNodeWithText("Gamificação (XP, níveis e streaks)").assertIsDisplayed()
+        composeRule.onNodeWithText("Telemetria de uso").assertIsDisplayed()
+        composeRule.onNodeWithText("Gamificação (XP, níveis e streaks)").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Exportar backup (.zip)").performScrollTo().assertIsDisplayed()
         composeRule.onRoot().captureRoboImage()
     }

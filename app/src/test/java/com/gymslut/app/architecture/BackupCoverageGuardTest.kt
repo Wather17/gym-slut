@@ -7,7 +7,7 @@ import java.io.File
 class BackupCoverageGuardTest {
 
     private val excludedEntities: Map<String, String> = mapOf(
-        // Entidades explicitamente excluídas do backup .zip devem listar motivo objetivo aqui.
+        "UsageEventEntity" to "A telemetria fica local neste issue; #276 adiciona inclusão opcional ao backup."
     )
 
     @Test

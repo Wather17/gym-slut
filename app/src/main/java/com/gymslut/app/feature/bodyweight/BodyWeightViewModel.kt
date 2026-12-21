@@ -5,6 +5,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gymslut.app.core.time.CurrentDateProvider
 import com.gymslut.app.core.time.CurrentTimeProvider
+import com.gymslut.app.core.telemetry.NoOpUsageTelemetry
+import com.gymslut.app.core.telemetry.UsageEventType
+import com.gymslut.app.core.telemetry.UsageTelemetry
 import com.gymslut.app.core.notification.ReminderConfig
 import com.gymslut.app.core.notification.ReminderManager
 import com.gymslut.app.core.notification.ReminderRecurrence
@@ -100,7 +103,8 @@ class BodyWeightViewModel internal constructor(
     private val zoneIdProvider: () -> ZoneId,
     private val currentTimeProvider: () -> LocalTime,
     initialTab: BodyMeasurementTab = BodyMeasurementTab.WEIGHT,
-    private val reminderManager: ReminderManager? = null
+    private val reminderManager: ReminderManager? = null,
+    private val usageTelemetry: UsageTelemetry = NoOpUsageTelemetry
 ) : ViewModel() {
 
     internal constructor(
@@ -128,7 +132,8 @@ class BodyWeightViewModel internal constructor(
         waistMeasurementRepository: WaistMeasurementRepository,
         currentDateProvider: CurrentDateProvider,
         currentTimeProvider: CurrentTimeProvider,
-        reminderManager: ReminderManager? = null
+        reminderManager: ReminderManager? = null,
+        usageTelemetry: UsageTelemetry = NoOpUsageTelemetry
     ) : this(
         bodyWeightRepository = bodyWeightRepository,
         waistMeasurementRepository = waistMeasurementRepository,
@@ -139,7 +144,8 @@ class BodyWeightViewModel internal constructor(
                 .withSecond(0).withNano(0)
         },
         initialTab = BodyMeasurementTab.fromRouteArg(savedStateHandle["tab"]),
-        reminderManager = reminderManager
+        reminderManager = reminderManager,
+        usageTelemetry = usageTelemetry
     )
 
     private val selectedTab = MutableStateFlow(initialTab)
@@ -350,6 +356,7 @@ class BodyWeightViewModel internal constructor(
             onInsert = bodyWeightRepository::addWeight,
             onUpdate = bodyWeightRepository::updateWeight,
             onMeasurementSavedToday = { reminderManager?.measurementSatisfiedToday(ReminderManager.BODY_WEIGHT_ID, currentDateProvider.today()) },
+            eventType = UsageEventType.BODY_WEIGHT_SAVED,
             onSuccess = onSuccess
         )
     }
@@ -371,6 +378,7 @@ class BodyWeightViewModel internal constructor(
             onInsert = waistMeasurementRepository::addMeasurement,
             onUpdate = waistMeasurementRepository::updateMeasurement,
             onMeasurementSavedToday = { reminderManager?.measurementSatisfiedToday(ReminderManager.WAIST_MEASUREMENT_ID, currentDateProvider.today()) },
+            eventType = UsageEventType.WAIST_MEASUREMENT_SAVED,
             onSuccess = onSuccess
         )
     }
@@ -385,6 +393,7 @@ class BodyWeightViewModel internal constructor(
         onInsert: suspend (Double, Long) -> Long,
         onUpdate: suspend (Long, Double, Long) -> Unit,
         onMeasurementSavedToday: suspend () -> Unit,
+        eventType: UsageEventType,
         onSuccess: () -> Unit
     ) {
         if (isSaving) return
@@ -416,6 +425,7 @@ class BodyWeightViewModel internal constructor(
                             }
                         }
                         if (date == today) onMeasurementSavedToday()
+                        usageTelemetry.record(eventType)
                         formError.value = null
                         onSuccess()
                     } catch (e: IllegalArgumentException) {
@@ -431,6 +441,7 @@ class BodyWeightViewModel internal constructor(
     fun deleteWeight(id: Long) {
         viewModelScope.launch {
             bodyWeightRepository.deleteWeight(id)
+            usageTelemetry.record(UsageEventType.BODY_WEIGHT_DELETED)
             feedbackMessage.value = "Pesagem excluída."
         }
     }
@@ -438,6 +449,7 @@ class BodyWeightViewModel internal constructor(
     fun deleteWaist(id: Long) {
         viewModelScope.launch {
             waistMeasurementRepository.deleteMeasurement(id)
+            usageTelemetry.record(UsageEventType.WAIST_MEASUREMENT_DELETED)
             feedbackMessage.value = "Medida de cintura excluída."
         }
     }

@@ -21,6 +21,7 @@ import com.gymslut.app.core.notification.WorkoutNotificationIntentContract
 import com.gymslut.app.core.notification.AlarmManagerReminderScheduler
 import com.gymslut.app.core.preferences.PreferencesRepository
 import com.gymslut.app.core.preferences.ThemeMode
+import com.gymslut.app.core.telemetry.UsageTelemetry
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 
@@ -38,6 +39,9 @@ class MainActivity : ComponentActivity() {
 
     @Inject
     lateinit var workoutNotificationController: ActiveWorkoutNotificationController
+
+    @Inject
+    lateinit var usageTelemetry: UsageTelemetry
 
     private var notificationSessionId by mutableStateOf<Long?>(null)
     private var reminderRoute by mutableStateOf<String?>(null)
@@ -78,6 +82,7 @@ class MainActivity : ComponentActivity() {
             GymSlutTheme(themeMode = themeMode) {
                 GymSlutAppShell(
                     debugToolsEntry = debugToolsEntry,
+                    usageTelemetry = usageTelemetry,
                     openActiveWorkoutSessionId = notificationSessionId,
                     onActiveWorkoutNavigationConsumed = ::consumeNotificationNavigation,
                     openReminderRoute = reminderRoute,

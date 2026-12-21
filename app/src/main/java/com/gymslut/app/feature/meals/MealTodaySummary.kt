@@ -31,6 +31,9 @@ import com.gymslut.app.core.meals.MealNutritionCalculator
 import com.gymslut.app.core.meals.NutritionSummary
 import com.gymslut.app.core.time.CurrentDateProvider
 import com.gymslut.app.core.time.CurrentTimeProvider
+import com.gymslut.app.core.telemetry.NoOpUsageTelemetry
+import com.gymslut.app.core.telemetry.UsageEventType
+import com.gymslut.app.core.telemetry.UsageTelemetry
 import com.gymslut.app.core.time.SystemCurrentTimeProvider
 import com.gymslut.app.data.local.entity.BodyWeightEntity
 import com.gymslut.app.data.local.entity.DailyHealthMetricEntity
@@ -105,7 +108,8 @@ class MealTodaySummaryViewModel @Inject constructor(
     waistMeasurementRepository: WaistMeasurementRepository,
     private val currentDateProvider: CurrentDateProvider,
     private val currentTimeProvider: CurrentTimeProvider = SystemCurrentTimeProvider(),
-    healthMetricRepository: HealthMetricRepository
+    healthMetricRepository: HealthMetricRepository,
+    private val usageTelemetry: UsageTelemetry = NoOpUsageTelemetry
 ) : ViewModel() {
     private val today = MutableStateFlow(currentDateProvider.today())
     private val allWeights = bodyWeightRepository.observeWeights()
@@ -162,6 +166,7 @@ class MealTodaySummaryViewModel @Inject constructor(
                 (status != MealCheckInStatus.SWAPPED_OPTION || optionId == entry.followedOptionId)
             ) {
                 mealPlanRepository.deleteMealCheckIn(date.toEpochDay(), entry.slot.id)
+                usageTelemetry.record(UsageEventType.MEAL_CHECK_IN_DELETED)
                 return@launch
             }
             val followedOptionId = when (status) {
@@ -179,6 +184,7 @@ class MealTodaySummaryViewModel @Inject constructor(
                     updatedAtEpochMs = currentTimeProvider.nowEpochMs()
                 )
             )
+            usageTelemetry.record(UsageEventType.MEAL_CHECK_IN_SAVED)
         }
     }
 

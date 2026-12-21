@@ -3,6 +3,9 @@ package com.gymslut.app.feature.plans
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gymslut.app.core.telemetry.NoOpUsageTelemetry
+import com.gymslut.app.core.telemetry.UsageEventType
+import com.gymslut.app.core.telemetry.UsageTelemetry
 import com.gymslut.app.data.local.entity.TrainingPlanEntity
 import com.gymslut.app.data.local.entity.WeeklyScheduleEntity
 import com.gymslut.app.data.local.entity.WorkoutTemplateEntity
@@ -31,7 +34,8 @@ data class PlanDetailUiState(
 @HiltViewModel
 class PlanDetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
-    private val planRepository: PlanRepository
+    private val planRepository: PlanRepository,
+    private val usageTelemetry: UsageTelemetry = NoOpUsageTelemetry
 ) : ViewModel() {
 
     private val planId: Long = checkNotNull(savedStateHandle["planId"])
@@ -96,6 +100,7 @@ class PlanDetailViewModel @Inject constructor(
                     planRepository.renameWorkoutTemplate(editingId, cleanName)
                     feedbackMessage.value = "Treino renomeado para \"$cleanName\"."
                 }
+                usageTelemetry.record(UsageEventType.WORKOUT_TEMPLATE_SAVED)
                 formError.value = null
                 onSuccess()
             } catch (e: DuplicateResourceException) {
@@ -111,6 +116,7 @@ class PlanDetailViewModel @Inject constructor(
     fun deleteWorkoutTemplate(template: WorkoutTemplateEntity) {
         viewModelScope.launch {
             planRepository.deleteWorkoutTemplate(template.id)
+            usageTelemetry.record(UsageEventType.WORKOUT_TEMPLATE_DELETED)
             feedbackMessage.value = "Treino \"${template.name}\" excluído."
         }
     }

@@ -175,6 +175,25 @@ class DataStorePreferencesRepositoryTest {
         assertEquals(true, repo.gamificationEnabled.first())
     }
 
+    @Test
+    fun telemetryCollectionEnabled_defaultsTruePersistsAndResets() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val repo = DataStorePreferencesRepository(context)
+        repo.resetToDefaults()
+
+        assertEquals(true, repo.telemetryCollectionEnabled.first())
+
+        repo.setTelemetryCollectionEnabled(false)
+        assertEquals(false, repo.telemetryCollectionEnabled.first())
+
+        repo.setTelemetryCollectionEnabled(true)
+        assertEquals(true, repo.telemetryCollectionEnabled.first())
+
+        repo.setTelemetryCollectionEnabled(false)
+        repo.resetToDefaults()
+        assertEquals(true, repo.telemetryCollectionEnabled.first())
+    }
+
     private suspend fun assertRejects(block: suspend () -> Unit) {
         try {
             block()

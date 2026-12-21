@@ -25,6 +25,9 @@ import com.gymslut.app.core.notification.ReminderConfig
 import com.gymslut.app.core.notification.ReminderManager
 import com.gymslut.app.core.time.CurrentDateProvider
 import com.gymslut.app.core.time.SystemCurrentDateProvider
+import com.gymslut.app.core.telemetry.NoOpUsageTelemetry
+import com.gymslut.app.core.telemetry.UsageEventType
+import com.gymslut.app.core.telemetry.UsageTelemetry
 import com.gymslut.app.data.repository.BackupRepository
 import com.gymslut.app.data.repository.BackupValidationException
 import com.gymslut.app.data.repository.PreparedBackup
@@ -92,6 +95,7 @@ data class SettingsUiState(
     val themeMode: ThemeMode = ThemeMode.DEFAULT,
     val workoutPreferences: WorkoutPreferences = WorkoutPreferences(),
     val gamificationEnabled: Boolean = true,
+    val telemetryCollectionEnabled: Boolean = true,
     val pendingRestore: PreparedBackupSummary? = null,
     val feedbackMessage: String? = null,
     val isError: Boolean = false,
@@ -123,7 +127,8 @@ class SettingsViewModel @Inject constructor(
     private val reminderManager: ReminderManager? = null,
     private val currentDateProvider: CurrentDateProvider? = null,
     private val healthConnectGateway: HealthConnectGateway? = null,
-    private val healthSyncManager: HealthSyncManager? = null
+    private val healthSyncManager: HealthSyncManager? = null,
+    private val usageTelemetry: UsageTelemetry = NoOpUsageTelemetry
 ) : ViewModel() {
 
     private val pendingRestoreSummary = MutableStateFlow<PreparedBackupSummary?>(null)
@@ -190,20 +195,31 @@ class SettingsViewModel @Inject constructor(
         )
     }
 
-    private val baseUiState = combine(
+    private val preferencesUiState = combine(
         preferencesRepository.themeMode,
         preferencesRepository.workoutPreferences,
+        preferencesRepository.telemetryCollectionEnabled
+    ) { theme, workoutPrefs, telemetryCollectionEnabled ->
+        Triple(theme, workoutPrefs, telemetryCollectionEnabled)
+    }
+
+    private val restoreUiState = combine(
         pendingRestoreSummary,
         feedbackState,
-        cloudUiStateFlow,
-    ) { theme, workoutPrefs, pendingSummary, feedback, cloudState ->
+        cloudUiStateFlow
+    ) { pendingSummary, feedback, cloudState ->
+        Triple(pendingSummary, feedback, cloudState)
+    }
+
+    private val baseUiState = combine(preferencesUiState, restoreUiState) { preferences, restore ->
         SettingsUiState(
-            themeMode = theme,
-            workoutPreferences = workoutPrefs,
-            pendingRestore = pendingSummary,
-            feedbackMessage = feedback.first,
-            isError = feedback.second,
-            cloudBackup = cloudState
+            themeMode = preferences.first,
+            workoutPreferences = preferences.second,
+            telemetryCollectionEnabled = preferences.third,
+            pendingRestore = restore.first,
+            feedbackMessage = restore.second.first,
+            isError = restore.second.second,
+            cloudBackup = restore.third
         )
     }
 
@@ -279,6 +295,12 @@ class SettingsViewModel @Inject constructor(
     fun setGamificationEnabled(enabled: Boolean) {
         viewModelScope.launch {
             preferencesRepository.setGamificationEnabled(enabled)
+        }
+    }
+
+    fun setTelemetryCollectionEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            preferencesRepository.setTelemetryCollectionEnabled(enabled)
         }
     }
 
@@ -603,6 +625,7 @@ class SettingsViewModel @Inject constructor(
 
     suspend fun exportBackupToZip(outputStream: OutputStream) {
         backupRepository.exportToZip(outputStream)
+        usageTelemetry.record(UsageEventType.BACKUP_EXPORTED)
     }
 
     fun reportExportCompleted(success: Boolean, errorMessage: String? = null) {
@@ -637,6 +660,7 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 backupRepository.confirmRestore(prepared)
+                usageTelemetry.record(UsageEventType.BACKUP_RESTORED)
                 feedbackState.value = "Backup restaurado com sucesso." to false
             } catch (e: BackupValidationException) {
                 feedbackState.value = (e.message ?: "Falha na validação do backup.") to true
