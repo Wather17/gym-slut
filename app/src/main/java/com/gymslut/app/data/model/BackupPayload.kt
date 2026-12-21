@@ -6,6 +6,8 @@ import com.gymslut.app.core.cloud.CloudBackupSettings
 import com.gymslut.app.core.preferences.AcademyPreferences
 import com.gymslut.app.core.preferences.ThemeMode
 import com.gymslut.app.core.preferences.WorkoutPreferences
+import com.gymslut.app.core.telemetry.UsageEvent
+import com.gymslut.app.core.telemetry.UsageEventType
 import com.gymslut.app.data.local.entity.AcademyCardCategory
 import com.gymslut.app.data.local.entity.AcademyCardEntity
 import com.gymslut.app.data.local.entity.AcademyCardSourceType
@@ -47,6 +49,7 @@ import com.gymslut.app.data.local.entity.WeeklyScheduleEntity
 import com.gymslut.app.data.local.entity.WorkoutExerciseEntity
 import com.gymslut.app.data.local.entity.WorkoutSessionEntity
 import com.gymslut.app.data.local.entity.WorkoutTemplateEntity
+import com.gymslut.app.data.local.entity.UsageEventEntity
 import com.gymslut.app.data.local.entity.ReminderEntity
 import kotlinx.serialization.Serializable
 
@@ -82,12 +85,35 @@ data class BackupPayload(
     val academyCards: List<AcademyCardBackupDto> = emptyList(),
     val academyReviewLogs: List<AcademyReviewLogBackupDto> = emptyList(),
     val academyPreferences: AcademyPreferencesBackupDto? = null,
-    val dailyHealthMetrics: List<DailyHealthMetricBackupDto> = emptyList()
+    val dailyHealthMetrics: List<DailyHealthMetricBackupDto> = emptyList(),
+    /** Null means the backup intentionally does not represent the device's local telemetry history. */
+    val telemetryEvents: List<UsageEventBackupDto>? = null
 ) {
     companion object {
-        const val CURRENT_SCHEMA_VERSION = 20
+        const val CURRENT_SCHEMA_VERSION = 21
     }
 }
+
+@Serializable
+data class UsageEventBackupDto(
+    val eventId: String,
+    val occurredAtEpochMs: Long
+)
+
+fun UsageEventEntity.toBackupDto(): UsageEventBackupDto? =
+    UsageEventType.fromStorageKey(eventType)
+        ?.takeIf { occurredAtEpochMs >= 0L }
+        ?.let { UsageEventBackupDto(eventId = it.storageKey, occurredAtEpochMs = occurredAtEpochMs) }
+
+fun UsageEvent.toBackupDto() = UsageEventBackupDto(
+    eventId = eventType.storageKey,
+    occurredAtEpochMs = occurredAtEpochMs
+)
+
+fun UsageEventBackupDto.toEntity() = UsageEventEntity(
+    eventType = eventId,
+    occurredAtEpochMs = occurredAtEpochMs
+)
 
 @Serializable
 data class DailyHealthMetricBackupDto(
@@ -314,7 +340,9 @@ data class UserPreferencesBackupDto(
     val autoStartRestTimer: Boolean,
     val restTimerVibrationEnabled: Boolean,
     val workoutNotificationControlEnabled: Boolean,
-    val gamificationEnabled: Boolean? = null
+    val gamificationEnabled: Boolean? = null,
+    val telemetryCollectionEnabled: Boolean? = null,
+    val includeTelemetryInBackup: Boolean? = null
 ) {
     fun toWorkoutPreferences() = WorkoutPreferences(
         keepScreenOn = keepScreenOn,
@@ -330,7 +358,9 @@ data class UserPreferencesBackupDto(
         fun from(
             themeMode: ThemeMode,
             preferences: WorkoutPreferences,
-            gamificationEnabled: Boolean = true
+            gamificationEnabled: Boolean = true,
+            telemetryCollectionEnabled: Boolean = true,
+            includeTelemetryInBackup: Boolean = true
         ) = UserPreferencesBackupDto(
             themeMode = themeMode.name,
             keepScreenOn = preferences.keepScreenOn,
@@ -338,7 +368,9 @@ data class UserPreferencesBackupDto(
             autoStartRestTimer = preferences.autoStartRestTimer,
             restTimerVibrationEnabled = preferences.restTimerVibrationEnabled,
             workoutNotificationControlEnabled = preferences.workoutNotificationControlEnabled,
-            gamificationEnabled = gamificationEnabled
+            gamificationEnabled = gamificationEnabled,
+            telemetryCollectionEnabled = telemetryCollectionEnabled,
+            includeTelemetryInBackup = includeTelemetryInBackup
         )
     }
 }

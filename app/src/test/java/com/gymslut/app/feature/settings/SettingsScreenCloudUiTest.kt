@@ -87,6 +87,9 @@ class SettingsScreenCloudUiTest {
         var retentionSet: Int? = null
         var notificationControlSet: Boolean? = null
         var telemetryCollectionSet: Boolean? = null
+        var includeTelemetrySet: Boolean? = null
+        var telemetryCsvRequested = false
+        var telemetryJsonRequested = false
         var state by mutableStateOf(
             SettingsUiState(
                 themeMode = ThemeMode.DARK,
@@ -113,6 +116,9 @@ class SettingsScreenCloudUiTest {
                     onSetRestTimerVibrationEnabled = {},
                     onSetWorkoutNotificationControlEnabled = { notificationControlSet = it },
                     onSetTelemetryCollectionEnabled = { telemetryCollectionSet = it },
+                    onSetIncludeTelemetryInBackup = { includeTelemetrySet = it },
+                    onExportTelemetryCsvClick = { telemetryCsvRequested = true },
+                    onExportTelemetryJsonClick = { telemetryJsonRequested = true },
                     onExportBackupClick = {},
                     onRestoreBackupClick = {},
                     onConfirmRestore = {},
@@ -125,7 +131,7 @@ class SettingsScreenCloudUiTest {
             }
         }
 
-        composeRule.onNodeWithText("Claro").performClick()
+        composeRule.onNodeWithText("Claro").performScrollTo().performClick()
         assertEquals(ThemeMode.LIGHT, selectedTheme)
 
         composeRule.onNodeWithText("Backup automático").performScrollTo().performClick()
@@ -139,6 +145,14 @@ class SettingsScreenCloudUiTest {
 
         composeRule.onNodeWithText("Coletar telemetria de uso").performScrollTo().performClick()
         assertEquals(false, telemetryCollectionSet)
+
+        composeRule.onNodeWithText("Incluir telemetria nos backups").performScrollTo().performClick()
+        assertEquals(false, includeTelemetrySet)
+
+        composeRule.onNodeWithText("Exportar telemetria (CSV)").performScrollTo().performClick()
+        composeRule.onNodeWithText("Exportar telemetria (JSON)").performScrollTo().performClick()
+        assertTrue(telemetryCsvRequested)
+        assertTrue(telemetryJsonRequested)
 
         composeRule.onNodeWithText("10").performScrollTo().performClick()
         assertEquals(10, retentionSet)

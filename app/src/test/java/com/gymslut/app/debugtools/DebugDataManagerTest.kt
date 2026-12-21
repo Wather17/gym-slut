@@ -793,6 +793,9 @@ class DebugDataManagerTest {
         override suspend fun insertAcademyCards(items: List<com.gymslut.app.data.local.entity.AcademyCardEntity>) { academyCards = items }
         override suspend fun insertAcademyReviewLogs(items: List<com.gymslut.app.data.local.entity.AcademyReviewLogEntity>) { academyReviewLogs = items }
         override suspend fun getAllDailyHealthMetrics() = dailyHealthMetrics
+        override suspend fun getAllUsageEvents() = emptyList<com.gymslut.app.data.local.entity.UsageEventEntity>()
+        override suspend fun clearUsageEvents() = Unit
+        override suspend fun insertUsageEvents(items: List<com.gymslut.app.data.local.entity.UsageEventEntity>) = Unit
         override suspend fun clearDailyHealthMetrics() { dailyHealthMetrics = emptyList() }
         override suspend fun insertDailyHealthMetrics(items: List<com.gymslut.app.data.local.entity.DailyHealthMetricEntity>) { dailyHealthMetrics = items }
         override suspend fun clearReminders() { reminders = emptyList() }

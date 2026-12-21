@@ -18,6 +18,7 @@ import com.gymslut.app.core.preferences.AcademyPreferences
 import com.gymslut.app.core.preferences.PreferencesRepository
 import com.gymslut.app.core.preferences.ThemeMode
 import com.gymslut.app.core.preferences.WorkoutPreferences
+import com.gymslut.app.core.telemetry.UsageEventType
 import com.gymslut.app.data.local.FoodSeedData
 import com.gymslut.app.data.local.GymSlutDatabase
 import com.gymslut.app.data.local.entity.AcademyCardCategory
@@ -34,10 +35,12 @@ import com.gymslut.app.data.local.entity.MealPracticality
 import com.gymslut.app.data.local.entity.MealType
 import com.gymslut.app.data.local.entity.MuscleGroup
 import com.gymslut.app.data.local.entity.ShoppingPriority
+import com.gymslut.app.data.local.entity.UsageEventEntity
 import com.gymslut.app.data.model.AcademyCardBackupDto
 import com.gymslut.app.data.model.AcademyPreferencesBackupDto
 import com.gymslut.app.data.model.AcademyReviewLogBackupDto
 import com.gymslut.app.data.model.BackupPayload
+import com.gymslut.app.data.model.UsageEventBackupDto
 import com.gymslut.app.data.model.DailyHealthMetricBackupDto
 import com.gymslut.app.data.model.toEntity
 import com.gymslut.app.data.model.FoodItemBackupDto
@@ -213,7 +216,7 @@ class BackupManagerTest {
         )
 
         val exportedJson = backupRepo.exportToJson(exportedAtEpochMs = 5_000L)
-        assertTrue(exportedJson.contains("\"schemaVersion\": 20"))
+        assertTrue(exportedJson.contains("\"schemaVersion\": 21"))
         assertTrue(exportedJson.contains("\"bodyWeights\""))
         assertTrue(exportedJson.contains("\"waistMeasurements\""))
         assertTrue(exportedJson.contains("\"restSeconds\": 90"))
@@ -930,7 +933,8 @@ class BackupManagerTest {
                 metabolicProfile: com.gymslut.app.data.local.entity.MetabolicProfileEntity?,
                 academyCards: List<com.gymslut.app.data.local.entity.AcademyCardEntity>,
                 academyReviewLogs: List<com.gymslut.app.data.local.entity.AcademyReviewLogEntity>,
-                dailyHealthMetrics: List<com.gymslut.app.data.local.entity.DailyHealthMetricEntity>
+                dailyHealthMetrics: List<com.gymslut.app.data.local.entity.DailyHealthMetricEntity>,
+                usageEvents: List<com.gymslut.app.data.local.entity.UsageEventEntity>?
             ) {
                 throw IllegalStateException("Simulated DB failure")
             }
@@ -1236,12 +1240,17 @@ class BackupManagerTest {
         preferences.theme = ThemeMode.LIGHT
         preferences.workout = WorkoutPreferences(false, false, false, false, false)
         preferences.gamification = false
+        preferences.telemetryCollection = false
+        preferences.includeTelemetryInBackupEnabled = false
         cloudPreferences.current = CloudBackupSettings(false, false, 20)
 
         val json = backupRepo.exportToJson(2_000L)
-        assertTrue(json.contains("\"schemaVersion\": 20"))
+        assertTrue(json.contains("\"schemaVersion\": 21"))
         assertTrue(json.contains("\"themeMode\": \"LIGHT\""))
         assertTrue(json.contains("\"gamificationEnabled\": false"))
+        assertTrue(json.contains("\"telemetryCollectionEnabled\": false"))
+        assertTrue(json.contains("\"includeTelemetryInBackup\": false"))
+        assertTrue(json.contains("\"telemetryEvents\": null"))
         assertTrue(json.contains("\"retentionCount\": 20"))
 
         val zipBytes = ByteArrayOutputStream()
@@ -1249,6 +1258,8 @@ class BackupManagerTest {
         preferences.theme = ThemeMode.DARK
         preferences.workout = WorkoutPreferences()
         preferences.gamification = true
+        preferences.telemetryCollection = true
+        preferences.includeTelemetryInBackupEnabled = true
         cloudPreferences.current = CloudBackupSettings()
 
         val prepared = backupRepo.prepareRestore(ByteArrayInputStream(zipBytes.toByteArray()))
@@ -1258,8 +1269,68 @@ class BackupManagerTest {
         assertEquals(ThemeMode.LIGHT, preferences.theme)
         assertEquals(WorkoutPreferences(false, false, false, false, false), preferences.workout)
         assertEquals(false, preferences.gamification)
+        assertEquals(false, preferences.telemetryCollection)
+        assertEquals(false, preferences.includeTelemetryInBackupEnabled)
         assertEquals(CloudBackupSettings(false, false, 20), cloudPreferences.current)
         assertEquals(1, cloudScheduler.syncCalls)
+    }
+
+    @Test
+    fun telemetryBackupIncludesEventsWhenEnabledAndRestorePreservesWhenOmittedOrLegacy() = runTest {
+        val existing = UsageEventEntity(
+            eventType = UsageEventType.SCREEN_TODAY_OPENED.storageKey,
+            occurredAtEpochMs = 1_700_000_000_000L
+        )
+        db.usageEventDao().insert(existing)
+        db.usageEventDao().insert(UsageEventEntity(eventType = "untrusted.freeform", occurredAtEpochMs = 2L))
+        preferences.telemetryCollection = false
+        preferences.includeTelemetryInBackupEnabled = true
+
+        val exportedJson = backupRepo.exportToJson(8_000L)
+        assertTrue(exportedJson.contains("\"schemaVersion\": 21"))
+        assertTrue(exportedJson.contains("\"eventId\": \"${UsageEventType.SCREEN_TODAY_OPENED.storageKey}\""))
+        assertTrue(exportedJson.contains("\"occurredAtEpochMs\": 1700000000000"))
+        assertFalse(exportedJson.contains("untrusted.freeform"))
+
+        preferences.includeTelemetryInBackupEnabled = false
+        val omittedJson = backupRepo.exportToJson(8_001L)
+        assertTrue(omittedJson.contains("\"telemetryEvents\": null"))
+        val omittedZipBytes = ByteArrayOutputStream()
+        backupRepo.exportToZip(omittedZipBytes, 8_001L)
+        val omittedZip = backupRepo.prepareRestore(ByteArrayInputStream(omittedZipBytes.toByteArray()))
+        assertNull(omittedZip.payload.telemetryEvents)
+        backupRepo.discardPreparedRestore(omittedZip)
+
+        preferences.includeTelemetryInBackupEnabled = true
+        val includedZipBytes = ByteArrayOutputStream()
+        backupRepo.exportToZip(includedZipBytes, 8_002L)
+        val includedZip = backupRepo.prepareRestore(ByteArrayInputStream(includedZipBytes.toByteArray()))
+        assertEquals(1, includedZip.payload.telemetryEvents?.size)
+        backupRepo.discardPreparedRestore(includedZip)
+
+        backupRepo.restoreFromJson(
+            """{"schemaVersion":20,"exportedAtEpochMs":1,"userPreferences":{"themeMode":"LIGHT","keepScreenOn":true,"hapticFeedbackEnabled":true,"autoStartRestTimer":true,"restTimerVibrationEnabled":true,"workoutNotificationControlEnabled":true,"gamificationEnabled":false}}"""
+        )
+        assertTrue(db.usageEventDao().getAll().any { it.eventType == existing.eventType })
+        assertEquals(false, preferences.telemetryCollection)
+        assertEquals(true, preferences.includeTelemetryInBackupEnabled)
+
+        val replacement = UsageEventBackupDto(
+            eventId = UsageEventType.WORKOUT_FINISHED.storageKey,
+            occurredAtEpochMs = 1_700_000_001_000L
+        )
+        val payloadWithEvents = BackupPayload(
+            schemaVersion = 21,
+            exportedAtEpochMs = 8_002L,
+            telemetryEvents = listOf(replacement)
+        )
+        backupRepo.restoreFromJson(validationJson.encodeToString(BackupPayload.serializer(), payloadWithEvents))
+        assertEquals(replacement.eventId, db.usageEventDao().getAll().single().eventType)
+        assertEquals(replacement.occurredAtEpochMs, db.usageEventDao().getAll().single().occurredAtEpochMs)
+
+        val payloadWithoutEvents = payloadWithEvents.copy(telemetryEvents = null)
+        backupRepo.restoreFromJson(validationJson.encodeToString(BackupPayload.serializer(), payloadWithoutEvents))
+        assertEquals(replacement.eventId, db.usageEventDao().getAll().single().eventType)
     }
 
     @Test
@@ -1268,14 +1339,14 @@ class BackupManagerTest {
         assertTrue(legacyV16.mealCheckIns.isEmpty())
 
         val current = backupRepo.exportToJson(3_000L)
-        val oldVersionWithSettings = current.replaceFirst("\"schemaVersion\": 20", "\"schemaVersion\": 14")
+        val oldVersionWithSettings = current.replaceFirst("\"schemaVersion\": 21", "\"schemaVersion\": 14")
         try {
             backupRepo.validateJson(oldVersionWithSettings)
             fail("v14 não pode conter os novos campos de preferências")
         } catch (_: BackupValidationException) {
         }
 
-        val v18WithGamification = current.replaceFirst("\"schemaVersion\": 20", "\"schemaVersion\": 18")
+        val v18WithGamification = current.replaceFirst("\"schemaVersion\": 21", "\"schemaVersion\": 18")
         try {
             backupRepo.validateJson(v18WithGamification)
             fail("v18 não pode conter gamificationEnabled")
@@ -1307,6 +1378,30 @@ class BackupManagerTest {
             backupRepo.validateJson(invalidRetention)
             fail("retenção fora do limite deve ser rejeitada")
         } catch (_: BackupValidationException) {
+        }
+    }
+
+    @Test
+    fun backupValidationAllowsValidTelemetryAndRejectsUnknownIdsInvalidTimestampsAndLegacyUse() = runTest {
+        val valid = BackupPayload(
+            schemaVersion = 21,
+            exportedAtEpochMs = 9_001L,
+            telemetryEvents = listOf(
+                UsageEventBackupDto(UsageEventType.WORKOUT_FINISHED.storageKey, 0L)
+            )
+        )
+        assertEquals(valid.telemetryEvents, backupRepo.validateJson(encodePayload(valid)).telemetryEvents)
+
+        listOf(
+            valid.copy(telemetryEvents = listOf(UsageEventBackupDto("custom.user.text", 1L))),
+            valid.copy(telemetryEvents = listOf(UsageEventBackupDto(UsageEventType.WORKOUT_FINISHED.storageKey, -1L))),
+            valid.copy(schemaVersion = 20)
+        ).forEach { invalid ->
+            try {
+                backupRepo.validateJson(encodePayload(invalid))
+                fail("O backup de telemetria inválido deveria ser recusado.")
+            } catch (_: BackupValidationException) {
+            }
         }
     }
 
@@ -1509,7 +1604,7 @@ class BackupManagerTest {
         )
 
         val jsonExport = backupRepo.exportToJson(exportedAtEpochMs = 60_000L)
-        assertTrue(jsonExport.contains("\"schemaVersion\": 20"))
+        assertTrue(jsonExport.contains("\"schemaVersion\": 21"))
         assertTrue(jsonExport.contains("\"academyCards\""))
         assertTrue(jsonExport.contains("\"academyReviewLogs\""))
         assertTrue(jsonExport.contains("\"academyPreferences\""))
@@ -1730,7 +1825,7 @@ class BackupManagerTest {
     }
 
     @Test
-    fun healthMetrics_backupV20RoundTripLegacyV19AndValidation() = runTest {
+    fun healthMetrics_backupV21RoundTripLegacyV19AndValidation() = runTest {
         val validMetric = DailyHealthMetricBackupDto(
             dateEpochDay = 20_500L,
             sleepDurationMinutes = 435,
@@ -1745,12 +1840,12 @@ class BackupManagerTest {
             syncedAtEpochMs = 1_700_030_000_000L
         )
         val payloadV20 = BackupPayload(
-            schemaVersion = BackupPayload.CURRENT_SCHEMA_VERSION,
+            schemaVersion = 20,
             exportedAtEpochMs = 10_000L,
             dailyHealthMetrics = listOf(validMetric)
         )
 
-        // Round-trip ZIP v20
+        // Round-trip ZIP v21
         val zipBytes = ByteArrayOutputStream().use { out ->
             db.backupDao().insertDailyHealthMetrics(listOf(validMetric.toEntity()))
             backupRepo.exportToZip(out, exportedAtEpochMs = 10_000L)
@@ -1760,7 +1855,7 @@ class BackupManagerTest {
         assertTrue(db.backupDao().getAllDailyHealthMetrics().isEmpty())
 
         val prepared = backupRepo.prepareRestore(ByteArrayInputStream(zipBytes))
-        assertEquals(20, prepared.summary.schemaVersion)
+        assertEquals(21, prepared.summary.schemaVersion)
         assertEquals(1, prepared.summary.dailyHealthMetricCount)
         backupRepo.confirmRestore(prepared)
         assertEquals(listOf(validMetric.toEntity()), db.backupDao().getAllDailyHealthMetrics())
@@ -1825,10 +1920,14 @@ class BackupManagerTest {
         var workout = WorkoutPreferences()
         var academy = AcademyPreferences()
         var gamification = true
+        var telemetryCollection = true
+        var includeTelemetryInBackupEnabled = true
         override val themeMode: Flow<ThemeMode> get() = flowOf(theme)
         override val workoutPreferences: Flow<WorkoutPreferences> get() = flowOf(workout)
         override val academyPreferences: Flow<AcademyPreferences> get() = flowOf(academy)
         override val gamificationEnabled: Flow<Boolean> get() = flowOf(gamification)
+        override val telemetryCollectionEnabled: Flow<Boolean> get() = flowOf(telemetryCollection)
+        override val includeTelemetryInBackup: Flow<Boolean> get() = flowOf(includeTelemetryInBackupEnabled)
         override suspend fun setThemeMode(mode: ThemeMode) {
             theme = mode
         }
@@ -1861,6 +1960,12 @@ class BackupManagerTest {
         }
         override suspend fun setGamificationEnabled(enabled: Boolean) {
             gamification = enabled
+        }
+        override suspend fun setTelemetryCollectionEnabled(enabled: Boolean) {
+            telemetryCollection = enabled
+        }
+        override suspend fun setIncludeTelemetryInBackup(enabled: Boolean) {
+            includeTelemetryInBackupEnabled = enabled
         }
     }
 

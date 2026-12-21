@@ -17,6 +17,7 @@ import com.gymslut.app.core.cloud.NoOpCloudBackupScheduler
 import com.gymslut.app.core.preferences.AcademyPreferences
 import com.gymslut.app.core.preferences.PreferencesRepository
 import com.gymslut.app.core.preferences.ThemeMode
+import com.gymslut.app.core.telemetry.UsageEventType
 import com.gymslut.app.data.local.FoodSeedData
 import com.gymslut.app.data.local.dao.BackupDao
 import com.gymslut.app.data.model.AcademyPreferencesBackupDto
@@ -175,7 +176,10 @@ class RoomBackupRepository internal constructor(
                 academyCards = snapshot.academyCards.map { it.toBackupDto() },
                 academyReviewLogs = snapshot.academyReviewLogs.map { it.toBackupDto() },
                 academyPreferences = exportedPreferences.academyPreferences,
-                dailyHealthMetrics = snapshot.dailyHealthMetrics.map { it.toBackupDto() }
+                dailyHealthMetrics = snapshot.dailyHealthMetrics.map { it.toBackupDto() },
+                telemetryEvents = exportedPreferences.includeTelemetryInBackup
+                    .takeIf { it }
+                    ?.let { snapshot.usageEvents.mapNotNull { event -> event.toBackupDto() } }
             )
             json.encodeToString(BackupPayload.serializer(), payload)
         }
@@ -236,7 +240,10 @@ class RoomBackupRepository internal constructor(
                 academyCards = snapshot.academyCards.map { it.toBackupDto() },
                 academyReviewLogs = snapshot.academyReviewLogs.map { it.toBackupDto() },
                 academyPreferences = exportedPreferences.academyPreferences,
-                dailyHealthMetrics = snapshot.dailyHealthMetrics.map { it.toBackupDto() }
+                dailyHealthMetrics = snapshot.dailyHealthMetrics.map { it.toBackupDto() },
+                telemetryEvents = exportedPreferences.includeTelemetryInBackup
+                    .takeIf { it }
+                    ?.let { snapshot.usageEvents.mapNotNull { event -> event.toBackupDto() } }
             )
             val jsonBytes = json.encodeToString(BackupPayload.serializer(), payload).toByteArray(Charsets.UTF_8)
 
@@ -264,7 +271,8 @@ class RoomBackupRepository internal constructor(
     private data class ExportedPreferences(
         val userPreferences: UserPreferencesBackupDto?,
         val cloudBackupSettings: CloudBackupSettingsBackupDto?,
-        val academyPreferences: AcademyPreferencesBackupDto?
+        val academyPreferences: AcademyPreferencesBackupDto?,
+        val includeTelemetryInBackup: Boolean
     )
 
     private suspend fun readExportedPreferences(): ExportedPreferences {
@@ -272,7 +280,9 @@ class RoomBackupRepository internal constructor(
             UserPreferencesBackupDto.from(
                 themeMode = repository.themeMode.first(),
                 preferences = repository.workoutPreferences.first(),
-                gamificationEnabled = repository.gamificationEnabled.first()
+                gamificationEnabled = repository.gamificationEnabled.first(),
+                telemetryCollectionEnabled = repository.telemetryCollectionEnabled.first(),
+                includeTelemetryInBackup = repository.includeTelemetryInBackup.first()
             )
         }
         val academyPreferences = preferencesRepository?.let { repository ->
@@ -282,7 +292,8 @@ class RoomBackupRepository internal constructor(
         return ExportedPreferences(
             userPreferences = userPreferences,
             cloudBackupSettings = cloudSettings,
-            academyPreferences = academyPreferences
+            academyPreferences = academyPreferences,
+            includeTelemetryInBackup = preferencesRepository?.includeTelemetryInBackup?.first() ?: true
         )
     }
 
@@ -458,6 +469,8 @@ class RoomBackupRepository internal constructor(
                     restored.gamificationEnabled?.let { enabled ->
                         repository.setGamificationEnabled(enabled)
                     }
+                    restored.telemetryCollectionEnabled?.let { repository.setTelemetryCollectionEnabled(it) }
+                    restored.includeTelemetryInBackup?.let { repository.setIncludeTelemetryInBackup(it) }
                 }
             }
             prepared.payload.cloudBackupSettings?.let { restored ->
@@ -569,7 +582,8 @@ class RoomBackupRepository internal constructor(
                     metabolicProfile = payload.metabolicProfile?.toEntity(),
                     academyCards = payload.academyCards.map { it.toEntity() },
                     academyReviewLogs = payload.academyReviewLogs.map { it.toEntity() },
-                    dailyHealthMetrics = payload.dailyHealthMetrics.map { it.toEntity() }
+                    dailyHealthMetrics = payload.dailyHealthMetrics.map { it.toEntity() },
+                    usageEvents = payload.telemetryEvents?.map { it.toEntity() }
                 )
 
                 backupOldMediaDir?.deleteRecursively()
@@ -624,6 +638,23 @@ class RoomBackupRepository internal constructor(
             throw BackupValidationException(
                 "Versão de backup não suportada (${payload.schemaVersion}). Suportado: 1..${BackupPayload.CURRENT_SCHEMA_VERSION}."
             )
+        }
+        if (payload.schemaVersion < TELEMETRY_BACKUP_SCHEMA_VERSION &&
+            (payload.telemetryEvents != null ||
+                payload.userPreferences?.telemetryCollectionEnabled != null ||
+                payload.userPreferences?.includeTelemetryInBackup != null)
+        ) {
+            throw BackupValidationException(
+                "Backup inválido: versão ${payload.schemaVersion} não suporta preferências de telemetria."
+            )
+        }
+        payload.telemetryEvents?.forEach { event ->
+            if (UsageEventType.fromStorageKey(event.eventId) == null) {
+                throw BackupValidationException("Backup inválido: ID de evento de telemetria desconhecido.")
+            }
+            if (event.occurredAtEpochMs < 0L) {
+                throw BackupValidationException("Backup inválido: instante de evento de telemetria inválido.")
+            }
         }
         if (payload.schemaVersion == 1 && payload.bodyWeights.isNotEmpty()) {
             throw BackupValidationException(
@@ -1419,6 +1450,7 @@ class RoomBackupRepository internal constructor(
         private const val ACADEMY_BACKUP_SCHEMA_VERSION = 18
         private const val GAMIFICATION_BACKUP_SCHEMA_VERSION = 19
         private const val HEALTH_METRICS_BACKUP_SCHEMA_VERSION = 20
+        private const val TELEMETRY_BACKUP_SCHEMA_VERSION = 21
         private const val MAX_HEALTH_SLEEP_MINUTES = 1440
         private const val MAX_HEALTH_STEPS = 300_000
         private const val MAX_HEALTH_HYDRATION_ML = 30_000
