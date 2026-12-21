@@ -1,10 +1,33 @@
 package com.gymslut.app.core.navigation
 
+import com.gymslut.app.core.telemetry.UsageEventType
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ActiveWorkoutDeepLinkTest {
+
+    @Test
+    fun usageEventsMapOnlyStableVisibleRoutes() {
+        assertEquals(UsageEventType.SCREEN_TODAY_OPENED, usageEventForRoute(AppDestination.Today.route))
+        assertEquals(UsageEventType.SCREEN_PLANS_OPENED, usageEventForRoute(AppDestination.Plans.route))
+        assertEquals(
+            UsageEventType.SCREEN_PLAN_DETAIL_OPENED,
+            usageEventForRoute(AppDestination.PlanDetail.route)
+        )
+        assertEquals(
+            UsageEventType.SCREEN_ACTIVE_WORKOUT_OPENED,
+            usageEventForRoute(AppDestination.ActiveWorkout.route)
+        )
+        assertEquals(
+            UsageEventType.SCREEN_BODY_MEASUREMENTS_OPENED,
+            usageEventForRoute(AppDestination.BodyWeight.ROUTE_WITH_TAB)
+        )
+        assertNull(usageEventForRoute(AppDestination.DebugTools.route))
+        assertNull(usageEventForRoute(null))
+    }
 
     @Test
     fun sameActiveSessionDoesNotAddAnotherRoute() {

@@ -75,6 +75,8 @@ interface PreferencesRepository {
         get() = flowOf(AcademyPreferences())
     val gamificationEnabled: Flow<Boolean>
         get() = flowOf(true)
+    val telemetryCollectionEnabled: Flow<Boolean>
+        get() = flowOf(true)
     val healthConnectLastSyncEpochMs: Flow<Long?>
         get() = flowOf(null)
 
@@ -89,6 +91,7 @@ interface PreferencesRepository {
     suspend fun setAcademyReminderEnabled(enabled: Boolean) = Unit
     suspend fun setAcademyReminderTimeLocal(timeLocal: String) = Unit
     suspend fun setGamificationEnabled(enabled: Boolean) = Unit
+    suspend fun setTelemetryCollectionEnabled(enabled: Boolean) = Unit
     suspend fun setHealthConnectLastSyncEpochMs(epochMs: Long?) = Unit
     suspend fun resetToDefaults() {
         setThemeMode(ThemeMode.DEFAULT)
@@ -183,6 +186,11 @@ class DataStorePreferencesRepository internal constructor(
             prefs[GAMIFICATION_ENABLED_KEY] ?: true
         }
 
+    override val telemetryCollectionEnabled: Flow<Boolean> =
+        safeData.map { prefs ->
+            prefs[TELEMETRY_COLLECTION_ENABLED_KEY] ?: true
+        }
+
     override val healthConnectLastSyncEpochMs: Flow<Long?> =
         safeData.map { prefs ->
             prefs[HEALTH_CONNECT_LAST_SYNC_EPOCH_MS_KEY]
@@ -263,6 +271,12 @@ class DataStorePreferencesRepository internal constructor(
         }
     }
 
+    override suspend fun setTelemetryCollectionEnabled(enabled: Boolean) {
+        dataStore.edit { prefs ->
+            prefs[TELEMETRY_COLLECTION_ENABLED_KEY] = enabled
+        }
+    }
+
     override suspend fun setHealthConnectLastSyncEpochMs(epochMs: Long?) {
         dataStore.edit { prefs ->
             if (epochMs == null) {
@@ -291,6 +305,7 @@ class DataStorePreferencesRepository internal constructor(
         val ACADEMY_REMINDER_ENABLED_KEY = booleanPreferencesKey("academy_reminder_enabled")
         val ACADEMY_REMINDER_TIME_LOCAL_KEY = stringPreferencesKey("academy_reminder_time_local")
         val GAMIFICATION_ENABLED_KEY = booleanPreferencesKey("gamification_enabled")
+        val TELEMETRY_COLLECTION_ENABLED_KEY = booleanPreferencesKey("telemetry_collection_enabled")
         val HEALTH_CONNECT_LAST_SYNC_EPOCH_MS_KEY = longPreferencesKey("health_connect_last_sync_epoch_ms")
     }
 }

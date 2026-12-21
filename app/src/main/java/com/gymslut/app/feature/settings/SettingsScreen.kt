@@ -131,6 +131,7 @@ fun SettingsScreen(
         onSetRestTimerVibrationEnabled = viewModel::setRestTimerVibrationEnabled,
         onSetWorkoutNotificationControlEnabled = viewModel::setWorkoutNotificationControlEnabled,
         onSetGamificationEnabled = viewModel::setGamificationEnabled,
+        onSetTelemetryCollectionEnabled = viewModel::setTelemetryCollectionEnabled,
         onExportBackupClick = {
             createDocumentLauncher.launch(viewModel.suggestedBackupFileName())
         },
@@ -184,6 +185,7 @@ internal fun SettingsScreenContent(
     onSetRestTimerVibrationEnabled: (Boolean) -> Unit,
     onSetWorkoutNotificationControlEnabled: (Boolean) -> Unit = {},
     onSetGamificationEnabled: (Boolean) -> Unit = {},
+    onSetTelemetryCollectionEnabled: (Boolean) -> Unit = {},
     onExportBackupClick: () -> Unit,
     onRestoreBackupClick: () -> Unit,
     onConfirmRestore: () -> Unit,
@@ -233,6 +235,32 @@ internal fun SettingsScreenContent(
                 .padding(spacing.lg),
             verticalArrangement = Arrangement.spacedBy(spacing.md)
         ) {
+            GymSlutCard(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(spacing.lg),
+                    verticalArrangement = Arrangement.spacedBy(spacing.sm)
+                ) {
+                    Text(
+                        text = "Telemetria de uso",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "Registra apenas áreas abertas e ações concluídas, sem valores pessoais.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    PreferenceSwitchRow(
+                        title = "Coletar telemetria de uso",
+                        subtitle = "Desativar interrompe novos registros e mantém o histórico existente",
+                        checked = state.telemetryCollectionEnabled,
+                        onCheckedChange = onSetTelemetryCollectionEnabled
+                    )
+                }
+            }
+
             GymSlutCard(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier

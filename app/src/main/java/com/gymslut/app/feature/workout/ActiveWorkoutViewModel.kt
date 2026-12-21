@@ -3,6 +3,9 @@ package com.gymslut.app.feature.workout
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gymslut.app.core.telemetry.NoOpUsageTelemetry
+import com.gymslut.app.core.telemetry.UsageEventType
+import com.gymslut.app.core.telemetry.UsageTelemetry
 import com.gymslut.app.core.cloud.CloudBackupScheduler
 import com.gymslut.app.core.cloud.NoOpCloudBackupScheduler
 import com.gymslut.app.core.media.CatalogMediaStorage
@@ -58,7 +61,8 @@ class ActiveWorkoutViewModel @Inject constructor(
     private val workoutSetCompletionHandler: WorkoutSetCompletionHandler? = null,
     private val workoutNotificationController: ActiveWorkoutNotificationController? = null,
     private val currentTimeProvider: com.gymslut.app.core.time.CurrentTimeProvider =
-        com.gymslut.app.core.time.SystemCurrentTimeProvider()
+        com.gymslut.app.core.time.SystemCurrentTimeProvider(),
+    private val usageTelemetry: UsageTelemetry = NoOpUsageTelemetry
 ) : ViewModel() {
 
     fun ensureActiveWorkoutNotification() {
@@ -493,6 +497,7 @@ class ActiveWorkoutViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 sessionRepository.finishSession(sessionId)
+                usageTelemetry.record(UsageEventType.WORKOUT_FINISHED)
                 runCatching { cloudBackupScheduler.schedulePostWorkoutBackup() }
                 onFinished()
             } finally {

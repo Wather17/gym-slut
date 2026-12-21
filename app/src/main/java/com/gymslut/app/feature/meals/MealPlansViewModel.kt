@@ -2,6 +2,9 @@ package com.gymslut.app.feature.meals
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gymslut.app.core.telemetry.NoOpUsageTelemetry
+import com.gymslut.app.core.telemetry.UsageEventType
+import com.gymslut.app.core.telemetry.UsageTelemetry
 import com.gymslut.app.data.local.entity.FoodItemEntity
 import com.gymslut.app.data.local.entity.MealPlanEntity
 import com.gymslut.app.data.model.DuplicateResourceException
@@ -46,6 +49,7 @@ class MealPlansViewModel private constructor(
     private val mealPlanRepository: MealPlanRepository,
     private val foodRepository: FoodRepository?,
     private val transferManager: MealPlanTransferManager?,
+    private val usageTelemetry: UsageTelemetry,
     @Suppress("UNUSED_PARAMETER") marker: Unit
 ) : ViewModel() {
 
@@ -53,13 +57,15 @@ class MealPlansViewModel private constructor(
     constructor(
         mealPlanRepository: MealPlanRepository,
         foodRepository: FoodRepository,
-        transferManager: MealPlanTransferManager
-    ) : this(mealPlanRepository, foodRepository, transferManager, Unit)
+        transferManager: MealPlanTransferManager,
+        usageTelemetry: UsageTelemetry = NoOpUsageTelemetry
+    ) : this(mealPlanRepository, foodRepository, transferManager, usageTelemetry, Unit)
 
     constructor(mealPlanRepository: MealPlanRepository) : this(
         mealPlanRepository = mealPlanRepository,
         foodRepository = null,
         transferManager = null,
+        usageTelemetry = NoOpUsageTelemetry,
         marker = Unit
     )
 
@@ -126,6 +132,7 @@ class MealPlansViewModel private constructor(
                     editorError.value = null
                     onSaved(editingPlan.id)
                 }
+                usageTelemetry.record(UsageEventType.MEAL_PLAN_SAVED)
             } catch (e: DuplicateResourceException) {
                 editorError.value = e.message ?: "Plano alimentar duplicado."
             } catch (e: IllegalArgumentException) {
@@ -144,6 +151,7 @@ class MealPlansViewModel private constructor(
     fun deletePlan(plan: MealPlanEntity) {
         viewModelScope.launch {
             mealPlanRepository.deletePlan(plan.id)
+            usageTelemetry.record(UsageEventType.MEAL_PLAN_DELETED)
             bannerMessage.value = "Plano \"${plan.name}\" excluído."
         }
     }
@@ -230,6 +238,7 @@ class MealPlansViewModel private constructor(
                     preview = preview,
                     activateOnImport = currentSlice.activateOnImport
                 )
+                usageTelemetry.record(UsageEventType.MEAL_PLAN_SAVED)
                 importState.value = ImportUiSlice()
                 bannerMessage.value = "Plano \"${preview.planName.trim()}\" importado."
                 onImported(planId)

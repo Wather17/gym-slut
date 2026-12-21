@@ -12,6 +12,9 @@ import com.gymslut.app.core.health.HealthSyncResult
 import com.gymslut.app.core.health.HealthWindowSummary
 import com.gymslut.app.core.preferences.PreferencesRepository
 import com.gymslut.app.core.time.CurrentDateProvider
+import com.gymslut.app.core.telemetry.NoOpUsageTelemetry
+import com.gymslut.app.core.telemetry.UsageEventType
+import com.gymslut.app.core.telemetry.UsageTelemetry
 import com.gymslut.app.data.local.entity.BodyWeightEntity
 import com.gymslut.app.data.local.entity.DailyHealthMetricEntity
 import com.gymslut.app.data.local.entity.MealCheckInEntity
@@ -83,7 +86,8 @@ class HealthViewModel @Inject constructor(
     private val preferencesRepository: PreferencesRepository,
     private val healthConnectGateway: HealthConnectGateway,
     private val healthSyncManager: HealthSyncManager,
-    private val currentDateProvider: CurrentDateProvider
+    private val currentDateProvider: CurrentDateProvider,
+    private val usageTelemetry: UsageTelemetry = NoOpUsageTelemetry
 ) : ViewModel() {
 
     private val zoneId: ZoneId = ZoneId.systemDefault()
@@ -182,6 +186,7 @@ class HealthViewModel @Inject constructor(
             try {
                 when (val result = healthSyncManager.syncIfNeeded(force = true)) {
                     is HealthSyncResult.Success -> {
+                        usageTelemetry.record(UsageEventType.HEALTH_SYNC_COMPLETED)
                         feedbackFlow.value = if (result.syncedDaysCount > 0) {
                             "Sincronizado (${result.syncedDaysCount} dias atualizados)."
                         } else {

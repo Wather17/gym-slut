@@ -86,6 +86,7 @@ class SettingsScreenCloudUiTest {
         var wifiOnlySet: Boolean? = null
         var retentionSet: Int? = null
         var notificationControlSet: Boolean? = null
+        var telemetryCollectionSet: Boolean? = null
         var state by mutableStateOf(
             SettingsUiState(
                 themeMode = ThemeMode.DARK,
@@ -111,6 +112,7 @@ class SettingsScreenCloudUiTest {
                     onSetAutoStartRestTimer = {},
                     onSetRestTimerVibrationEnabled = {},
                     onSetWorkoutNotificationControlEnabled = { notificationControlSet = it },
+                    onSetTelemetryCollectionEnabled = { telemetryCollectionSet = it },
                     onExportBackupClick = {},
                     onRestoreBackupClick = {},
                     onConfirmRestore = {},
@@ -134,6 +136,9 @@ class SettingsScreenCloudUiTest {
 
         composeRule.onNodeWithText("Controle na barra de notificações").performScrollTo().performClick()
         assertEquals(false, notificationControlSet)
+
+        composeRule.onNodeWithText("Coletar telemetria de uso").performScrollTo().performClick()
+        assertEquals(false, telemetryCollectionSet)
 
         composeRule.onNodeWithText("10").performScrollTo().performClick()
         assertEquals(10, retentionSet)

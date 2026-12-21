@@ -12,6 +12,9 @@ import com.gymslut.app.data.model.ResourceInUseException
 import com.gymslut.app.data.repository.FoodPriceRepository
 import com.gymslut.app.data.repository.FoodRepository
 import com.gymslut.app.core.meals.BrlCurrencyFormatter
+import com.gymslut.app.core.telemetry.NoOpUsageTelemetry
+import com.gymslut.app.core.telemetry.UsageEventType
+import com.gymslut.app.core.telemetry.UsageTelemetry
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -34,7 +37,8 @@ data class FoodCatalogUiState(
 @HiltViewModel
 class FoodCatalogViewModel @Inject constructor(
     private val foodRepository: FoodRepository,
-    private val foodPriceRepository: FoodPriceRepository
+    private val foodPriceRepository: FoodPriceRepository,
+    private val usageTelemetry: UsageTelemetry = NoOpUsageTelemetry
 ) : ViewModel() {
 
     private val searchQuery = MutableStateFlow("")
@@ -183,6 +187,7 @@ class FoodCatalogViewModel @Inject constructor(
                     )
                     bannerMessage.value = "Alimento atualizado."
                 }
+                usageTelemetry.record(UsageEventType.FOOD_SAVED)
                 editorError.value = null
                 onSaved()
             } catch (e: DuplicateResourceException) {
@@ -197,6 +202,7 @@ class FoodCatalogViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 foodRepository.deleteFood(food.id)
+                usageTelemetry.record(UsageEventType.FOOD_DELETED)
                 bannerMessage.value = "\"${food.name}\" removido do catálogo."
             } catch (e: ResourceInUseException) {
                 bannerMessage.value = e.message ?: "Alimento em uso não pode ser excluído."
@@ -233,6 +239,7 @@ class FoodCatalogViewModel @Inject constructor(
                     packagePrepState = packagePrepState
                 )
             }.onSuccess {
+                usageTelemetry.record(UsageEventType.FOOD_PRICE_SAVED)
                 editorError.value = null
                 bannerMessage.value = "Preço de referência salvo."
                 onSaved()
@@ -245,6 +252,7 @@ class FoodCatalogViewModel @Inject constructor(
     fun removePrice(foodItemId: Long) {
         viewModelScope.launch {
             foodPriceRepository.removePrice(foodItemId)
+            usageTelemetry.record(UsageEventType.FOOD_PRICE_DELETED)
             bannerMessage.value = "Preço de referência removido."
         }
     }

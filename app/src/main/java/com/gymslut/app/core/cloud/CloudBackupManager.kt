@@ -1,6 +1,9 @@
 package com.gymslut.app.core.cloud
 
 import android.content.Context
+import com.gymslut.app.core.telemetry.NoOpUsageTelemetry
+import com.gymslut.app.core.telemetry.UsageEventType
+import com.gymslut.app.core.telemetry.UsageTelemetry
 import com.gymslut.app.data.repository.BackupRepository
 import com.gymslut.app.data.repository.PreparedBackup
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -30,7 +33,8 @@ class CloudBackupManager internal constructor(
     private val cloudClient: CloudBackupClient,
     private val backupRepository: BackupRepository,
     private val preferencesStore: CloudBackupPreferencesStore,
-    private val clockEpochMs: () -> Long
+    private val clockEpochMs: () -> Long,
+    private val usageTelemetry: UsageTelemetry = NoOpUsageTelemetry
 ) {
 
     @Inject
@@ -39,14 +43,16 @@ class CloudBackupManager internal constructor(
         credentialsStore: R2CredentialsStore,
         cloudClient: CloudBackupClient,
         backupRepository: BackupRepository,
-        preferencesStore: CloudBackupPreferencesStore
+        preferencesStore: CloudBackupPreferencesStore,
+        usageTelemetry: UsageTelemetry
     ) : this(
         cacheRootDir = context.cacheDir,
         credentialsStore = credentialsStore,
         cloudClient = cloudClient,
         backupRepository = backupRepository,
         preferencesStore = preferencesStore,
-        clockEpochMs = { System.currentTimeMillis() }
+        clockEpochMs = { System.currentTimeMillis() },
+        usageTelemetry = usageTelemetry
     )
 
     private val uploadMutex = Mutex()
@@ -89,6 +95,7 @@ class CloudBackupManager internal constructor(
                 }
                 val fileSize = tempZipFile.length()
                 cloudClient.uploadObject(config, remoteKey, tempZipFile)
+                usageTelemetry.record(UsageEventType.R2_BACKUP_COMPLETED)
 
                 val stillSameConfig = credentialsStore.getConfig() == config
                 val finishedMs = clockEpochMs()

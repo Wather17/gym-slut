@@ -2,6 +2,9 @@ package com.gymslut.app.feature.plans
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gymslut.app.core.telemetry.NoOpUsageTelemetry
+import com.gymslut.app.core.telemetry.UsageEventType
+import com.gymslut.app.core.telemetry.UsageTelemetry
 import com.gymslut.app.data.local.entity.TrainingPlanEntity
 import com.gymslut.app.data.model.ExerciseWithEquipment
 import com.gymslut.app.data.model.PlanTransferValidationException
@@ -32,7 +35,8 @@ data class PlansUiState(
 @HiltViewModel
 class PlansViewModel @Inject constructor(
     private val planRepository: PlanRepository,
-    catalogRepository: CatalogRepository
+    catalogRepository: CatalogRepository,
+    private val usageTelemetry: UsageTelemetry = NoOpUsageTelemetry
 ) : ViewModel() {
 
     private val formError = MutableStateFlow<String?>(null)
@@ -97,6 +101,7 @@ class PlansViewModel @Inject constructor(
                     planRepository.renamePlan(editingId, cleanName)
                     feedbackMessage.value = "Plano renomeado para \"$cleanName\"."
                 }
+                usageTelemetry.record(UsageEventType.TRAINING_PLAN_SAVED)
                 formError.value = null
                 onSuccess()
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -119,6 +124,7 @@ class PlansViewModel @Inject constructor(
     fun deletePlan(plan: TrainingPlanEntity) {
         viewModelScope.launch {
             planRepository.deletePlan(plan.id)
+            usageTelemetry.record(UsageEventType.TRAINING_PLAN_DELETED)
             feedbackMessage.value = "Plano \"${plan.name}\" excluído."
         }
     }
@@ -218,6 +224,7 @@ class PlansViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 planRepository.importPlan(preview, activateOnImport.value)
+                usageTelemetry.record(UsageEventType.PLAN_IMPORTED)
                 val importedName = preview.planName.trim()
                 clearImportSession()
                 feedbackMessage.value = "Plano \"$importedName\" importado."

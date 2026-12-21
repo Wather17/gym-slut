@@ -9,6 +9,9 @@ import com.gymslut.app.core.media.CatalogMediaStorage
 import com.gymslut.app.core.media.MediaKind
 import com.gymslut.app.core.media.NoOpCatalogMediaStorage
 import com.gymslut.app.core.time.CurrentTimeProvider
+import com.gymslut.app.core.telemetry.NoOpUsageTelemetry
+import com.gymslut.app.core.telemetry.UsageEventType
+import com.gymslut.app.core.telemetry.UsageTelemetry
 import com.gymslut.app.data.local.entity.AcademyCardEntity
 import com.gymslut.app.data.local.entity.EquipmentCategory
 import com.gymslut.app.data.local.entity.EquipmentEntity
@@ -39,7 +42,8 @@ class CatalogViewModel @Inject constructor(
     private val catalogRepository: CatalogRepository,
     private val mediaStorage: CatalogMediaStorage = NoOpCatalogMediaStorage,
     private val academyRepository: AcademyRepository? = null,
-    private val currentTimeProvider: CurrentTimeProvider? = null
+    private val currentTimeProvider: CurrentTimeProvider? = null,
+    private val usageTelemetry: UsageTelemetry = NoOpUsageTelemetry
 ) : ViewModel() {
 
     private data class FilterState(
@@ -200,6 +204,7 @@ class CatalogViewModel @Inject constructor(
                     catalogRepository.updateEquipment(editingId, cleanName, category, notes, targetImagePath)
                     feedbackMessage.value = "Aparelho \"$cleanName\" atualizado."
                 }
+                usageTelemetry.record(UsageEventType.EQUIPMENT_SAVED)
                 formError.value = null
                 onSuccess()
             } catch (ce: CancellationException) {
@@ -222,6 +227,7 @@ class CatalogViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 catalogRepository.deleteEquipment(equipment.id)
+                usageTelemetry.record(UsageEventType.EQUIPMENT_DELETED)
                 feedbackMessage.value = "Aparelho \"${equipment.name}\" excluído."
             } catch (e: ResourceInUseException) {
                 feedbackMessage.value = e.message
@@ -294,6 +300,7 @@ class CatalogViewModel @Inject constructor(
                     )
                     feedbackMessage.value = "Exercício \"$cleanName\" atualizado."
                 }
+                usageTelemetry.record(UsageEventType.EXERCISE_SAVED)
                 formError.value = null
                 onSuccess()
             } catch (ce: CancellationException) {
@@ -316,6 +323,7 @@ class CatalogViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 catalogRepository.deleteExercise(item.exercise.id)
+                usageTelemetry.record(UsageEventType.EXERCISE_DELETED)
                 feedbackMessage.value = "Exercício \"${item.exercise.name}\" excluído."
             } catch (e: ResourceInUseException) {
                 feedbackMessage.value = e.message

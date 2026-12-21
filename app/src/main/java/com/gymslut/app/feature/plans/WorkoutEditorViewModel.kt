@@ -3,6 +3,9 @@ package com.gymslut.app.feature.plans
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gymslut.app.core.telemetry.NoOpUsageTelemetry
+import com.gymslut.app.core.telemetry.UsageEventType
+import com.gymslut.app.core.telemetry.UsageTelemetry
 import com.gymslut.app.core.media.CatalogMediaStorage
 import com.gymslut.app.core.media.NoOpCatalogMediaStorage
 import com.gymslut.app.core.workout.ExerciseMetricsFormatter
@@ -41,7 +44,8 @@ class WorkoutEditorViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val planRepository: PlanRepository,
     catalogRepository: CatalogRepository,
-    private val mediaStorage: CatalogMediaStorage = NoOpCatalogMediaStorage
+    private val mediaStorage: CatalogMediaStorage = NoOpCatalogMediaStorage,
+    private val usageTelemetry: UsageTelemetry = NoOpUsageTelemetry
 ) : ViewModel() {
 
     fun resolveMediaFile(relativePath: String?): File? = mediaStorage.resolveFile(relativePath)
@@ -139,6 +143,7 @@ class WorkoutEditorViewModel @Inject constructor(
                     targetDurationSeconds = validated.targetDurationSeconds,
                     targetDistanceKm = validated.targetDistanceKm
                 )
+                usageTelemetry.record(UsageEventType.WORKOUT_TEMPLATE_SAVED)
                 formError.value = null
                 feedbackMessage.value = "Exercício adicionado ao treino."
                 onSuccess()
@@ -183,6 +188,7 @@ class WorkoutEditorViewModel @Inject constructor(
                     targetDurationSeconds = validated.targetDurationSeconds,
                     targetDistanceKm = validated.targetDistanceKm
                 )
+                usageTelemetry.record(UsageEventType.WORKOUT_TEMPLATE_SAVED)
                 formError.value = null
                 feedbackMessage.value = "Prescrição atualizada."
                 onSuccess()
@@ -197,6 +203,7 @@ class WorkoutEditorViewModel @Inject constructor(
     fun removeExercise(workoutExerciseId: Long) {
         viewModelScope.launch {
             planRepository.removeWorkoutExercise(workoutExerciseId)
+            usageTelemetry.record(UsageEventType.WORKOUT_TEMPLATE_SAVED)
             feedbackMessage.value = "Exercício removido do treino."
         }
     }

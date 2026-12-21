@@ -16,6 +16,9 @@ import com.gymslut.app.core.media.ResolvedCatalogImage
 import com.gymslut.app.core.preferences.PreferencesRepository
 import com.gymslut.app.core.time.CurrentDateProvider
 import com.gymslut.app.core.time.CurrentTimeProvider
+import com.gymslut.app.core.telemetry.NoOpUsageTelemetry
+import com.gymslut.app.core.telemetry.UsageEventType
+import com.gymslut.app.core.telemetry.UsageTelemetry
 import com.gymslut.app.data.local.entity.AcademyCardCategory
 import com.gymslut.app.data.local.entity.EquipmentEntity
 import com.gymslut.app.data.model.ExerciseWithEquipment
@@ -82,7 +85,8 @@ class AcademyStudyViewModel internal constructor(
     private val currentTimeProvider: CurrentTimeProvider,
     private val currentDateProvider: CurrentDateProvider,
     private val zoneId: ZoneId,
-    private val requestKeyFactory: (Long) -> String
+    private val requestKeyFactory: (Long) -> String,
+    private val usageTelemetry: UsageTelemetry = NoOpUsageTelemetry
 ) : ViewModel() {
 
     @Inject
@@ -96,7 +100,8 @@ class AcademyStudyViewModel internal constructor(
         synchronizer: AcademyCatalogSynchronizer,
         mediaStorage: CatalogMediaStorage,
         currentTimeProvider: CurrentTimeProvider,
-        currentDateProvider: CurrentDateProvider
+        currentDateProvider: CurrentDateProvider,
+        usageTelemetry: UsageTelemetry = NoOpUsageTelemetry
     ) : this(
         savedStateHandle = savedStateHandle,
         academyRepository = academyRepository,
@@ -109,7 +114,8 @@ class AcademyStudyViewModel internal constructor(
         currentTimeProvider = currentTimeProvider,
         currentDateProvider = currentDateProvider,
         zoneId = ZoneId.systemDefault(),
-        requestKeyFactory = { cardId -> "academy:$cardId:${UUID.randomUUID()}" }
+        requestKeyFactory = { cardId -> "academy:$cardId:${UUID.randomUUID()}" },
+        usageTelemetry = usageTelemetry
     )
 
     private val _uiState = MutableStateFlow(
@@ -150,6 +156,9 @@ class AcademyStudyViewModel internal constructor(
                     requestKey = activeCard.requestKey,
                     reviewedAtEpochMs = currentTimeProvider.nowEpochMs()
                 )
+                if (!result.wasDuplicate) {
+                    usageTelemetry.record(UsageEventType.ACADEMY_REVIEW_SUBMITTED)
+                }
                 val nextReviewedCount = if (result.wasDuplicate) {
                     snapshot.reviewedInSessionCount
                 } else {

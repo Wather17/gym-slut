@@ -20,6 +20,7 @@ import com.gymslut.app.data.local.dao.ScheduleDao
 import com.gymslut.app.data.local.dao.SessionDao
 import com.gymslut.app.data.local.dao.ShoppingDao
 import com.gymslut.app.data.local.dao.WaistMeasurementDao
+import com.gymslut.app.data.local.dao.UsageEventDao
 import com.gymslut.app.data.local.dao.ReminderDao
 import com.gymslut.app.data.local.entity.AcademyCardEntity
 import com.gymslut.app.data.local.entity.AcademyReviewLogEntity
@@ -46,6 +47,7 @@ import com.gymslut.app.data.local.entity.WeeklyScheduleEntity
 import com.gymslut.app.data.local.entity.WorkoutExerciseEntity
 import com.gymslut.app.data.local.entity.WorkoutSessionEntity
 import com.gymslut.app.data.local.entity.WorkoutTemplateEntity
+import com.gymslut.app.data.local.entity.UsageEventEntity
 
 /**
  * Banco de dados Room offline-first do Gym Slut.
@@ -77,9 +79,10 @@ import com.gymslut.app.data.local.entity.WorkoutTemplateEntity
         MetabolicProfileEntity::class,
         AcademyCardEntity::class,
         AcademyReviewLogEntity::class,
-        DailyHealthMetricEntity::class
+        DailyHealthMetricEntity::class,
+        UsageEventEntity::class
     ],
-    version = 20,
+    version = 21,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -99,6 +102,7 @@ abstract class GymSlutDatabase : RoomDatabase() {
     abstract fun reminderDao(): ReminderDao
     abstract fun academyDao(): AcademyDao
     abstract fun healthMetricDao(): HealthMetricDao
+    abstract fun usageEventDao(): UsageEventDao
 
     companion object {
         val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -541,6 +545,23 @@ abstract class GymSlutDatabase : RoomDatabase() {
                         PRIMARY KEY(`dateEpochDay`)
                     )
                     """.trimIndent()
+                )
+            }
+        }
+
+        val MIGRATION_20_21 = object : Migration(20, 21) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `usage_events` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `eventType` TEXT NOT NULL,
+                        `occurredAtEpochMs` INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_usage_events_eventType_occurredAtEpochMs` ON `usage_events` (`eventType`, `occurredAtEpochMs`)"
                 )
             }
         }
