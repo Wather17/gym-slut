@@ -1,5 +1,7 @@
 package com.gymslut.app.feature.settings
 
+import android.content.Context
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gymslut.app.core.cloud.CloudBackupClient
@@ -33,6 +35,9 @@ import com.gymslut.app.data.repository.BackupRepository
 import com.gymslut.app.data.repository.BackupValidationException
 import com.gymslut.app.data.repository.PreparedBackup
 import com.gymslut.app.data.repository.PreparedBackupSummary
+import com.gymslut.app.data.repository.SamsungHealthDomainSelection
+import com.gymslut.app.data.repository.SamsungHealthImportManager
+import com.gymslut.app.data.repository.SamsungHealthImportPreview
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -103,7 +108,9 @@ data class SettingsUiState(
     val isError: Boolean = false,
     val cloudBackup: CloudBackupUiState = CloudBackupUiState(),
     val bodyMeasurementReminders: List<ReminderConfig> = emptyList(),
-    val healthConnect: HealthConnectSettingsUiState = HealthConnectSettingsUiState()
+    val healthConnect: HealthConnectSettingsUiState = HealthConnectSettingsUiState(),
+    val pendingSamsungImport: SamsungHealthImportPreview? = null,
+    val isImportingSamsungHealth: Boolean = false
 )
 
 private data class CloudDialogTransientState(
@@ -137,7 +144,8 @@ class SettingsViewModel @Inject constructor(
     private val currentDateProvider: CurrentDateProvider? = null,
     private val healthConnectGateway: HealthConnectGateway? = null,
     private val healthSyncManager: HealthSyncManager? = null,
-    private val usageTelemetry: UsageTelemetry = NoOpUsageTelemetry
+    private val usageTelemetry: UsageTelemetry = NoOpUsageTelemetry,
+    private val samsungHealthImportManager: SamsungHealthImportManager? = null
 ) : ViewModel() {
 
     private val pendingRestoreSummary = MutableStateFlow<PreparedBackupSummary?>(null)
@@ -152,6 +160,8 @@ class SettingsViewModel @Inject constructor(
     private val healthPermissionsFlow = MutableStateFlow(HealthPermissionsState())
     private val healthHistoryAvailableFlow = MutableStateFlow(false)
     private val healthIsSyncingFlow = MutableStateFlow(false)
+    private val pendingSamsungImportFlow = MutableStateFlow<SamsungHealthImportPreview?>(null)
+    private val isImportingSamsungFlow = MutableStateFlow(false)
 
     private val cloudConfigFlow: Flow<R2Config?> =
         r2CredentialsStore?.observeConfig() ?: flowOf(null)
@@ -254,12 +264,15 @@ class SettingsViewModel @Inject constructor(
         baseUiState,
         bodyRemindersFlow,
         preferencesRepository.gamificationEnabled,
-        healthConnectUiStateFlow
-    ) { state, bodyReminders, gamificationEnabled, healthConnect ->
+        healthConnectUiStateFlow,
+        combine(pendingSamsungImportFlow, isImportingSamsungFlow) { p, loading -> p to loading }
+    ) { state, bodyReminders, gamificationEnabled, healthConnect, samsung ->
         state.copy(
             bodyMeasurementReminders = bodyReminders,
             gamificationEnabled = gamificationEnabled,
-            healthConnect = healthConnect
+            healthConnect = healthConnect,
+            pendingSamsungImport = samsung.first,
+            isImportingSamsungHealth = samsung.second
         )
     }.stateIn(
         scope = viewModelScope,
@@ -389,6 +402,74 @@ class SettingsViewModel @Inject constructor(
         if (!opened) {
             feedbackState.value = "Não foi possível abrir o Health Connect neste aparelho." to true
         }
+    }
+
+    fun prepareSamsungHealthDocument(context: Context, uri: Uri) {
+        val importer = samsungHealthImportManager ?: return
+        if (isImportingSamsungFlow.value) return
+        viewModelScope.launch {
+            isImportingSamsungFlow.value = true
+            try {
+                val preview = importer.prepareFromDocumentUri(context, uri)
+                if (preview.parsedData.isEmpty) {
+                    feedbackState.value = "Nenhum dado compatível do Samsung Health foi encontrado neste arquivo." to true
+                } else {
+                    pendingSamsungImportFlow.value = preview
+                }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                feedbackState.value = (e.message ?: "Erro ao ler export do Samsung Health.") to true
+            } finally {
+                isImportingSamsungFlow.value = false
+            }
+        }
+    }
+
+    fun prepareSamsungHealthFolder(context: Context, treeUri: Uri) {
+        val importer = samsungHealthImportManager ?: return
+        if (isImportingSamsungFlow.value) return
+        viewModelScope.launch {
+            isImportingSamsungFlow.value = true
+            try {
+                val preview = importer.prepareFromDocumentTree(context, treeUri)
+                if (preview.parsedData.isEmpty) {
+                    feedbackState.value = "Nenhum CSV compatível do Samsung Health foi encontrado nesta pasta." to true
+                } else {
+                    pendingSamsungImportFlow.value = preview
+                }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                feedbackState.value = (e.message ?: "Erro ao ler pasta do Samsung Health.") to true
+            } finally {
+                isImportingSamsungFlow.value = false
+            }
+        }
+    }
+
+    fun confirmSamsungHealthImport(selection: SamsungHealthDomainSelection) {
+        val importer = samsungHealthImportManager ?: return
+        val preview = pendingSamsungImportFlow.value ?: return
+        if (isImportingSamsungFlow.value) return
+        viewModelScope.launch {
+            isImportingSamsungFlow.value = true
+            try {
+                val result = importer.commitImport(preview, selection)
+                pendingSamsungImportFlow.value = null
+                feedbackState.value = result.formatSummaryPtBr() to false
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                feedbackState.value = "Erro ao importar Samsung Health: ${e.message ?: "erro"}" to true
+            } finally {
+                isImportingSamsungFlow.value = false
+            }
+        }
+    }
+
+    fun dismissSamsungHealthImport() {
+        pendingSamsungImportFlow.value = null
     }
 
     fun openCloudConfigDialog() {

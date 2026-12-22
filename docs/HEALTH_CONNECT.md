@@ -113,6 +113,16 @@ Na v1, métricas do Health Connect **não** geram XP, **não** afetam streak glo
 
 ---
 
+### Importação Seletiva do Samsung Health (`.zip`, pasta e CSV)
+Como o Samsung Health não grava hidratação no Health Connect (e pode interromper a gravação de sono), o app oferece importação seletiva offline via **Configurações → Saúde → Importar Samsung Health (.zip / CSV)** ou **Importar pasta do Samsung Health** (e atalho no estado vazio de **Saúde**):
+1. No Samsung Health, acesse **Configurações → Baixar dados pessoais** e aguarde o export.
+2. No Gym Slut, selecione o `.zip`, a pasta extraída (`OpenDocumentTree`) ou CSV individual (`water_intake`, `sleep`, `sleep_stage`, `step_daily_trend`).
+3. O parser (`SamsungHealthCsvParser`) ignora `jsons/` e `files/` sem descomprimir, remove UTF-8 BOM, ignora a linha 1 de metadados, tolera vírgula extra no final de cada linha de dados, converte UTC + `time_offset` (`UTC-0500`), preserva múltiplos registros no mesmo segundo por `datauuid` e filtra estritamente `source_type == -2` em `step_daily_trend`.
+4. No preview (`SamsungHealthImportSheet`), apenas domínios indisponíveis no Health Connect vêm marcados por padrão (`[x] Hidratação`, `[ ] Sono`, `[ ] Passos`).
+5. Dados importados são sempre o dono da verdade (`IMPORTED_SAMSUNG_HEALTH`), substituindo lançamentos manuais do mesmo dia de forma idempotente por `datauuid`.
+
+---
+
 ## 6. Guia de Teste Local nas Debug Tools
 
 O simulador `DebugHealthSimulator` fica **100% isolado em `app/src/debug/`** (ausente na variante `release`).
