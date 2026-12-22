@@ -223,6 +223,7 @@ fun SettingsScreen(
             }
         },
         onSyncHealthNow = viewModel::syncHealthConnectNow,
+        onReimportHealthHistory = viewModel::reimportHealthConnectHistory,
         onOpenHealthConnectApp = viewModel::openHealthConnectApp
     )
 }
@@ -264,6 +265,7 @@ internal fun SettingsScreenContent(
     onOpenHealth: () -> Unit = {},
     onRequestHealthPermissions: () -> Unit = {},
     onSyncHealthNow: () -> Unit = {},
+    onReimportHealthHistory: () -> Unit = {},
     onOpenHealthConnectApp: () -> Unit = {}
 ) {
     val spacing = GymSlutTheme.spacing
@@ -507,6 +509,7 @@ internal fun SettingsScreenContent(
                 healthState = state.healthConnect,
                 onRequestPermissions = onRequestHealthPermissions,
                 onSyncNow = onSyncHealthNow,
+                onReimportHistory = onReimportHealthHistory,
                 onOpenHealth = onOpenHealth,
                 onOpenHealthConnectApp = onOpenHealthConnectApp
             )
@@ -841,6 +844,7 @@ private fun HealthConnectSectionCard(
     healthState: HealthConnectSettingsUiState,
     onRequestPermissions: () -> Unit,
     onSyncNow: () -> Unit,
+    onReimportHistory: () -> Unit,
     onOpenHealth: () -> Unit,
     onOpenHealthConnectApp: () -> Unit
 ) {
@@ -943,6 +947,13 @@ private fun HealthConnectSectionCard(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(if (healthState.isSyncing) "Sincronizando..." else "Sincronizar agora")
+                        }
+                        GymSlutSecondaryButton(
+                            onClick = onReimportHistory,
+                            enabled = !healthState.isSyncing,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Reimportar histórico")
                         }
                     }
                 }

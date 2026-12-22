@@ -51,6 +51,7 @@ import com.gymslut.app.core.designsystem.components.GymSlutTextButton
 import com.gymslut.app.core.designsystem.components.GymSlutTextField
 import com.gymslut.app.core.health.CorrelationResult
 import com.gymslut.app.core.health.HealthConnectAvailability
+import com.gymslut.app.core.health.HealthPermissionsState
 import com.gymslut.app.core.health.HealthRoutineCorrelations
 import com.gymslut.app.core.health.HealthWindowSummary
 import com.gymslut.app.core.health.HydrationFreshness
@@ -71,6 +72,7 @@ fun HealthScreen(
     LifecycleResumeEffect(Unit) {
         viewModel.refreshDate()
         viewModel.refreshStatus()
+        viewModel.syncIfConnectedOnResume()
         onPauseOrDispose {}
     }
 
@@ -185,6 +187,7 @@ internal fun HealthScreenContent(
                         todaySource = state.todayHydrationSource,
                         todayEntries = state.todayHydrationEntries,
                         zoneId = state.zoneId,
+                        permissions = state.permissions,
                         onQuickAdd = onAddQuickHydration,
                         onOpenCustomDialog = { showCustomHydrationDialog = true },
                         onOpenDailyTotalDialog = { showDailyTotalDialog = true },
@@ -268,7 +271,8 @@ internal fun HealthScreenContent(
                     latest = insights.latestMetric,
                     summary = windowSummary,
                     windowDays = state.selectedWindow.days,
-                    zoneId = state.zoneId
+                    zoneId = state.zoneId,
+                    permissions = state.permissions
                 )
             }
 
@@ -276,7 +280,8 @@ internal fun HealthScreenContent(
             item {
                 StepsSectionCard(
                     summary = windowSummary,
-                    windowDays = state.selectedWindow.days
+                    windowDays = state.selectedWindow.days,
+                    permissions = state.permissions
                 )
             }
 
@@ -291,6 +296,7 @@ internal fun HealthScreenContent(
                     todaySource = state.todayHydrationSource,
                     todayEntries = state.todayHydrationEntries,
                     zoneId = state.zoneId,
+                    permissions = state.permissions,
                     onQuickAdd = onAddQuickHydration,
                     onOpenCustomDialog = { showCustomHydrationDialog = true },
                     onOpenDailyTotalDialog = { showDailyTotalDialog = true },
@@ -346,7 +352,8 @@ private fun SleepSectionCard(
     latest: DailyHealthMetricEntity?,
     summary: HealthWindowSummary,
     windowDays: Int,
-    zoneId: ZoneId
+    zoneId: ZoneId,
+    permissions: HealthPermissionsState
 ) {
     val spacing = GymSlutTheme.spacing
     val numeric = GymSlutTheme.numericTypography
@@ -450,12 +457,17 @@ private fun SleepSectionCard(
                     )
                 }
             }
+            val sleepEmptyText = if (permissions.sleepGranted) {
+                "Sem registros de sono no Health Connect nesta janela."
+            } else {
+                "Permissão de Sono não concedida no Health Connect."
+            }
             HealthBarTrendChart(
                 points = sleepPoints,
                 referenceValue = 420.0,
                 referenceLabel = "Ref. 7h",
                 barColor = MaterialTheme.colorScheme.primary,
-                emptyStateText = "Sem registros de sono nesta janela.",
+                emptyStateText = sleepEmptyText,
                 a11ySummary = "Gráfico de sono dos últimos $windowDays dias com referência de 7 horas."
             )
         }
@@ -465,7 +477,8 @@ private fun SleepSectionCard(
 @Composable
 private fun StepsSectionCard(
     summary: HealthWindowSummary,
-    windowDays: Int
+    windowDays: Int,
+    permissions: HealthPermissionsState
 ) {
     val spacing = GymSlutTheme.spacing
     val numeric = GymSlutTheme.numericTypography
@@ -501,10 +514,15 @@ private fun StepsSectionCard(
                     )
                 }
             }
+            val stepsEmptyText = if (permissions.stepsGranted) {
+                "Sem registros de passos no Health Connect nesta janela."
+            } else {
+                "Permissão de Passos não concedida no Health Connect."
+            }
             HealthBarTrendChart(
                 points = points,
                 barColor = MaterialTheme.colorScheme.secondary,
-                emptyStateText = "Sem registros de passos nesta janela.",
+                emptyStateText = stepsEmptyText,
                 a11ySummary = "Gráfico de passos diários dos últimos $windowDays dias."
             )
         }
@@ -521,6 +539,7 @@ private fun HydrationSectionCard(
     todaySource: HydrationEntrySource?,
     todayEntries: List<HydrationEntryEntity>,
     zoneId: ZoneId,
+    permissions: HealthPermissionsState,
     onQuickAdd: (Int) -> Unit,
     onOpenCustomDialog: () -> Unit,
     onOpenDailyTotalDialog: () -> Unit,
@@ -678,12 +697,17 @@ private fun HydrationSectionCard(
                         )
                     }
                 }
+                val hydrationEmptyText = if (permissions.hydrationGranted) {
+                    "Sem registros de hidratação no Health Connect nesta janela (depende de um app que grave água no HC)."
+                } else {
+                    "Permissão de Hidratação não concedida no Health Connect."
+                }
                 HealthBarTrendChart(
                     points = points,
                     referenceValue = reference.targetMl.toDouble(),
                     referenceLabel = refLabel,
                     barColor = MaterialTheme.colorScheme.primary,
-                    emptyStateText = "Sem registros de hidratação nesta janela.",
+                    emptyStateText = hydrationEmptyText,
                     a11ySummary = "Gráfico de hidratação dos últimos $windowDays dias com referência de ${
                         HealthFormatters.formatHydrationLiters(reference.targetMl)
                     }."

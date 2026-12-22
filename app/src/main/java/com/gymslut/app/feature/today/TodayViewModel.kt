@@ -9,6 +9,7 @@ import com.gymslut.app.core.gamification.GamificationInput
 import com.gymslut.app.core.health.HealthConnectAvailability
 import com.gymslut.app.core.health.HealthConnectGateway
 import com.gymslut.app.core.health.HealthSyncManager
+import com.gymslut.app.core.health.HealthSyncResult
 import com.gymslut.app.core.preferences.PreferencesRepository
 import com.gymslut.app.core.time.CurrentDateProvider
 import com.gymslut.app.core.time.CurrentTimeProvider
@@ -313,7 +314,10 @@ class TodayViewModel @Inject constructor(
             val connected = granted?.hasAnyDataPermission == true
             healthConnectedFlow.value = connected
             if (connected) {
-                healthSyncManager?.syncIfNeeded(force = false)
+                val result = healthSyncManager?.syncIfNeeded(force = false)
+                if (result == HealthSyncResult.MissingPermissions || result is HealthSyncResult.Unavailable) {
+                    healthConnectedFlow.value = false
+                }
             }
         }
     }

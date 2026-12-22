@@ -168,6 +168,11 @@ class HealthViewModelTest {
         assertEquals(HealthWindowOption.DAYS_28, viewModel.uiState.value.selectedWindow)
         assertEquals(28, viewModel.uiState.value.activeWindowSummary?.days)
 
+        // Auto-sync no resume respeita throttle silenciosamente (sem snackbar de SkippedThrottled)
+        viewModel.syncIfConnectedOnResume()
+        advanceUntilIdle()
+        assertNull(viewModel.uiState.value.feedbackMessage)
+
         collectJob.cancel()
     }
 

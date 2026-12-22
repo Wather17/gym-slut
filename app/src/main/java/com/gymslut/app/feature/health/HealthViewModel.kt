@@ -215,47 +215,48 @@ class HealthViewModel @Inject constructor(
         }
     }
 
+    fun syncIfConnectedOnResume() {
+        if (isSyncingFlow.value) return
+        viewModelScope.launch {
+            val availability = healthConnectGateway.getAvailability()
+            availabilityFlow.value = availability
+            if (availability != HealthConnectAvailability.AVAILABLE) {
+                permissionsFlow.value = HealthPermissionsState()
+                return@launch
+            }
+            val permissions = healthConnectGateway.getGrantedPermissions()
+            permissionsFlow.value = permissions
+            if (!permissions.hasAnyDataPermission) return@launch
+
+            isSyncingFlow.value = true
+            try {
+                when (val result = healthSyncManager.syncIfNeeded(force = false)) {
+                    is HealthSyncResult.Success,
+                    is HealthSyncResult.PartialSuccess -> {
+                        usageTelemetry.record(UsageEventType.HEALTH_SYNC_COMPLETED)
+                    }
+                    HealthSyncResult.MissingPermissions,
+                    is HealthSyncResult.Unavailable -> refreshStatus()
+                    is HealthSyncResult.Empty,
+                    is HealthSyncResult.SkippedThrottled,
+                    is HealthSyncResult.Error -> Unit
+                }
+            } finally {
+                isSyncingFlow.value = false
+            }
+        }
+    }
+
     fun syncNow() {
         if (isSyncingFlow.value) return
         viewModelScope.launch {
             isSyncingFlow.value = true
             try {
-                when (val result = healthSyncManager.syncIfNeeded(force = true)) {
-                    is HealthSyncResult.Success -> {
-                        usageTelemetry.record(UsageEventType.HEALTH_SYNC_COMPLETED)
-                        feedbackFlow.value = if (result.syncedDaysCount > 0) {
-                            "Sincronizado (${result.syncedDaysCount} dias atualizados)."
-                        } else {
-                            "Sincronização concluída — sem novos registros."
-                        }
-                    }
-                    is HealthSyncResult.PartialSuccess -> {
-                        usageTelemetry.record(UsageEventType.HEALTH_SYNC_COMPLETED)
-                        feedbackFlow.value =
-                            "Sincronização parcial (${result.syncedDaysCount} dias atualizados; " +
-                                "falha em ${result.failedDomains.size} domínio(s))."
-                    }
-                    is HealthSyncResult.Empty -> {
-                        feedbackFlow.value =
-                            "Health Connect consultado — nenhum registro encontrado nos últimos ${result.windowDays} dias."
-                    }
-                    is HealthSyncResult.SkippedThrottled -> {
-                        feedbackFlow.value = "Aguarde alguns minutos antes de sincronizar novamente."
-                    }
-                    HealthSyncResult.MissingPermissions -> {
-                        feedbackFlow.value = "Autorize ao menos uma permissão no Health Connect."
-                    }
-                    is HealthSyncResult.Unavailable -> {
-                        feedbackFlow.value = when (result.availability) {
-                            HealthConnectAvailability.NOT_INSTALLED ->
-                                "Health Connect não está instalado neste dispositivo."
-                            else -> "Health Connect não está suportado neste dispositivo."
-                        }
-                    }
-                    is HealthSyncResult.Error -> {
-                        feedbackFlow.value = "Erro ao sincronizar: ${result.message}"
-                    }
+                val result = healthSyncManager.syncIfNeeded(force = true)
+                if (result is HealthSyncResult.Success || result is HealthSyncResult.PartialSuccess) {
+                    usageTelemetry.record(UsageEventType.HEALTH_SYNC_COMPLETED)
                 }
+                feedbackFlow.value = HealthSyncFeedbackFormatter.format(result).first
                 refreshStatus()
             } finally {
                 isSyncingFlow.value = false
