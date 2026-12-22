@@ -45,6 +45,8 @@ import com.gymslut.app.core.cloud.CloudSyncStatus
 import com.gymslut.app.core.designsystem.GymSlutTheme
 import com.gymslut.app.core.health.HealthConnectAvailability
 import com.gymslut.app.feature.health.HealthFormatters
+import com.gymslut.app.feature.health.SamsungHealthImportSheet
+import com.gymslut.app.data.repository.SamsungHealthDomainSelection
 import com.gymslut.app.core.designsystem.components.GymSlutAccentCard
 import com.gymslut.app.core.designsystem.components.GymSlutCard
 import com.gymslut.app.core.designsystem.components.GymSlutConfirmDialog
@@ -80,6 +82,22 @@ fun SettingsScreen(
         contract = PermissionController.createRequestPermissionResultContract()
     ) {
         viewModel.onHealthPermissionsResult()
+    }
+
+    val samsungFileLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            viewModel.prepareSamsungHealthDocument(context, uri)
+        }
+    }
+
+    val samsungFolderLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            viewModel.prepareSamsungHealthFolder(context, uri)
+        }
     }
 
     val createDocumentLauncher = rememberLauncherForActivityResult(
@@ -224,6 +242,14 @@ fun SettingsScreen(
         },
         onSyncHealthNow = viewModel::syncHealthConnectNow,
         onReimportHealthHistory = viewModel::reimportHealthConnectHistory,
+        onImportSamsungHealthFile = {
+            samsungFileLauncher.launch(arrayOf("application/zip", "text/csv", "text/comma-separated-values", "*/*"))
+        },
+        onImportSamsungHealthFolder = {
+            samsungFolderLauncher.launch(null)
+        },
+        onConfirmSamsungHealthImport = viewModel::confirmSamsungHealthImport,
+        onDismissSamsungHealthImport = viewModel::dismissSamsungHealthImport,
         onOpenHealthConnectApp = viewModel::openHealthConnectApp
     )
 }
@@ -266,6 +292,10 @@ internal fun SettingsScreenContent(
     onRequestHealthPermissions: () -> Unit = {},
     onSyncHealthNow: () -> Unit = {},
     onReimportHealthHistory: () -> Unit = {},
+    onImportSamsungHealthFile: () -> Unit = {},
+    onImportSamsungHealthFolder: () -> Unit = {},
+    onConfirmSamsungHealthImport: (SamsungHealthDomainSelection) -> Unit = {},
+    onDismissSamsungHealthImport: () -> Unit = {},
     onOpenHealthConnectApp: () -> Unit = {}
 ) {
     val spacing = GymSlutTheme.spacing
@@ -507,9 +537,12 @@ internal fun SettingsScreenContent(
 
             HealthConnectSectionCard(
                 healthState = state.healthConnect,
+                isImportingSamsungHealth = state.isImportingSamsungHealth,
                 onRequestPermissions = onRequestHealthPermissions,
                 onSyncNow = onSyncHealthNow,
                 onReimportHistory = onReimportHealthHistory,
+                onImportSamsungHealthFile = onImportSamsungHealthFile,
+                onImportSamsungHealthFolder = onImportSamsungHealthFolder,
                 onOpenHealth = onOpenHealth,
                 onOpenHealthConnectApp = onOpenHealthConnectApp
             )
@@ -620,6 +653,15 @@ internal fun SettingsScreenContent(
             onDismiss = onDismissCloudRestore,
             onSelectBackup = onSelectRemoteBackup,
             onRetryList = onOpenCloudRestore
+        )
+    }
+
+    if (state.pendingSamsungImport != null) {
+        SamsungHealthImportSheet(
+            preview = state.pendingSamsungImport,
+            isImporting = state.isImportingSamsungHealth,
+            onDismiss = onDismissSamsungHealthImport,
+            onConfirm = onConfirmSamsungHealthImport
         )
     }
 }
@@ -842,9 +884,12 @@ private fun PreferenceSwitchRow(
 @Composable
 private fun HealthConnectSectionCard(
     healthState: HealthConnectSettingsUiState,
+    isImportingSamsungHealth: Boolean,
     onRequestPermissions: () -> Unit,
     onSyncNow: () -> Unit,
     onReimportHistory: () -> Unit,
+    onImportSamsungHealthFile: () -> Unit,
+    onImportSamsungHealthFolder: () -> Unit,
     onOpenHealth: () -> Unit,
     onOpenHealthConnectApp: () -> Unit
 ) {
@@ -972,6 +1017,21 @@ private fun HealthConnectSectionCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+            }
+
+            GymSlutSecondaryButton(
+                onClick = onImportSamsungHealthFile,
+                enabled = !isImportingSamsungHealth,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(if (isImportingSamsungHealth) "Lendo export..." else "Importar Samsung Health (.zip / CSV)")
+            }
+            GymSlutTextButton(
+                onClick = onImportSamsungHealthFolder,
+                enabled = !isImportingSamsungHealth,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Importar pasta do Samsung Health")
             }
 
             GymSlutTextButton(

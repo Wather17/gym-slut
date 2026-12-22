@@ -1,5 +1,7 @@
 package com.gymslut.app.feature.health
 
+import android.content.Context
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gymslut.app.core.health.HealthConnectAvailability
@@ -27,8 +29,12 @@ import com.gymslut.app.data.repository.BodyWeightRepository
 import com.gymslut.app.data.repository.HealthMetricRepository
 import com.gymslut.app.data.repository.HydrationEntryRepository
 import com.gymslut.app.data.repository.MealPlanRepository
+import com.gymslut.app.data.repository.SamsungHealthDomainSelection
+import com.gymslut.app.data.repository.SamsungHealthImportManager
+import com.gymslut.app.data.repository.SamsungHealthImportPreview
 import com.gymslut.app.data.repository.SessionRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -65,7 +71,9 @@ data class HealthUiState(
     val todayHydrationSource: HydrationEntrySource? = null,
     val todayHydrationTotalMl: Int? = null,
     val todayEpochDay: Long = 0L,
-    val defaultTimeText: String = "12:00"
+    val defaultTimeText: String = "12:00",
+    val pendingSamsungImport: SamsungHealthImportPreview? = null,
+    val isImportingSamsungHealth: Boolean = false
 ) {
     val activeWindowSummary: HealthWindowSummary?
         get() = insights?.let {
@@ -106,7 +114,8 @@ class HealthViewModel @Inject constructor(
     private val currentDateProvider: CurrentDateProvider,
     private val usageTelemetry: UsageTelemetry = NoOpUsageTelemetry,
     private val hydrationEntryRepository: HydrationEntryRepository? = null,
-    private val currentTimeProvider: CurrentTimeProvider? = null
+    private val currentTimeProvider: CurrentTimeProvider? = null,
+    private val samsungHealthImportManager: SamsungHealthImportManager? = null
 ) : ViewModel() {
 
     private val zoneId: ZoneId = ZoneId.systemDefault()
@@ -116,6 +125,8 @@ class HealthViewModel @Inject constructor(
     private val permissionsFlow = MutableStateFlow(HealthPermissionsState())
     private val isSyncingFlow = MutableStateFlow(false)
     private val feedbackFlow = MutableStateFlow<String?>(null)
+    private val pendingSamsungImportFlow = MutableStateFlow<SamsungHealthImportPreview?>(null)
+    private val isImportingSamsungFlow = MutableStateFlow(false)
 
     private val todayHydrationEntriesFlow = todayFlow.flatMapLatest { today ->
         hydrationEntryRepository?.observeByDate(today.toEpochDay()) ?: flowOf(emptyList())
@@ -145,8 +156,9 @@ class HealthViewModel @Inject constructor(
         sourceDataFlow,
         connectionMetaFlow,
         selectedWindowFlow,
-        todayFlow
-    ) { source, meta, window, today ->
+        todayFlow,
+        combine(pendingSamsungImportFlow, isImportingSamsungFlow) { p, loading -> p to loading }
+    ) { source, meta, window, today, samsung ->
         val insights = if (source.metrics.isNotEmpty()) {
             HealthInsightsCalculator.calculate(
                 metrics = source.metrics,
@@ -181,7 +193,9 @@ class HealthViewModel @Inject constructor(
             todayHydrationSource = resolvedTodayHydration.dominantSource,
             todayHydrationTotalMl = resolvedTodayHydration.volumeMl,
             todayEpochDay = today.toEpochDay(),
-            defaultTimeText = HealthFormatters.formatTime(nowInstant.toEpochMilli(), zoneId)
+            defaultTimeText = HealthFormatters.formatTime(nowInstant.toEpochMilli(), zoneId),
+            pendingSamsungImport = samsung.first,
+            isImportingSamsungHealth = samsung.second
         )
     }.stateIn(
         scope = viewModelScope,
@@ -350,5 +364,51 @@ class HealthViewModel @Inject constructor(
 
     fun clearFeedback() {
         feedbackFlow.value = null
+    }
+
+    fun prepareSamsungHealthDocument(context: Context, uri: Uri) {
+        val importer = samsungHealthImportManager ?: return
+        if (isImportingSamsungFlow.value) return
+        viewModelScope.launch {
+            isImportingSamsungFlow.value = true
+            try {
+                val preview = importer.prepareFromDocumentUri(context, uri)
+                if (preview.parsedData.isEmpty) {
+                    feedbackFlow.value = "Nenhum dado compatível do Samsung Health foi encontrado neste arquivo."
+                } else {
+                    pendingSamsungImportFlow.value = preview
+                }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                feedbackFlow.value = e.message ?: "Erro ao ler export do Samsung Health."
+            } finally {
+                isImportingSamsungFlow.value = false
+            }
+        }
+    }
+
+    fun confirmSamsungHealthImport(selection: SamsungHealthDomainSelection) {
+        val importer = samsungHealthImportManager ?: return
+        val preview = pendingSamsungImportFlow.value ?: return
+        if (isImportingSamsungFlow.value) return
+        viewModelScope.launch {
+            isImportingSamsungFlow.value = true
+            try {
+                val result = importer.commitImport(preview, selection)
+                pendingSamsungImportFlow.value = null
+                feedbackFlow.value = result.formatSummaryPtBr()
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                feedbackFlow.value = "Erro ao importar Samsung Health: ${e.message ?: "erro"}"
+            } finally {
+                isImportingSamsungFlow.value = false
+            }
+        }
+    }
+
+    fun dismissSamsungHealthImport() {
+        pendingSamsungImportFlow.value = null
     }
 }

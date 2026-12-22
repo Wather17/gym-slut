@@ -1,5 +1,8 @@
 package com.gymslut.app.feature.health
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,6 +36,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
@@ -59,6 +63,7 @@ import com.gymslut.app.core.health.HydrationReference
 import com.gymslut.app.data.local.entity.DailyHealthMetricEntity
 import com.gymslut.app.data.local.entity.HydrationEntryEntity
 import com.gymslut.app.data.local.entity.HydrationEntrySource
+import com.gymslut.app.data.repository.SamsungHealthDomainSelection
 import java.time.ZoneId
 import kotlin.math.roundToInt
 
@@ -68,6 +73,14 @@ fun HealthScreen(
     viewModel: HealthViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val samsungFileLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            viewModel.prepareSamsungHealthDocument(context, uri)
+        }
+    }
 
     LifecycleResumeEffect(Unit) {
         viewModel.refreshDate()
@@ -86,6 +99,11 @@ fun HealthScreen(
         onAddCustomHydration = viewModel::addCustomHydration,
         onSetDailyTotalHydration = viewModel::setDailyTotalHydration,
         onDeleteHydrationEntry = viewModel::deleteHydrationEntry,
+        onImportSamsungHealth = {
+            samsungFileLauncher.launch(arrayOf("application/zip", "text/csv", "text/comma-separated-values", "*/*"))
+        },
+        onConfirmSamsungHealthImport = viewModel::confirmSamsungHealthImport,
+        onDismissSamsungHealthImport = viewModel::dismissSamsungHealthImport,
         onClearFeedback = viewModel::clearFeedback
     )
 }
@@ -101,6 +119,9 @@ internal fun HealthScreenContent(
     onAddCustomHydration: (Int, String?) -> Unit = { _, _ -> },
     onSetDailyTotalHydration: (Int) -> Unit = {},
     onDeleteHydrationEntry: (Long) -> Unit = {},
+    onImportSamsungHealth: () -> Unit = {},
+    onConfirmSamsungHealthImport: (SamsungHealthDomainSelection) -> Unit = {},
+    onDismissSamsungHealthImport: () -> Unit = {},
     onClearFeedback: () -> Unit = {}
 ) {
     val spacing = GymSlutTheme.spacing
@@ -168,6 +189,12 @@ internal fun HealthScreenContent(
                                     GymSlutSecondaryButton(onClick = onOpenHealthConnect) {
                                         Text("Instalar Health Connect")
                                     }
+                                }
+                                GymSlutTextButton(
+                                    onClick = onImportSamsungHealth,
+                                    enabled = !state.isImportingSamsungHealth
+                                ) {
+                                    Text("Importar do Samsung Health (.zip / CSV)")
                                 }
                             }
                         }
@@ -343,6 +370,15 @@ internal fun HealthScreenContent(
                 showDailyTotalDialog = false
                 onSetDailyTotalHydration(volumeMl)
             }
+        )
+    }
+
+    if (state.pendingSamsungImport != null) {
+        SamsungHealthImportSheet(
+            preview = state.pendingSamsungImport,
+            isImporting = state.isImportingSamsungHealth,
+            onDismiss = onDismissSamsungHealthImport,
+            onConfirm = onConfirmSamsungHealthImport
         )
     }
 }
