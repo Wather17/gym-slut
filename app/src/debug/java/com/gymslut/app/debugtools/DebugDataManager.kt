@@ -9,6 +9,7 @@ import com.gymslut.app.core.academy.fsrs.FsrsCardSnapshot
 import com.gymslut.app.core.cloud.CloudBackupPreferencesStore
 import com.gymslut.app.core.cloud.CloudBackupScheduler
 import com.gymslut.app.core.cloud.R2CredentialsStore
+import com.gymslut.app.core.health.HealthSyncManager
 import com.gymslut.app.core.media.CatalogMediaStorage
 import com.gymslut.app.core.media.NoOpCatalogMediaStorage
 import com.gymslut.app.core.preferences.PreferencesRepository
@@ -82,7 +83,8 @@ class DebugDataManager internal constructor(
     private val currentTimeProvider: CurrentTimeProvider = object : CurrentTimeProvider {
         override fun nowInstant(): java.time.Instant =
             currentDateProvider.today().atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant()
-    }
+    },
+    private val healthSyncManager: HealthSyncManager? = null
 ) {
 
     @Inject
@@ -100,7 +102,8 @@ class DebugDataManager internal constructor(
         cloudBackupPreferencesStore: CloudBackupPreferencesStore?,
         cloudBackupScheduler: CloudBackupScheduler?,
         reminderManager: ReminderManager,
-        currentTimeProvider: CurrentTimeProvider
+        currentTimeProvider: CurrentTimeProvider,
+        healthSyncManager: HealthSyncManager
     ) : this(
         backupDao = backupDao,
         preferencesRepository = preferencesRepository,
@@ -116,7 +119,8 @@ class DebugDataManager internal constructor(
         cloudBackupScheduler = cloudBackupScheduler,
         ioDispatcher = Dispatchers.IO,
         reminderManager = reminderManager,
-        currentTimeProvider = currentTimeProvider
+        currentTimeProvider = currentTimeProvider,
+        healthSyncManager = healthSyncManager
     )
 
     suspend fun applyPreset(preset: DebugMockPreset) {
@@ -178,6 +182,8 @@ class DebugDataManager internal constructor(
         applyPreset(DebugMockPreset.EMPTY_FRESH)
         preferencesRepository.resetToDefaults()
         preferencesRepository.setHealthConnectLastSyncEpochMs(null)
+        preferencesRepository.setHealthConnectInitialBackfillCompleted(false)
+        healthSyncManager?.clearDiagnostics()
         debugCloudBackupClient?.clearFakeBucket()
     }
 

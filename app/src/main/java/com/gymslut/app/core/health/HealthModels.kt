@@ -79,6 +79,37 @@ data class NormalizedSleepDay(
 )
 
 /**
+ * Contagem agregada de dias com dados retornados por domínio (sem PII).
+ */
+data class HealthSyncDomainCounts(
+    val sleepDays: Int = 0,
+    val stepsDays: Int = 0,
+    val hydrationDays: Int = 0
+)
+
+/**
+ * Metadados técnicos de falha isolada por domínio (sem PII).
+ */
+data class HealthSyncDomainError(
+    val domain: HealthPermissionType,
+    val errorClass: String,
+    val message: String? = null
+)
+
+/**
+ * Diagnóstico técnico em memória da última tentativa de sincronização (sem PII).
+ */
+data class HealthSyncDiagnostics(
+    val timestampEpochMs: Long,
+    val outcome: String,
+    val windowDays: Int? = null,
+    val isFullBackfill: Boolean = false,
+    val syncedDaysCount: Int = 0,
+    val domainCounts: HealthSyncDomainCounts = HealthSyncDomainCounts(),
+    val failedDomains: List<HealthSyncDomainError> = emptyList()
+)
+
+/**
  * Resultado tipado da tentativa de sincronização foreground com o Health Connect.
  */
 sealed interface HealthSyncResult {
@@ -86,6 +117,22 @@ sealed interface HealthSyncResult {
         val syncedDaysCount: Int,
         val windowDays: Int,
         val syncedAtEpochMs: Long,
+        val permissions: HealthPermissionsState,
+        val domainCounts: HealthSyncDomainCounts = HealthSyncDomainCounts()
+    ) : HealthSyncResult
+
+    data class PartialSuccess(
+        val syncedDaysCount: Int,
+        val windowDays: Int,
+        val syncedAtEpochMs: Long,
+        val permissions: HealthPermissionsState,
+        val domainCounts: HealthSyncDomainCounts,
+        val failedDomains: List<HealthSyncDomainError>
+    ) : HealthSyncResult
+
+    data class Empty(
+        val windowDays: Int,
+        val checkedAtEpochMs: Long,
         val permissions: HealthPermissionsState
     ) : HealthSyncResult
 
@@ -102,6 +149,7 @@ sealed interface HealthSyncResult {
 
     data class Error(
         val message: String,
-        val cause: Throwable? = null
+        val cause: Throwable? = null,
+        val failedDomains: List<HealthSyncDomainError> = emptyList()
     ) : HealthSyncResult
 }

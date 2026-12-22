@@ -371,6 +371,15 @@ class SettingsViewModel @Inject constructor(
                     is HealthSyncResult.Success -> {
                         feedbackState.value = "Saúde sincronizada (${result.syncedDaysCount} dias)." to false
                     }
+                    is HealthSyncResult.PartialSuccess -> {
+                        feedbackState.value =
+                            "Sincronização parcial (${result.syncedDaysCount} dias; " +
+                                "falha em ${result.failedDomains.size} domínio(s))." to false
+                    }
+                    is HealthSyncResult.Empty -> {
+                        feedbackState.value =
+                            "Health Connect consultado — nenhum registro nos últimos ${result.windowDays} dias." to false
+                    }
                     is HealthSyncResult.SkippedThrottled -> {
                         feedbackState.value = "Aguarde alguns minutos antes de sincronizar novamente." to false
                     }

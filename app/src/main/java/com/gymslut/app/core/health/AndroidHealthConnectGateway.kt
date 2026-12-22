@@ -3,6 +3,7 @@ package com.gymslut.app.core.health
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.util.Log
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.HealthConnectFeatures
 import androidx.health.connect.client.permission.HealthPermission
@@ -28,21 +29,28 @@ class AndroidHealthConnectGateway @Inject constructor(
 ) : HealthConnectGateway {
 
     override fun getAvailability(): HealthConnectAvailability = try {
-        when (HealthConnectClient.getSdkStatus(context, HEALTH_CONNECT_PROVIDER_PACKAGE)) {
+        val status = HealthConnectClient.getSdkStatus(context, HEALTH_CONNECT_PROVIDER_PACKAGE)
+        val availability = when (status) {
             HealthConnectClient.SDK_AVAILABLE -> HealthConnectAvailability.AVAILABLE
             HealthConnectClient.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED -> HealthConnectAvailability.NOT_INSTALLED
             else -> HealthConnectAvailability.NOT_SUPPORTED
         }
-    } catch (_: Throwable) {
+        logDebug("getAvailability=$availability")
+        availability
+    } catch (t: Throwable) {
+        logDebug("getAvailability error=${t::class.java.simpleName}")
         HealthConnectAvailability.NOT_SUPPORTED
     }
 
     override fun isHistoryFeatureAvailable(): Boolean {
         val client = getClientOrNull() ?: return false
         return try {
-            client.features.getFeatureStatus(HealthConnectFeatures.FEATURE_READ_HEALTH_DATA_HISTORY) ==
+            val available = client.features.getFeatureStatus(HealthConnectFeatures.FEATURE_READ_HEALTH_DATA_HISTORY) ==
                 HealthConnectFeatures.FEATURE_STATUS_AVAILABLE
-        } catch (_: Throwable) {
+            logDebug("historyFeatureAvailable=$available")
+            available
+        } catch (t: Throwable) {
+            logDebug("historyFeatureAvailable error=${t::class.java.simpleName}")
             false
         }
     }
@@ -53,16 +61,22 @@ class AndroidHealthConnectGateway @Inject constructor(
             client.permissionController.getGrantedPermissions()
         } catch (ce: CancellationException) {
             throw ce
-        } catch (_: Throwable) {
+        } catch (t: Throwable) {
+            logDebug("getGrantedPermissions error=${t::class.java.simpleName}")
             return HealthPermissionsState()
         }
 
-        return HealthPermissionsState(
+        val state = HealthPermissionsState(
             sleepGranted = SLEEP_PERMISSION in granted,
             stepsGranted = STEPS_PERMISSION in granted,
             hydrationGranted = HYDRATION_PERMISSION in granted,
             historyGranted = HealthPermission.PERMISSION_READ_HEALTH_DATA_HISTORY in granted
         )
+        logDebug(
+            "permissions sleep=${state.sleepGranted} steps=${state.stepsGranted} " +
+                "hydration=${state.hydrationGranted} history=${state.historyGranted}"
+        )
+        return state
     }
 
     override suspend fun getRequiredPermissions(includeHistoryIfAvailable: Boolean): Set<String> = buildSet {
@@ -108,7 +122,11 @@ class AndroidHealthConnectGateway @Inject constructor(
             } while (pageToken != null)
         } catch (ce: CancellationException) {
             throw ce
+        } catch (t: Throwable) {
+            logDebug("readSleepSessions error=${t::class.java.simpleName}")
+            throw t
         }
+        logDebug("readSleepSessions count=${results.size}")
         return results
     }
 
@@ -132,15 +150,20 @@ class AndroidHealthConnectGateway @Inject constructor(
                     timeRangeSlicer = Period.ofDays(1)
                 )
             )
-            buildMap {
+            val buckets = buildMap {
                 response.forEach { bucket ->
                     val count = bucket.result[StepsRecord.COUNT_TOTAL] ?: return@forEach
                     val day = bucket.startTime.toLocalDate().toEpochDay()
                     put(day, count.coerceIn(0L, MAX_STEPS_VALUE).toInt())
                 }
             }
+            logDebug("readDailySteps days=${buckets.size}")
+            buckets
         } catch (ce: CancellationException) {
             throw ce
+        } catch (t: Throwable) {
+            logDebug("readDailySteps error=${t::class.java.simpleName}")
+            throw t
         }
     }
 
@@ -164,15 +187,20 @@ class AndroidHealthConnectGateway @Inject constructor(
                     timeRangeSlicer = Period.ofDays(1)
                 )
             )
-            buildMap {
+            val buckets = buildMap {
                 response.forEach { bucket ->
                     val volume = bucket.result[HydrationRecord.VOLUME_TOTAL] ?: return@forEach
                     val day = bucket.startTime.toLocalDate().toEpochDay()
                     put(day, volume.inMilliliters.roundToInt().coerceIn(0, MAX_HYDRATION_ML_VALUE))
                 }
             }
+            logDebug("readDailyHydrationMl days=${buckets.size}")
+            buckets
         } catch (ce: CancellationException) {
             throw ce
+        } catch (t: Throwable) {
+            logDebug("readDailyHydrationMl error=${t::class.java.simpleName}")
+            throw t
         }
     }
 
@@ -232,8 +260,13 @@ class AndroidHealthConnectGateway @Inject constructor(
         else -> HealthSleepStageType.UNKNOWN
     }
 
+    private fun logDebug(message: String) {
+        runCatching { Log.d(LOG_TAG, message) }
+    }
+
     companion object {
         const val HEALTH_CONNECT_PROVIDER_PACKAGE = "com.google.android.apps.healthdata"
+        private const val LOG_TAG = "HealthConnectGateway"
         private const val MAX_STEPS_VALUE = 300_000L
         private const val MAX_HYDRATION_ML_VALUE = 30_000
 

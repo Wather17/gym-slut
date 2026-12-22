@@ -706,13 +706,16 @@ class DebugDataManagerTest {
             )
         )
         prefs.setHealthConnectLastSyncEpochMs(1_797_724_800_000L)
+        prefs.setHealthConnectInitialBackfillCompleted(true)
         assertEquals(1, dao.getAllDailyHealthMetrics().size)
         assertEquals(1_797_724_800_000L, prefs.healthConnectLastSyncEpochMs.first())
+        assertTrue(prefs.healthConnectInitialBackfillCompleted.first())
 
         manager.factoryReset()
 
         assertTrue(dao.getAllDailyHealthMetrics().isEmpty())
         assertEquals(null, prefs.healthConnectLastSyncEpochMs.first())
+        assertFalse(prefs.healthConnectInitialBackfillCompleted.first())
     }
 
     private class InMemoryPreferencesRepository(
@@ -723,10 +726,12 @@ class DebugDataManagerTest {
         private val workoutFlow = MutableStateFlow(initialWorkout)
         private val gamificationFlow = MutableStateFlow(true)
         private val healthSyncFlow = MutableStateFlow<Long?>(null)
+        private val healthBackfillFlow = MutableStateFlow(false)
         override val themeMode: Flow<ThemeMode> = themeFlow
         override val workoutPreferences: Flow<WorkoutPreferences> = workoutFlow
         override val gamificationEnabled: Flow<Boolean> = gamificationFlow
         override val healthConnectLastSyncEpochMs: Flow<Long?> = healthSyncFlow
+        override val healthConnectInitialBackfillCompleted: Flow<Boolean> = healthBackfillFlow
         override suspend fun setThemeMode(mode: ThemeMode) { themeFlow.value = mode }
         override suspend fun setKeepScreenOn(enabled: Boolean) { workoutFlow.value = workoutFlow.value.copy(keepScreenOn = enabled) }
         override suspend fun setHapticFeedbackEnabled(enabled: Boolean) { workoutFlow.value = workoutFlow.value.copy(hapticFeedbackEnabled = enabled) }
@@ -734,6 +739,7 @@ class DebugDataManagerTest {
         override suspend fun setRestTimerVibrationEnabled(enabled: Boolean) { workoutFlow.value = workoutFlow.value.copy(restTimerVibrationEnabled = enabled) }
         override suspend fun setGamificationEnabled(enabled: Boolean) { gamificationFlow.value = enabled }
         override suspend fun setHealthConnectLastSyncEpochMs(epochMs: Long?) { healthSyncFlow.value = epochMs }
+        override suspend fun setHealthConnectInitialBackfillCompleted(completed: Boolean) { healthBackfillFlow.value = completed }
     }
 
     private open class InMemoryBackupDao : BackupDao {

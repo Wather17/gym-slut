@@ -81,6 +81,8 @@ interface PreferencesRepository {
         get() = flowOf(true)
     val healthConnectLastSyncEpochMs: Flow<Long?>
         get() = flowOf(null)
+    val healthConnectInitialBackfillCompleted: Flow<Boolean>
+        get() = flowOf(false)
 
     suspend fun setThemeMode(mode: ThemeMode)
     suspend fun setKeepScreenOn(enabled: Boolean)
@@ -96,6 +98,7 @@ interface PreferencesRepository {
     suspend fun setTelemetryCollectionEnabled(enabled: Boolean) = Unit
     suspend fun setIncludeTelemetryInBackup(enabled: Boolean) = Unit
     suspend fun setHealthConnectLastSyncEpochMs(epochMs: Long?) = Unit
+    suspend fun setHealthConnectInitialBackfillCompleted(completed: Boolean) = Unit
     suspend fun resetToDefaults() {
         setThemeMode(ThemeMode.DEFAULT)
         setKeepScreenOn(true)
@@ -109,6 +112,7 @@ interface PreferencesRepository {
         setAcademyReminderTimeLocal(AcademyPreferences.DEFAULT_REMINDER_TIME_LOCAL)
         setGamificationEnabled(true)
         setHealthConnectLastSyncEpochMs(null)
+        setHealthConnectInitialBackfillCompleted(false)
     }
 }
 
@@ -202,6 +206,11 @@ class DataStorePreferencesRepository internal constructor(
     override val healthConnectLastSyncEpochMs: Flow<Long?> =
         safeData.map { prefs ->
             prefs[HEALTH_CONNECT_LAST_SYNC_EPOCH_MS_KEY]
+        }
+
+    override val healthConnectInitialBackfillCompleted: Flow<Boolean> =
+        safeData.map { prefs ->
+            prefs[HEALTH_CONNECT_INITIAL_BACKFILL_COMPLETED_KEY] ?: false
         }
 
     override suspend fun setThemeMode(mode: ThemeMode) {
@@ -301,6 +310,12 @@ class DataStorePreferencesRepository internal constructor(
         }
     }
 
+    override suspend fun setHealthConnectInitialBackfillCompleted(completed: Boolean) {
+        dataStore.edit { prefs ->
+            prefs[HEALTH_CONNECT_INITIAL_BACKFILL_COMPLETED_KEY] = completed
+        }
+    }
+
     override suspend fun resetToDefaults() {
         dataStore.edit { prefs ->
             prefs.clear()
@@ -322,5 +337,6 @@ class DataStorePreferencesRepository internal constructor(
         val TELEMETRY_COLLECTION_ENABLED_KEY = booleanPreferencesKey("telemetry_collection_enabled")
         val INCLUDE_TELEMETRY_IN_BACKUP_KEY = booleanPreferencesKey("include_telemetry_in_backup")
         val HEALTH_CONNECT_LAST_SYNC_EPOCH_MS_KEY = longPreferencesKey("health_connect_last_sync_epoch_ms")
+        val HEALTH_CONNECT_INITIAL_BACKFILL_COMPLETED_KEY = booleanPreferencesKey("health_connect_initial_backfill_completed")
     }
 }

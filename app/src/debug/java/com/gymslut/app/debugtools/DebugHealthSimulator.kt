@@ -1,5 +1,6 @@
 package com.gymslut.app.debugtools
 
+import com.gymslut.app.core.health.HealthSyncManager
 import com.gymslut.app.core.preferences.PreferencesRepository
 import com.gymslut.app.core.time.CurrentDateProvider
 import com.gymslut.app.core.time.CurrentTimeProvider
@@ -23,20 +24,23 @@ class DebugHealthSimulator internal constructor(
     private val preferencesRepository: PreferencesRepository,
     private val currentDateProvider: CurrentDateProvider,
     private val currentTimeProvider: CurrentTimeProvider,
-    private val zoneId: ZoneId
+    private val zoneId: ZoneId,
+    private val healthSyncManager: HealthSyncManager? = null
 ) {
     @Inject
     constructor(
         healthMetricRepository: HealthMetricRepository,
         preferencesRepository: PreferencesRepository,
         currentDateProvider: CurrentDateProvider,
-        currentTimeProvider: CurrentTimeProvider
+        currentTimeProvider: CurrentTimeProvider,
+        healthSyncManager: HealthSyncManager
     ) : this(
         healthMetricRepository = healthMetricRepository,
         preferencesRepository = preferencesRepository,
         currentDateProvider = currentDateProvider,
         currentTimeProvider = currentTimeProvider,
-        zoneId = ZoneId.systemDefault()
+        zoneId = ZoneId.systemDefault(),
+        healthSyncManager = healthSyncManager
     )
 
     /**
@@ -59,16 +63,19 @@ class DebugHealthSimulator internal constructor(
         healthMetricRepository.deleteAll()
         healthMetricRepository.upsertAll(entries)
         preferencesRepository.setHealthConnectLastSyncEpochMs(nowEpochMs)
+        preferencesRepository.setHealthConnectInitialBackfillCompleted(true)
         return entries.size
     }
 
     /**
-     * Remove apenas os dados de Saúde (`daily_health_metrics` e `healthConnectLastSyncEpochMs`),
-     * preservando treinos, dieta, catálogo e demais preferências.
+     * Remove apenas os dados de Saúde (`daily_health_metrics`, `healthConnectLastSyncEpochMs` e
+     * `healthConnectInitialBackfillCompleted`), preservando treinos, dieta, catálogo e demais preferências.
      */
     suspend fun clearHealthDataOnly() {
         healthMetricRepository.deleteAll()
         preferencesRepository.setHealthConnectLastSyncEpochMs(null)
+        preferencesRepository.setHealthConnectInitialBackfillCompleted(false)
+        healthSyncManager?.clearDiagnostics()
     }
 
     internal fun buildTwentyEightDayScenario(
