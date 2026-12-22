@@ -19,5 +19,16 @@ data class DailyHealthMetricEntity(
     val sleepAwakeMinutes: Int? = null,
     val stepsCount: Int? = null,
     val hydrationMl: Int? = null,
-    val syncedAtEpochMs: Long
+    val syncedAtEpochMs: Long,
+    val sleepScore: Int? = null,
+    val sleepEfficiencyPercent: Double? = null,
+    val activeCaloriesKcal: Double? = null,
+    val restCaloriesKcal: Double? = null,
+    val exerciseCaloriesKcal: Double? = null,
+    val activeTimeMinutes: Int? = null,
+    val exerciseTimeMinutes: Int? = null,
+    val dynamicActiveTimeMinutes: Int? = null,
+    val floorsClimbed: Int? = null,
+    val minHeartRateBpm: Int? = null,
+    val avgHeartRateBpm: Int? = null
 )

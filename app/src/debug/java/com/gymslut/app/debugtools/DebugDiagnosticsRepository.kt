@@ -82,7 +82,9 @@ data class DebugHealthDiagnostics(
     val daysSinceLastHydration: Long? = null,
     val initialBackfillCompleted: Boolean = false,
     val lastSyncOutcome: String = "IDLE",
-    val lastSyncSummary: String = "-"
+    val lastSyncSummary: String = "-",
+    val latestEstimatedTotalKcal: Double? = null,
+    val latestMinHeartRateBpm: Int? = null
 )
 
 data class DebugAcademyDiagnostics(
@@ -243,6 +245,10 @@ data class DebugDiagnosticsSnapshot(
             "  backfill_completed=${health.initialBackfillCompleted}, " +
                 "last_outcome=${health.lastSyncOutcome}, " +
                 "last_summary=${health.lastSyncSummary}"
+        )
+        appendLine(
+            "  latest_total_kcal_est=${health.latestEstimatedTotalKcal?.toInt() ?: "-"}, " +
+                "latest_min_hr_bpm=${health.latestMinHeartRateBpm ?: "-"}"
         )
         appendLine("Gym Academy:")
         appendLine(
@@ -487,6 +493,13 @@ class DebugDiagnosticsRepository internal constructor(
                     val failPart = "falhas=${HealthSyncFeedbackFormatter.formatFailures(diag.failedDomains)}"
                     "$windowPart | $countsPart | $failPart"
                 } ?: "-"
+                val latestTotalKcal = eligibleHealth
+                    .mapNotNull { m ->
+                        if (m.activeCaloriesKcal != null && m.restCaloriesKcal != null) {
+                            m.activeCaloriesKcal + m.restCaloriesKcal
+                        } else null
+                    }.lastOrNull()
+                val latestMinHr = eligibleHealth.lastOrNull { it.minHeartRateBpm != null }?.minHeartRateBpm
                 DebugHealthDiagnostics(
                     availability = healthAvailability,
                     totalDays = db.dailyHealthMetrics.size,
@@ -499,7 +512,9 @@ class DebugDiagnosticsRepository internal constructor(
                     daysSinceLastHydration = daysSinceHydration,
                     initialBackfillCompleted = initialBackfillCompleted,
                     lastSyncOutcome = lastSyncDiag?.outcome ?: "IDLE",
-                    lastSyncSummary = lastSyncSummary
+                    lastSyncSummary = lastSyncSummary,
+                    latestEstimatedTotalKcal = latestTotalKcal,
+                    latestMinHeartRateBpm = latestMinHr
                 )
             }
         )

@@ -121,12 +121,13 @@ class GymSlutDatabaseMigrationTest {
                 GymSlutDatabase.MIGRATION_18_19,
                 GymSlutDatabase.MIGRATION_19_20,
                 GymSlutDatabase.MIGRATION_20_21,
-                GymSlutDatabase.MIGRATION_21_22
+                GymSlutDatabase.MIGRATION_21_22,
+                GymSlutDatabase.MIGRATION_22_23
             )
             .allowMainThreadQueries()
             .build()
         try {
-            assertEquals(22, migratedDb.openHelper.writableDatabase.version)
+            assertEquals(23, migratedDb.openHelper.writableDatabase.version)
             val migratedPlan = migratedDb.mealPlanDao().getPlanById(42L)!!
             assertEquals("Plano antigo", migratedPlan.name)
             assertEquals("Preservar", migratedPlan.notes)
@@ -278,14 +279,15 @@ class GymSlutDatabaseMigrationTest {
                 GymSlutDatabase.MIGRATION_18_19,
                 GymSlutDatabase.MIGRATION_19_20,
                 GymSlutDatabase.MIGRATION_20_21,
-                GymSlutDatabase.MIGRATION_21_22
+                GymSlutDatabase.MIGRATION_21_22,
+                GymSlutDatabase.MIGRATION_22_23
             )
             .allowMainThreadQueries()
             .build()
         try {
             // Força a cadeia completa de migrações e a validação do schema atual do Room.
             val sqliteDb = migratedDb.openHelper.writableDatabase
-            assertEquals(22, sqliteDb.version)
+            assertEquals(23, sqliteDb.version)
 
             assertEquals("Barra Olímpica", migratedDb.equipmentDao().getById(1L)?.name)
             val migratedExercise = migratedDb.exerciseDao().getById(1L)
@@ -363,12 +365,13 @@ class GymSlutDatabaseMigrationTest {
                 GymSlutDatabase.MIGRATION_18_19,
                 GymSlutDatabase.MIGRATION_19_20,
                 GymSlutDatabase.MIGRATION_20_21,
-                GymSlutDatabase.MIGRATION_21_22
+                GymSlutDatabase.MIGRATION_21_22,
+                GymSlutDatabase.MIGRATION_22_23
             )
             .allowMainThreadQueries()
             .build()
         try {
-            assertEquals(22, migratedDb.openHelper.writableDatabase.version)
+            assertEquals(23, migratedDb.openHelper.writableDatabase.version)
             assertEquals(82.4, migratedDb.bodyWeightDao().getById(1L)!!.weightKg, 0.001)
 
             val waistRepo = RoomWaistMeasurementRepository(migratedDb.waistMeasurementDao())
@@ -432,12 +435,13 @@ class GymSlutDatabaseMigrationTest {
                 GymSlutDatabase.MIGRATION_18_19,
                 GymSlutDatabase.MIGRATION_19_20,
                 GymSlutDatabase.MIGRATION_20_21,
-                GymSlutDatabase.MIGRATION_21_22
+                GymSlutDatabase.MIGRATION_21_22,
+                GymSlutDatabase.MIGRATION_22_23
             )
             .allowMainThreadQueries()
             .build()
         try {
-            assertEquals(22, migratedDb.openHelper.writableDatabase.version)
+            assertEquals(23, migratedDb.openHelper.writableDatabase.version)
             val ex = migratedDb.exerciseDao().getById(1L)!!
             assertEquals("Supino", ex.name)
             assertNull(ex.youtubeUrl)
@@ -510,12 +514,13 @@ class GymSlutDatabaseMigrationTest {
                 GymSlutDatabase.MIGRATION_18_19,
                 GymSlutDatabase.MIGRATION_19_20,
                 GymSlutDatabase.MIGRATION_20_21,
-                GymSlutDatabase.MIGRATION_21_22
+                GymSlutDatabase.MIGRATION_21_22,
+                GymSlutDatabase.MIGRATION_22_23
             )
             .allowMainThreadQueries()
             .build()
         try {
-            assertEquals(22, migratedDb.openHelper.writableDatabase.version)
+            assertEquals(23, migratedDb.openHelper.writableDatabase.version)
             val eq = migratedDb.equipmentDao().getById(1L)!!
             val ex = migratedDb.exerciseDao().getById(1L)!!
             assertNull(eq.defaultImageKey)
@@ -584,12 +589,13 @@ class GymSlutDatabaseMigrationTest {
                 GymSlutDatabase.MIGRATION_18_19,
                 GymSlutDatabase.MIGRATION_19_20,
                 GymSlutDatabase.MIGRATION_20_21,
-                GymSlutDatabase.MIGRATION_21_22
+                GymSlutDatabase.MIGRATION_21_22,
+                GymSlutDatabase.MIGRATION_22_23
             )
             .allowMainThreadQueries()
             .build()
         try {
-            assertEquals(22, migratedDb.openHelper.writableDatabase.version)
+            assertEquals(23, migratedDb.openHelper.writableDatabase.version)
             val ex = migratedDb.exerciseDao().getById(1L)!!
             assertEquals(com.gymslut.app.data.local.entity.ExerciseTrackingType.WEIGHT_REPS, ex.trackingType)
 
@@ -884,7 +890,8 @@ class GymSlutDatabaseMigrationTest {
                 GymSlutDatabase.MIGRATION_18_19,
                 GymSlutDatabase.MIGRATION_19_20,
                 GymSlutDatabase.MIGRATION_20_21,
-                GymSlutDatabase.MIGRATION_21_22
+                GymSlutDatabase.MIGRATION_21_22,
+                GymSlutDatabase.MIGRATION_22_23
             )
             .allowMainThreadQueries()
             .build()
@@ -952,7 +959,8 @@ class GymSlutDatabaseMigrationTest {
                 GymSlutDatabase.MIGRATION_18_19,
                 GymSlutDatabase.MIGRATION_19_20,
                 GymSlutDatabase.MIGRATION_20_21,
-                GymSlutDatabase.MIGRATION_21_22
+                GymSlutDatabase.MIGRATION_21_22,
+                GymSlutDatabase.MIGRATION_22_23
             )
             .allowMainThreadQueries()
             .build()
@@ -1027,13 +1035,14 @@ class GymSlutDatabaseMigrationTest {
                 GymSlutDatabase.MIGRATION_18_19,
                 GymSlutDatabase.MIGRATION_19_20,
                 GymSlutDatabase.MIGRATION_20_21,
-                GymSlutDatabase.MIGRATION_21_22
+                GymSlutDatabase.MIGRATION_21_22,
+                GymSlutDatabase.MIGRATION_22_23
             )
             .allowMainThreadQueries()
             .build()
 
         try {
-            assertEquals(22, db.openHelper.writableDatabase.version)
+            assertEquals(23, db.openHelper.writableDatabase.version)
             assertEquals(1, db.foodDao().countAll())
             val planId = db.mealPlanDao().insertPlan(
                 com.gymslut.app.data.local.entity.MealPlanEntity(name = "Plano Migrado", isActive = true)
@@ -1089,13 +1098,14 @@ class GymSlutDatabaseMigrationTest {
                 GymSlutDatabase.MIGRATION_18_19,
                 GymSlutDatabase.MIGRATION_19_20,
                 GymSlutDatabase.MIGRATION_20_21,
-                GymSlutDatabase.MIGRATION_21_22
+                GymSlutDatabase.MIGRATION_21_22,
+                GymSlutDatabase.MIGRATION_22_23
             )
             .allowMainThreadQueries()
             .build()
 
         try {
-            assertEquals(22, db.openHelper.writableDatabase.version)
+            assertEquals(23, db.openHelper.writableDatabase.version)
             db.foodPriceDao().upsert(
                 com.gymslut.app.data.local.entity.FoodPriceEntity(
                     foodItemId = 1L,
@@ -1154,13 +1164,14 @@ class GymSlutDatabaseMigrationTest {
                 GymSlutDatabase.MIGRATION_18_19,
                 GymSlutDatabase.MIGRATION_19_20,
                 GymSlutDatabase.MIGRATION_20_21,
-                GymSlutDatabase.MIGRATION_21_22
+                GymSlutDatabase.MIGRATION_21_22,
+                GymSlutDatabase.MIGRATION_22_23
             )
             .allowMainThreadQueries()
             .build()
 
         try {
-            assertEquals(22, db.openHelper.writableDatabase.version)
+            assertEquals(23, db.openHelper.writableDatabase.version)
             db.shoppingDao().upsertPreference(
                 com.gymslut.app.data.local.entity.FoodShoppingPreferenceEntity(
                     foodItemId = 1L,
@@ -1229,12 +1240,13 @@ class GymSlutDatabaseMigrationTest {
                 GymSlutDatabase.MIGRATION_18_19,
                 GymSlutDatabase.MIGRATION_19_20,
                 GymSlutDatabase.MIGRATION_20_21,
-                GymSlutDatabase.MIGRATION_21_22
+                GymSlutDatabase.MIGRATION_21_22,
+                GymSlutDatabase.MIGRATION_22_23
             )
             .allowMainThreadQueries()
             .build()
         try {
-            assertEquals(22, db.openHelper.writableDatabase.version)
+            assertEquals(23, db.openHelper.writableDatabase.version)
             val existing = db.planDao().getWorkoutExercises(1L).single()
             assertEquals(3, existing.targetSets)
             assertEquals(10, existing.targetReps)
@@ -1293,13 +1305,14 @@ class GymSlutDatabaseMigrationTest {
                 GymSlutDatabase.MIGRATION_18_19,
                 GymSlutDatabase.MIGRATION_19_20,
                 GymSlutDatabase.MIGRATION_20_21,
-                GymSlutDatabase.MIGRATION_21_22
+                GymSlutDatabase.MIGRATION_21_22,
+                GymSlutDatabase.MIGRATION_22_23
             )
             .allowMainThreadQueries()
             .build()
 
         try {
-            assertEquals(22, migratedDb.openHelper.writableDatabase.version)
+            assertEquals(23, migratedDb.openHelper.writableDatabase.version)
             assertEquals(1, migratedDb.equipmentDao().getAll().size)
             assertEquals(1, migratedDb.exerciseDao().getAll().size)
             assertEquals(1, migratedDb.backupDao().getAllPlans().size)
@@ -1425,13 +1438,14 @@ class GymSlutDatabaseMigrationTest {
             .addMigrations(
                 GymSlutDatabase.MIGRATION_19_20,
                 GymSlutDatabase.MIGRATION_20_21,
-                GymSlutDatabase.MIGRATION_21_22
+                GymSlutDatabase.MIGRATION_21_22,
+                GymSlutDatabase.MIGRATION_22_23
             )
             .allowMainThreadQueries()
             .build()
 
         try {
-            assertEquals(22, migratedDb.openHelper.writableDatabase.version)
+            assertEquals(23, migratedDb.openHelper.writableDatabase.version)
             assertEquals(1, migratedDb.equipmentDao().getAll().size)
             assertEquals(1, migratedDb.backupDao().getAllBodyWeights().size)
 
@@ -1491,12 +1505,13 @@ class GymSlutDatabaseMigrationTest {
         val migratedDb = Room.databaseBuilder(context, GymSlutDatabase::class.java, dbName)
             .addMigrations(
                 GymSlutDatabase.MIGRATION_20_21,
-                GymSlutDatabase.MIGRATION_21_22
+                GymSlutDatabase.MIGRATION_21_22,
+                GymSlutDatabase.MIGRATION_22_23
             )
             .allowMainThreadQueries()
             .build()
         try {
-            assertEquals(22, migratedDb.openHelper.writableDatabase.version)
+            assertEquals(23, migratedDb.openHelper.writableDatabase.version)
             assertEquals(1, migratedDb.equipmentDao().getAll().size)
 
             val event = UsageEventEntity(
@@ -1544,11 +1559,11 @@ class GymSlutDatabaseMigrationTest {
         oldHelper.close()
 
         val migratedDb = Room.databaseBuilder(context, GymSlutDatabase::class.java, dbName)
-            .addMigrations(GymSlutDatabase.MIGRATION_21_22)
+            .addMigrations(GymSlutDatabase.MIGRATION_21_22, GymSlutDatabase.MIGRATION_22_23)
             .allowMainThreadQueries()
             .build()
         try {
-            assertEquals(22, migratedDb.openHelper.writableDatabase.version)
+            assertEquals(23, migratedDb.openHelper.writableDatabase.version)
             assertEquals(1800, migratedDb.healthMetricDao().getByDate(20600L)?.hydrationMl)
 
             migratedDb.hydrationEntryDao().upsertAll(
@@ -1572,6 +1587,64 @@ class GymSlutDatabaseMigrationTest {
                 )
             )
             assertEquals(2, migratedDb.hydrationEntryDao().getByDate(20600L).size)
+        } finally {
+            migratedDb.close()
+            context.deleteDatabase(dbName)
+        }
+    }
+
+    @Test
+    fun migration22To23_preservesDataAndAddsExtraHealthColumns() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val dbName = "migration-22-23-test.db"
+        context.deleteDatabase(dbName)
+
+        val schema22 = loadSchema(22)
+        val oldHelper = FrameworkSQLiteOpenHelperFactory().create(
+            SupportSQLiteOpenHelper.Configuration.builder(context)
+                .name(dbName)
+                .callback(
+                    object : SupportSQLiteOpenHelper.Callback(22) {
+                        override fun onCreate(db: SupportSQLiteDatabase) {
+                            schema22.database.entities.forEach { entity ->
+                                db.execSQL(entity.createSql.replace("\${TABLE_NAME}", entity.tableName))
+                                entity.indices.forEach { index ->
+                                    db.execSQL(index.createSql.replace("\${TABLE_NAME}", entity.tableName))
+                                }
+                            }
+                            schema22.database.setupQueries.forEach { query -> db.execSQL(query) }
+                        }
+
+                        override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+                    }
+                )
+                .build()
+        )
+        oldHelper.writableDatabase.execSQL(
+            "INSERT INTO daily_health_metrics (dateEpochDay, stepsCount, hydrationMl, syncedAtEpochMs) VALUES (20600, 8000, 2200, 1234)"
+        )
+        oldHelper.close()
+
+        val migratedDb = Room.databaseBuilder(context, GymSlutDatabase::class.java, dbName)
+            .addMigrations(GymSlutDatabase.MIGRATION_22_23)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            assertEquals(23, migratedDb.openHelper.writableDatabase.version)
+            val row = migratedDb.healthMetricDao().getByDate(20600L)!!
+            assertEquals(8000, row.stepsCount)
+            assertEquals(2200, row.hydrationMl)
+            assertNull(row.sleepScore)
+            assertNull(row.activeCaloriesKcal)
+            assertNull(row.minHeartRateBpm)
+
+            migratedDb.healthMetricDao().upsertAll(
+                listOf(row.copy(sleepScore = 82, activeCaloriesKcal = 550.5, restCaloriesKcal = 1600.0, minHeartRateBpm = 53, avgHeartRateBpm = 69))
+            )
+            val updated = migratedDb.healthMetricDao().getByDate(20600L)!!
+            assertEquals(82, updated.sleepScore)
+            assertEquals(550.5, updated.activeCaloriesKcal!!, 0.001)
+            assertEquals(53, updated.minHeartRateBpm)
         } finally {
             migratedDb.close()
             context.deleteDatabase(dbName)

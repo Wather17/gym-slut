@@ -855,6 +855,14 @@ internal fun DebugToolsScreenContent(
                     )
                     KeyValueMonoRow("Último resultado", diag.health.lastSyncOutcome)
                     KeyValueMonoRow("Resumo técnico", diag.health.lastSyncSummary)
+                    KeyValueMonoRow(
+                        "Gasto est. (kcal)",
+                        diag.health.latestEstimatedTotalKcal?.toInt()?.toString() ?: "-"
+                    )
+                    KeyValueMonoRow(
+                        "Última FC mín.",
+                        diag.health.latestMinHeartRateBpm?.let { "$it bpm" } ?: "-"
+                    )
                     GymSlutPrimaryButton(
                         onClick = onLoadHealthScenario,
                         enabled = !state.isBusy,

@@ -761,6 +761,25 @@ class RoomBackupRepository internal constructor(
                 "Backup inválido: versão ${payload.schemaVersion} não suporta registros granulares de hidratação."
             )
         }
+        if (payload.schemaVersion < HEALTH_EXTRAS_BACKUP_SCHEMA_VERSION &&
+            payload.dailyHealthMetrics.any { m ->
+                m.sleepScore != null ||
+                    m.sleepEfficiencyPercent != null ||
+                    m.activeCaloriesKcal != null ||
+                    m.restCaloriesKcal != null ||
+                    m.exerciseCaloriesKcal != null ||
+                    m.activeTimeMinutes != null ||
+                    m.exerciseTimeMinutes != null ||
+                    m.dynamicActiveTimeMinutes != null ||
+                    m.floorsClimbed != null ||
+                    m.minHeartRateBpm != null ||
+                    m.avgHeartRateBpm != null
+            }
+        ) {
+            throw BackupValidationException(
+                "Backup inválido: versão ${payload.schemaVersion} não suporta extras de saúde (gasto, qualidade do sono e FC)."
+            )
+        }
         payload.userPreferences?.let { preferences ->
             if (ThemeMode.entries.none { it.name == preferences.themeMode }) {
                 throw BackupValidationException("Backup inválido: modo de tema desconhecido.")
@@ -1054,12 +1073,29 @@ class RoomBackupRepository internal constructor(
                         entry.sleepStartEpochMs > entry.sleepEndEpochMs)
             val stepsInvalid = entry.stepsCount != null && entry.stepsCount !in 0..MAX_HEALTH_STEPS
             val hydrationInvalid = entry.hydrationMl != null && entry.hydrationMl !in 0..MAX_HEALTH_HYDRATION_ML
+            val extrasInvalid =
+                (entry.sleepScore != null && entry.sleepScore !in 0..100) ||
+                    (entry.sleepEfficiencyPercent != null &&
+                        (!entry.sleepEfficiencyPercent.isFinite() || entry.sleepEfficiencyPercent !in 0.0..100.0)) ||
+                    (entry.activeCaloriesKcal != null &&
+                        (!entry.activeCaloriesKcal.isFinite() || entry.activeCaloriesKcal !in 0.0..MAX_ACTIVE_KCAL)) ||
+                    (entry.restCaloriesKcal != null &&
+                        (!entry.restCaloriesKcal.isFinite() || entry.restCaloriesKcal !in 0.0..MAX_REST_KCAL)) ||
+                    (entry.exerciseCaloriesKcal != null &&
+                        (!entry.exerciseCaloriesKcal.isFinite() || entry.exerciseCaloriesKcal !in 0.0..MAX_ACTIVE_KCAL)) ||
+                    (entry.activeTimeMinutes != null && entry.activeTimeMinutes !in 0..MAX_HEALTH_SLEEP_MINUTES) ||
+                    (entry.exerciseTimeMinutes != null && entry.exerciseTimeMinutes !in 0..MAX_HEALTH_SLEEP_MINUTES) ||
+                    (entry.dynamicActiveTimeMinutes != null && entry.dynamicActiveTimeMinutes !in 0..MAX_HEALTH_SLEEP_MINUTES) ||
+                    (entry.floorsClimbed != null && entry.floorsClimbed !in 0..MAX_FLOORS_CLIMBED) ||
+                    (entry.minHeartRateBpm != null && entry.minHeartRateBpm !in MIN_HEART_RATE_BPM..MAX_HEART_RATE_BPM) ||
+                    (entry.avgHeartRateBpm != null && entry.avgHeartRateBpm !in MIN_HEART_RATE_BPM..MAX_HEART_RATE_BPM)
             if (
                 sleepMinutesInvalid ||
                 stagesInvalid ||
                 sleepRangeInvalid ||
                 stepsInvalid ||
                 hydrationInvalid ||
+                extrasInvalid ||
                 entry.syncedAtEpochMs < 0L
             ) {
                 throw BackupValidationException(
@@ -1505,9 +1541,15 @@ class RoomBackupRepository internal constructor(
         private const val HEALTH_METRICS_BACKUP_SCHEMA_VERSION = 20
         private const val TELEMETRY_BACKUP_SCHEMA_VERSION = 21
         private const val HYDRATION_ENTRIES_BACKUP_SCHEMA_VERSION = 22
+        private const val HEALTH_EXTRAS_BACKUP_SCHEMA_VERSION = 23
         private const val MAX_HEALTH_SLEEP_MINUTES = 1440
         private const val MAX_HEALTH_STEPS = 300_000
         private const val MAX_HEALTH_HYDRATION_ML = 30_000
+        private const val MAX_ACTIVE_KCAL = 20_000.0
+        private const val MAX_REST_KCAL = 10_000.0
+        private const val MAX_FLOORS_CLIMBED = 1_000
+        private const val MIN_HEART_RATE_BPM = 25
+        private const val MAX_HEART_RATE_BPM = 240
         private const val BACKUP_JSON_ENTRY = "backup.json"
         private const val MEDIA_ENTRY_PREFIX = "media/"
         private const val IO_BUFFER_SIZE = 8192

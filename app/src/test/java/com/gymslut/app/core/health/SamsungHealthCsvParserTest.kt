@@ -111,6 +111,74 @@ class SamsungHealthCsvParserTest {
         assertEquals(HealthSleepStageType.UNKNOWN, SamsungHealthCsvParser.mapSamsungSleepStage("40099"))
     }
 
+    @Test
+    fun parseExtras_deduplicatesCaloriesMergesActivityAggregatesHeartRateAndExtractsSleepQuality() {
+        val sleepCsv = bom + """
+            com.samsung.shealth.sleep,7014003,1
+            com.samsung.health.sleep.start_time,com.samsung.health.sleep.end_time,com.samsung.health.sleep.time_offset,com.samsung.health.sleep.datauuid,sleep_score,efficiency
+            2026-12-20 04:00:00.000,2026-12-20 11:00:00.000,UTC-0500,sleep-main,85,92.5,
+            2026-12-20 17:00:00.000,2026-12-20 17:45:00.000,UTC-0500,sleep-nap,40,60.0,
+        """.trimIndent()
+
+        val caloriesCsv = bom + """
+            com.samsung.shealth.calories_burned.details,7014003,1
+            com.samsung.shealth.calories_burned.day_time,com.samsung.shealth.calories_burned.update_time,com.samsung.shealth.calories_burned.active_calorie,com.samsung.shealth.calories_burned.rest_calorie,com.samsung.shealth.calories_burned.total_exercise_calories,com.samsung.shealth.calories_burned.active_time
+            2026-12-19 00:00:00.000,2026-12-19 10:00:00.000,400.0,1600.0,150.0,1800000,
+            2026-12-19 00:00:00.000,2026-12-19 22:00:00.000,620.0,1650.0,280.0,3600000,
+        """.trimIndent()
+
+        val activityCsv = bom + """
+            com.samsung.shealth.activity.day_summary,7014003,1
+            day_time,update_time,calorie,active_time,exercise_time,dynamic_active_time,floor_count
+            2026-12-19 00:00:00.000,2026-12-19 22:00:00.000,599.0,3500000,2700000,2400000,7.8,
+            2026-12-18 00:00:00.000,2026-12-18 22:00:00.000,450.0,1800000,1200000,900000,3.2,
+        """.trimIndent()
+
+        val hrCsv = bom + """
+            com.samsung.shealth.tracker.heart_rate,7014003,1
+            com.samsung.health.heart_rate.start_time,com.samsung.health.heart_rate.time_offset,com.samsung.health.heart_rate.heart_rate
+            2026-12-20 02:00:00.000,UTC-0500,50.0,
+            2026-12-20 03:00:00.000,UTC-0500,70.0,
+            2026-12-20 04:00:00.000,UTC-0500,10.0,
+            2026-12-20 04:30:00.000,UTC-0500,300.0,
+        """.trimIndent()
+
+        val parsed = SamsungHealthCsvParser.parseNamedCsvStreams(
+            sequenceOf(
+                "com.samsung.shealth.sleep.2026.csv" to ByteArrayInputStream(sleepCsv.toByteArray()),
+                "com.samsung.shealth.calories_burned.details.2026.csv" to ByteArrayInputStream(caloriesCsv.toByteArray()),
+                "com.samsung.shealth.activity.day_summary.2026.csv" to ByteArrayInputStream(activityCsv.toByteArray()),
+                "com.samsung.shealth.tracker.heart_rate.2026.csv" to ByteArrayInputStream(hrCsv.toByteArray())
+            ),
+            ZoneOffset.UTC
+        )
+
+        val dec18 = LocalDate.of(2026, 12, 18).toEpochDay()
+        val dec19 = LocalDate.of(2026, 12, 19).toEpochDay()
+        val dec20 = LocalDate.of(2026, 12, 20).toEpochDay()
+
+        // Noite principal (7h) prevalece sobre soneca (45min)
+        assertEquals(85, parsed.sleepQualityByDay[dec20]?.sleepScore)
+        assertEquals(92.5, parsed.sleepQualityByDay[dec20]?.sleepEfficiencyPercent!!, 0.001)
+
+        // Calorias deduplicadas por update_time; dec19 prioriza active_calorie (620), dec18 usa fallback calorie (450)
+        val act19 = parsed.activityByDay.getValue(dec19)
+        assertEquals(620.0, act19.activeCaloriesKcal!!, 0.001)
+        assertEquals(1650.0, act19.restCaloriesKcal!!, 0.001)
+        assertEquals(60, act19.activeTimeMinutes)
+        assertEquals(45, act19.exerciseTimeMinutes)
+        assertEquals(40, act19.dynamicActiveTimeMinutes)
+        assertEquals(8, act19.floorsClimbed)
+        assertEquals(450.0, parsed.activityByDay.getValue(dec18).activeCaloriesKcal!!, 0.001)
+
+        // FC agregada no dia civil local (dec19 devido UTC-0500), descartando 10 e 300 bpm
+        val hr19 = parsed.heartRateByDay.getValue(dec19)
+        assertEquals(50, hr19.minHeartRateBpm)
+        assertEquals(60, hr19.avgHeartRateBpm)
+        assertEquals(2, hr19.sampleCount)
+        assertEquals(2, parsed.skippedRows)
+    }
+
     private fun buildZip(vararg entries: Pair<String, String>): ByteArray {
         val out = ByteArrayOutputStream()
         ZipOutputStream(out).use { zip ->

@@ -24,8 +24,32 @@ enum class SamsungHealthDatasetType {
     WATER_INTAKE,
     SLEEP,
     SLEEP_STAGE,
-    STEP_DAILY_TREND
+    STEP_DAILY_TREND,
+    CALORIES_BURNED_DETAILS,
+    ACTIVITY_DAY_SUMMARY,
+    HEART_RATE
 }
+
+data class ParsedSleepQuality(
+    val sleepScore: Int? = null,
+    val sleepEfficiencyPercent: Double? = null
+)
+
+data class ParsedActivityDay(
+    val activeCaloriesKcal: Double? = null,
+    val restCaloriesKcal: Double? = null,
+    val exerciseCaloriesKcal: Double? = null,
+    val activeTimeMinutes: Int? = null,
+    val exerciseTimeMinutes: Int? = null,
+    val dynamicActiveTimeMinutes: Int? = null,
+    val floorsClimbed: Int? = null
+)
+
+data class ParsedHeartRateDay(
+    val minHeartRateBpm: Int,
+    val avgHeartRateBpm: Int,
+    val sampleCount: Int
+)
 
 data class ParsedSamsungHydrationEntry(
     val dateEpochDay: Long,
@@ -43,7 +67,10 @@ data class ParsedSamsungStepsDay(
 data class SamsungHealthParsedData(
     val hydrationEntries: List<ParsedSamsungHydrationEntry> = emptyList(),
     val sleepDays: Map<Long, NormalizedSleepDay> = emptyMap(),
+    val sleepQualityByDay: Map<Long, ParsedSleepQuality> = emptyMap(),
     val stepsByDay: Map<Long, Int> = emptyMap(),
+    val activityByDay: Map<Long, ParsedActivityDay> = emptyMap(),
+    val heartRateByDay: Map<Long, ParsedHeartRateDay> = emptyMap(),
     val skippedRows: Int = 0,
     val recognizedFilesCount: Int = 0
 ) {
@@ -53,24 +80,44 @@ data class SamsungHealthParsedData(
     val sleepDaysCount: Int
         get() = sleepDays.size
 
+    val sleepQualityDaysCount: Int
+        get() = sleepQualityByDay.size
+
     val stepsDaysCount: Int
         get() = stepsByDay.size
 
+    val activityDaysCount: Int
+        get() = activityByDay.size
+
+    val heartRateDaysCount: Int
+        get() = heartRateByDay.size
+
     val isEmpty: Boolean
-        get() = hydrationEntries.isEmpty() && sleepDays.isEmpty() && stepsByDay.isEmpty()
+        get() = hydrationEntries.isEmpty() &&
+            sleepDays.isEmpty() &&
+            sleepQualityByDay.isEmpty() &&
+            stepsByDay.isEmpty() &&
+            activityByDay.isEmpty() &&
+            heartRateByDay.isEmpty()
 
     val minEpochDay: Long?
         get() = buildList {
             hydrationEntries.minOfOrNull { it.dateEpochDay }?.let(this::add)
             sleepDays.keys.minOrNull()?.let(this::add)
+            sleepQualityByDay.keys.minOrNull()?.let(this::add)
             stepsByDay.keys.minOrNull()?.let(this::add)
+            activityByDay.keys.minOrNull()?.let(this::add)
+            heartRateByDay.keys.minOrNull()?.let(this::add)
         }.minOrNull()
 
     val maxEpochDay: Long?
         get() = buildList {
             hydrationEntries.maxOfOrNull { it.dateEpochDay }?.let(this::add)
             sleepDays.keys.maxOrNull()?.let(this::add)
+            sleepQualityByDay.keys.maxOrNull()?.let(this::add)
             stepsByDay.keys.maxOrNull()?.let(this::add)
+            activityByDay.keys.maxOrNull()?.let(this::add)
+            heartRateByDay.keys.maxOrNull()?.let(this::add)
         }.maxOrNull()
 }
 
@@ -110,7 +157,32 @@ object SamsungHealthCsvParser {
         val dataUuid: String,
         val startEpochMs: Long,
         val endEpochMs: Long,
-        val wakeZoneId: ZoneId
+        val wakeZoneId: ZoneId,
+        val sleepScore: Int? = null,
+        val efficiencyPercent: Double? = null
+    )
+
+    private data class CaloriesBurnedRow(
+        val updateTimeRaw: String,
+        val activeCaloriesKcal: Double?,
+        val restCaloriesKcal: Double?,
+        val exerciseCaloriesKcal: Double?,
+        val activeTimeMinutes: Int?
+    )
+
+    private data class ActivitySummaryRow(
+        val updateTimeRaw: String,
+        val activeCaloriesFallbackKcal: Double?,
+        val activeTimeMinutes: Int?,
+        val exerciseTimeMinutes: Int?,
+        val dynamicActiveTimeMinutes: Int?,
+        val floorsClimbed: Int?
+    )
+
+    private class HeartRateAccumulator(
+        var minBpm: Int,
+        var sumBpm: Long,
+        var count: Int
     )
 
     private data class RawSamsungSleepStageRow(
@@ -182,6 +254,9 @@ object SamsungHealthCsvParser {
         val sleepRows = mutableListOf<RawSamsungSleepRow>()
         val sleepStageRows = mutableListOf<RawSamsungSleepStageRow>()
         val stepsMap = mutableMapOf<Long, ParsedSamsungStepsDay>()
+        val caloriesMap = mutableMapOf<Long, CaloriesBurnedRow>()
+        val activitySummaryMap = mutableMapOf<Long, ActivitySummaryRow>()
+        val heartRateAccumulators = mutableMapOf<Long, HeartRateAccumulator>()
         var skippedRows = 0
         var recognizedFilesCount = 0
 
@@ -215,6 +290,15 @@ object SamsungHealthCsvParser {
                         SamsungHealthDatasetType.STEP_DAILY_TREND -> {
                             skippedRows += readStepDailyTrend(reader, fileName, indexByHeader, stepsMap)
                         }
+                        SamsungHealthDatasetType.CALORIES_BURNED_DETAILS -> {
+                            skippedRows += readCaloriesBurnedDetails(reader, fileName, indexByHeader, caloriesMap)
+                        }
+                        SamsungHealthDatasetType.ACTIVITY_DAY_SUMMARY -> {
+                            skippedRows += readActivityDaySummary(reader, fileName, indexByHeader, activitySummaryMap)
+                        }
+                        SamsungHealthDatasetType.HEART_RATE -> {
+                            skippedRows += readHeartRateStreaming(reader, fileName, indexByHeader, defaultZoneId, heartRateAccumulators)
+                        }
                     }
                 }
             } catch (ce: CancellationException) {
@@ -224,11 +308,25 @@ object SamsungHealthCsvParser {
 
         val stagesBySleepId = sleepStageRows.groupBy { it.sleepId }
         val sleepDays = buildSleepDays(sleepRows, stagesBySleepId, defaultZoneId)
+        val sleepQualityByDay = buildSleepQualityByDay(sleepRows)
+        val activityByDay = mergeActivityDays(caloriesMap, activitySummaryMap)
+        val heartRateByDay = heartRateAccumulators
+            .mapValues { (_, acc) ->
+                ParsedHeartRateDay(
+                    minHeartRateBpm = acc.minBpm,
+                    avgHeartRateBpm = (acc.sumBpm.toDouble() / acc.count).roundToInt().coerceIn(25, 240),
+                    sampleCount = acc.count
+                )
+            }
+            .toSortedMap()
 
         return SamsungHealthParsedData(
             hydrationEntries = hydration,
             sleepDays = sleepDays,
+            sleepQualityByDay = sleepQualityByDay,
             stepsByDay = stepsMap.mapValues { it.value.stepsCount }.toSortedMap(),
+            activityByDay = activityByDay,
+            heartRateByDay = heartRateByDay,
             skippedRows = skippedRows,
             recognizedFilesCount = recognizedFilesCount
         )
@@ -277,6 +375,12 @@ object SamsungHealthCsvParser {
                 lower == "com.samsung.health.sleep" -> SamsungHealthDatasetType.SLEEP
             lower.startsWith("com.samsung.shealth.step_daily_trend") ||
                 lower.startsWith("com.samsung.health.step_daily_trend") -> SamsungHealthDatasetType.STEP_DAILY_TREND
+            lower.startsWith("com.samsung.shealth.calories_burned.details") ||
+                lower.startsWith("com.samsung.health.calories_burned.details") -> SamsungHealthDatasetType.CALORIES_BURNED_DETAILS
+            lower.startsWith("com.samsung.shealth.activity.day_summary") ||
+                lower.startsWith("com.samsung.health.activity.day_summary") -> SamsungHealthDatasetType.ACTIVITY_DAY_SUMMARY
+            lower.startsWith("com.samsung.shealth.tracker.heart_rate") ||
+                lower.startsWith("com.samsung.health.heart_rate") -> SamsungHealthDatasetType.HEART_RATE
             else -> null
         }
     }
@@ -337,6 +441,8 @@ object SamsungHealthCsvParser {
         val endIdx = requireAnyColumn(indexByHeader, fileName, "com.samsung.health.sleep.end_time", "end_time")
         val offsetIdx = requireAnyColumn(indexByHeader, fileName, "com.samsung.health.sleep.time_offset", "time_offset")
         val uuidIdx = requireAnyColumn(indexByHeader, fileName, "com.samsung.health.sleep.datauuid", "datauuid")
+        val scoreIdx = indexByHeader["sleep_score"] ?: indexByHeader["com.samsung.health.sleep.sleep_score"]
+        val efficiencyIdx = indexByHeader["efficiency"] ?: indexByHeader["com.samsung.health.sleep.efficiency"]
         val requiredSize = indexByHeader.size
         var skipped = 0
 
@@ -354,11 +460,17 @@ object SamsungHealthCsvParser {
                 skipped++
                 return@forEachLine
             }
+            val score = scoreIdx?.let { row.getOrNull(it)?.trim()?.toDoubleOrNull()?.roundToInt() }
+                ?.takeIf { it in 0..100 }
+            val efficiency = efficiencyIdx?.let { row.getOrNull(it)?.trim()?.toDoubleOrNull() }
+                ?.takeIf { it.isFinite() && it in 0.0..100.0 }
             output += RawSamsungSleepRow(
                 dataUuid = uuid,
                 startEpochMs = startInstant.toEpochMilli(),
                 endEpochMs = endInstant.toEpochMilli(),
-                wakeZoneId = parseTimeOffset(row[offsetIdx], defaultZoneId)
+                wakeZoneId = parseTimeOffset(row[offsetIdx], defaultZoneId),
+                sleepScore = score,
+                efficiencyPercent = efficiency
             )
         }
         return skipped
@@ -424,6 +536,185 @@ object SamsungHealthCsvParser {
             }
             .associate { it.key to it.value }
             .toSortedMap()
+    }
+
+    private fun buildSleepQualityByDay(sleepRows: List<RawSamsungSleepRow>): Map<Long, ParsedSleepQuality> {
+        if (sleepRows.isEmpty()) return emptyMap()
+        return sleepRows
+            .filter { it.sleepScore != null || it.efficiencyPercent != null }
+            .groupBy { row ->
+                java.time.Instant.ofEpochMilli(row.endEpochMs).atZone(row.wakeZoneId).toLocalDate().toEpochDay()
+            }
+            .mapValues { (_, rows) ->
+                // Noite principal: sessão mais longa; em empate, a que começou antes.
+                val main = rows.minWith(
+                    compareByDescending<RawSamsungSleepRow> { it.endEpochMs - it.startEpochMs }
+                        .thenBy { it.startEpochMs }
+                )
+                ParsedSleepQuality(
+                    sleepScore = main.sleepScore,
+                    sleepEfficiencyPercent = main.efficiencyPercent
+                )
+            }
+            .toSortedMap()
+    }
+
+    private fun readCaloriesBurnedDetails(
+        reader: BufferedReader,
+        fileName: String,
+        indexByHeader: Map<String, Int>,
+        output: MutableMap<Long, CaloriesBurnedRow>
+    ): Int {
+        val dayTimeIdx = requireAnyColumn(indexByHeader, fileName, "com.samsung.shealth.calories_burned.day_time", "day_time")
+        val updateTimeIdx = indexByHeader["com.samsung.shealth.calories_burned.update_time"] ?: indexByHeader["update_time"]
+        val activeCalIdx = indexByHeader["com.samsung.shealth.calories_burned.active_calorie"] ?: indexByHeader["active_calorie"]
+        val restCalIdx = indexByHeader["com.samsung.shealth.calories_burned.rest_calorie"] ?: indexByHeader["rest_calorie"]
+        val exerciseCalIdx = indexByHeader["com.samsung.shealth.calories_burned.total_exercise_calories"] ?: indexByHeader["total_exercise_calories"]
+        val activeTimeIdx = indexByHeader["com.samsung.shealth.calories_burned.active_time"] ?: indexByHeader["active_time"]
+        val requiredSize = indexByHeader.size
+        var skipped = 0
+
+        reader.forEachLine { line ->
+            if (line.isBlank()) return@forEachLine
+            val row = parseCsvLine(line)
+            if (row.size < requiredSize) {
+                skipped++
+                return@forEachLine
+            }
+            val date = parseLocalDatePrefix(row[dayTimeIdx])
+            if (date == null) {
+                skipped++
+                return@forEachLine
+            }
+            val day = date.toEpochDay()
+            val updateRaw = updateTimeIdx?.let { row.getOrNull(it)?.trim() }.orEmpty()
+            val existing = output[day]
+            if (existing != null && updateRaw < existing.updateTimeRaw) return@forEachLine
+
+            output[day] = CaloriesBurnedRow(
+                updateTimeRaw = updateRaw,
+                activeCaloriesKcal = parseFiniteInRange(activeCalIdx?.let { row.getOrNull(it) }, 0.0, 20_000.0),
+                restCaloriesKcal = parseFiniteInRange(restCalIdx?.let { row.getOrNull(it) }, 0.0, 10_000.0),
+                exerciseCaloriesKcal = parseFiniteInRange(exerciseCalIdx?.let { row.getOrNull(it) }, 0.0, 20_000.0),
+                activeTimeMinutes = parseMsToMinutes(activeTimeIdx?.let { row.getOrNull(it) })
+            )
+        }
+        return skipped
+    }
+
+    private fun readActivityDaySummary(
+        reader: BufferedReader,
+        fileName: String,
+        indexByHeader: Map<String, Int>,
+        output: MutableMap<Long, ActivitySummaryRow>
+    ): Int {
+        val dayTimeIdx = requireColumn(indexByHeader, fileName, "day_time")
+        val updateTimeIdx = indexByHeader["update_time"]
+        val calIdx = indexByHeader["calorie"]
+        val activeTimeIdx = indexByHeader["active_time"]
+        val exerciseTimeIdx = indexByHeader["exercise_time"]
+        val dynamicActiveTimeIdx = indexByHeader["dynamic_active_time"]
+        val floorCountIdx = indexByHeader["floor_count"]
+        val requiredSize = indexByHeader.size
+        var skipped = 0
+
+        reader.forEachLine { line ->
+            if (line.isBlank()) return@forEachLine
+            val row = parseCsvLine(line)
+            if (row.size < requiredSize) {
+                skipped++
+                return@forEachLine
+            }
+            val date = parseLocalDatePrefix(row[dayTimeIdx])
+            if (date == null) {
+                skipped++
+                return@forEachLine
+            }
+            val day = date.toEpochDay()
+            val updateRaw = updateTimeIdx?.let { row.getOrNull(it)?.trim() }.orEmpty()
+            val existing = output[day]
+            if (existing != null && updateRaw < existing.updateTimeRaw) return@forEachLine
+
+            val floors = floorCountIdx?.let { row.getOrNull(it)?.trim()?.toDoubleOrNull()?.roundToInt() }
+                ?.takeIf { it in 0..1_000 }
+            output[day] = ActivitySummaryRow(
+                updateTimeRaw = updateRaw,
+                activeCaloriesFallbackKcal = parseFiniteInRange(calIdx?.let { row.getOrNull(it) }, 0.0, 20_000.0),
+                activeTimeMinutes = parseMsToMinutes(activeTimeIdx?.let { row.getOrNull(it) }),
+                exerciseTimeMinutes = parseMsToMinutes(exerciseTimeIdx?.let { row.getOrNull(it) }),
+                dynamicActiveTimeMinutes = parseMsToMinutes(dynamicActiveTimeIdx?.let { row.getOrNull(it) }),
+                floorsClimbed = floors
+            )
+        }
+        return skipped
+    }
+
+    private fun mergeActivityDays(
+        calories: Map<Long, CaloriesBurnedRow>,
+        summaries: Map<Long, ActivitySummaryRow>
+    ): Map<Long, ParsedActivityDay> {
+        val allDays = (calories.keys + summaries.keys).toSortedSet()
+        return allDays.associateWith { day ->
+            val cal = calories[day]
+            val sum = summaries[day]
+            ParsedActivityDay(
+                activeCaloriesKcal = cal?.activeCaloriesKcal ?: sum?.activeCaloriesFallbackKcal,
+                restCaloriesKcal = cal?.restCaloriesKcal,
+                exerciseCaloriesKcal = cal?.exerciseCaloriesKcal,
+                activeTimeMinutes = cal?.activeTimeMinutes ?: sum?.activeTimeMinutes,
+                exerciseTimeMinutes = sum?.exerciseTimeMinutes,
+                dynamicActiveTimeMinutes = sum?.dynamicActiveTimeMinutes,
+                floorsClimbed = sum?.floorsClimbed
+            )
+        }
+    }
+
+    private fun readHeartRateStreaming(
+        reader: BufferedReader,
+        fileName: String,
+        indexByHeader: Map<String, Int>,
+        defaultZoneId: ZoneId,
+        output: MutableMap<Long, HeartRateAccumulator>
+    ): Int {
+        val startIdx = requireAnyColumn(indexByHeader, fileName, "com.samsung.health.heart_rate.start_time", "start_time")
+        val offsetIdx = requireAnyColumn(indexByHeader, fileName, "com.samsung.health.heart_rate.time_offset", "time_offset")
+        val hrIdx = requireAnyColumn(indexByHeader, fileName, "com.samsung.health.heart_rate.heart_rate", "heart_rate")
+        val requiredSize = indexByHeader.size
+        var skipped = 0
+
+        reader.forEachLine { line ->
+            if (line.isBlank()) return@forEachLine
+            val row = parseCsvLine(line)
+            if (row.size < requiredSize) {
+                skipped++
+                return@forEachLine
+            }
+            val instant = parseUtcTimestamp(row[startIdx])
+            val bpm = row[hrIdx].trim().toDoubleOrNull()?.roundToInt()
+            if (instant == null || bpm == null || bpm !in 25..240) {
+                skipped++
+                return@forEachLine
+            }
+            val zone = parseTimeOffset(row[offsetIdx], defaultZoneId)
+            val day = instant.atZone(zone).toLocalDate().toEpochDay()
+            val acc = output[day]
+            if (acc == null) {
+                output[day] = HeartRateAccumulator(minBpm = bpm, sumBpm = bpm.toLong(), count = 1)
+            } else {
+                if (bpm < acc.minBpm) acc.minBpm = bpm
+                acc.sumBpm += bpm.toLong()
+                acc.count++
+            }
+        }
+        return skipped
+    }
+
+    private fun parseFiniteInRange(raw: String?, min: Double, max: Double): Double? =
+        raw?.trim()?.toDoubleOrNull()?.takeIf { it.isFinite() && it in min..max }
+
+    private fun parseMsToMinutes(raw: String?): Int? {
+        val ms = raw?.trim()?.toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0.0 } ?: return null
+        return (ms / 60_000.0).roundToInt().takeIf { it in 0..1_440 }
     }
 
     private fun readStepDailyTrend(

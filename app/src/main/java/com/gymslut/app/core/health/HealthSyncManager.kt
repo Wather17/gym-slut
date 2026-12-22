@@ -317,7 +317,18 @@ class HealthSyncManager internal constructor(
                     } else {
                         existing?.hydrationMl
                     },
-                    syncedAtEpochMs = nowEpochMs
+                    syncedAtEpochMs = nowEpochMs,
+                    sleepScore = existing?.sleepScore,
+                    sleepEfficiencyPercent = existing?.sleepEfficiencyPercent,
+                    activeCaloriesKcal = existing?.activeCaloriesKcal,
+                    restCaloriesKcal = existing?.restCaloriesKcal,
+                    exerciseCaloriesKcal = existing?.exerciseCaloriesKcal,
+                    activeTimeMinutes = existing?.activeTimeMinutes,
+                    exerciseTimeMinutes = existing?.exerciseTimeMinutes,
+                    dynamicActiveTimeMinutes = existing?.dynamicActiveTimeMinutes,
+                    floorsClimbed = existing?.floorsClimbed,
+                    minHeartRateBpm = existing?.minHeartRateBpm,
+                    avgHeartRateBpm = existing?.avgHeartRateBpm
                 )
             }
 

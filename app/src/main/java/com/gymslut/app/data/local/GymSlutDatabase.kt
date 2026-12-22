@@ -85,7 +85,7 @@ import com.gymslut.app.data.local.entity.UsageEventEntity
         UsageEventEntity::class,
         HydrationEntryEntity::class
     ],
-    version = 22,
+    version = 23,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -591,6 +591,22 @@ abstract class GymSlutDatabase : RoomDatabase() {
                 db.execSQL(
                     "CREATE UNIQUE INDEX IF NOT EXISTS `index_hydration_entries_externalId` ON `hydration_entries` (`externalId`)"
                 )
+            }
+        }
+
+        val MIGRATION_22_23 = object : Migration(22, 23) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `daily_health_metrics` ADD COLUMN `sleepScore` INTEGER DEFAULT NULL")
+                db.execSQL("ALTER TABLE `daily_health_metrics` ADD COLUMN `sleepEfficiencyPercent` REAL DEFAULT NULL")
+                db.execSQL("ALTER TABLE `daily_health_metrics` ADD COLUMN `activeCaloriesKcal` REAL DEFAULT NULL")
+                db.execSQL("ALTER TABLE `daily_health_metrics` ADD COLUMN `restCaloriesKcal` REAL DEFAULT NULL")
+                db.execSQL("ALTER TABLE `daily_health_metrics` ADD COLUMN `exerciseCaloriesKcal` REAL DEFAULT NULL")
+                db.execSQL("ALTER TABLE `daily_health_metrics` ADD COLUMN `activeTimeMinutes` INTEGER DEFAULT NULL")
+                db.execSQL("ALTER TABLE `daily_health_metrics` ADD COLUMN `exerciseTimeMinutes` INTEGER DEFAULT NULL")
+                db.execSQL("ALTER TABLE `daily_health_metrics` ADD COLUMN `dynamicActiveTimeMinutes` INTEGER DEFAULT NULL")
+                db.execSQL("ALTER TABLE `daily_health_metrics` ADD COLUMN `floorsClimbed` INTEGER DEFAULT NULL")
+                db.execSQL("ALTER TABLE `daily_health_metrics` ADD COLUMN `minHeartRateBpm` INTEGER DEFAULT NULL")
+                db.execSQL("ALTER TABLE `daily_health_metrics` ADD COLUMN `avgHeartRateBpm` INTEGER DEFAULT NULL")
             }
         }
     }

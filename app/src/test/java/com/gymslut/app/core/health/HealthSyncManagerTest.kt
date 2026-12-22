@@ -595,4 +595,45 @@ class HealthSyncManagerTest {
         assertEquals(3_000, repo.state.value[day]?.hydrationMl)
         assertEquals(2_100, repo.state.value[otherDay]?.hydrationMl)
     }
+
+    @Test
+    fun healthSync_preservesExtraSamsungHealthColumns() = runTest {
+        val gateway = FakeGateway()
+        val repo = FakeHealthMetricRepository()
+        val prefs = FakePreferencesRepository()
+        val day = today.toEpochDay()
+        repo.upsertAll(
+            listOf(
+                DailyHealthMetricEntity(
+                    dateEpochDay = day,
+                    stepsCount = 5_000,
+                    syncedAtEpochMs = 100L,
+                    sleepScore = 79,
+                    sleepEfficiencyPercent = 87.5,
+                    activeCaloriesKcal = 510.0,
+                    restCaloriesKcal = 1_650.0,
+                    exerciseCaloriesKcal = 240.0,
+                    activeTimeMinutes = 60,
+                    exerciseTimeMinutes = 30,
+                    dynamicActiveTimeMinutes = 25,
+                    floorsClimbed = 6,
+                    minHeartRateBpm = 54,
+                    avgHeartRateBpm = 71
+                )
+            )
+        )
+        val manager = createManager(gateway, repo, prefs)
+        gateway.permissions = HealthPermissionsState(stepsGranted = true)
+        gateway.stepsByDay = mapOf(day to 9_200)
+
+        manager.syncIfNeeded(force = true)
+        val saved = repo.state.value.getValue(day)
+        assertEquals(9_200, saved.stepsCount)
+        assertEquals(79, saved.sleepScore)
+        assertEquals(87.5, saved.sleepEfficiencyPercent!!, 0.001)
+        assertEquals(510.0, saved.activeCaloriesKcal!!, 0.001)
+        assertEquals(1_650.0, saved.restCaloriesKcal!!, 0.001)
+        assertEquals(54, saved.minHeartRateBpm)
+        assertEquals(71, saved.avgHeartRateBpm)
+    }
 }
