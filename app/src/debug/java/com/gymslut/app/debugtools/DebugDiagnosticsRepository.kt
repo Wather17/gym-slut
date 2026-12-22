@@ -64,7 +64,8 @@ data class DebugTableCounts(
     val metabolicProfile: Int = 0,
     val academyCards: Int = 0,
     val academyReviewLogs: Int = 0,
-    val dailyHealthMetrics: Int = 0
+    val dailyHealthMetrics: Int = 0,
+    val hydrationEntries: Int = 0
 )
 
 data class DebugHealthDiagnostics(
@@ -74,7 +75,9 @@ data class DebugHealthDiagnostics(
     val latestSleepDateEpochDay: Long? = null,
     val todaySteps: Int? = null,
     val todayHydrationMl: Int? = null,
-    val lastSyncFormatted: String = "-"
+    val lastSyncFormatted: String = "-",
+    val hydrationEntriesCount: Int = 0,
+    val daysSinceLastHydration: Long? = null
 )
 
 data class DebugAcademyDiagnostics(
@@ -216,6 +219,7 @@ data class DebugDiagnosticsSnapshot(
         appendLine("  academy_cards=${tableCounts.academyCards}")
         appendLine("  academy_review_logs=${tableCounts.academyReviewLogs}")
         appendLine("  daily_health_metrics=${tableCounts.dailyHealthMetrics}")
+        appendLine("  hydration_entries=${tableCounts.hydrationEntries}")
         appendLine("Saúde (Health Connect):")
         appendLine(
             "  availability=${health.availability.name}, days=${health.totalDays}, " +
@@ -226,7 +230,9 @@ data class DebugDiagnosticsSnapshot(
         } ?: "-"
         appendLine(
             "  last_sleep=$sleepLabel, today_steps=${health.todaySteps ?: "-"}, " +
-                "today_hydration_ml=${health.todayHydrationMl ?: "-"}"
+                "today_hydration_ml=${health.todayHydrationMl ?: "-"}, " +
+                "hydration_entries=${health.hydrationEntriesCount}, " +
+                "days_since_hydration=${health.daysSinceLastHydration ?: "-"}"
         )
         appendLine("Gym Academy:")
         appendLine(
@@ -403,7 +409,8 @@ class DebugDiagnosticsRepository internal constructor(
                 metabolicProfile = if (db.metabolicProfile == null) 0 else 1,
                 academyCards = db.academyCards.size,
                 academyReviewLogs = db.academyReviewLogs.size,
-                dailyHealthMetrics = db.dailyHealthMetrics.size
+                dailyHealthMetrics = db.dailyHealthMetrics.size,
+                hydrationEntries = db.hydrationEntries.size
             ),
             academy = DebugAcademyDiagnostics(
                 activeCards = activeAcademyCards.size,
@@ -454,6 +461,10 @@ class DebugDiagnosticsRepository internal constructor(
                 val latestSleep = eligibleHealth
                     .filter { it.sleepDurationMinutes != null }
                     .maxByOrNull { it.dateEpochDay }
+                val latestHydrationDay = eligibleHealth
+                    .filter { it.hydrationMl != null }
+                    .maxOfOrNull { it.dateEpochDay }
+                val daysSinceHydration = latestHydrationDay?.let { (today.toEpochDay() - it).coerceAtLeast(0L) }
                 val todayHealth = eligibleHealth.lastOrNull { it.dateEpochDay == today.toEpochDay() }
                 DebugHealthDiagnostics(
                     availability = healthAvailability,
@@ -462,7 +473,9 @@ class DebugDiagnosticsRepository internal constructor(
                     latestSleepDateEpochDay = latestSleep?.dateEpochDay,
                     todaySteps = todayHealth?.stepsCount,
                     todayHydrationMl = todayHealth?.hydrationMl,
-                    lastSyncFormatted = lastHealthSyncEpochMs?.let(::formatEpochTimestamp) ?: "-"
+                    lastSyncFormatted = lastHealthSyncEpochMs?.let(::formatEpochTimestamp) ?: "-",
+                    hydrationEntriesCount = db.hydrationEntries.size,
+                    daysSinceLastHydration = daysSinceHydration
                 )
             }
         )

@@ -24,6 +24,7 @@ import com.gymslut.app.data.repository.AcademyRepository
 import com.gymslut.app.data.repository.BodyWeightRepository
 import com.gymslut.app.data.repository.CatalogRepository
 import com.gymslut.app.data.repository.HealthMetricRepository
+import com.gymslut.app.data.repository.HydrationEntryRepository
 import com.gymslut.app.data.repository.MealPlanRepository
 import com.gymslut.app.data.repository.PlanRepository
 import com.gymslut.app.data.repository.SessionRepository
@@ -65,7 +66,8 @@ class TodayViewModel @Inject constructor(
     private val preferencesRepository: PreferencesRepository? = null,
     private val healthMetricRepository: HealthMetricRepository? = null,
     private val healthConnectGateway: HealthConnectGateway? = null,
-    private val healthSyncManager: HealthSyncManager? = null
+    private val healthSyncManager: HealthSyncManager? = null,
+    private val hydrationEntryRepository: HydrationEntryRepository? = null
 ) : ViewModel() {
 
     private data class TodayCoreSnapshot(
@@ -234,13 +236,15 @@ class TodayViewModel @Inject constructor(
     }
 
     private val healthMetricsFlow = healthMetricRepository?.observeAll() ?: flowOf(emptyList())
+    private val hydrationEntriesFlow = hydrationEntryRepository?.observeAll() ?: flowOf(emptyList())
 
     private val healthCardStateFlow: Flow<HealthTodayCardState?> = combine(
         healthMetricsFlow,
+        hydrationEntriesFlow,
         healthConnectedFlow,
         currentDate
-    ) { metrics, connected, today ->
-        if (!connected && metrics.isEmpty()) return@combine null
+    ) { metrics, hydrationEntries, connected, today ->
+        if (!connected && metrics.isEmpty() && hydrationEntries.isEmpty()) return@combine null
         val todayEpochDay = today.toEpochDay()
         val todayMetric = metrics.firstOrNull { it.dateEpochDay == todayEpochDay }
         val latestSleep = todayMetric?.sleepDurationMinutes
@@ -311,6 +315,21 @@ class TodayViewModel @Inject constructor(
             if (connected) {
                 healthSyncManager?.syncIfNeeded(force = false)
             }
+        }
+    }
+
+    fun addQuickHydration(volumeMl: Int) {
+        val repo = hydrationEntryRepository ?: return
+        viewModelScope.launch {
+            val today = currentDateProvider.today()
+            val nowMs = (currentTimeProvider?.nowEpochMs())
+                ?: today.atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+            repo.addManualLog(
+                dateEpochDay = today.toEpochDay(),
+                volumeMl = volumeMl,
+                recordedAtEpochMs = nowMs,
+                createdAtEpochMs = nowMs
+            )
         }
     }
 

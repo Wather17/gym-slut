@@ -216,7 +216,7 @@ class BackupManagerTest {
         )
 
         val exportedJson = backupRepo.exportToJson(exportedAtEpochMs = 5_000L)
-        assertTrue(exportedJson.contains("\"schemaVersion\": 21"))
+        assertTrue(exportedJson.contains("\"schemaVersion\": 22"))
         assertTrue(exportedJson.contains("\"bodyWeights\""))
         assertTrue(exportedJson.contains("\"waistMeasurements\""))
         assertTrue(exportedJson.contains("\"restSeconds\": 90"))
@@ -934,7 +934,8 @@ class BackupManagerTest {
                 academyCards: List<com.gymslut.app.data.local.entity.AcademyCardEntity>,
                 academyReviewLogs: List<com.gymslut.app.data.local.entity.AcademyReviewLogEntity>,
                 dailyHealthMetrics: List<com.gymslut.app.data.local.entity.DailyHealthMetricEntity>,
-                usageEvents: List<com.gymslut.app.data.local.entity.UsageEventEntity>?
+                usageEvents: List<com.gymslut.app.data.local.entity.UsageEventEntity>?,
+                hydrationEntries: List<com.gymslut.app.data.local.entity.HydrationEntryEntity>
             ) {
                 throw IllegalStateException("Simulated DB failure")
             }
@@ -1245,7 +1246,7 @@ class BackupManagerTest {
         cloudPreferences.current = CloudBackupSettings(false, false, 20)
 
         val json = backupRepo.exportToJson(2_000L)
-        assertTrue(json.contains("\"schemaVersion\": 21"))
+        assertTrue(json.contains("\"schemaVersion\": 22"))
         assertTrue(json.contains("\"themeMode\": \"LIGHT\""))
         assertTrue(json.contains("\"gamificationEnabled\": false"))
         assertTrue(json.contains("\"telemetryCollectionEnabled\": false"))
@@ -1287,7 +1288,7 @@ class BackupManagerTest {
         preferences.includeTelemetryInBackupEnabled = true
 
         val exportedJson = backupRepo.exportToJson(8_000L)
-        assertTrue(exportedJson.contains("\"schemaVersion\": 21"))
+        assertTrue(exportedJson.contains("\"schemaVersion\": 22"))
         assertTrue(exportedJson.contains("\"eventId\": \"${UsageEventType.SCREEN_TODAY_OPENED.storageKey}\""))
         assertTrue(exportedJson.contains("\"occurredAtEpochMs\": 1700000000000"))
         assertFalse(exportedJson.contains("untrusted.freeform"))
@@ -1339,14 +1340,14 @@ class BackupManagerTest {
         assertTrue(legacyV16.mealCheckIns.isEmpty())
 
         val current = backupRepo.exportToJson(3_000L)
-        val oldVersionWithSettings = current.replaceFirst("\"schemaVersion\": 21", "\"schemaVersion\": 14")
+        val oldVersionWithSettings = current.replaceFirst("\"schemaVersion\": 22", "\"schemaVersion\": 14")
         try {
             backupRepo.validateJson(oldVersionWithSettings)
             fail("v14 não pode conter os novos campos de preferências")
         } catch (_: BackupValidationException) {
         }
 
-        val v18WithGamification = current.replaceFirst("\"schemaVersion\": 21", "\"schemaVersion\": 18")
+        val v18WithGamification = current.replaceFirst("\"schemaVersion\": 22", "\"schemaVersion\": 18")
         try {
             backupRepo.validateJson(v18WithGamification)
             fail("v18 não pode conter gamificationEnabled")
@@ -1604,7 +1605,7 @@ class BackupManagerTest {
         )
 
         val jsonExport = backupRepo.exportToJson(exportedAtEpochMs = 60_000L)
-        assertTrue(jsonExport.contains("\"schemaVersion\": 21"))
+        assertTrue(jsonExport.contains("\"schemaVersion\": 22"))
         assertTrue(jsonExport.contains("\"academyCards\""))
         assertTrue(jsonExport.contains("\"academyReviewLogs\""))
         assertTrue(jsonExport.contains("\"academyPreferences\""))
@@ -1855,7 +1856,7 @@ class BackupManagerTest {
         assertTrue(db.backupDao().getAllDailyHealthMetrics().isEmpty())
 
         val prepared = backupRepo.prepareRestore(ByteArrayInputStream(zipBytes))
-        assertEquals(21, prepared.summary.schemaVersion)
+        assertEquals(22, prepared.summary.schemaVersion)
         assertEquals(1, prepared.summary.dailyHealthMetricCount)
         backupRepo.confirmRestore(prepared)
         assertEquals(listOf(validMetric.toEntity()), db.backupDao().getAllDailyHealthMetrics())
@@ -1997,5 +1998,57 @@ class BackupManagerTest {
             syncCalls++
         }
         override fun cancelAll() = Unit
+    }
+
+    @Test
+    fun hydrationEntries_roundTripV22_andRejectLegacyOrInvalidEntries() = runTest {
+        val day = 20_610L
+        db.hydrationEntryDao().upsertAll(
+            listOf(
+                com.gymslut.app.data.local.entity.HydrationEntryEntity(
+                    id = 1L,
+                    dateEpochDay = day,
+                    volumeMl = 500,
+                    recordedAtEpochMs = 1_000L,
+                    source = com.gymslut.app.data.local.entity.HydrationEntrySource.MANUAL_LOG,
+                    externalId = null,
+                    createdAtEpochMs = 1_000L
+                ),
+                com.gymslut.app.data.local.entity.HydrationEntryEntity(
+                    id = 2L,
+                    dateEpochDay = day,
+                    volumeMl = 400,
+                    recordedAtEpochMs = 1_000L,
+                    source = com.gymslut.app.data.local.entity.HydrationEntrySource.IMPORTED_SAMSUNG_HEALTH,
+                    externalId = "sh-uuid-1",
+                    createdAtEpochMs = 2_000L
+                )
+            )
+        )
+        val zipOut = ByteArrayOutputStream()
+        backupRepo.exportToZip(zipOut, exportedAtEpochMs = 5_000L)
+        db.hydrationEntryDao().deleteAll()
+
+        val prepared = backupRepo.prepareRestore(ByteArrayInputStream(zipOut.toByteArray()))
+        assertEquals(22, prepared.summary.schemaVersion)
+        assertEquals(2, prepared.summary.hydrationEntryCount)
+        backupRepo.confirmRestore(prepared)
+        assertEquals(2, db.hydrationEntryDao().getAll().size)
+
+        // Backup v21 sem hydrationEntries restaura normalmente
+        val v21Json = """{"schemaVersion":21,"exportedAtEpochMs":5000}"""
+        val v21Validated = backupRepo.validateJson(v21Json)
+        assertTrue(v21Validated.hydrationEntries.isEmpty())
+
+        // Rejeita v21 com hydrationEntries preenchido
+        val badV21 = """{"schemaVersion":21,"exportedAtEpochMs":5000,"hydrationEntries":[{"id":1,"dateEpochDay":20610,"volumeMl":250,"source":"MANUAL_LOG","createdAtEpochMs":1000}]}"""
+        assertTrue(runCatching { backupRepo.validateJson(badV21) }.exceptionOrNull() is BackupValidationException)
+
+        // Rejeita volume inválido e externalId duplicado
+        val badVol = """{"schemaVersion":22,"exportedAtEpochMs":5000,"hydrationEntries":[{"id":1,"dateEpochDay":20610,"volumeMl":0,"source":"MANUAL_LOG","createdAtEpochMs":1000}]}"""
+        assertTrue(runCatching { backupRepo.validateJson(badVol) }.exceptionOrNull() is BackupValidationException)
+
+        val dupExt = """{"schemaVersion":22,"exportedAtEpochMs":5000,"hydrationEntries":[{"id":1,"dateEpochDay":20610,"volumeMl":250,"source":"IMPORTED_SAMSUNG_HEALTH","externalId":"x","createdAtEpochMs":1000},{"id":2,"dateEpochDay":20610,"volumeMl":300,"source":"IMPORTED_SAMSUNG_HEALTH","externalId":"x","createdAtEpochMs":1000}]}"""
+        assertTrue(runCatching { backupRepo.validateJson(dupExt) }.exceptionOrNull() is BackupValidationException)
     }
 }

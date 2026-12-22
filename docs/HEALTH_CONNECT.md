@@ -74,10 +74,11 @@ Este documento descreve a política de privacidade, o passo a passo de configura
 
 ## 4. Persistência, Migração e Backup
 
-- **Entidade Room:** `DailyHealthMetricEntity` (tabela `daily_health_metrics`, `@PrimaryKey val dateEpochDay: Long`).
-  - Colunas: `sleepDurationMinutes`, `sleepStartEpochMs`, `sleepEndEpochMs`, `sleepDeepMinutes`, `sleepRemMinutes`, `sleepLightMinutes`, `sleepAwakeMinutes`, `stepsCount`, `hydrationMl` (todas anuláveis para suportar dados parciais) e `syncedAtEpochMs` (`NOT NULL`).
-- **Migração Room:** `GymSlutDatabase.version = 20` com `MIGRATION_19_20` criando `daily_health_metrics`.
-- **Backup portátil (`.zip` / `.json`):** `BackupPayload.CURRENT_SCHEMA_VERSION = 20`, retrocompatível com backups `v1..v19`. `BackupManager.validateHealthMetrics` valida datas válidas/únicas, intervalos não negativos e limites máximos.
+- **Entidade Room:** `DailyHealthMetricEntity` (tabela `daily_health_metrics`, `@PrimaryKey val dateEpochDay: Long`) e `HydrationEntryEntity` (tabela `hydration_entries`, índice em `dateEpochDay` e índice único em `externalId` — nunca em `(dateEpochDay, recordedAtEpochMs)`).
+  - Precedência diária de hidratação (`HydrationAggregationResolver`): `IMPORTED_SAMSUNG_HEALTH` (soma) > `MANUAL_DAILY_TOTAL` (mais recente) > `MANUAL_LOG` (soma) > `HEALTH_CONNECT`.
+  - O `HealthSyncManager` nunca sobrescreve `daily_health_metrics.hydrationMl` de dias que possuam fontes de prioridade superior ao Health Connect.
+- **Migração Room:** `GymSlutDatabase.version = 22` com `MIGRATION_21_22` criando `hydration_entries` e seus índices (após `MIGRATION_20_21` de `usage_events`).
+- **Backup portátil (`.zip` / `.json`):** `BackupPayload.CURRENT_SCHEMA_VERSION = 22`, retrocompatível com backups `v1..v21`. `BackupManager.validateHealthMetrics` e `BackupManager.validateHydrationEntries` validam datas válidas, IDs únicos, `externalId` não-vazio/único, intervalos não negativos e limites máximos.
 - **Exclusão explícita do backup:** as chaves `healthConnectLastSyncEpochMs` e `healthConnectInitialBackfillCompleted` (`PreferencesRepository` / DataStore) ficam **fora** do `BackupPayload` por representarem apenas o controle local de throttle e backfill inicial daquele dispositivo.
 
 ---
@@ -105,6 +106,7 @@ Todos os cálculos ficam em `core/health/HealthInsightsCalculator.kt` (função 
 - **Queda ou alta de NEAT (`|Δ| >= 20%`):** recomenda avaliar o gasto fora do treino antes de ajustar calorias.
 - **Sono médio `< 6h` nos últimos 7d** (com `>= 4` dias registrados): alerta sobre retenção hídrica e impacto na aderência.
 - **Hidratação média `< 75%` da referência nos últimos 7d** (com `>= 4` dias registrados): alerta sobre recuperação, desempenho, saciedade e flutuação de peso.
+- **Hidratação defasada (`>= 3 dias` sem registro):** `HydrationFreshness` dispara alerta no card **Hidratação**, no cruzamento **Hidratação × Rotina** e nas notas de `DietAdherenceAndReviewCalculator`.
 
 ### Separação Intencional de XP / Streak (v1)
 Na v1, métricas do Health Connect **não** geram XP, **não** afetam streak global e **não** criam conquistas na Gamificação v2. O objetivo é manter a tríade como ferramenta educativa de contexto e autoconhecimento sem penalizar quem não usa wearable ou não concede permissões.

@@ -5,7 +5,10 @@ import com.gymslut.app.core.preferences.PreferencesRepository
 import com.gymslut.app.core.time.CurrentDateProvider
 import com.gymslut.app.core.time.CurrentTimeProvider
 import com.gymslut.app.data.local.entity.DailyHealthMetricEntity
+import com.gymslut.app.data.local.entity.HydrationEntryEntity
+import com.gymslut.app.data.local.entity.HydrationEntrySource
 import com.gymslut.app.data.repository.HealthMetricRepository
+import com.gymslut.app.data.repository.HydrationEntryRepository
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
@@ -25,7 +28,8 @@ class DebugHealthSimulator internal constructor(
     private val currentDateProvider: CurrentDateProvider,
     private val currentTimeProvider: CurrentTimeProvider,
     private val zoneId: ZoneId,
-    private val healthSyncManager: HealthSyncManager? = null
+    private val healthSyncManager: HealthSyncManager? = null,
+    private val hydrationEntryRepository: HydrationEntryRepository? = null
 ) {
     @Inject
     constructor(
@@ -33,14 +37,16 @@ class DebugHealthSimulator internal constructor(
         preferencesRepository: PreferencesRepository,
         currentDateProvider: CurrentDateProvider,
         currentTimeProvider: CurrentTimeProvider,
-        healthSyncManager: HealthSyncManager
+        healthSyncManager: HealthSyncManager,
+        hydrationEntryRepository: HydrationEntryRepository
     ) : this(
         healthMetricRepository = healthMetricRepository,
         preferencesRepository = preferencesRepository,
         currentDateProvider = currentDateProvider,
         currentTimeProvider = currentTimeProvider,
         zoneId = ZoneId.systemDefault(),
-        healthSyncManager = healthSyncManager
+        healthSyncManager = healthSyncManager,
+        hydrationEntryRepository = hydrationEntryRepository
     )
 
     /**
@@ -60,22 +66,74 @@ class DebugHealthSimulator internal constructor(
             syncedAtEpochMs = nowEpochMs,
             zoneId = zoneId
         )
+        hydrationEntryRepository?.deleteAll()
         healthMetricRepository.deleteAll()
         healthMetricRepository.upsertAll(entries)
+        val hydrationEntries = buildHydrationEntriesForScenario(entries, today, nowEpochMs, zoneId)
+        if (hydrationEntries.isNotEmpty()) {
+            hydrationEntryRepository?.upsertAll(hydrationEntries)
+        }
         preferencesRepository.setHealthConnectLastSyncEpochMs(nowEpochMs)
         preferencesRepository.setHealthConnectInitialBackfillCompleted(true)
         return entries.size
     }
 
     /**
-     * Remove apenas os dados de Saúde (`daily_health_metrics`, `healthConnectLastSyncEpochMs` e
-     * `healthConnectInitialBackfillCompleted`), preservando treinos, dieta, catálogo e demais preferências.
+     * Remove apenas os dados de Saúde (`daily_health_metrics`, `hydration_entries`,
+     * `healthConnectLastSyncEpochMs` e `healthConnectInitialBackfillCompleted`), preservando
+     * treinos, dieta, catálogo e demais preferências.
      */
     suspend fun clearHealthDataOnly() {
+        hydrationEntryRepository?.deleteAll()
         healthMetricRepository.deleteAll()
         preferencesRepository.setHealthConnectLastSyncEpochMs(null)
         preferencesRepository.setHealthConnectInitialBackfillCompleted(false)
         healthSyncManager?.clearDiagnostics()
+    }
+
+    internal fun buildHydrationEntriesForScenario(
+        metrics: List<DailyHealthMetricEntity>,
+        today: LocalDate,
+        createdAtEpochMs: Long,
+        zoneId: ZoneId = this.zoneId
+    ): List<HydrationEntryEntity> = buildList {
+        metrics.forEach { metric ->
+            val totalMl = metric.hydrationMl ?: return@forEach
+            val date = LocalDate.ofEpochDay(metric.dateEpochDay)
+            val offset = (today.toEpochDay() - metric.dateEpochDay).toInt()
+            if (offset % 2 == 0) {
+                val firstMl = (totalMl / 2).coerceAtLeast(1)
+                val secondMl = (totalMl - firstMl).coerceAtLeast(1)
+                add(
+                    HydrationEntryEntity(
+                        dateEpochDay = metric.dateEpochDay,
+                        volumeMl = firstMl,
+                        recordedAtEpochMs = date.atTime(9, 30).atZone(zoneId).toInstant().toEpochMilli(),
+                        source = HydrationEntrySource.MANUAL_LOG,
+                        createdAtEpochMs = createdAtEpochMs
+                    )
+                )
+                add(
+                    HydrationEntryEntity(
+                        dateEpochDay = metric.dateEpochDay,
+                        volumeMl = secondMl,
+                        recordedAtEpochMs = date.atTime(15, 45).atZone(zoneId).toInstant().toEpochMilli(),
+                        source = HydrationEntrySource.MANUAL_LOG,
+                        createdAtEpochMs = createdAtEpochMs
+                    )
+                )
+            } else {
+                add(
+                    HydrationEntryEntity(
+                        dateEpochDay = metric.dateEpochDay,
+                        volumeMl = totalMl,
+                        recordedAtEpochMs = null,
+                        source = HydrationEntrySource.MANUAL_DAILY_TOTAL,
+                        createdAtEpochMs = createdAtEpochMs
+                    )
+                )
+            }
+        }
     }
 
     internal fun buildTwentyEightDayScenario(

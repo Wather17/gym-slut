@@ -74,7 +74,8 @@ data class PreparedBackupSummary(
     val mealPlanCount: Int = 0,
     val academyCardCount: Int = 0,
     val academyReviewLogCount: Int = 0,
-    val dailyHealthMetricCount: Int = 0
+    val dailyHealthMetricCount: Int = 0,
+    val hydrationEntryCount: Int = 0
 )
 
 data class PreparedBackup(
@@ -179,7 +180,8 @@ class RoomBackupRepository internal constructor(
                 dailyHealthMetrics = snapshot.dailyHealthMetrics.map { it.toBackupDto() },
                 telemetryEvents = exportedPreferences.includeTelemetryInBackup
                     .takeIf { it }
-                    ?.let { snapshot.usageEvents.mapNotNull { event -> event.toBackupDto() } }
+                    ?.let { snapshot.usageEvents.mapNotNull { event -> event.toBackupDto() } },
+                hydrationEntries = snapshot.hydrationEntries.map { it.toBackupDto() }
             )
             json.encodeToString(BackupPayload.serializer(), payload)
         }
@@ -243,7 +245,8 @@ class RoomBackupRepository internal constructor(
                 dailyHealthMetrics = snapshot.dailyHealthMetrics.map { it.toBackupDto() },
                 telemetryEvents = exportedPreferences.includeTelemetryInBackup
                     .takeIf { it }
-                    ?.let { snapshot.usageEvents.mapNotNull { event -> event.toBackupDto() } }
+                    ?.let { snapshot.usageEvents.mapNotNull { event -> event.toBackupDto() } },
+                hydrationEntries = snapshot.hydrationEntries.map { it.toBackupDto() }
             )
             val jsonBytes = json.encodeToString(BackupPayload.serializer(), payload).toByteArray(Charsets.UTF_8)
 
@@ -336,7 +339,8 @@ class RoomBackupRepository internal constructor(
                                 mealPlanCount = sanitizedPayload.mealPlans.size,
                                 academyCardCount = sanitizedPayload.academyCards.size,
                                 academyReviewLogCount = sanitizedPayload.academyReviewLogs.size,
-                                dailyHealthMetricCount = sanitizedPayload.dailyHealthMetrics.size
+                                dailyHealthMetricCount = sanitizedPayload.dailyHealthMetrics.size,
+                                hydrationEntryCount = sanitizedPayload.hydrationEntries.size
                             )
                         )
                     }
@@ -441,7 +445,8 @@ class RoomBackupRepository internal constructor(
                                 mealPlanCount = finalPayload.mealPlans.size,
                                 academyCardCount = finalPayload.academyCards.size,
                                 academyReviewLogCount = finalPayload.academyReviewLogs.size,
-                                dailyHealthMetricCount = finalPayload.dailyHealthMetrics.size
+                                dailyHealthMetricCount = finalPayload.dailyHealthMetrics.size,
+                                hydrationEntryCount = finalPayload.hydrationEntries.size
                             )
                         )
                     } catch (e: Exception) {
@@ -583,7 +588,8 @@ class RoomBackupRepository internal constructor(
                     academyCards = payload.academyCards.map { it.toEntity() },
                     academyReviewLogs = payload.academyReviewLogs.map { it.toEntity() },
                     dailyHealthMetrics = payload.dailyHealthMetrics.map { it.toEntity() },
-                    usageEvents = payload.telemetryEvents?.map { it.toEntity() }
+                    usageEvents = payload.telemetryEvents?.map { it.toEntity() },
+                    hydrationEntries = payload.hydrationEntries.map { it.toEntity() }
                 )
 
                 backupOldMediaDir?.deleteRecursively()
@@ -746,6 +752,13 @@ class RoomBackupRepository internal constructor(
         ) {
             throw BackupValidationException(
                 "Backup inválido: versão ${payload.schemaVersion} não suporta métricas de saúde."
+            )
+        }
+        if (payload.schemaVersion < HYDRATION_ENTRIES_BACKUP_SCHEMA_VERSION &&
+            payload.hydrationEntries.isNotEmpty()
+        ) {
+            throw BackupValidationException(
+                "Backup inválido: versão ${payload.schemaVersion} não suporta registros granulares de hidratação."
             )
         }
         payload.userPreferences?.let { preferences ->
@@ -965,8 +978,48 @@ class RoomBackupRepository internal constructor(
         validateDietAndShopping(payload)
         validateAcademy(payload)
         validateHealthMetrics(payload)
+        validateHydrationEntries(payload)
 
         return payload.copy(exercises = normalizedExercises)
+    }
+
+    private fun validateHydrationEntries(payload: BackupPayload) {
+        val entries = payload.hydrationEntries
+        if (entries.isEmpty()) return
+
+        val seenIds = HashSet<Long>(entries.size)
+        val seenExternalIds = HashSet<String>()
+        for (entry in entries) {
+            if (entry.id <= 0L || !seenIds.add(entry.id)) {
+                throw BackupValidationException(
+                    "Backup inválido: IDs de registros de hidratação devem ser positivos e únicos."
+                )
+            }
+            if (runCatching { LocalDate.ofEpochDay(entry.dateEpochDay) }.isFailure) {
+                throw BackupValidationException(
+                    "Backup inválido: data de registro de hidratação fora do intervalo permitido."
+                )
+            }
+            if (entry.volumeMl !in 1..MAX_HEALTH_HYDRATION_ML) {
+                throw BackupValidationException(
+                    "Backup inválido: volume de hidratação fora dos limites permitidos (${entry.volumeMl} mL)."
+                )
+            }
+            if ((entry.recordedAtEpochMs != null && entry.recordedAtEpochMs < 0L) ||
+                entry.createdAtEpochMs < 0L
+            ) {
+                throw BackupValidationException(
+                    "Backup inválido: timestamp inválido em registro de hidratação."
+                )
+            }
+            if (entry.externalId != null) {
+                if (entry.externalId.isBlank() || !seenExternalIds.add(entry.externalId)) {
+                    throw BackupValidationException(
+                        "Backup inválido: externalId vazio ou duplicado em registro de hidratação."
+                    )
+                }
+            }
+        }
     }
 
     private fun validateHealthMetrics(payload: BackupPayload) {
@@ -1451,6 +1504,7 @@ class RoomBackupRepository internal constructor(
         private const val GAMIFICATION_BACKUP_SCHEMA_VERSION = 19
         private const val HEALTH_METRICS_BACKUP_SCHEMA_VERSION = 20
         private const val TELEMETRY_BACKUP_SCHEMA_VERSION = 21
+        private const val HYDRATION_ENTRIES_BACKUP_SCHEMA_VERSION = 22
         private const val MAX_HEALTH_SLEEP_MINUTES = 1440
         private const val MAX_HEALTH_STEPS = 300_000
         private const val MAX_HEALTH_HYDRATION_ML = 30_000

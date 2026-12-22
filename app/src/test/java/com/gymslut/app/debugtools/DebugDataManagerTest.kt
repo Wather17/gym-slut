@@ -769,6 +769,7 @@ class DebugDataManagerTest {
         private var academyCards = emptyList<com.gymslut.app.data.local.entity.AcademyCardEntity>()
         private var academyReviewLogs = emptyList<com.gymslut.app.data.local.entity.AcademyReviewLogEntity>()
         private var dailyHealthMetrics = emptyList<com.gymslut.app.data.local.entity.DailyHealthMetricEntity>()
+        private var hydrationEntries = emptyList<com.gymslut.app.data.local.entity.HydrationEntryEntity>()
 
         override suspend fun getAllEquipment() = equipment
         override suspend fun getAllExercises() = exercises
@@ -799,6 +800,9 @@ class DebugDataManagerTest {
         override suspend fun insertAcademyCards(items: List<com.gymslut.app.data.local.entity.AcademyCardEntity>) { academyCards = items }
         override suspend fun insertAcademyReviewLogs(items: List<com.gymslut.app.data.local.entity.AcademyReviewLogEntity>) { academyReviewLogs = items }
         override suspend fun getAllDailyHealthMetrics() = dailyHealthMetrics
+        override suspend fun getAllHydrationEntries() = hydrationEntries
+        override suspend fun clearHydrationEntries() { hydrationEntries = emptyList() }
+        override suspend fun insertHydrationEntries(items: List<com.gymslut.app.data.local.entity.HydrationEntryEntity>) { hydrationEntries = items }
         override suspend fun getAllUsageEvents() = emptyList<com.gymslut.app.data.local.entity.UsageEventEntity>()
         override suspend fun clearUsageEvents() = Unit
         override suspend fun insertUsageEvents(items: List<com.gymslut.app.data.local.entity.UsageEventEntity>) = Unit
