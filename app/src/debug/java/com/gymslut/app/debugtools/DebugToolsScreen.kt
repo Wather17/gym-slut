@@ -849,6 +849,12 @@ internal fun DebugToolsScreenContent(
                         diag.health.daysSinceLastHydration?.toString() ?: "-"
                     )
                     KeyValueMonoRow("Última sync", diag.health.lastSyncFormatted)
+                    KeyValueMonoRow(
+                        "Backfill inicial",
+                        if (diag.health.initialBackfillCompleted) "Concluído" else "Pendente"
+                    )
+                    KeyValueMonoRow("Último resultado", diag.health.lastSyncOutcome)
+                    KeyValueMonoRow("Resumo técnico", diag.health.lastSyncSummary)
                     GymSlutPrimaryButton(
                         onClick = onLoadHealthScenario,
                         enabled = !state.isBusy,

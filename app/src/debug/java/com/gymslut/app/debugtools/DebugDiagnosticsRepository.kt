@@ -16,6 +16,8 @@ import com.gymslut.app.core.gamification.GamificationInput
 import com.gymslut.app.core.gamification.GamificationRankTier
 import com.gymslut.app.core.health.HealthConnectAvailability
 import com.gymslut.app.core.health.HealthConnectGateway
+import com.gymslut.app.core.health.HealthSyncManager
+import com.gymslut.app.feature.health.HealthSyncFeedbackFormatter
 import com.gymslut.app.core.media.CatalogMediaStorage
 import com.gymslut.app.core.media.NoOpCatalogMediaStorage
 import com.gymslut.app.core.notification.ActiveWorkoutNotificationController
@@ -77,7 +79,10 @@ data class DebugHealthDiagnostics(
     val todayHydrationMl: Int? = null,
     val lastSyncFormatted: String = "-",
     val hydrationEntriesCount: Int = 0,
-    val daysSinceLastHydration: Long? = null
+    val daysSinceLastHydration: Long? = null,
+    val initialBackfillCompleted: Boolean = false,
+    val lastSyncOutcome: String = "IDLE",
+    val lastSyncSummary: String = "-"
 )
 
 data class DebugAcademyDiagnostics(
@@ -234,6 +239,11 @@ data class DebugDiagnosticsSnapshot(
                 "hydration_entries=${health.hydrationEntriesCount}, " +
                 "days_since_hydration=${health.daysSinceLastHydration ?: "-"}"
         )
+        appendLine(
+            "  backfill_completed=${health.initialBackfillCompleted}, " +
+                "last_outcome=${health.lastSyncOutcome}, " +
+                "last_summary=${health.lastSyncSummary}"
+        )
         appendLine("Gym Academy:")
         appendLine(
             "  active=${academy.activeCards}, archived=${academy.archivedCards}, " +
@@ -288,7 +298,8 @@ class DebugDiagnosticsRepository internal constructor(
     private val currentTimeProvider: CurrentTimeProvider = object : CurrentTimeProvider {
         override fun nowInstant(): Instant = Instant.now()
     },
-    private val healthConnectGateway: HealthConnectGateway? = null
+    private val healthConnectGateway: HealthConnectGateway? = null,
+    private val healthSyncManager: HealthSyncManager? = null
 ) : DebugDiagnosticsProvider {
 
     @Inject
@@ -304,7 +315,8 @@ class DebugDiagnosticsRepository internal constructor(
         @ApplicationContext context: Context,
         notificationController: ActiveWorkoutNotificationController,
         currentTimeProvider: CurrentTimeProvider,
-        healthConnectGateway: HealthConnectGateway
+        healthConnectGateway: HealthConnectGateway,
+        healthSyncManager: HealthSyncManager
     ) : this(
         backupDao = backupDao,
         preferencesRepository = preferencesRepository,
@@ -318,7 +330,8 @@ class DebugDiagnosticsRepository internal constructor(
         context = context,
         notificationController = notificationController,
         currentTimeProvider = currentTimeProvider,
-        healthConnectGateway = healthConnectGateway
+        healthConnectGateway = healthConnectGateway,
+        healthSyncManager = healthSyncManager
     )
 
     override suspend fun loadSnapshot(): DebugDiagnosticsSnapshot {
@@ -327,6 +340,8 @@ class DebugDiagnosticsRepository internal constructor(
         val prefs = preferencesRepository.workoutPreferences.first()
         val gamificationEnabled = preferencesRepository.gamificationEnabled.first()
         val lastHealthSyncEpochMs = preferencesRepository.healthConnectLastSyncEpochMs.first()
+        val initialBackfillCompleted = preferencesRepository.healthConnectInitialBackfillCompleted.first()
+        val lastSyncDiag = healthSyncManager?.lastSyncDiagnostics?.value
         val healthAvailability = healthConnectGateway?.getAvailability()
             ?: HealthConnectAvailability.NOT_SUPPORTED
         val timer = restTimerSessionManager.state.value
@@ -466,6 +481,12 @@ class DebugDiagnosticsRepository internal constructor(
                     .maxOfOrNull { it.dateEpochDay }
                 val daysSinceHydration = latestHydrationDay?.let { (today.toEpochDay() - it).coerceAtLeast(0L) }
                 val todayHealth = eligibleHealth.lastOrNull { it.dateEpochDay == today.toEpochDay() }
+                val lastSyncSummary = lastSyncDiag?.let { diag ->
+                    val windowPart = diag.windowDays?.let { "${it}d" } ?: "-"
+                    val countsPart = "sono=${diag.domainCounts.sleepDays} passos=${diag.domainCounts.stepsDays} agua=${diag.domainCounts.hydrationDays}"
+                    val failPart = "falhas=${HealthSyncFeedbackFormatter.formatFailures(diag.failedDomains)}"
+                    "$windowPart | $countsPart | $failPart"
+                } ?: "-"
                 DebugHealthDiagnostics(
                     availability = healthAvailability,
                     totalDays = db.dailyHealthMetrics.size,
@@ -475,7 +496,10 @@ class DebugDiagnosticsRepository internal constructor(
                     todayHydrationMl = todayHealth?.hydrationMl,
                     lastSyncFormatted = lastHealthSyncEpochMs?.let(::formatEpochTimestamp) ?: "-",
                     hydrationEntriesCount = db.hydrationEntries.size,
-                    daysSinceLastHydration = daysSinceHydration
+                    daysSinceLastHydration = daysSinceHydration,
+                    initialBackfillCompleted = initialBackfillCompleted,
+                    lastSyncOutcome = lastSyncDiag?.outcome ?: "IDLE",
+                    lastSyncSummary = lastSyncSummary
                 )
             }
         )

@@ -362,41 +362,21 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun syncHealthConnectNow() {
+        runHealthSync(forceFullBackfill = false)
+    }
+
+    fun reimportHealthConnectHistory() {
+        runHealthSync(forceFullBackfill = true)
+    }
+
+    private fun runHealthSync(forceFullBackfill: Boolean) {
         val manager = healthSyncManager ?: return
         if (healthIsSyncingFlow.value) return
         viewModelScope.launch {
             healthIsSyncingFlow.value = true
             try {
-                when (val result = manager.syncIfNeeded(force = true)) {
-                    is HealthSyncResult.Success -> {
-                        feedbackState.value = "Saúde sincronizada (${result.syncedDaysCount} dias)." to false
-                    }
-                    is HealthSyncResult.PartialSuccess -> {
-                        feedbackState.value =
-                            "Sincronização parcial (${result.syncedDaysCount} dias; " +
-                                "falha em ${result.failedDomains.size} domínio(s))." to false
-                    }
-                    is HealthSyncResult.Empty -> {
-                        feedbackState.value =
-                            "Health Connect consultado — nenhum registro nos últimos ${result.windowDays} dias." to false
-                    }
-                    is HealthSyncResult.SkippedThrottled -> {
-                        feedbackState.value = "Aguarde alguns minutos antes de sincronizar novamente." to false
-                    }
-                    HealthSyncResult.MissingPermissions -> {
-                        feedbackState.value = "Autorize ao menos uma permissão no Health Connect." to true
-                    }
-                    is HealthSyncResult.Unavailable -> {
-                        feedbackState.value = when (result.availability) {
-                            HealthConnectAvailability.NOT_INSTALLED ->
-                                "Health Connect não está instalado neste dispositivo."
-                            else -> "Health Connect não suportado neste dispositivo."
-                        } to true
-                    }
-                    is HealthSyncResult.Error -> {
-                        feedbackState.value = "Erro ao sincronizar saúde: ${result.message}" to true
-                    }
-                }
+                val result = manager.syncIfNeeded(force = true, forceFullBackfill = forceFullBackfill)
+                feedbackState.value = com.gymslut.app.feature.health.HealthSyncFeedbackFormatter.format(result)
                 refreshHealthConnectStatus()
             } finally {
                 healthIsSyncingFlow.value = false
