@@ -42,6 +42,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -160,6 +161,7 @@ class DebugHealthSimulatorTest {
             val insertedDays = simulator.loadTwentyEightDayScenario()
             assertEquals(28, insertedDays)
             assertEquals(nowInstant.toEpochMilli(), prefs.healthConnectLastSyncEpochMs.first())
+            assertTrue(prefs.healthConnectInitialBackfillCompleted.first())
 
             val metrics = healthRepo.getAll()
             assertEquals(28, metrics.size)
@@ -224,6 +226,7 @@ class DebugHealthSimulatorTest {
             simulator.clearHealthDataOnly()
             assertTrue(healthRepo.getAll().isEmpty())
             assertNull(prefs.healthConnectLastSyncEpochMs.first())
+            assertFalse(prefs.healthConnectInitialBackfillCompleted.first())
             assertEquals(1, db.backupDao().getAllEquipment().size)
             assertEquals(1, db.backupDao().getAllSessions().size)
             assertEquals(1, db.backupDao().getAllMealCheckIns().size)
@@ -288,14 +291,17 @@ class DebugHealthSimulatorTest {
         private val theme = MutableStateFlow(ThemeMode.DARK)
         private val workout = MutableStateFlow(WorkoutPreferences())
         private val healthSync = MutableStateFlow<Long?>(null)
+        private val backfillCompleted = MutableStateFlow(false)
         override val themeMode: Flow<ThemeMode> = theme
         override val workoutPreferences: Flow<WorkoutPreferences> = workout
         override val healthConnectLastSyncEpochMs: Flow<Long?> = healthSync
+        override val healthConnectInitialBackfillCompleted: Flow<Boolean> = backfillCompleted
         override suspend fun setThemeMode(mode: ThemeMode) { theme.value = mode }
         override suspend fun setKeepScreenOn(enabled: Boolean) { workout.value = workout.value.copy(keepScreenOn = enabled) }
         override suspend fun setHapticFeedbackEnabled(enabled: Boolean) { workout.value = workout.value.copy(hapticFeedbackEnabled = enabled) }
         override suspend fun setAutoStartRestTimer(enabled: Boolean) { workout.value = workout.value.copy(autoStartRestTimer = enabled) }
         override suspend fun setRestTimerVibrationEnabled(enabled: Boolean) { workout.value = workout.value.copy(restTimerVibrationEnabled = enabled) }
         override suspend fun setHealthConnectLastSyncEpochMs(epochMs: Long?) { healthSync.value = epochMs }
+        override suspend fun setHealthConnectInitialBackfillCompleted(completed: Boolean) { backfillCompleted.value = completed }
     }
 }

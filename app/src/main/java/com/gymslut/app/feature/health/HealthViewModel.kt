@@ -193,6 +193,16 @@ class HealthViewModel @Inject constructor(
                             "Sincronização concluída — sem novos registros."
                         }
                     }
+                    is HealthSyncResult.PartialSuccess -> {
+                        usageTelemetry.record(UsageEventType.HEALTH_SYNC_COMPLETED)
+                        feedbackFlow.value =
+                            "Sincronização parcial (${result.syncedDaysCount} dias atualizados; " +
+                                "falha em ${result.failedDomains.size} domínio(s))."
+                    }
+                    is HealthSyncResult.Empty -> {
+                        feedbackFlow.value =
+                            "Health Connect consultado — nenhum registro encontrado nos últimos ${result.windowDays} dias."
+                    }
                     is HealthSyncResult.SkippedThrottled -> {
                         feedbackFlow.value = "Aguarde alguns minutos antes de sincronizar novamente."
                     }

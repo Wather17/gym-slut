@@ -9,7 +9,7 @@ Este documento descreve a política de privacidade, o passo a passo de configura
 - **100% on-device:** todos os dados lidos do Android Health Connect são gravados exclusivamente no banco local Room (`daily_health_metrics`) do seu aparelho.
 - **Sem servidores do Gym Slut:** o aplicativo não possui backend próprio e não envia dados de saúde para nenhum serviço externo.
 - **Somente leitura:** o Gym Slut **nunca** escreve, altera ou apaga registros dentro do Health Connect.
-- **Backup sob controle do usuário:** se você exportar manualmente um backup `.zip` ou ativar o backup automático na sua própria conta **Cloudflare R2**, a tabela `daily_health_metrics` acompanha esse backup. O timestamp local `healthConnectLastSyncEpochMs` **não** é incluído no backup.
+- **Backup sob controle do usuário:** se você exportar manualmente um backup `.zip` ou ativar o backup automático na sua própria conta **Cloudflare R2**, a tabela `daily_health_metrics` acompanha esse backup. As chaves locais `healthConnectLastSyncEpochMs` e `healthConnectInitialBackfillCompleted` **não** são incluídas no backup.
 - **Opt-in granular:** você pode conceder apenas parte das permissões (ex.: somente Sono e Passos) e revogá-las a qualquer momento nas configurações do Android / Health Connect.
 
 ---
@@ -22,7 +22,7 @@ Este documento descreve a política de privacidade, o passo a passo de configura
 2. **Ative o compartilhamento no Samsung Health:**
    - Abra o **Samsung Health** no celular emparelhado com seu **Galaxy Fit 3** ou **Galaxy Watch**.
    - Acesse **Menu (≡) → Configurações (⚙) → Health Connect**.
-   - Ative o compartilhamento para **Gym Slut** (ou permita que o Samsung Health **grave** **Sono**, **Passos** e **Água/Hidratação** no Health Connect).
+   - Ative o compartilhamento para **Gym Slut** (ou permita que o Samsung Health **grave** **Sono** e **Passos** no Health Connect). *Nota verificada:* o Samsung Health não declara `WRITE_HYDRATION` no Android, portanto registros de água não chegam automaticamente pelo Health Connect.
    - *Dica:* abra o Samsung Health após acordar para garantir que a última sincronização Bluetooth do relógio/pulseira já foi enviada ao Health Connect.
 3. **Conceda permissões no Gym Slut:**
    - Abra **Configurações → Saúde (Android Health Connect)** (ou o atalho em **Hoje → Saúde**).
@@ -62,10 +62,13 @@ Este documento descreve a política de privacidade, o passo a passo de configura
   - Limites defensivos aplicados na leitura: passos em `0..300_000`, hidratação em `0..30_000 mL`.
 - **Permissões parciais (`HealthSyncManager.kt`):**
   - Se o usuário autorizar apenas parte dos domínios (ex.: Sono e Passos, sem Hidratação), colunas de domínios não concedidos **não** são sobrescritas com `null` — valores anteriores gravados no Room são preservados.
-- **Janelas de sincronização e throttle:**
-  - **Primeira sincronização:** `180 dias` com `READ_HEALTH_DATA_HISTORY` disponível e concedida; `30 dias` sem ela (respeitando o floor de 30 dias do Health Connect).
-  - **Sincronizações incrementais subsequentes:** janela deslizante de **`14 dias`**, preservando todo o histórico anterior em `daily_health_metrics`.
-  - **Throttle foreground:** **`15 minutos`** (`THROTTLE_WINDOW_MS = 15 * 60_000L`) quando `force = false`, serializado por `Mutex`. Ação manual "Sincronizar agora" usa `force = true`.
+- **Janelas de sincronização, backfill e throttle (`HealthSyncManager.kt`):**
+  - **Backfill desacoplado do throttle:** a flag local `healthConnectInitialBackfillCompleted` (default `false`) define quando a janela inicial completa (`180 dias` com `READ_HEALTH_DATA_HISTORY`, `30 dias` sem ela) já foi concluída com sucesso (`syncedDaysCount > 0` e sem falhas de domínio). O parâmetro `forceFullBackfill = true` força novamente a janela completa.
+  - **Sincronizações incrementais subsequentes:** após o backfill inicial, usa janela deslizante de **`14 dias`**, preservando todo o histórico anterior em `daily_health_metrics`.
+  - **Sincronização vazia (`HealthSyncResult.Empty`):** não marca `healthConnectInitialBackfillCompleted = true` e, quando ainda não existem métricas locais no Room, não grava `healthConnectLastSyncEpochMs` para não bloquear tentativas automáticas subsequentes via throttle.
+  - **Isolamento por domínio (`HealthSyncResult.PartialSuccess` / `Error`):** `SLEEP`, `STEPS` e `HYDRATION` são lidos em blocos `try/catch` isolados (sempre relançando `CancellationException`). Se parte dos domínios falhar, os dados válidos são persistidos sem sobrescrever colunas dos domínios com erro e sem marcar o backfill inicial como concluído.
+  - **Throttle foreground:** **`15 minutos`** (`THROTTLE_WINDOW_MS = 15 * 60_000L`) quando `force = false` e há métricas locais, serializado por `Mutex`.
+  - **Observabilidade sem PII:** `HealthSyncManager.lastSyncDiagnostics` e os logs de `HealthSyncManager`/`AndroidHealthConnectGateway` registram apenas metadados técnicos (resultado, janela, contagens de dias por domínio e classe da exceção), nunca valores individuais de saúde.
 
 ---
 
@@ -75,7 +78,7 @@ Este documento descreve a política de privacidade, o passo a passo de configura
   - Colunas: `sleepDurationMinutes`, `sleepStartEpochMs`, `sleepEndEpochMs`, `sleepDeepMinutes`, `sleepRemMinutes`, `sleepLightMinutes`, `sleepAwakeMinutes`, `stepsCount`, `hydrationMl` (todas anuláveis para suportar dados parciais) e `syncedAtEpochMs` (`NOT NULL`).
 - **Migração Room:** `GymSlutDatabase.version = 20` com `MIGRATION_19_20` criando `daily_health_metrics`.
 - **Backup portátil (`.zip` / `.json`):** `BackupPayload.CURRENT_SCHEMA_VERSION = 20`, retrocompatível com backups `v1..v19`. `BackupManager.validateHealthMetrics` valida datas válidas/únicas, intervalos não negativos e limites máximos.
-- **Exclusão explícita do backup:** a chave `healthConnectLastSyncEpochMs` (`PreferencesRepository` / DataStore) fica **fora** do `BackupPayload` por representar apenas o controle local de throttle e janela incremental daquele dispositivo.
+- **Exclusão explícita do backup:** as chaves `healthConnectLastSyncEpochMs` e `healthConnectInitialBackfillCompleted` (`PreferencesRepository` / DataStore) ficam **fora** do `BackupPayload` por representarem apenas o controle local de throttle e backfill inicial daquele dispositivo.
 
 ---
 
@@ -124,4 +127,4 @@ O simulador `DebugHealthSimulator` fica **100% isolado em `app/src/debug/`** (au
 3. Para exercitar os 5 cruzamentos na íntegra, combine o cenário de Saúde com um preset que contenha histórico de treinos, dieta e pesagens (ou carregue os simuladores de Peso/Cintura) e navegue até **Saúde** e **Dieta → Reavaliação**.
 4. Use **Debug Time Travel** (`+1 dia`, `+7 dias` ou `Hoje real`) para conferir atualização de janelas e diagnósticos.
 5. Para inspecionar o estado, use **Atualizar** / **Copiar resumo** no **Inspetor de Banco (Room)** — o relatório inclui `daily_health_metrics` e a seção `Saúde (Health Connect):` (disponibilidade, total de dias, última noite de sono, passos de hoje, água de hoje e última sync).
-6. Para limpar apenas os dados de Saúde sem afetar treinos, dieta ou catálogo, toque em **Limpar dados de Saúde**. O **Reset completo de fábrica** (`DebugDataManager.factoryReset()`) também limpa `daily_health_metrics` e `healthConnectLastSyncEpochMs`.
+6. Para limpar apenas os dados de Saúde sem afetar treinos, dieta ou catálogo, toque em **Limpar dados de Saúde**. O **Reset completo de fábrica** (`DebugDataManager.factoryReset()`) também limpa `daily_health_metrics`, `healthConnectLastSyncEpochMs`, `healthConnectInitialBackfillCompleted` e o diagnóstico em memória.
