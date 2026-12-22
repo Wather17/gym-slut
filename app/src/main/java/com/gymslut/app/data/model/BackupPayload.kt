@@ -93,7 +93,7 @@ data class BackupPayload(
     val hydrationEntries: List<HydrationEntryBackupDto> = emptyList()
 ) {
     companion object {
-        const val CURRENT_SCHEMA_VERSION = 22
+        const val CURRENT_SCHEMA_VERSION = 23
     }
 }
 
@@ -161,7 +161,18 @@ data class DailyHealthMetricBackupDto(
     val sleepAwakeMinutes: Int? = null,
     val stepsCount: Int? = null,
     val hydrationMl: Int? = null,
-    val syncedAtEpochMs: Long
+    val syncedAtEpochMs: Long,
+    val sleepScore: Int? = null,
+    val sleepEfficiencyPercent: Double? = null,
+    val activeCaloriesKcal: Double? = null,
+    val restCaloriesKcal: Double? = null,
+    val exerciseCaloriesKcal: Double? = null,
+    val activeTimeMinutes: Int? = null,
+    val exerciseTimeMinutes: Int? = null,
+    val dynamicActiveTimeMinutes: Int? = null,
+    val floorsClimbed: Int? = null,
+    val minHeartRateBpm: Int? = null,
+    val avgHeartRateBpm: Int? = null
 )
 
 fun DailyHealthMetricEntity.toBackupDto() = DailyHealthMetricBackupDto(
@@ -175,7 +186,18 @@ fun DailyHealthMetricEntity.toBackupDto() = DailyHealthMetricBackupDto(
     sleepAwakeMinutes = sleepAwakeMinutes,
     stepsCount = stepsCount,
     hydrationMl = hydrationMl,
-    syncedAtEpochMs = syncedAtEpochMs
+    syncedAtEpochMs = syncedAtEpochMs,
+    sleepScore = sleepScore,
+    sleepEfficiencyPercent = sleepEfficiencyPercent,
+    activeCaloriesKcal = activeCaloriesKcal,
+    restCaloriesKcal = restCaloriesKcal,
+    exerciseCaloriesKcal = exerciseCaloriesKcal,
+    activeTimeMinutes = activeTimeMinutes,
+    exerciseTimeMinutes = exerciseTimeMinutes,
+    dynamicActiveTimeMinutes = dynamicActiveTimeMinutes,
+    floorsClimbed = floorsClimbed,
+    minHeartRateBpm = minHeartRateBpm,
+    avgHeartRateBpm = avgHeartRateBpm
 )
 
 fun DailyHealthMetricBackupDto.toEntity() = DailyHealthMetricEntity(
@@ -189,7 +211,18 @@ fun DailyHealthMetricBackupDto.toEntity() = DailyHealthMetricEntity(
     sleepAwakeMinutes = sleepAwakeMinutes,
     stepsCount = stepsCount,
     hydrationMl = hydrationMl,
-    syncedAtEpochMs = syncedAtEpochMs
+    syncedAtEpochMs = syncedAtEpochMs,
+    sleepScore = sleepScore,
+    sleepEfficiencyPercent = sleepEfficiencyPercent,
+    activeCaloriesKcal = activeCaloriesKcal,
+    restCaloriesKcal = restCaloriesKcal,
+    exerciseCaloriesKcal = exerciseCaloriesKcal,
+    activeTimeMinutes = activeTimeMinutes,
+    exerciseTimeMinutes = exerciseTimeMinutes,
+    dynamicActiveTimeMinutes = dynamicActiveTimeMinutes,
+    floorsClimbed = floorsClimbed,
+    minHeartRateBpm = minHeartRateBpm,
+    avgHeartRateBpm = avgHeartRateBpm
 )
 
 @Serializable

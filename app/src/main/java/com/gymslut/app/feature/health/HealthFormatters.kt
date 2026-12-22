@@ -89,4 +89,14 @@ object HealthFormatters {
 
     fun formatShortDate(epochDay: Long): String =
         LocalDate.ofEpochDay(epochDay).format(SHORT_DATE_FORMATTER)
+
+    fun formatKcal(kcal: Double?): String {
+        if (kcal == null || !kcal.isFinite()) return "—"
+        return "${INTEGER_FORMAT.format(kcal.coerceAtLeast(0.0).roundToInt())} kcal"
+    }
+
+    fun formatBpm(bpm: Int?): String {
+        if (bpm == null) return "—"
+        return "$bpm bpm"
+    }
 }

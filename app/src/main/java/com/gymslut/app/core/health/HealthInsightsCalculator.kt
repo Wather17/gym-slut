@@ -62,7 +62,28 @@ data class HealthWindowSummary(
     val hydrationDaysCount: Int,
     val averageHydrationMl: Double?,
     val todayHydrationMl: Int?,
-    val hydrationTargetMetDaysCount: Int
+    val hydrationTargetMetDaysCount: Int,
+    // Extras Samsung Health
+    val sleepScoreDaysCount: Int = 0,
+    val averageSleepScore: Double? = null,
+    val averageSleepEfficiencyPercent: Double? = null,
+    val activityDaysCount: Int = 0,
+    val averageActiveCaloriesKcal: Double? = null,
+    val averageRestCaloriesKcal: Double? = null,
+    val averageTotalCaloriesKcal: Double? = null,
+    val averageActiveTimeMinutes: Double? = null,
+    val averageExerciseTimeMinutes: Double? = null,
+    val recentWeekTotalCaloriesAverage: Double? = null,
+    val previousWeekTotalCaloriesAverage: Double? = null,
+    val recentWeekEnergyDaysCount: Int = 0,
+    val previousWeekEnergyDaysCount: Int = 0,
+    val energyWeeklyDeltaPercent: Double? = null,
+    val recentWeekActiveCaloriesAverage: Double? = null,
+    val previousWeekActiveCaloriesAverage: Double? = null,
+    val activeCaloriesWeeklyDeltaPercent: Double? = null,
+    val heartRateDaysCount: Int = 0,
+    val averageMinHeartRateBpm: Double? = null,
+    val averageMeanHeartRateBpm: Double? = null
 )
 
 sealed interface CorrelationResult<out T> {
@@ -120,12 +141,23 @@ data class HydrationRoutineCorrelation(
     val referenceMl: Int
 )
 
+data class EnergyWeightCorrelation(
+    val recentWeekAverageTotalKcal: Double,
+    val previousWeekAverageTotalKcal: Double,
+    val recentWeekDaysCount: Int,
+    val previousWeekDaysCount: Int,
+    val energyDeltaPercent: Double,
+    val weightWeeklyDeltaKg: Double?,
+    val weightWeeklyDeltaPercent: Double?
+)
+
 data class HealthRoutineCorrelations(
     val sleepVsDiet: CorrelationResult<SleepDietCorrelation>,
     val sleepVsWorkouts: CorrelationResult<SleepWorkoutCorrelation>,
     val sleepVsWeightFluctuation: CorrelationResult<SleepWeightCorrelation>,
     val stepsVsWeight: CorrelationResult<StepsWeightCorrelation>,
-    val hydrationVsRoutine: CorrelationResult<HydrationRoutineCorrelation>
+    val hydrationVsRoutine: CorrelationResult<HydrationRoutineCorrelation>,
+    val energyVsWeight: CorrelationResult<EnergyWeightCorrelation>
 )
 
 data class HydrationFreshness(
@@ -162,6 +194,7 @@ object HealthInsightsCalculator {
     const val MIN_DAYS_FOR_NEAT_WEEKLY_COMPARISON = 4
     const val MIN_SAMPLES_PER_CORRELATION_BUCKET = 3
     const val NEAT_RELEVANT_DELTA_PERCENT = 20.0
+    const val ACTIVE_ENERGY_RELEVANT_DELTA_PERCENT = 15.0
     const val MIN_RECENT_DAYS_FOR_DIET_NOTES = 4
 
     private const val MINUTES_PER_DAY = 1440
@@ -328,6 +361,16 @@ object HealthInsightsCalculator {
                     "Dados de hidratação defasados (último registro há ${freshness.daysSinceLastRecord} dias) — registre água ou importe o histórico antes de interpretar esta métrica."
                 )
             }
+
+            // Nota educativa opcional de gasto ativo estimado quando não há nota de NEAT conflitante.
+            val activeDelta = window14.activeCaloriesWeeklyDeltaPercent
+            if (neatDelta == null && activeDelta != null && kotlin.math.abs(activeDelta) >= ACTIVE_ENERGY_RELEVANT_DELTA_PERCENT) {
+                val pct = String.format(PT_BR, "%.0f", kotlin.math.abs(activeDelta))
+                val direction = if (activeDelta > 0) "Alta" else "Queda"
+                add(
+                    "$direction de $pct% no gasto ativo estimado nos últimos 7 dias — contexto educativo para avaliar oscilações de peso."
+                )
+            }
         }
     }
 
@@ -416,6 +459,56 @@ object HealthInsightsCalculator {
         }
 
         val hydrationValues = inWindow.mapNotNull { it.hydrationMl }
+        val sleepScores = inWindow.mapNotNull { it.sleepScore }
+        val sleepEfficiencies = inWindow.mapNotNull { it.sleepEfficiencyPercent }
+        val activeKcalValues = inWindow.mapNotNull { it.activeCaloriesKcal }
+        val restKcalValues = inWindow.mapNotNull { it.restCaloriesKcal }
+        val totalKcalValues = inWindow.mapNotNull { totalEstimatedKcal(it) }
+        val activeTimeValues = inWindow.mapNotNull { it.activeTimeMinutes }
+        val exerciseTimeValues = inWindow.mapNotNull { it.exerciseTimeMinutes }
+
+        val recentTotalEnergy = eligibleMetrics
+            .filter { it.dateEpochDay in recentStart..todayDay }
+            .mapNotNull { totalEstimatedKcal(it) }
+        val prevTotalEnergy = eligibleMetrics
+            .filter { it.dateEpochDay in prevStart..prevEnd }
+            .mapNotNull { totalEstimatedKcal(it) }
+        val recentTotalEnergyAvg = recentTotalEnergy.averageDoubleOrNull()
+        val prevTotalEnergyAvg = prevTotalEnergy.averageDoubleOrNull()
+        val energyDeltaPercent = if (
+            recentTotalEnergy.size >= MIN_DAYS_FOR_NEAT_WEEKLY_COMPARISON &&
+            prevTotalEnergy.size >= MIN_DAYS_FOR_NEAT_WEEKLY_COMPARISON &&
+            recentTotalEnergyAvg != null &&
+            prevTotalEnergyAvg != null &&
+            prevTotalEnergyAvg > 0.0
+        ) {
+            (recentTotalEnergyAvg - prevTotalEnergyAvg) / prevTotalEnergyAvg * 100.0
+        } else {
+            null
+        }
+
+        val recentActiveEnergy = eligibleMetrics
+            .filter { it.dateEpochDay in recentStart..todayDay }
+            .mapNotNull { it.activeCaloriesKcal }
+        val prevActiveEnergy = eligibleMetrics
+            .filter { it.dateEpochDay in prevStart..prevEnd }
+            .mapNotNull { it.activeCaloriesKcal }
+        val recentActiveAvg = recentActiveEnergy.averageDoubleOrNull()
+        val prevActiveAvg = prevActiveEnergy.averageDoubleOrNull()
+        val activeDeltaPercent = if (
+            recentActiveEnergy.size >= MIN_DAYS_FOR_NEAT_WEEKLY_COMPARISON &&
+            prevActiveEnergy.size >= MIN_DAYS_FOR_NEAT_WEEKLY_COMPARISON &&
+            recentActiveAvg != null &&
+            prevActiveAvg != null &&
+            prevActiveAvg > 0.0
+        ) {
+            (recentActiveAvg - prevActiveAvg) / prevActiveAvg * 100.0
+        } else {
+            null
+        }
+
+        val minHrValues = inWindow.mapNotNull { it.minHeartRateBpm }
+        val avgHrValues = inWindow.mapNotNull { it.avgHeartRateBpm }
 
         return HealthWindowSummary(
             days = days,
@@ -442,7 +535,27 @@ object HealthInsightsCalculator {
             hydrationDaysCount = hydrationValues.size,
             averageHydrationMl = hydrationValues.averageOrNull(),
             todayHydrationMl = todayMetric?.hydrationMl,
-            hydrationTargetMetDaysCount = hydrationValues.count { it >= hydrationRef.targetMl }
+            hydrationTargetMetDaysCount = hydrationValues.count { it >= hydrationRef.targetMl },
+            sleepScoreDaysCount = sleepScores.size,
+            averageSleepScore = sleepScores.averageOrNull(),
+            averageSleepEfficiencyPercent = sleepEfficiencies.averageDoubleOrNull(),
+            activityDaysCount = maxOf(activeKcalValues.size, totalKcalValues.size, activeTimeValues.size),
+            averageActiveCaloriesKcal = activeKcalValues.averageDoubleOrNull(),
+            averageRestCaloriesKcal = restKcalValues.averageDoubleOrNull(),
+            averageTotalCaloriesKcal = totalKcalValues.averageDoubleOrNull(),
+            averageActiveTimeMinutes = activeTimeValues.averageOrNull(),
+            averageExerciseTimeMinutes = exerciseTimeValues.averageOrNull(),
+            recentWeekTotalCaloriesAverage = recentTotalEnergyAvg,
+            previousWeekTotalCaloriesAverage = prevTotalEnergyAvg,
+            recentWeekEnergyDaysCount = recentTotalEnergy.size,
+            previousWeekEnergyDaysCount = prevTotalEnergy.size,
+            energyWeeklyDeltaPercent = energyDeltaPercent,
+            recentWeekActiveCaloriesAverage = recentActiveAvg,
+            previousWeekActiveCaloriesAverage = prevActiveAvg,
+            activeCaloriesWeeklyDeltaPercent = activeDeltaPercent,
+            heartRateDaysCount = maxOf(minHrValues.size, avgHrValues.size),
+            averageMinHeartRateBpm = minHrValues.averageOrNull(),
+            averageMeanHeartRateBpm = avgHrValues.averageOrNull()
         )
     }
 
@@ -662,12 +775,40 @@ object HealthInsightsCalculator {
                 )
             }
 
+        // 6. Gasto estimado × Tendência de peso (14 dias)
+        val energyVsWeight: CorrelationResult<EnergyWeightCorrelation> =
+            if (
+                window14.energyWeeklyDeltaPercent != null &&
+                window14.recentWeekTotalCaloriesAverage != null &&
+                window14.previousWeekTotalCaloriesAverage != null
+            ) {
+                CorrelationResult.Available(
+                    EnergyWeightCorrelation(
+                        recentWeekAverageTotalKcal = window14.recentWeekTotalCaloriesAverage,
+                        previousWeekAverageTotalKcal = window14.previousWeekTotalCaloriesAverage,
+                        recentWeekDaysCount = window14.recentWeekEnergyDaysCount,
+                        previousWeekDaysCount = window14.previousWeekEnergyDaysCount,
+                        energyDeltaPercent = window14.energyWeeklyDeltaPercent,
+                        weightWeeklyDeltaKg = weightWeeklyDeltaKg,
+                        weightWeeklyDeltaPercent = weightWeeklyDeltaPercent
+                    )
+                )
+            } else {
+                CorrelationResult.InsufficientData(
+                    primaryCount = window14.recentWeekEnergyDaysCount,
+                    secondaryCount = window14.previousWeekEnergyDaysCount,
+                    requiredPerBucket = MIN_DAYS_FOR_NEAT_WEEKLY_COMPARISON,
+                    message = "Precisa de pelo menos $MIN_DAYS_FOR_NEAT_WEEKLY_COMPARISON dias com gasto total estimado em cada semana (últimos 7d: ${window14.recentWeekEnergyDaysCount}, 7d anteriores: ${window14.previousWeekEnergyDaysCount})."
+                )
+            }
+
         return HealthRoutineCorrelations(
             sleepVsDiet = sleepVsDiet,
             sleepVsWorkouts = sleepVsWorkouts,
             sleepVsWeightFluctuation = sleepVsWeight,
             stepsVsWeight = stepsVsWeight,
-            hydrationVsRoutine = hydrationVsRoutine
+            hydrationVsRoutine = hydrationVsRoutine,
+            energyVsWeight = energyVsWeight
         )
     }
 
@@ -684,7 +825,16 @@ object HealthInsightsCalculator {
         return adhered * 100.0 / records.size
     }
 
+    private fun totalEstimatedKcal(entry: DailyHealthMetricEntity): Double? {
+        val active = entry.activeCaloriesKcal
+        val rest = entry.restCaloriesKcal
+        return if (active != null && rest != null) active + rest else null
+    }
+
     private fun List<Int>.averageOrNull(): Double? =
+        if (isEmpty()) null else average()
+
+    private fun List<Double>.averageDoubleOrNull(): Double? =
         if (isEmpty()) null else average()
 
     private fun formatDuration(totalMinutes: Int): String {

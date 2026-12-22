@@ -130,4 +130,39 @@ class SamsungHealthImportManagerTest {
             }
         )
     }
+
+    @Test
+    fun sleepQualityOnly_preservesHealthConnectDurationAndUsesCorrectDefaults() = runTest(dispatcher) {
+        val dec20 = LocalDate.of(2026, 12, 20).toEpochDay()
+        db.healthMetricDao().upsertAll(
+            listOf(
+                DailyHealthMetricEntity(
+                    dateEpochDay = dec20,
+                    sleepDurationMinutes = 440,
+                    sleepDeepMinutes = 95,
+                    syncedAtEpochMs = 1_000L
+                )
+            )
+        )
+        val sleepCsv = """
+            com.samsung.shealth.sleep,7014003,1
+            com.samsung.health.sleep.start_time,com.samsung.health.sleep.end_time,com.samsung.health.sleep.time_offset,com.samsung.health.sleep.datauuid,sleep_score,efficiency
+            2026-12-20 00:00:00.000,2026-12-20 06:00:00.000,UTC+0000,sleep-x,81,88.0,
+        """.trimIndent()
+
+        val preview = manager.prepareFromSingleCsv(
+            "com.samsung.shealth.sleep.csv",
+            ByteArrayInputStream(sleepCsv.toByteArray())
+        )
+        // Regra única: fora do HC marcado por padrão, já no HC desmarcado por padrão
+        assertFalse(preview.defaultSelection.importSleep)
+        assertTrue(preview.defaultSelection.importSleepQuality)
+
+        manager.commitImport(preview, preview.defaultSelection)
+        val saved = db.healthMetricDao().getByDate(dec20)!!
+        assertEquals(440, saved.sleepDurationMinutes) // preservado do HC
+        assertEquals(95, saved.sleepDeepMinutes) // preservado do HC
+        assertEquals(81, saved.sleepScore) // atualizado
+        assertEquals(88.0, saved.sleepEfficiencyPercent!!, 0.001)
+    }
 }

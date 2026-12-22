@@ -77,8 +77,8 @@ Este documento descreve a política de privacidade, o passo a passo de configura
 - **Entidade Room:** `DailyHealthMetricEntity` (tabela `daily_health_metrics`, `@PrimaryKey val dateEpochDay: Long`) e `HydrationEntryEntity` (tabela `hydration_entries`, índice em `dateEpochDay` e índice único em `externalId` — nunca em `(dateEpochDay, recordedAtEpochMs)`).
   - Precedência diária de hidratação (`HydrationAggregationResolver`): `IMPORTED_SAMSUNG_HEALTH` (soma) > `MANUAL_DAILY_TOTAL` (mais recente) > `MANUAL_LOG` (soma) > `HEALTH_CONNECT`.
   - O `HealthSyncManager` nunca sobrescreve `daily_health_metrics.hydrationMl` de dias que possuam fontes de prioridade superior ao Health Connect.
-- **Migração Room:** `GymSlutDatabase.version = 22` com `MIGRATION_21_22` criando `hydration_entries` e seus índices (após `MIGRATION_20_21` de `usage_events`).
-- **Backup portátil (`.zip` / `.json`):** `BackupPayload.CURRENT_SCHEMA_VERSION = 22`, retrocompatível com backups `v1..v21`. `BackupManager.validateHealthMetrics` e `BackupManager.validateHydrationEntries` validam datas válidas, IDs únicos, `externalId` não-vazio/único, intervalos não negativos e limites máximos.
+- **Migração Room:** `GymSlutDatabase.version = 23` com `MIGRATION_22_23` adicionando as 11 colunas extras anuláveis em `daily_health_metrics` (`sleepScore`, `sleepEfficiencyPercent`, gasto/atividade e `minHeartRateBpm`/`avgHeartRateBpm`), após `MIGRATION_21_22` de `hydration_entries`.
+- **Backup portátil (`.zip` / `.json`):** `BackupPayload.CURRENT_SCHEMA_VERSION = 23`, retrocompatível com backups `v1..v22`. `BackupManager.validateHealthMetrics` e `BackupManager.validateHydrationEntries` validam datas válidas, IDs únicos, `externalId` não-vazio/único, valores finitos, intervalos não negativos e limites máximos.
 - **Exclusão explícita do backup:** as chaves `healthConnectLastSyncEpochMs` e `healthConnectInitialBackfillCompleted` (`PreferencesRepository` / DataStore) ficam **fora** do `BackupPayload` por representarem apenas o controle local de throttle e backfill inicial daquele dispositivo.
 
 ---
@@ -118,8 +118,9 @@ Como o Samsung Health não grava hidratação no Health Connect (e pode interrom
 1. No Samsung Health, acesse **Configurações → Baixar dados pessoais** e aguarde o export.
 2. No Gym Slut, selecione o `.zip`, a pasta extraída (`OpenDocumentTree`) ou CSV individual (`water_intake`, `sleep`, `sleep_stage`, `step_daily_trend`).
 3. O parser (`SamsungHealthCsvParser`) ignora `jsons/` e `files/` sem descomprimir, remove UTF-8 BOM, ignora a linha 1 de metadados, tolera vírgula extra no final de cada linha de dados, converte UTC + `time_offset` (`UTC-0500`), preserva múltiplos registros no mesmo segundo por `datauuid` e filtra estritamente `source_type == -2` em `step_daily_trend`.
-4. No preview (`SamsungHealthImportSheet`), apenas domínios indisponíveis no Health Connect vêm marcados por padrão (`[x] Hidratação`, `[ ] Sono`, `[ ] Passos`).
-5. Dados importados são sempre o dono da verdade (`IMPORTED_SAMSUNG_HEALTH`), substituindo lançamentos manuais do mesmo dia de forma idempotente por `datauuid`.
+4. No preview (`SamsungHealthImportSheet`), apenas domínios indisponíveis no Health Connect vêm marcados por padrão (`[x] Hidratação`, `[x] Qualidade do sono (score e eficiência)`, `[x] Gasto e Atividade`, `[x] Frequência Cardíaca (diária)`, `[ ] Sono (duração e estágios)`, `[ ] Passos`).
+5. `calories_burned.details` + `activity.day_summary` são deduplicados por `day_time`, tempos convertidos de ms para minutos, e `tracker.heart_rate` é agregado em streaming linha a linha em `minHeartRateBpm`/`avgHeartRateBpm` sem persistir leituras brutas.
+6. Dados importados são sempre o dono da verdade (`IMPORTED_SAMSUNG_HEALTH`), substituindo lançamentos manuais do mesmo dia de forma idempotente por `datauuid`.
 
 ---
 

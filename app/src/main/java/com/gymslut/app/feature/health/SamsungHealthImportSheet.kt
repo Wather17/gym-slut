@@ -39,12 +39,18 @@ internal fun SamsungHealthImportSheet(
     val data = preview.parsedData
     var importHydration by remember(preview) { mutableStateOf(preview.defaultSelection.importHydration) }
     var importSleep by remember(preview) { mutableStateOf(preview.defaultSelection.importSleep) }
+    var importSleepQuality by remember(preview) { mutableStateOf(preview.defaultSelection.importSleepQuality) }
     var importSteps by remember(preview) { mutableStateOf(preview.defaultSelection.importSteps) }
+    var importActivity by remember(preview) { mutableStateOf(preview.defaultSelection.importActivity) }
+    var importHeartRate by remember(preview) { mutableStateOf(preview.defaultSelection.importHeartRate) }
 
     val selection = SamsungHealthDomainSelection(
         importHydration = importHydration && data.hydrationEntries.isNotEmpty(),
         importSleep = importSleep && data.sleepDays.isNotEmpty(),
-        importSteps = importSteps && data.stepsByDay.isNotEmpty()
+        importSleepQuality = importSleepQuality && data.sleepQualityByDay.isNotEmpty(),
+        importSteps = importSteps && data.stepsByDay.isNotEmpty(),
+        importActivity = importActivity && data.activityByDay.isNotEmpty(),
+        importHeartRate = importHeartRate && data.heartRateByDay.isNotEmpty()
     )
 
     val rangeLabel = if (data.minEpochDay != null && data.maxEpochDay != null) {
@@ -80,6 +86,42 @@ internal fun SamsungHealthImportSheet(
                     checked = importHydration,
                     enabled = data.hydrationEntries.isNotEmpty() && !isImporting,
                     onCheckedChange = { importHydration = it }
+                )
+
+                ImportDomainCheckboxRow(
+                    title = "Qualidade do sono (score e eficiência)",
+                    subtitle = if (data.sleepQualityByDay.isNotEmpty()) {
+                        "${data.sleepQualityDaysCount} dias"
+                    } else {
+                        "Ausente neste arquivo"
+                    },
+                    checked = importSleepQuality,
+                    enabled = data.sleepQualityByDay.isNotEmpty() && !isImporting,
+                    onCheckedChange = { importSleepQuality = it }
+                )
+
+                ImportDomainCheckboxRow(
+                    title = "Gasto e Atividade",
+                    subtitle = if (data.activityByDay.isNotEmpty()) {
+                        "${data.activityDaysCount} dias"
+                    } else {
+                        "Ausente neste arquivo"
+                    },
+                    checked = importActivity,
+                    enabled = data.activityByDay.isNotEmpty() && !isImporting,
+                    onCheckedChange = { importActivity = it }
+                )
+
+                ImportDomainCheckboxRow(
+                    title = "Frequência Cardíaca (diária)",
+                    subtitle = if (data.heartRateByDay.isNotEmpty()) {
+                        "${data.heartRateDaysCount} dias"
+                    } else {
+                        "Ausente neste arquivo"
+                    },
+                    checked = importHeartRate,
+                    enabled = data.heartRateByDay.isNotEmpty() && !isImporting,
+                    onCheckedChange = { importHeartRate = it }
                 )
 
                 ImportDomainCheckboxRow(

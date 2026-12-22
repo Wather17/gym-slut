@@ -331,6 +331,26 @@ internal fun HealthScreenContent(
                 )
             }
 
+            // Card — Gasto e Atividade (visível quando houver registros)
+            if (windowSummary.activityDaysCount > 0) {
+                item {
+                    ActivityEnergySectionCard(
+                        summary = windowSummary,
+                        windowDays = state.selectedWindow.days
+                    )
+                }
+            }
+
+            // Card — Frequência Cardíaca (visível quando houver registros)
+            if (windowSummary.heartRateDaysCount > 0) {
+                item {
+                    HeartRateSectionCard(
+                        summary = windowSummary,
+                        windowDays = state.selectedWindow.days
+                    )
+                }
+            }
+
             // Seção — Cruzamentos com sua Rotina
             item {
                 Text(
@@ -482,6 +502,23 @@ private fun SleepSectionCard(
                         HealthFormatters.formatMinuteOfDay(summary.averageWakeTimeMinuteOfDay)
                     }"
                 )
+            }
+
+            if (latest?.sleepScore != null || latest?.sleepEfficiencyPercent != null || summary.sleepScoreDaysCount > 0) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    MiniMetric("SCORE (NOITE)", latest?.sleepScore?.toString() ?: "—")
+                    MiniMetric(
+                        "SCORE (MÉDIA ${windowDays}D)",
+                        summary.averageSleepScore?.roundToInt()?.toString() ?: "—"
+                    )
+                    MiniMetric(
+                        "EFICIÊNCIA",
+                        HealthFormatters.formatPercent(latest?.sleepEfficiencyPercent ?: summary.averageSleepEfficiencyPercent)
+                    )
+                }
             }
 
             val sleepPoints = summary.metrics.mapNotNull { entry ->
@@ -850,6 +887,116 @@ private fun DailyTotalHydrationDialog(
 }
 
 @Composable
+private fun ActivityEnergySectionCard(
+    summary: HealthWindowSummary,
+    windowDays: Int
+) {
+    val spacing = GymSlutTheme.spacing
+    GymSlutCard(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(spacing.lg),
+            verticalArrangement = Arrangement.spacedBy(spacing.sm)
+        ) {
+            Text(
+                text = "GASTO E ATIVIDADE (ESTIMADO)",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                MiniMetric("ATIVO", HealthFormatters.formatKcal(summary.averageActiveCaloriesKcal))
+                MiniMetric("BASAL", HealthFormatters.formatKcal(summary.averageRestCaloriesKcal))
+                MiniMetric("TOTAL EST.", HealthFormatters.formatKcal(summary.averageTotalCaloriesKcal))
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                MiniMetric(
+                    "TEMPO ATIVO",
+                    HealthFormatters.formatDurationMinutes(summary.averageActiveTimeMinutes?.roundToInt())
+                )
+                MiniMetric(
+                    "EXERCÍCIO",
+                    HealthFormatters.formatDurationMinutes(summary.averageExerciseTimeMinutes?.roundToInt())
+                )
+                MiniMetric("7D VS ANT.", HealthFormatters.formatSignedPercent(summary.energyWeeklyDeltaPercent))
+            }
+            val points = summary.metrics.mapNotNull { entry ->
+                entry.activeCaloriesKcal?.let {
+                    HealthBarPoint(
+                        epochDay = entry.dateEpochDay,
+                        label = HealthFormatters.formatShortDate(entry.dateEpochDay),
+                        value = it
+                    )
+                }
+            }
+            HealthBarTrendChart(
+                points = points,
+                barColor = MaterialTheme.colorScheme.secondary,
+                emptyStateText = "Sem registros de gasto ativo nesta janela.",
+                a11ySummary = "Gráfico de gasto calórico ativo estimado dos últimos $windowDays dias."
+            )
+            Text(
+                text = "Valores estimados pelo wearable — use como tendência educativa, não como prescrição calórica.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun HeartRateSectionCard(
+    summary: HealthWindowSummary,
+    windowDays: Int
+) {
+    val spacing = GymSlutTheme.spacing
+    val latestMinHr = summary.metrics.lastOrNull { it.minHeartRateBpm != null }?.minHeartRateBpm
+    GymSlutCard(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(spacing.lg),
+            verticalArrangement = Arrangement.spacedBy(spacing.sm)
+        ) {
+            Text(
+                text = "FREQUÊNCIA CARDÍACA",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                MiniMetric("FC MÍN. (ÚLT.)", HealthFormatters.formatBpm(latestMinHr))
+                MiniMetric("MÉDIA FC MÍN.", HealthFormatters.formatBpm(summary.averageMinHeartRateBpm?.roundToInt()))
+                MiniMetric("FC MÉDIA", HealthFormatters.formatBpm(summary.averageMeanHeartRateBpm?.roundToInt()))
+            }
+            val points = summary.metrics.mapNotNull { entry ->
+                entry.minHeartRateBpm?.let {
+                    HealthBarPoint(
+                        epochDay = entry.dateEpochDay,
+                        label = HealthFormatters.formatShortDate(entry.dateEpochDay),
+                        value = it.toDouble()
+                    )
+                }
+            }
+            HealthBarTrendChart(
+                points = points,
+                barColor = MaterialTheme.colorScheme.primary,
+                emptyStateText = "Sem registros de frequência cardíaca nesta janela.",
+                a11ySummary = "Gráfico de frequência cardíaca mínima diária dos últimos $windowDays dias."
+            )
+        }
+    }
+}
+
+@Composable
 private fun CorrelationsSection(
     correlations: HealthRoutineCorrelations,
     hydrationFreshness: HydrationFreshness
@@ -915,6 +1062,18 @@ private fun CorrelationsSection(
             "Treinos (≥ ${HealthFormatters.formatHydrationLiters(data.referenceMl)}): " +
                 "${HealthFormatters.formatPercent(data.wellHydratedWorkoutRatePercent)} vs baixa: " +
                 "${HealthFormatters.formatPercent(data.lowHydrationWorkoutRatePercent)}.$dietPart$staleSuffix"
+        }
+        CorrelationCard(
+            title = "Gasto estimado × Tendência de peso",
+            result = correlations.energyVsWeight
+        ) { data ->
+            val weightText = data.weightWeeklyDeltaKg?.let {
+                " • peso ${HealthFormatters.formatSignedKg(it)}/sem"
+            }.orEmpty()
+            "Últimos 7d: ${HealthFormatters.formatKcal(data.recentWeekAverageTotalKcal)}/dia vs " +
+                "${HealthFormatters.formatKcal(data.previousWeekAverageTotalKcal)}/dia " +
+                "(${HealthFormatters.formatSignedPercent(data.energyDeltaPercent)})$weightText. " +
+                "Contexto educativo (gasto estimado)."
         }
     }
 }

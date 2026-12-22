@@ -28,10 +28,13 @@ import javax.inject.Singleton
 data class SamsungHealthDomainSelection(
     val importHydration: Boolean,
     val importSleep: Boolean,
-    val importSteps: Boolean
+    val importSleepQuality: Boolean = false,
+    val importSteps: Boolean,
+    val importActivity: Boolean = false,
+    val importHeartRate: Boolean = false
 ) {
     val hasAnySelected: Boolean
-        get() = importHydration || importSleep || importSteps
+        get() = importHydration || importSleep || importSleepQuality || importSteps || importActivity || importHeartRate
 }
 
 data class SamsungHealthImportPreview(
@@ -45,14 +48,20 @@ data class SamsungHealthImportResult(
     val hydrationEntriesImported: Int = 0,
     val manualHydrationDaysReplaced: Int = 0,
     val sleepDaysImported: Int = 0,
+    val sleepQualityDaysImported: Int = 0,
     val stepsDaysImported: Int = 0,
+    val activityDaysImported: Int = 0,
+    val heartRateDaysImported: Int = 0,
     val skippedRows: Int = 0
 ) {
     fun formatSummaryPtBr(): String = buildString {
         val parts = buildList {
             if (hydrationDaysImported > 0) add("Hidratação: $hydrationDaysImported dias ($hydrationEntriesImported reg.)")
             if (sleepDaysImported > 0) add("Sono: $sleepDaysImported dias")
+            if (sleepQualityDaysImported > 0) add("Qualidade do sono: $sleepQualityDaysImported dias")
             if (stepsDaysImported > 0) add("Passos: $stepsDaysImported dias")
+            if (activityDaysImported > 0) add("Gasto/Atividade: $activityDaysImported dias")
+            if (heartRateDaysImported > 0) add("FC diária: $heartRateDaysImported dias")
         }
         if (parts.isEmpty()) {
             append("Nenhum domínio novo importado.")
@@ -164,12 +173,18 @@ class SamsungHealthImportManager internal constructor(
             var hydrationEntriesImported = 0
             var manualDaysReplaced = 0
             var sleepDaysImported = 0
+            var sleepQualityDaysImported = 0
             var stepsDaysImported = 0
+            var activityDaysImported = 0
+            var heartRateDaysImported = 0
 
             val affectedDays = buildSet {
                 if (selection.importHydration) addAll(data.hydrationEntries.map { it.dateEpochDay })
                 if (selection.importSleep) addAll(data.sleepDays.keys)
+                if (selection.importSleepQuality) addAll(data.sleepQualityByDay.keys)
                 if (selection.importSteps) addAll(data.stepsByDay.keys)
+                if (selection.importActivity) addAll(data.activityByDay.keys)
+                if (selection.importHeartRate) addAll(data.heartRateByDay.keys)
             }
             val existingMetricsByDay = if (affectedDays.isNotEmpty()) {
                 healthMetricDao.getRange(affectedDays.min(), affectedDays.max())
@@ -268,6 +283,67 @@ class SamsungHealthImportManager internal constructor(
                 stepsDaysImported = data.stepsByDay.size
             }
 
+            if (selection.importSleepQuality && data.sleepQualityByDay.isNotEmpty()) {
+                data.sleepQualityByDay.forEach { (day, quality) ->
+                    val current = existingMetricsByDay[day]
+                    existingMetricsByDay[day] = current?.copy(
+                        sleepScore = quality.sleepScore ?: current.sleepScore,
+                        sleepEfficiencyPercent = quality.sleepEfficiencyPercent ?: current.sleepEfficiencyPercent,
+                        syncedAtEpochMs = maxOf(current.syncedAtEpochMs, nowEpochMs)
+                    ) ?: DailyHealthMetricEntity(
+                        dateEpochDay = day,
+                        sleepScore = quality.sleepScore,
+                        sleepEfficiencyPercent = quality.sleepEfficiencyPercent,
+                        syncedAtEpochMs = nowEpochMs
+                    )
+                }
+                sleepQualityDaysImported = data.sleepQualityByDay.size
+            }
+
+            if (selection.importActivity && data.activityByDay.isNotEmpty()) {
+                data.activityByDay.forEach { (day, activity) ->
+                    val current = existingMetricsByDay[day]
+                    existingMetricsByDay[day] = current?.copy(
+                        activeCaloriesKcal = activity.activeCaloriesKcal ?: current.activeCaloriesKcal,
+                        restCaloriesKcal = activity.restCaloriesKcal ?: current.restCaloriesKcal,
+                        exerciseCaloriesKcal = activity.exerciseCaloriesKcal ?: current.exerciseCaloriesKcal,
+                        activeTimeMinutes = activity.activeTimeMinutes ?: current.activeTimeMinutes,
+                        exerciseTimeMinutes = activity.exerciseTimeMinutes ?: current.exerciseTimeMinutes,
+                        dynamicActiveTimeMinutes = activity.dynamicActiveTimeMinutes ?: current.dynamicActiveTimeMinutes,
+                        floorsClimbed = activity.floorsClimbed ?: current.floorsClimbed,
+                        syncedAtEpochMs = maxOf(current.syncedAtEpochMs, nowEpochMs)
+                    ) ?: DailyHealthMetricEntity(
+                        dateEpochDay = day,
+                        activeCaloriesKcal = activity.activeCaloriesKcal,
+                        restCaloriesKcal = activity.restCaloriesKcal,
+                        exerciseCaloriesKcal = activity.exerciseCaloriesKcal,
+                        activeTimeMinutes = activity.activeTimeMinutes,
+                        exerciseTimeMinutes = activity.exerciseTimeMinutes,
+                        dynamicActiveTimeMinutes = activity.dynamicActiveTimeMinutes,
+                        floorsClimbed = activity.floorsClimbed,
+                        syncedAtEpochMs = nowEpochMs
+                    )
+                }
+                activityDaysImported = data.activityByDay.size
+            }
+
+            if (selection.importHeartRate && data.heartRateByDay.isNotEmpty()) {
+                data.heartRateByDay.forEach { (day, hr) ->
+                    val current = existingMetricsByDay[day]
+                    existingMetricsByDay[day] = current?.copy(
+                        minHeartRateBpm = hr.minHeartRateBpm,
+                        avgHeartRateBpm = hr.avgHeartRateBpm,
+                        syncedAtEpochMs = maxOf(current.syncedAtEpochMs, nowEpochMs)
+                    ) ?: DailyHealthMetricEntity(
+                        dateEpochDay = day,
+                        minHeartRateBpm = hr.minHeartRateBpm,
+                        avgHeartRateBpm = hr.avgHeartRateBpm,
+                        syncedAtEpochMs = nowEpochMs
+                    )
+                }
+                heartRateDaysImported = data.heartRateByDay.size
+            }
+
             if (existingMetricsByDay.isNotEmpty()) {
                 healthMetricDao.upsertAll(existingMetricsByDay.values.sortedBy { it.dateEpochDay })
             }
@@ -277,7 +353,10 @@ class SamsungHealthImportManager internal constructor(
                 hydrationEntriesImported = hydrationEntriesImported,
                 manualHydrationDaysReplaced = manualDaysReplaced,
                 sleepDaysImported = sleepDaysImported,
+                sleepQualityDaysImported = sleepQualityDaysImported,
                 stepsDaysImported = stepsDaysImported,
+                activityDaysImported = activityDaysImported,
+                heartRateDaysImported = heartRateDaysImported,
                 skippedRows = data.skippedRows
             )
         }
@@ -303,7 +382,10 @@ class SamsungHealthImportManager internal constructor(
                 // Regra padrão: indisponível no Health Connect vem marcado; já obtido via HC vem desmarcado.
                 importHydration = parsed.hydrationEntries.isNotEmpty(),
                 importSleep = false,
-                importSteps = false
+                importSleepQuality = parsed.sleepQualityByDay.isNotEmpty(),
+                importSteps = false,
+                importActivity = parsed.activityByDay.isNotEmpty(),
+                importHeartRate = parsed.heartRateByDay.isNotEmpty()
             )
         )
     }

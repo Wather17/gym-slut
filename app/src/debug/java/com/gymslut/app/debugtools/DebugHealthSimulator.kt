@@ -148,6 +148,7 @@ class DebugHealthSimulator internal constructor(
         val sleepStartDateTime = wakeDateTime.minusMinutes(
             (spec.sleepDurationMinutes + awakeExtraMinutes).toLong()
         )
+        val isShort = spec.sleepDurationMinutes < 360
         DailyHealthMetricEntity(
             dateEpochDay = date.toEpochDay(),
             sleepDurationMinutes = spec.sleepDurationMinutes,
@@ -159,7 +160,18 @@ class DebugHealthSimulator internal constructor(
             sleepAwakeMinutes = spec.awakeMinutes,
             stepsCount = spec.stepsCount,
             hydrationMl = spec.hydrationMl,
-            syncedAtEpochMs = syncedAtEpochMs
+            syncedAtEpochMs = syncedAtEpochMs,
+            sleepScore = if (isShort) 58 + (offset % 9) else 76 + (offset % 11),
+            sleepEfficiencyPercent = if (isShort) 78.5 else 89.2,
+            activeCaloriesKcal = 320.0 + (spec.stepsCount * 0.04),
+            restCaloriesKcal = 1_650.0,
+            exerciseCaloriesKcal = if (offset % 2 == 0) 280.0 else 120.0,
+            activeTimeMinutes = (spec.stepsCount / 95).coerceIn(20, 180),
+            exerciseTimeMinutes = if (offset % 2 == 0) 50 else 20,
+            dynamicActiveTimeMinutes = (spec.stepsCount / 160).coerceIn(10, 90),
+            floorsClimbed = 4 + (offset % 8),
+            minHeartRateBpm = if (isShort) 58 + (offset % 4) else 51 + (offset % 4),
+            avgHeartRateBpm = if (isShort) 74 + (offset % 5) else 67 + (offset % 5)
         )
     }
 

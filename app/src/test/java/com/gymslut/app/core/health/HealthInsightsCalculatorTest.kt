@@ -283,4 +283,56 @@ class HealthInsightsCalculatorTest {
             ).any { it.contains("defasados", ignoreCase = true) && it.contains("3 dias") }
         )
     }
+
+    @Test
+    fun energyVsWeightCorrelation_computesWeeklyDeltaWhenSufficientAndInsufficientOtherwise() {
+        val today = LocalDate.of(2026, 5, 20)
+        val insufficient = HealthInsightsCalculator.calculate(
+            metrics = listOf(
+                DailyHealthMetricEntity(
+                    dateEpochDay = today.toEpochDay(),
+                    activeCaloriesKcal = 500.0,
+                    restCaloriesKcal = 1_600.0,
+                    syncedAtEpochMs = 1_000L
+                )
+            ),
+            mealCheckIns = emptyList(),
+            workoutSessions = emptyList(),
+            bodyWeights = emptyList(),
+            today = today,
+            zoneId = ZoneId.of("UTC")
+        )
+        assertTrue(insufficient.correlations.energyVsWeight is CorrelationResult.InsufficientData)
+
+        val metrics = (13 downTo 0).map { offset ->
+            val active = if (offset >= 7) 400.0 else 600.0
+            DailyHealthMetricEntity(
+                dateEpochDay = today.minusDays(offset.toLong()).toEpochDay(),
+                activeCaloriesKcal = active,
+                restCaloriesKcal = 1_600.0,
+                syncedAtEpochMs = 1_000L
+            )
+        }
+        val snapshot = HealthInsightsCalculator.calculate(
+            metrics = metrics,
+            mealCheckIns = emptyList(),
+            workoutSessions = emptyList(),
+            bodyWeights = emptyList(),
+            today = today,
+            zoneId = ZoneId.of("UTC")
+        )
+        val available = snapshot.correlations.energyVsWeight as CorrelationResult.Available
+        assertEquals(2_000.0, available.data.previousWeekAverageTotalKcal, 0.01)
+        assertEquals(2_200.0, available.data.recentWeekAverageTotalKcal, 0.01)
+        assertEquals(10.0, available.data.energyDeltaPercent, 0.01)
+
+        // Sem passos (NEAT) e com alta >= 15% no gasto ativo -> nota educativa opcional presente
+        val notes = HealthInsightsCalculator.buildDietContextNotes(
+            metrics = metrics,
+            bodyWeights = emptyList(),
+            today = today,
+            zoneId = ZoneId.of("UTC")
+        )
+        assertTrue(notes.any { it.contains("gasto ativo estimado", ignoreCase = true) })
+    }
 }
