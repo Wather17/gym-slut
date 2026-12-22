@@ -840,6 +840,14 @@ internal fun DebugToolsScreenContent(
                         "Água hoje (mL)",
                         diag.health.todayHydrationMl?.toString() ?: "-"
                     )
+                    KeyValueMonoRow(
+                        "Registros hidratação",
+                        diag.health.hydrationEntriesCount.toString()
+                    )
+                    KeyValueMonoRow(
+                        "Dias sem água",
+                        diag.health.daysSinceLastHydration?.toString() ?: "-"
+                    )
                     KeyValueMonoRow("Última sync", diag.health.lastSyncFormatted)
                     GymSlutPrimaryButton(
                         onClick = onLoadHealthScenario,

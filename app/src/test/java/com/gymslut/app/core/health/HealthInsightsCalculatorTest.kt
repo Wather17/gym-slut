@@ -245,4 +245,42 @@ class HealthInsightsCalculatorTest {
         assertEquals(6, hydration.wellHydratedWorkoutDays)
         assertEquals(2, hydration.lowHydrationWorkoutDays)
     }
+
+    @Test
+    fun hydrationFreshness_marksStaleAtThreeOrMoreDaysAndAddsDietContextNote() {
+        val today = LocalDate.of(2026, 5, 20)
+        val freshMetric = DailyHealthMetricEntity(
+            dateEpochDay = today.minusDays(2).toEpochDay(),
+            hydrationMl = 2_400,
+            syncedAtEpochMs = 1_000L
+        )
+        val fresh = HealthInsightsCalculator.calculateHydrationFreshness(listOf(freshMetric), today)
+        assertEquals(2L, fresh.daysSinceLastRecord)
+        assertEquals(false, fresh.isStale)
+        assertTrue(
+            HealthInsightsCalculator.buildDietContextNotes(
+                metrics = listOf(freshMetric),
+                bodyWeights = emptyList(),
+                today = today,
+                zoneId = ZoneId.of("UTC")
+            ).none { it.contains("defasados", ignoreCase = true) }
+        )
+
+        val staleMetric = DailyHealthMetricEntity(
+            dateEpochDay = today.minusDays(3).toEpochDay(),
+            hydrationMl = 2_400,
+            syncedAtEpochMs = 1_000L
+        )
+        val stale = HealthInsightsCalculator.calculateHydrationFreshness(listOf(staleMetric), today)
+        assertEquals(3L, stale.daysSinceLastRecord)
+        assertEquals(true, stale.isStale)
+        assertTrue(
+            HealthInsightsCalculator.buildDietContextNotes(
+                metrics = listOf(staleMetric),
+                bodyWeights = emptyList(),
+                today = today,
+                zoneId = ZoneId.of("UTC")
+            ).any { it.contains("defasados", ignoreCase = true) && it.contains("3 dias") }
+        )
+    }
 }

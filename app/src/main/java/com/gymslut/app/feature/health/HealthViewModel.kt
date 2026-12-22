@@ -10,27 +10,37 @@ import com.gymslut.app.core.health.HealthPermissionsState
 import com.gymslut.app.core.health.HealthSyncManager
 import com.gymslut.app.core.health.HealthSyncResult
 import com.gymslut.app.core.health.HealthWindowSummary
+import com.gymslut.app.core.health.HydrationAggregationResolver
 import com.gymslut.app.core.preferences.PreferencesRepository
 import com.gymslut.app.core.time.CurrentDateProvider
+import com.gymslut.app.core.time.CurrentTimeProvider
 import com.gymslut.app.core.telemetry.NoOpUsageTelemetry
 import com.gymslut.app.core.telemetry.UsageEventType
 import com.gymslut.app.core.telemetry.UsageTelemetry
 import com.gymslut.app.data.local.entity.BodyWeightEntity
 import com.gymslut.app.data.local.entity.DailyHealthMetricEntity
+import com.gymslut.app.data.local.entity.HydrationEntryEntity
+import com.gymslut.app.data.local.entity.HydrationEntrySource
 import com.gymslut.app.data.local.entity.MealCheckInEntity
 import com.gymslut.app.data.local.entity.WorkoutSessionEntity
 import com.gymslut.app.data.repository.BodyWeightRepository
 import com.gymslut.app.data.repository.HealthMetricRepository
+import com.gymslut.app.data.repository.HydrationEntryRepository
 import com.gymslut.app.data.repository.MealPlanRepository
 import com.gymslut.app.data.repository.SessionRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
 import javax.inject.Inject
 
@@ -50,7 +60,12 @@ data class HealthUiState(
     val feedbackMessage: String? = null,
     val insights: HealthInsightsSnapshot? = null,
     val hasAnyMetrics: Boolean = false,
-    val zoneId: ZoneId = ZoneId.systemDefault()
+    val zoneId: ZoneId = ZoneId.systemDefault(),
+    val todayHydrationEntries: List<HydrationEntryEntity> = emptyList(),
+    val todayHydrationSource: HydrationEntrySource? = null,
+    val todayHydrationTotalMl: Int? = null,
+    val todayEpochDay: Long = 0L,
+    val defaultTimeText: String = "12:00"
 ) {
     val activeWindowSummary: HealthWindowSummary?
         get() = insights?.let {
@@ -74,9 +89,11 @@ private data class HealthSourceData(
     val metrics: List<DailyHealthMetricEntity>,
     val checkIns: List<MealCheckInEntity>,
     val sessions: List<WorkoutSessionEntity>,
-    val weights: List<BodyWeightEntity>
+    val weights: List<BodyWeightEntity>,
+    val todayHydrationEntries: List<HydrationEntryEntity>
 )
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class HealthViewModel @Inject constructor(
     healthMetricRepository: HealthMetricRepository,
@@ -87,7 +104,9 @@ class HealthViewModel @Inject constructor(
     private val healthConnectGateway: HealthConnectGateway,
     private val healthSyncManager: HealthSyncManager,
     private val currentDateProvider: CurrentDateProvider,
-    private val usageTelemetry: UsageTelemetry = NoOpUsageTelemetry
+    private val usageTelemetry: UsageTelemetry = NoOpUsageTelemetry,
+    private val hydrationEntryRepository: HydrationEntryRepository? = null,
+    private val currentTimeProvider: CurrentTimeProvider? = null
 ) : ViewModel() {
 
     private val zoneId: ZoneId = ZoneId.systemDefault()
@@ -98,13 +117,18 @@ class HealthViewModel @Inject constructor(
     private val isSyncingFlow = MutableStateFlow(false)
     private val feedbackFlow = MutableStateFlow<String?>(null)
 
+    private val todayHydrationEntriesFlow = todayFlow.flatMapLatest { today ->
+        hydrationEntryRepository?.observeByDate(today.toEpochDay()) ?: flowOf(emptyList())
+    }
+
     private val sourceDataFlow = combine(
         healthMetricRepository.observeAll(),
         mealPlanRepository.observeAllMealCheckIns(),
         sessionRepository.observeCompletedSessions(),
-        bodyWeightRepository.observeWeights()
-    ) { metrics, checkIns, sessions, weights ->
-        HealthSourceData(metrics, checkIns, sessions, weights)
+        bodyWeightRepository.observeWeights(),
+        todayHydrationEntriesFlow
+    ) { metrics, checkIns, sessions, weights, todayEntries ->
+        HealthSourceData(metrics, checkIns, sessions, weights, todayEntries)
     }
 
     private val connectionMetaFlow = combine(
@@ -135,6 +159,13 @@ class HealthViewModel @Inject constructor(
         } else {
             null
         }
+        val todayMetric = source.metrics.firstOrNull { it.dateEpochDay == today.toEpochDay() }
+        val resolvedTodayHydration = HydrationAggregationResolver.resolve(
+            entries = source.todayHydrationEntries,
+            fallbackHealthConnectMl = todayMetric?.hydrationMl
+        )
+        val nowInstant = currentTimeProvider?.nowInstant()
+            ?: today.atTime(12, 0).atZone(zoneId).toInstant()
         HealthUiState(
             isLoading = false,
             selectedWindow = window,
@@ -145,7 +176,12 @@ class HealthViewModel @Inject constructor(
             feedbackMessage = meta.feedbackMessage,
             insights = insights,
             hasAnyMetrics = source.metrics.isNotEmpty(),
-            zoneId = zoneId
+            zoneId = zoneId,
+            todayHydrationEntries = source.todayHydrationEntries,
+            todayHydrationSource = resolvedTodayHydration.dominantSource,
+            todayHydrationTotalMl = resolvedTodayHydration.volumeMl,
+            todayEpochDay = today.toEpochDay(),
+            defaultTimeText = HealthFormatters.formatTime(nowInstant.toEpochMilli(), zoneId)
         )
     }.stateIn(
         scope = viewModelScope,
@@ -226,6 +262,83 @@ class HealthViewModel @Inject constructor(
             }
         }
     }
+
+    fun addQuickHydration(volumeMl: Int) {
+        val repo = hydrationEntryRepository ?: return
+        viewModelScope.launch {
+            val today = currentDateProvider.today()
+            val nowMs = currentEpochMsFor(today)
+            repo.addManualLog(
+                dateEpochDay = today.toEpochDay(),
+                volumeMl = volumeMl,
+                recordedAtEpochMs = nowMs,
+                createdAtEpochMs = nowMs
+            )
+            feedbackFlow.value = "+${HealthFormatters.formatHydrationMl(volumeMl)} registrados."
+        }
+    }
+
+    fun addCustomHydration(volumeMl: Int, timeText: String?) {
+        val repo = hydrationEntryRepository ?: return
+        if (volumeMl !in HydrationEntrySource.MIN_VOLUME_ML..HydrationEntrySource.MAX_VOLUME_ML) {
+            feedbackFlow.value = "Informe um volume entre 1 e 30.000 mL."
+            return
+        }
+        val today = currentDateProvider.today()
+        val nowMs = currentEpochMsFor(today)
+        val recordedAtMs = timeText?.trim()?.takeIf { it.isNotEmpty() }?.let { raw ->
+            val parsedTime = runCatching { LocalTime.parse(raw) }.getOrNull()
+            if (parsedTime == null) {
+                feedbackFlow.value = "Horário inválido. Use o formato HH:mm."
+                return
+            }
+            today.atTime(parsedTime).atZone(zoneId).toInstant().toEpochMilli()
+        }
+        viewModelScope.launch {
+            repo.addManualLog(
+                dateEpochDay = today.toEpochDay(),
+                volumeMl = volumeMl,
+                recordedAtEpochMs = recordedAtMs,
+                createdAtEpochMs = nowMs
+            )
+            feedbackFlow.value = "${HealthFormatters.formatHydrationMl(volumeMl)} registrados."
+        }
+    }
+
+    fun setDailyTotalHydration(volumeMl: Int) {
+        val repo = hydrationEntryRepository ?: return
+        if (volumeMl !in HydrationEntrySource.MIN_VOLUME_ML..HydrationEntrySource.MAX_VOLUME_ML) {
+            feedbackFlow.value = "Informe um total entre 1 e 30.000 mL."
+            return
+        }
+        viewModelScope.launch {
+            val today = currentDateProvider.today()
+            val nowMs = currentEpochMsFor(today)
+            repo.setManualDailyTotal(
+                dateEpochDay = today.toEpochDay(),
+                volumeMl = volumeMl,
+                createdAtEpochMs = nowMs
+            )
+            feedbackFlow.value = "Total do dia fechado em ${HealthFormatters.formatHydrationMl(volumeMl)}."
+        }
+    }
+
+    fun deleteHydrationEntry(entryId: Long) {
+        val repo = hydrationEntryRepository ?: return
+        viewModelScope.launch {
+            val nowMs = currentEpochMsFor(currentDateProvider.today())
+            val removed = repo.deleteManualEntry(entryId, nowMs)
+            if (removed) {
+                feedbackFlow.value = "Registro de hidratação removido."
+            } else {
+                feedbackFlow.value = "Registros importados não podem ser excluídos manualmente."
+            }
+        }
+    }
+
+    private fun currentEpochMsFor(today: LocalDate): Long =
+        currentTimeProvider?.nowEpochMs()
+            ?: today.atTime(12, 0).atZone(zoneId).toInstant().toEpochMilli()
 
     fun openHealthConnect() {
         val opened = healthConnectGateway.openHealthConnectSettingsOrStore()

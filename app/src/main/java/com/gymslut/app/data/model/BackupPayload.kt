@@ -27,6 +27,8 @@ import com.gymslut.app.data.local.entity.FoodPrepState
 import com.gymslut.app.data.local.entity.FoodPriceEntity
 import com.gymslut.app.data.local.entity.FoodShoppingPreferenceEntity
 import com.gymslut.app.data.local.entity.FoodUnit
+import com.gymslut.app.data.local.entity.HydrationEntryEntity
+import com.gymslut.app.data.local.entity.HydrationEntrySource
 import com.gymslut.app.data.local.entity.MealOptionEntity
 import com.gymslut.app.data.local.entity.MealOptionItemEntity
 import com.gymslut.app.data.local.entity.MealDayScheduleEntity
@@ -87,12 +89,44 @@ data class BackupPayload(
     val academyPreferences: AcademyPreferencesBackupDto? = null,
     val dailyHealthMetrics: List<DailyHealthMetricBackupDto> = emptyList(),
     /** Null means the backup intentionally does not represent the device's local telemetry history. */
-    val telemetryEvents: List<UsageEventBackupDto>? = null
+    val telemetryEvents: List<UsageEventBackupDto>? = null,
+    val hydrationEntries: List<HydrationEntryBackupDto> = emptyList()
 ) {
     companion object {
-        const val CURRENT_SCHEMA_VERSION = 21
+        const val CURRENT_SCHEMA_VERSION = 22
     }
 }
+
+@Serializable
+data class HydrationEntryBackupDto(
+    val id: Long,
+    val dateEpochDay: Long,
+    val volumeMl: Int,
+    val recordedAtEpochMs: Long? = null,
+    val source: HydrationEntrySource,
+    val externalId: String? = null,
+    val createdAtEpochMs: Long
+)
+
+fun HydrationEntryEntity.toBackupDto() = HydrationEntryBackupDto(
+    id = id,
+    dateEpochDay = dateEpochDay,
+    volumeMl = volumeMl,
+    recordedAtEpochMs = recordedAtEpochMs,
+    source = source,
+    externalId = externalId,
+    createdAtEpochMs = createdAtEpochMs
+)
+
+fun HydrationEntryBackupDto.toEntity() = HydrationEntryEntity(
+    id = id,
+    dateEpochDay = dateEpochDay,
+    volumeMl = volumeMl,
+    recordedAtEpochMs = recordedAtEpochMs,
+    source = source,
+    externalId = externalId,
+    createdAtEpochMs = createdAtEpochMs
+)
 
 @Serializable
 data class UsageEventBackupDto(

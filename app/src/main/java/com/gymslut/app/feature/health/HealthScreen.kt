@@ -12,11 +12,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -25,25 +28,36 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gymslut.app.core.designsystem.GymSlutTheme
 import com.gymslut.app.core.designsystem.components.GymSlutCard
+import com.gymslut.app.core.designsystem.components.GymSlutDialog
 import com.gymslut.app.core.designsystem.components.GymSlutEmptyState
 import com.gymslut.app.core.designsystem.components.GymSlutFilterChip
 import com.gymslut.app.core.designsystem.components.GymSlutPrimaryButton
 import com.gymslut.app.core.designsystem.components.GymSlutSecondaryButton
+import com.gymslut.app.core.designsystem.components.GymSlutTextButton
+import com.gymslut.app.core.designsystem.components.GymSlutTextField
 import com.gymslut.app.core.health.CorrelationResult
 import com.gymslut.app.core.health.HealthConnectAvailability
 import com.gymslut.app.core.health.HealthRoutineCorrelations
 import com.gymslut.app.core.health.HealthWindowSummary
+import com.gymslut.app.core.health.HydrationFreshness
 import com.gymslut.app.core.health.HydrationReference
 import com.gymslut.app.data.local.entity.DailyHealthMetricEntity
+import com.gymslut.app.data.local.entity.HydrationEntryEntity
+import com.gymslut.app.data.local.entity.HydrationEntrySource
 import java.time.ZoneId
 import kotlin.math.roundToInt
 
@@ -66,6 +80,10 @@ fun HealthScreen(
         onSyncNow = viewModel::syncNow,
         onOpenSettings = onOpenSettings,
         onOpenHealthConnect = viewModel::openHealthConnect,
+        onAddQuickHydration = viewModel::addQuickHydration,
+        onAddCustomHydration = viewModel::addCustomHydration,
+        onSetDailyTotalHydration = viewModel::setDailyTotalHydration,
+        onDeleteHydrationEntry = viewModel::deleteHydrationEntry,
         onClearFeedback = viewModel::clearFeedback
     )
 }
@@ -77,11 +95,17 @@ internal fun HealthScreenContent(
     onSyncNow: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
     onOpenHealthConnect: () -> Unit = {},
+    onAddQuickHydration: (Int) -> Unit = {},
+    onAddCustomHydration: (Int, String?) -> Unit = { _, _ -> },
+    onSetDailyTotalHydration: (Int) -> Unit = {},
+    onDeleteHydrationEntry: (Long) -> Unit = {},
     onClearFeedback: () -> Unit = {}
 ) {
     val spacing = GymSlutTheme.spacing
     val numeric = GymSlutTheme.numericTypography
     val snackbarHostState = remember { SnackbarHostState() }
+    var showCustomHydrationDialog by remember { mutableStateOf(false) }
+    var showDailyTotalDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(state.feedbackMessage) {
         val message = state.feedbackMessage ?: return@LaunchedEffect
@@ -110,38 +134,65 @@ internal fun HealthScreenContent(
         val windowSummary = state.activeWindowSummary
 
         if (!state.hasAnyMetrics || insights == null || windowSummary == null) {
-            GymSlutEmptyState(
-                title = "Nenhum dado de saúde ainda",
-                description = "Conecte o Android Health Connect para acompanhar Sono, Passos (NEAT) e Hidratação junto com sua dieta, treinos e peso. Tudo fica 100% local no seu aparelho.",
+            LazyColumn(
                 modifier = Modifier
+                    .fillMaxSize()
                     .padding(innerPadding)
                     .background(MaterialTheme.colorScheme.background),
-                action = {
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(spacing.sm),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        if (state.permissions.hasAnyDataPermission &&
-                            state.availability == HealthConnectAvailability.AVAILABLE
-                        ) {
-                            GymSlutPrimaryButton(onClick = onSyncNow, enabled = !state.isSyncing) {
-                                Text(if (state.isSyncing) "Sincronizando..." else "Sincronizar agora")
-                            }
-                        } else {
-                            GymSlutPrimaryButton(onClick = onOpenSettings) {
-                                Text("Conectar em Configurações")
+                contentPadding = PaddingValues(spacing.lg),
+                verticalArrangement = Arrangement.spacedBy(spacing.md)
+            ) {
+                item {
+                    GymSlutEmptyState(
+                        title = "Nenhum dado de saúde ainda",
+                        description = "Conecte o Android Health Connect para acompanhar Sono, Passos (NEAT) e Hidratação junto com sua dieta, treinos e peso — ou registre sua hidratação manualmente abaixo.",
+                        action = {
+                            Column(
+                                verticalArrangement = Arrangement.spacedBy(spacing.sm),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                if (state.permissions.hasAnyDataPermission &&
+                                    state.availability == HealthConnectAvailability.AVAILABLE
+                                ) {
+                                    GymSlutPrimaryButton(onClick = onSyncNow, enabled = !state.isSyncing) {
+                                        Text(if (state.isSyncing) "Sincronizando..." else "Sincronizar agora")
+                                    }
+                                } else {
+                                    GymSlutPrimaryButton(onClick = onOpenSettings) {
+                                        Text("Conectar em Configurações")
+                                    }
+                                }
+                                if (state.availability == HealthConnectAvailability.NOT_INSTALLED) {
+                                    GymSlutSecondaryButton(onClick = onOpenHealthConnect) {
+                                        Text("Instalar Health Connect")
+                                    }
+                                }
                             }
                         }
-                        if (state.availability == HealthConnectAvailability.NOT_INSTALLED) {
-                            GymSlutSecondaryButton(onClick = onOpenHealthConnect) {
-                                Text("Instalar Health Connect")
-                            }
-                        }
-                    }
+                    )
                 }
-            )
-            return@Scaffold
-        }
+                item {
+                    HydrationSectionCard(
+                        summary = null,
+                        reference = HydrationReference(
+                            targetMl = HydrationReference.DEFAULT_TARGET_ML,
+                            isWeightBased = false,
+                            referenceWeightKg = null
+                        ),
+                        freshness = HydrationFreshness(null, null, false),
+                        windowDays = state.selectedWindow.days,
+                        todayTotalMl = state.todayHydrationTotalMl,
+                        todaySource = state.todayHydrationSource,
+                        todayEntries = state.todayHydrationEntries,
+                        zoneId = state.zoneId,
+                        onQuickAdd = onAddQuickHydration,
+                        onOpenCustomDialog = { showCustomHydrationDialog = true },
+                        onOpenDailyTotalDialog = { showDailyTotalDialog = true },
+                        onDeleteEntry = onDeleteHydrationEntry
+                    )
+                }
+            }
+        } else {
 
         LazyColumn(
             modifier = Modifier
@@ -234,7 +285,16 @@ internal fun HealthScreenContent(
                 HydrationSectionCard(
                     summary = windowSummary,
                     reference = insights.hydrationReference,
-                    windowDays = state.selectedWindow.days
+                    freshness = insights.hydrationFreshness,
+                    windowDays = state.selectedWindow.days,
+                    todayTotalMl = state.todayHydrationTotalMl ?: windowSummary.todayHydrationMl,
+                    todaySource = state.todayHydrationSource,
+                    todayEntries = state.todayHydrationEntries,
+                    zoneId = state.zoneId,
+                    onQuickAdd = onAddQuickHydration,
+                    onOpenCustomDialog = { showCustomHydrationDialog = true },
+                    onOpenDailyTotalDialog = { showDailyTotalDialog = true },
+                    onDeleteEntry = onDeleteHydrationEntry
                 )
             }
 
@@ -249,9 +309,35 @@ internal fun HealthScreenContent(
             }
 
             item {
-                CorrelationsSection(correlations = insights.correlations)
+                CorrelationsSection(
+                    correlations = insights.correlations,
+                    hydrationFreshness = insights.hydrationFreshness
+                )
             }
         }
+        }
+    }
+
+    if (showCustomHydrationDialog) {
+        CustomHydrationDialog(
+            defaultTimeText = state.defaultTimeText,
+            onDismiss = { showCustomHydrationDialog = false },
+            onConfirm = { volumeMl, timeText ->
+                showCustomHydrationDialog = false
+                onAddCustomHydration(volumeMl, timeText)
+            }
+        )
+    }
+
+    if (showDailyTotalDialog) {
+        DailyTotalHydrationDialog(
+            initialMl = state.todayHydrationTotalMl,
+            onDismiss = { showDailyTotalDialog = false },
+            onConfirm = { volumeMl ->
+                showDailyTotalDialog = false
+                onSetDailyTotalHydration(volumeMl)
+            }
+        )
     }
 }
 
@@ -427,11 +513,21 @@ private fun StepsSectionCard(
 
 @Composable
 private fun HydrationSectionCard(
-    summary: HealthWindowSummary,
+    summary: HealthWindowSummary?,
     reference: HydrationReference,
-    windowDays: Int
+    freshness: HydrationFreshness,
+    windowDays: Int,
+    todayTotalMl: Int?,
+    todaySource: HydrationEntrySource?,
+    todayEntries: List<HydrationEntryEntity>,
+    zoneId: ZoneId,
+    onQuickAdd: (Int) -> Unit,
+    onOpenCustomDialog: () -> Unit,
+    onOpenDailyTotalDialog: () -> Unit,
+    onDeleteEntry: (Long) -> Unit
 ) {
     val spacing = GymSlutTheme.spacing
+    val numeric = GymSlutTheme.numericTypography
     val refLabel = if (reference.isWeightBased) {
         "Ref. ${HealthFormatters.formatHydrationLiters(reference.targetMl)} • 35 mL/kg"
     } else {
@@ -445,19 +541,46 @@ private fun HydrationSectionCard(
                 .padding(spacing.lg),
             verticalArrangement = Arrangement.spacedBy(spacing.sm)
         ) {
-            Text(
-                text = "HIDRATAÇÃO",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "HIDRATAÇÃO",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                todaySource?.let { source ->
+                    Text(
+                        text = "Fonte: ${source.labelPtBr}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            if (todaySource == HydrationEntrySource.IMPORTED_SAMSUNG_HEALTH) {
+                Text(
+                    text = "Registros importados têm prioridade sobre lançamentos manuais.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            if (freshness.isStale && freshness.daysSinceLastRecord != null) {
+                Text(
+                    text = "Dados de hidratação defasados (último registro há ${freshness.daysSinceLastRecord} dias).",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.Bottom
             ) {
-                MiniMetric("HOJE", HealthFormatters.formatHydrationLiters(summary.todayHydrationMl))
-                MiniMetric("MÉDIA ${windowDays}D", HealthFormatters.formatHydrationLiters(summary.averageHydrationMl))
-                MiniMetric("META ATINGIDA", "${summary.hydrationTargetMetDaysCount} dias")
+                MiniMetric("HOJE", HealthFormatters.formatHydrationLiters(todayTotalMl))
+                MiniMetric("MÉDIA ${windowDays}D", HealthFormatters.formatHydrationLiters(summary?.averageHydrationMl))
+                MiniMetric("META ATINGIDA", "${summary?.hydrationTargetMetDaysCount ?: 0} dias")
             }
             Text(
                 text = refLabel,
@@ -465,31 +588,212 @@ private fun HydrationSectionCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            val points = summary.metrics.mapNotNull { entry ->
-                entry.hydrationMl?.let {
-                    HealthBarPoint(
-                        epochDay = entry.dateEpochDay,
-                        label = HealthFormatters.formatShortDate(entry.dateEpochDay),
-                        value = it.toDouble()
-                    )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(spacing.sm)
+            ) {
+                GymSlutSecondaryButton(
+                    onClick = { onQuickAdd(250) },
+                    modifier = Modifier
+                        .weight(1f)
+                        .semantics { contentDescription = "Registrar mais 250 mililitros de água" }
+                ) {
+                    Text("+250 mL")
+                }
+                GymSlutSecondaryButton(
+                    onClick = { onQuickAdd(500) },
+                    modifier = Modifier
+                        .weight(1f)
+                        .semantics { contentDescription = "Registrar mais 500 mililitros de água" }
+                ) {
+                    Text("+500 mL")
+                }
+                GymSlutSecondaryButton(
+                    onClick = onOpenCustomDialog,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("+ Outro")
                 }
             }
-            HealthBarTrendChart(
-                points = points,
-                referenceValue = reference.targetMl.toDouble(),
-                referenceLabel = refLabel,
-                barColor = MaterialTheme.colorScheme.primary,
-                emptyStateText = "Sem registros de hidratação nesta janela.",
-                a11ySummary = "Gráfico de hidratação dos últimos $windowDays dias com referência de ${
-                    HealthFormatters.formatHydrationLiters(reference.targetMl)
-                }."
-            )
+            GymSlutSecondaryButton(
+                onClick = onOpenDailyTotalDialog,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Fechar total do dia")
+            }
+
+            if (todayEntries.isNotEmpty()) {
+                HorizontalDivider(
+                    thickness = spacing.hairline,
+                    color = MaterialTheme.colorScheme.outlineVariant
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                    todayEntries.forEach { entry ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = HealthFormatters.formatHydrationMl(entry.volumeMl),
+                                    style = numeric.metricSmall,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                val timeSuffix = entry.recordedAtEpochMs?.let {
+                                    " • ${HealthFormatters.formatTime(it, zoneId)}"
+                                }.orEmpty()
+                                Text(
+                                    text = "${entry.source.labelPtBr}$timeSuffix",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            if (entry.source.isManual) {
+                                IconButton(
+                                    onClick = { onDeleteEntry(entry.id) },
+                                    modifier = Modifier.semantics {
+                                        contentDescription = "Remover registro de ${HealthFormatters.formatHydrationMl(entry.volumeMl)}"
+                                    }
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Delete,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (summary != null) {
+                val points = summary.metrics.mapNotNull { entry ->
+                    entry.hydrationMl?.let {
+                        HealthBarPoint(
+                            epochDay = entry.dateEpochDay,
+                            label = HealthFormatters.formatShortDate(entry.dateEpochDay),
+                            value = it.toDouble()
+                        )
+                    }
+                }
+                HealthBarTrendChart(
+                    points = points,
+                    referenceValue = reference.targetMl.toDouble(),
+                    referenceLabel = refLabel,
+                    barColor = MaterialTheme.colorScheme.primary,
+                    emptyStateText = "Sem registros de hidratação nesta janela.",
+                    a11ySummary = "Gráfico de hidratação dos últimos $windowDays dias com referência de ${
+                        HealthFormatters.formatHydrationLiters(reference.targetMl)
+                    }."
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun CorrelationsSection(correlations: HealthRoutineCorrelations) {
+private fun CustomHydrationDialog(
+    defaultTimeText: String,
+    onDismiss: () -> Unit,
+    onConfirm: (Int, String?) -> Unit
+) {
+    val spacing = GymSlutTheme.spacing
+    var volumeInput by remember { mutableStateOf("350") }
+    var timeInput by remember { mutableStateOf(defaultTimeText) }
+    val parsedVolume = volumeInput.trim().toIntOrNull()
+    val isValidVolume = parsedVolume != null &&
+        parsedVolume in HydrationEntrySource.MIN_VOLUME_ML..HydrationEntrySource.MAX_VOLUME_ML
+
+    GymSlutDialog(
+        onDismissRequest = onDismiss,
+        title = "Registrar água",
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                GymSlutTextField(
+                    value = volumeInput,
+                    onValueChange = { volumeInput = it.filter(Char::isDigit) },
+                    label = { Text("Volume (mL)") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    errorText = if (volumeInput.isNotEmpty() && !isValidVolume) "Use entre 1 e 30.000 mL" else null
+                )
+                GymSlutTextField(
+                    value = timeInput,
+                    onValueChange = { timeInput = it },
+                    label = { Text("Horário opcional (HH:mm)") },
+                    placeholder = { Text("Ex.: 14:30") }
+                )
+            }
+        },
+        confirmButton = {
+            GymSlutPrimaryButton(
+                onClick = { parsedVolume?.let { onConfirm(it, timeInput.ifBlank { null }) } },
+                enabled = isValidVolume
+            ) {
+                Text("Salvar")
+            }
+        },
+        dismissButton = {
+            GymSlutTextButton(onClick = onDismiss) {
+                Text("Cancelar")
+            }
+        }
+    )
+}
+
+@Composable
+private fun DailyTotalHydrationDialog(
+    initialMl: Int?,
+    onDismiss: () -> Unit,
+    onConfirm: (Int) -> Unit
+) {
+    val spacing = GymSlutTheme.spacing
+    var volumeInput by remember { mutableStateOf(initialMl?.toString().orEmpty()) }
+    val parsedVolume = volumeInput.trim().toIntOrNull()
+    val isValidVolume = parsedVolume != null &&
+        parsedVolume in HydrationEntrySource.MIN_VOLUME_ML..HydrationEntrySource.MAX_VOLUME_ML
+
+    GymSlutDialog(
+        onDismissRequest = onDismiss,
+        title = "Fechar total do dia",
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                Text(
+                    text = "Salva o total completo do dia sem horários individuais. Uma importação futura do Samsung Health poderá sobrescrever este fechamento automaticamente.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                GymSlutTextField(
+                    value = volumeInput,
+                    onValueChange = { volumeInput = it.filter(Char::isDigit) },
+                    label = { Text("Total do dia (mL)") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    errorText = if (volumeInput.isNotEmpty() && !isValidVolume) "Use entre 1 e 30.000 mL" else null
+                )
+            }
+        },
+        confirmButton = {
+            GymSlutPrimaryButton(
+                onClick = { parsedVolume?.let(onConfirm) },
+                enabled = isValidVolume
+            ) {
+                Text("Salvar total")
+            }
+        },
+        dismissButton = {
+            GymSlutTextButton(onClick = onDismiss) {
+                Text("Cancelar")
+            }
+        }
+    )
+}
+
+@Composable
+private fun CorrelationsSection(
+    correlations: HealthRoutineCorrelations,
+    hydrationFreshness: HydrationFreshness
+) {
     val spacing = GymSlutTheme.spacing
     Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
         CorrelationCard(
@@ -530,6 +834,11 @@ private fun CorrelationsSection(correlations: HealthRoutineCorrelations) {
                 "(${HealthFormatters.formatSignedPercent(data.stepsDeltaPercent)})$weightText."
         }
 
+        val staleSuffix = if (hydrationFreshness.isStale && hydrationFreshness.daysSinceLastRecord != null) {
+            " • Atenção: dados de hidratação defasados (último registro há ${hydrationFreshness.daysSinceLastRecord} dias)."
+        } else {
+            ""
+        }
         CorrelationCard(
             title = "Hidratação × Rotina",
             result = correlations.hydrationVsRoutine
@@ -545,7 +854,7 @@ private fun CorrelationsSection(correlations: HealthRoutineCorrelations) {
             }
             "Treinos (≥ ${HealthFormatters.formatHydrationLiters(data.referenceMl)}): " +
                 "${HealthFormatters.formatPercent(data.wellHydratedWorkoutRatePercent)} vs baixa: " +
-                "${HealthFormatters.formatPercent(data.lowHydrationWorkoutRatePercent)}.$dietPart"
+                "${HealthFormatters.formatPercent(data.lowHydrationWorkoutRatePercent)}.$dietPart$staleSuffix"
         }
     }
 }

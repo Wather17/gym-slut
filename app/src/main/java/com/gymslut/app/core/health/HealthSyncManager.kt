@@ -6,6 +6,7 @@ import com.gymslut.app.core.time.CurrentDateProvider
 import com.gymslut.app.core.time.CurrentTimeProvider
 import com.gymslut.app.data.local.entity.DailyHealthMetricEntity
 import com.gymslut.app.data.repository.HealthMetricRepository
+import com.gymslut.app.data.repository.HydrationEntryRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -36,7 +37,8 @@ class HealthSyncManager internal constructor(
     private val currentDateProvider: CurrentDateProvider,
     private val currentTimeProvider: CurrentTimeProvider,
     private val zoneIdProvider: () -> ZoneId,
-    private val logger: (String) -> Unit = defaultLogger
+    private val logger: (String) -> Unit = defaultLogger,
+    private val hydrationEntryRepository: HydrationEntryRepository? = null
 ) {
 
     @Inject
@@ -45,7 +47,8 @@ class HealthSyncManager internal constructor(
         healthMetricRepository: HealthMetricRepository,
         preferencesRepository: PreferencesRepository,
         currentDateProvider: CurrentDateProvider,
-        currentTimeProvider: CurrentTimeProvider
+        currentTimeProvider: CurrentTimeProvider,
+        hydrationEntryRepository: HydrationEntryRepository
     ) : this(
         gateway = gateway,
         healthMetricRepository = healthMetricRepository,
@@ -53,7 +56,8 @@ class HealthSyncManager internal constructor(
         currentDateProvider = currentDateProvider,
         currentTimeProvider = currentTimeProvider,
         zoneIdProvider = { ZoneId.systemDefault() },
-        logger = defaultLogger
+        logger = defaultLogger,
+        hydrationEntryRepository = hydrationEntryRepository
     )
 
     private val syncMutex = Mutex()
@@ -243,6 +247,19 @@ class HealthSyncManager internal constructor(
             if (hydrationSucceeded) addAll(hydrationByDay.keys)
         }
 
+        val hydrationEntriesByDay = if (hydrationSucceeded && hydrationByDay.isNotEmpty() && hydrationEntryRepository != null) {
+            try {
+                hydrationEntryRepository.getByDates(hydrationByDay.keys.toList())
+                    .groupBy { it.dateEpochDay }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Throwable) {
+                emptyMap()
+            }
+        } else {
+            emptyMap()
+        }
+
         val mergedEntities = touchedDays
             .sorted()
             .map { day ->
@@ -250,6 +267,8 @@ class HealthSyncManager internal constructor(
                 val sleep = if (sleepSucceeded) sleepByDay[day] else null
                 val steps = if (stepsSucceeded) stepsByDay[day] else null
                 val hydration = if (hydrationSucceeded) hydrationByDay[day] else null
+                val hasHigherPriorityHydration = hydrationEntriesByDay[day]
+                    ?.let { HydrationAggregationResolver.hasHigherPrioritySourceThanHealthConnect(it) } == true
 
                 DailyHealthMetricEntity(
                     dateEpochDay = day,
@@ -293,7 +312,7 @@ class HealthSyncManager internal constructor(
                     } else {
                         existing?.stepsCount
                     },
-                    hydrationMl = if (hydrationSucceeded && hydration != null) {
+                    hydrationMl = if (hydrationSucceeded && hydration != null && !hasHigherPriorityHydration) {
                         hydration
                     } else {
                         existing?.hydrationMl

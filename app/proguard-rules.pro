@@ -137,3 +137,7 @@
     public static **[] values();
     public static ** valueOf(java.lang.String);
 }
+-keepclassmembers enum com.gymslut.app.data.local.entity.HydrationEntrySource {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}

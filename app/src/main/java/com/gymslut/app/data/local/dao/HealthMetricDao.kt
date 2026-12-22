@@ -26,6 +26,9 @@ interface HealthMetricDao {
     @Query("SELECT * FROM daily_health_metrics ORDER BY dateEpochDay ASC")
     suspend fun getAll(): List<DailyHealthMetricEntity>
 
+    @Query("SELECT * FROM daily_health_metrics WHERE dateEpochDay = :dateEpochDay LIMIT 1")
+    suspend fun getByDate(dateEpochDay: Long): DailyHealthMetricEntity?
+
     @Query(
         "SELECT * FROM daily_health_metrics " +
             "WHERE dateEpochDay >= :startEpochDay AND dateEpochDay <= :endEpochDay " +

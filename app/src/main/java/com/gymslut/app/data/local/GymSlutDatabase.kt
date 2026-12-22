@@ -13,6 +13,7 @@ import com.gymslut.app.data.local.dao.ExerciseDao
 import com.gymslut.app.data.local.dao.FoodDao
 import com.gymslut.app.data.local.dao.FoodPriceDao
 import com.gymslut.app.data.local.dao.HealthMetricDao
+import com.gymslut.app.data.local.dao.HydrationEntryDao
 import com.gymslut.app.data.local.dao.MealPlanDao
 import com.gymslut.app.data.local.entity.MealCheckInEntity
 import com.gymslut.app.data.local.dao.PlanDao
@@ -29,6 +30,7 @@ import com.gymslut.app.data.local.entity.DailyHealthMetricEntity
 import com.gymslut.app.data.local.entity.EquipmentEntity
 import com.gymslut.app.data.local.entity.ExerciseEntity
 import com.gymslut.app.data.local.entity.FoodItemEntity
+import com.gymslut.app.data.local.entity.HydrationEntryEntity
 import com.gymslut.app.data.local.entity.MetabolicProfileEntity
 import com.gymslut.app.data.local.entity.FoodPriceEntity
 import com.gymslut.app.data.local.entity.FoodShoppingPreferenceEntity
@@ -80,9 +82,10 @@ import com.gymslut.app.data.local.entity.UsageEventEntity
         AcademyCardEntity::class,
         AcademyReviewLogEntity::class,
         DailyHealthMetricEntity::class,
-        UsageEventEntity::class
+        UsageEventEntity::class,
+        HydrationEntryEntity::class
     ],
-    version = 21,
+    version = 22,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -103,6 +106,7 @@ abstract class GymSlutDatabase : RoomDatabase() {
     abstract fun academyDao(): AcademyDao
     abstract fun healthMetricDao(): HealthMetricDao
     abstract fun usageEventDao(): UsageEventDao
+    abstract fun hydrationEntryDao(): HydrationEntryDao
 
     companion object {
         val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -562,6 +566,30 @@ abstract class GymSlutDatabase : RoomDatabase() {
                 )
                 db.execSQL(
                     "CREATE INDEX IF NOT EXISTS `index_usage_events_eventType_occurredAtEpochMs` ON `usage_events` (`eventType`, `occurredAtEpochMs`)"
+                )
+            }
+        }
+
+        val MIGRATION_21_22 = object : Migration(21, 22) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `hydration_entries` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `dateEpochDay` INTEGER NOT NULL,
+                        `volumeMl` INTEGER NOT NULL,
+                        `recordedAtEpochMs` INTEGER,
+                        `source` TEXT NOT NULL,
+                        `externalId` TEXT,
+                        `createdAtEpochMs` INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_hydration_entries_dateEpochDay` ON `hydration_entries` (`dateEpochDay`)"
+                )
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS `index_hydration_entries_externalId` ON `hydration_entries` (`externalId`)"
                 )
             }
         }

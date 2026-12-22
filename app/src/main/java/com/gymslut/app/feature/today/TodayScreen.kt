@@ -97,6 +97,7 @@ fun TodayScreen(
         onOpenAcademy = onOpenAcademy,
         onOpenGamification = onOpenGamification,
         onOpenHealth = onOpenHealth,
+        onQuickAddHydration = viewModel::addQuickHydration,
         todayDietState = todayDietState,
         onOpenMeals = onNavigateToMeals,
         onStartWorkout = { templateId ->
@@ -121,6 +122,7 @@ internal fun TodayScreenContent(
     onOpenAcademy: () -> Unit = {},
     onOpenGamification: () -> Unit = {},
     onOpenHealth: () -> Unit = {},
+    onQuickAddHydration: (Int) -> Unit = {},
     todayDietState: MealTodaySummaryState = MealTodaySummaryState(),
     onOpenMeals: () -> Unit = {},
     onStartWorkout: (Long) -> Unit,
@@ -190,7 +192,8 @@ internal fun TodayScreenContent(
                     state.healthCardState?.let { healthCard ->
                         HealthTodayCard(
                             state = healthCard,
-                            onClick = onOpenHealth
+                            onClick = onOpenHealth,
+                            onQuickAddHydration = onQuickAddHydration
                         )
                     }
                     MealTodaySummaryCard(todayDietState, onOpenMeals)
@@ -552,7 +555,8 @@ internal fun TodayScreenContent(
             item {
                 HealthTodayCard(
                     state = healthCard,
-                    onClick = onOpenHealth
+                    onClick = onOpenHealth,
+                    onQuickAddHydration = onQuickAddHydration
                 )
             }
         }

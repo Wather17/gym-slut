@@ -539,4 +539,60 @@ class HealthSyncManagerTest {
         assertEquals(1, results.count { it is HealthSyncResult.SkippedThrottled })
         assertEquals(1, gateway.stepsCalls)
     }
+
+    @Test
+    fun healthSync_doesNotOverwriteHigherPriorityHydrationSources() = runTest {
+        val gateway = FakeGateway()
+        val repo = FakeHealthMetricRepository()
+        val prefs = FakePreferencesRepository()
+        val day = today.toEpochDay()
+        val otherDay = today.minusDays(1).toEpochDay()
+        repo.upsertAll(
+            listOf(
+                DailyHealthMetricEntity(dateEpochDay = day, hydrationMl = 3_000, syncedAtEpochMs = 100L),
+                DailyHealthMetricEntity(dateEpochDay = otherDay, hydrationMl = 1_000, syncedAtEpochMs = 100L)
+            )
+        )
+        val hydrationRepo = object : com.gymslut.app.data.repository.HydrationEntryRepository {
+            private val entries = listOf(
+                com.gymslut.app.data.local.entity.HydrationEntryEntity(
+                    id = 1L,
+                    dateEpochDay = day,
+                    volumeMl = 3_000,
+                    source = com.gymslut.app.data.local.entity.HydrationEntrySource.IMPORTED_SAMSUNG_HEALTH,
+                    externalId = "uuid-imp",
+                    createdAtEpochMs = 100L
+                )
+            )
+            override fun observeAll() = MutableStateFlow(entries)
+            override fun observeByDate(dateEpochDay: Long) = MutableStateFlow(entries.filter { it.dateEpochDay == dateEpochDay })
+            override suspend fun getAll() = entries
+            override suspend fun getByDate(dateEpochDay: Long) = entries.filter { it.dateEpochDay == dateEpochDay }
+            override suspend fun getByDates(dates: List<Long>) = entries.filter { it.dateEpochDay in dates }
+            override suspend fun addManualLog(dateEpochDay: Long, volumeMl: Int, recordedAtEpochMs: Long?, createdAtEpochMs: Long) = 0L
+            override suspend fun setManualDailyTotal(dateEpochDay: Long, volumeMl: Int, createdAtEpochMs: Long) = 0L
+            override suspend fun deleteManualEntry(entryId: Long, nowEpochMs: Long) = false
+            override suspend fun recalculateDayMetric(dateEpochDay: Long, nowEpochMs: Long, fallbackHealthConnectMl: Int?) = Unit
+            override suspend fun upsertAll(entries: List<com.gymslut.app.data.local.entity.HydrationEntryEntity>) = Unit
+            override suspend fun deleteAll() = Unit
+        }
+        val manager = HealthSyncManager(
+            gateway = gateway,
+            healthMetricRepository = repo,
+            preferencesRepository = prefs,
+            currentDateProvider = CurrentDateProvider { today },
+            currentTimeProvider = object : CurrentTimeProvider {
+                override fun nowInstant(): Instant = nowInstant
+            },
+            zoneIdProvider = { zoneId },
+            logger = {},
+            hydrationEntryRepository = hydrationRepo
+        )
+        gateway.permissions = HealthPermissionsState(hydrationGranted = true)
+        gateway.hydrationByDay = mapOf(day to 500, otherDay to 2_100)
+
+        manager.syncIfNeeded(force = true)
+        assertEquals(3_000, repo.state.value[day]?.hydrationMl)
+        assertEquals(2_100, repo.state.value[otherDay]?.hydrationMl)
+    }
 }

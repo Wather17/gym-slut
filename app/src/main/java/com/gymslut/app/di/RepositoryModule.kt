@@ -29,6 +29,7 @@ import com.gymslut.app.data.repository.CatalogRepository
 import com.gymslut.app.data.repository.FoodRepository
 import com.gymslut.app.data.repository.FoodPriceRepository
 import com.gymslut.app.data.repository.HealthMetricRepository
+import com.gymslut.app.data.repository.HydrationEntryRepository
 import com.gymslut.app.data.repository.MealPlanRepository
 import com.gymslut.app.data.repository.PlanRepository
 import com.gymslut.app.data.repository.RoomAcademyRepository
@@ -38,6 +39,7 @@ import com.gymslut.app.data.repository.RoomCatalogRepository
 import com.gymslut.app.data.repository.RoomFoodRepository
 import com.gymslut.app.data.repository.RoomFoodPriceRepository
 import com.gymslut.app.data.repository.RoomHealthMetricRepository
+import com.gymslut.app.data.repository.RoomHydrationEntryRepository
 import com.gymslut.app.data.repository.RoomMealPlanRepository
 import com.gymslut.app.data.repository.RoomPlanRepository
 import com.gymslut.app.data.repository.RoomSessionRepository
@@ -202,6 +204,12 @@ abstract class RepositoryModule {
     abstract fun bindHealthMetricRepository(
         impl: RoomHealthMetricRepository
     ): HealthMetricRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindHydrationEntryRepository(
+        impl: RoomHydrationEntryRepository
+    ): HydrationEntryRepository
 
     @Binds
     @Singleton

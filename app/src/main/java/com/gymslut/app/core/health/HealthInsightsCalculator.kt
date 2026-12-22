@@ -128,10 +128,21 @@ data class HealthRoutineCorrelations(
     val hydrationVsRoutine: CorrelationResult<HydrationRoutineCorrelation>
 )
 
+data class HydrationFreshness(
+    val lastRecordEpochDay: Long?,
+    val daysSinceLastRecord: Long?,
+    val isStale: Boolean
+) {
+    companion object {
+        const val STALE_THRESHOLD_DAYS: Long = 3L
+    }
+}
+
 data class HealthInsightsSnapshot(
     val today: LocalDate,
     val latestMetric: DailyHealthMetricEntity?,
     val hydrationReference: HydrationReference,
+    val hydrationFreshness: HydrationFreshness,
     val last7Days: HealthWindowSummary,
     val last14Days: HealthWindowSummary,
     val last28Days: HealthWindowSummary,
@@ -170,6 +181,7 @@ object HealthInsightsCalculator {
             .sortedBy { it.dateEpochDay }
 
         val hydrationRef = calculateHydrationReference(bodyWeights, today, zoneId)
+        val hydrationFreshness = calculateHydrationFreshness(eligibleMetrics, today)
         val window7 = summarizeWindow(eligibleMetrics, today, 7, hydrationRef, zoneId)
         val window14 = summarizeWindow(eligibleMetrics, today, 14, hydrationRef, zoneId)
         val window28 = summarizeWindow(eligibleMetrics, today, 28, hydrationRef, zoneId)
@@ -189,10 +201,32 @@ object HealthInsightsCalculator {
             today = today,
             latestMetric = eligibleMetrics.lastOrNull(),
             hydrationReference = hydrationRef,
+            hydrationFreshness = hydrationFreshness,
             last7Days = window7,
             last14Days = window14,
             last28Days = window28,
             correlations = correlations
+        )
+    }
+
+    fun calculateHydrationFreshness(
+        metrics: List<DailyHealthMetricEntity>,
+        today: LocalDate
+    ): HydrationFreshness {
+        val todayEpochDay = today.toEpochDay()
+        val lastDay = metrics
+            .filter { it.dateEpochDay <= todayEpochDay && it.hydrationMl != null }
+            .maxOfOrNull { it.dateEpochDay }
+            ?: return HydrationFreshness(
+                lastRecordEpochDay = null,
+                daysSinceLastRecord = null,
+                isStale = false
+            )
+        val daysSince = (todayEpochDay - lastDay).coerceAtLeast(0L)
+        return HydrationFreshness(
+            lastRecordEpochDay = lastDay,
+            daysSinceLastRecord = daysSince,
+            isStale = daysSince >= HydrationFreshness.STALE_THRESHOLD_DAYS
         )
     }
 
@@ -285,6 +319,13 @@ object HealthInsightsCalculator {
                 val refL = formatLiters(hydrationRef.targetMl.toDouble())
                 add(
                     "Hidratação média baixa nos últimos 7 dias ($avgL vs ref. $refL) — beber pouca água pode afetar recuperação, desempenho, saciedade e flutuações de peso."
+                )
+            }
+
+            val freshness = calculateHydrationFreshness(eligible, today)
+            if (freshness.isStale && freshness.daysSinceLastRecord != null) {
+                add(
+                    "Dados de hidratação defasados (último registro há ${freshness.daysSinceLastRecord} dias) — registre água ou importe o histórico antes de interpretar esta métrica."
                 )
             }
         }

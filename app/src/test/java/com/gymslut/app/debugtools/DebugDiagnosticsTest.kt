@@ -767,6 +767,9 @@ class DebugDiagnosticsTest {
         override suspend fun insertAcademyCards(items: List<com.gymslut.app.data.local.entity.AcademyCardEntity>) = Unit
         override suspend fun insertAcademyReviewLogs(items: List<com.gymslut.app.data.local.entity.AcademyReviewLogEntity>) = Unit
         override suspend fun getAllDailyHealthMetrics() = emptyList<com.gymslut.app.data.local.entity.DailyHealthMetricEntity>()
+        override suspend fun getAllHydrationEntries() = emptyList<com.gymslut.app.data.local.entity.HydrationEntryEntity>()
+        override suspend fun clearHydrationEntries() = Unit
+        override suspend fun insertHydrationEntries(items: List<com.gymslut.app.data.local.entity.HydrationEntryEntity>) = Unit
         override suspend fun getAllUsageEvents() = emptyList<com.gymslut.app.data.local.entity.UsageEventEntity>()
         override suspend fun clearUsageEvents() = Unit
         override suspend fun insertUsageEvents(items: List<com.gymslut.app.data.local.entity.UsageEventEntity>) = Unit

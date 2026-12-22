@@ -13,6 +13,7 @@ import com.gymslut.app.data.local.entity.BiologicalSex
 import com.gymslut.app.data.local.entity.FoodCategory
 import com.gymslut.app.data.local.entity.FoodPrepState
 import com.gymslut.app.data.local.entity.FoodUnit
+import com.gymslut.app.data.local.entity.HydrationEntrySource
 import com.gymslut.app.data.local.entity.MealPracticality
 import com.gymslut.app.data.local.entity.MealCheckInStatus
 import com.gymslut.app.data.local.entity.MealType
@@ -178,4 +179,13 @@ class Converters {
         raw?.let { name ->
             runCatching { AcademyRating.valueOf(name) }.getOrNull()
         } ?: AcademyRating.GOOD
+
+    @TypeConverter
+    fun fromHydrationEntrySource(value: HydrationEntrySource): String = value.name
+
+    @TypeConverter
+    fun toHydrationEntrySource(raw: String?): HydrationEntrySource =
+        raw?.let { name ->
+            runCatching { HydrationEntrySource.valueOf(name) }.getOrNull()
+        } ?: HydrationEntrySource.MANUAL_LOG
 }
