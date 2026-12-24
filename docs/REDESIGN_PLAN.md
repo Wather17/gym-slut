@@ -23,6 +23,15 @@ A reestruturação mantém a identidade **Industrial Neon** (`#000000`, `#121212
 | **Anki / FSRS** | Gym Academy (`J4`) | Foco total no flashcard, CTA único *Mostrar Resposta*, 4 botões de avaliação com intervalo previsto em `Geist Mono` (`tnum`) e fila discreta sem distrações. |
 | **WHOOP / Oura** | Saúde & Recuperação (`J5`) | Métricas escaneáveis (Sono, Passos, Hidratação, FC/Energia), janela selecionável (`7d / 14d / 30d`) e alertas de fonte/stale data calmos e transparentes. |
 
+### Direção Técnica de UI (Android-only, desacoplada do Material 3)
+
+O app permanece **exclusivamente Android** (Jetpack Compose), mas adota uma arquitetura de Design System mais independente do Material 3 para manter estética autoral sem lutar contra defaults genéricos:
+
+- **Tokens próprios via `CompositionLocal`:** expor `GymSlutTheme.colors`, `GymSlutTheme.typography`, `GymSlutTheme.shapes` e `GymSlutTheme.spacing` como API principal das telas, mantendo `MaterialTheme(...)` alimentado por baixo apenas como ponte de compatibilidade durante a transição.
+- **Componentes visuais em Compose Foundation:** priorizar `Box`/`Row`/`Column` + `border` + `clip` + `clickable` para botões (`GymSlutButtons`), cards (`GymSlutCard` / `GymSlutAccentCard`), `GymSlutTopBar` / `GymSlutBottomBar`, `GymSlutSegmentedTabs`, `GymSlutFilterChip`, `GymSlutStatusBadge` e estados (`Empty` / `Error` / `Loading`).
+- **M3 / Foundation restrito à infraestrutura:** manter física de overlays/acessibilidade de `Dialog` e `ModalBottomSheet` (foco TalkBack, gesto de arraste, scrim, `BackHandler`, `imePadding`), `BasicTextField` em `GymSlutTextField` (IME, seleção, autofill) e wrappers finos para `SnackbarHost`, `Switch` e `Checkbox`.
+- **Guarda automatizada anti-regressão:** adicionar na Onda 0 um teste de verificação estática (no estilo da checagem de `#C8FF3D` em `ColorContrastTest.kt`) bloqueando uso de widgets M3 crus (`Button`, `OutlinedButton`, `TextButton`, `AlertDialog`, `FilterChip`, `ModalBottomSheet`) fora de `core/designsystem/`.
+
 ---
 
 ## 2. Organização do Arquivo Penpot (`gym-slut-development`)
@@ -135,7 +144,7 @@ Cada onda abaixo deve virar uma issue independente (ou lote pequeno) **após rev
 
 | Onda | Escopo | Justificativa de Prioridade | Dependências | Validação Visual & Automatizada |
 |---|---|---|---|---|
-| **Onda 0 — Fundamentos & Wrappers** | `core/designsystem/components` (`GymSlutBottomSheet`, `Empty/Error/LoadingState`), fix comentário de 5 abas em `GymSlutNavHost.kt:83`, `DebugUiShowcaseScreen`, atualização de `docs/DESIGN_SYSTEM.md` se houver novo componente | Desbloqueia todas as ondas evitando duplicação de sheets e estados | Nenhuma | `ColorContrastTest`, `ComponentsScreenshotTest`, `ThemeFoundationScreenshotTest` |
+| **Onda 0 — Fundamentos & Wrappers** | `core/designsystem` (tokens `GymSlutTheme.colors`, componentes visuais em Compose Foundation, `GymSlutBottomSheet`, `Empty/Error/LoadingState`, teste anti-widget M3 cru em `feature/**`), fix comentário de 5 abas em `GymSlutNavHost.kt:83`, `DebugUiShowcaseScreen`, atualização de `docs/DESIGN_SYSTEM.md` | Desbloqueia todas as ondas, desacopla o visual do M3 e evita duplicação de sheets e estados | Nenhuma | `ColorContrastTest`, teste anti-widget M3 cru, `ComponentsScreenshotTest`, `ThemeFoundationScreenshotTest` |
 | **Onda 1 — J1: Hoje & Treino Ativo** | `TodayScreen`, `ActiveWorkoutScreen`, `RestTimerBar`, migração de `AlertDialog`/`TextButton` em `MealTodaySummary` | Fluxo diário crítico de maior uso e ergonomia com 1 mão | Onda 0 | Snapshots Dark/Light + `fontScale=1.5` + revisão TalkBack de timer/séries |
 | **Onda 2 — J2: Planos & Editor** | `PlansScreen`, `PlanDetailScreen`, `WorkoutEditorScreen`, `PlanImportSheet` | Fluxo principal de criação/importação que alimenta `Hoje` e `Treino Ativo` | Onda 0 | Snapshots Dark/Light + estados vazio/erro de importação JSON |
 | **Onda 3 — J3: Nutrição, Compras & Orçamento** | `MealsHubScreen` (4 abas), `ShoppingListScreen`, `MealBudgetScreen`, `FoodCatalogScreen`, `MealPlanDetailScreen`, `MealOptionEditorScreen`, `IngredientSubstituteSheet` | Maior volume de UI (`~4,3k` linhas) e maior lacuna de snapshots | Onda 0 | Novos snapshots das 3 abas faltantes e `MealOptionEditor`; validar aderência neutra |
