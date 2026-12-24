@@ -30,16 +30,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.OutlinedFlag
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -78,6 +74,8 @@ import com.gymslut.app.core.designsystem.GymSlutTheme
 import com.gymslut.app.core.designsystem.components.GymSlutCard
 import com.gymslut.app.core.designsystem.components.GymSlutDialog
 import com.gymslut.app.core.designsystem.components.GymSlutEmptyState
+import com.gymslut.app.core.designsystem.components.GymSlutDestructiveButton
+import com.gymslut.app.core.designsystem.components.GymSlutLoadingState
 import com.gymslut.app.core.designsystem.components.GymSlutPrimaryButton
 import com.gymslut.app.core.designsystem.components.GymSlutSecondaryButton
 import com.gymslut.app.core.designsystem.components.GymSlutStatusBadge
@@ -136,10 +134,13 @@ internal fun AcademyStudyScreenContent(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background),
+                .background(GymSlutTheme.colors.background),
             contentAlignment = Alignment.Center
         ) {
-            CircularProgressIndicator()
+            GymSlutLoadingState(
+                rows = 2,
+                contentDescription = "Carregando fila de estudo"
+            )
         }
         return
     }
@@ -170,7 +171,7 @@ internal fun AcademyStudyScreenContent(
         GymSlutEmptyState(
             title = title,
             description = description,
-            modifier = Modifier.background(MaterialTheme.colorScheme.background),
+            modifier = Modifier.background(GymSlutTheme.colors.background),
             action = {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -218,7 +219,7 @@ internal fun AcademyStudyScreenContent(
     }
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = GymSlutTheme.colors.background,
         contentWindowInsets = WindowInsets(0),
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) }
     ) { innerPadding ->
@@ -226,7 +227,7 @@ internal fun AcademyStudyScreenContent(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .background(MaterialTheme.colorScheme.background)
+                .background(GymSlutTheme.colors.background)
                 .padding(horizontal = spacing.lg, vertical = spacing.md),
             verticalArrangement = Arrangement.spacedBy(spacing.md)
         ) {
@@ -238,7 +239,7 @@ internal fun AcademyStudyScreenContent(
                 Text(
                     text = "Devidos: ${state.remainingDueCount} • Novos: ${state.remainingNewCount}",
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = GymSlutTheme.colors.onSurfaceVariant
                 )
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -252,7 +253,7 @@ internal fun AcademyStudyScreenContent(
                                 Icon(
                                     imageVector = Icons.Outlined.MoreVert,
                                     contentDescription = stringResource(R.string.asset_feedback_menu_content_description),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    tint = GymSlutTheme.colors.onSurfaceVariant
                                 )
                             }
                             DropdownMenu(
@@ -359,16 +360,16 @@ private fun StudyFlashcardSurface(
             ) {
                 GymSlutStatusBadge(
                     text = content.categoryLabelPtBr.uppercase(),
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    borderColor = MaterialTheme.colorScheme.outlineVariant
+                    containerColor = GymSlutTheme.colors.surfaceContainerHigh,
+                    contentColor = GymSlutTheme.colors.onSurfaceVariant,
+                    borderColor = GymSlutTheme.colors.outlineVariant
                 )
                 if (content.isTextFallbackMode) {
                     GymSlutStatusBadge(
                         text = "Modo textual • sem foto",
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        borderColor = MaterialTheme.colorScheme.outlineVariant
+                        containerColor = GymSlutTheme.colors.surfaceContainerLow,
+                        contentColor = GymSlutTheme.colors.onSurfaceVariant,
+                        borderColor = GymSlutTheme.colors.outlineVariant
                     )
                 }
             }
@@ -376,7 +377,7 @@ private fun StudyFlashcardSurface(
             Text(
                 text = content.questionTitle,
                 style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.primary
+                color = GymSlutTheme.colors.primary
             )
 
             val media = content.mediaImage
@@ -391,15 +392,15 @@ private fun StudyFlashcardSurface(
                 Text(
                     text = content.promptHeadline,
                     style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = GymSlutTheme.colors.onSurface
                 )
             }
 
             if (content.fallbackClues.isNotEmpty()) {
                 Surface(
                     shape = MaterialTheme.shapes.small,
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    border = BorderStroke(spacing.hairline, MaterialTheme.colorScheme.outlineVariant),
+                    color = GymSlutTheme.colors.surfaceContainerLow,
+                    border = BorderStroke(spacing.hairline, GymSlutTheme.colors.outlineVariant),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -412,7 +413,7 @@ private fun StudyFlashcardSurface(
                             Text(
                                 text = clue,
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = GymSlutTheme.colors.onSurface
                             )
                         }
                     }
@@ -423,29 +424,29 @@ private fun StudyFlashcardSurface(
                 Text(
                     text = "Toque no cartão ou em \"Mostrar resposta\" para conferir.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = GymSlutTheme.colors.onSurfaceVariant
                 )
             } else {
                 HorizontalDivider(
                     thickness = spacing.hairline,
-                    color = MaterialTheme.colorScheme.outlineVariant
+                    color = GymSlutTheme.colors.outlineVariant
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
                     Text(
                         text = "RESPOSTA",
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary
+                        color = GymSlutTheme.colors.primary
                     )
                     Text(
                         text = content.answerTitle,
                         style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = GymSlutTheme.colors.onSurface
                     )
                     content.answerDetails.forEach { detail ->
                         Text(
                             text = detail,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = GymSlutTheme.colors.onSurfaceVariant
                         )
                     }
                 }
@@ -463,7 +464,7 @@ private fun StudyFlashcardSurface(
     } else {
         GymSlutCard(
             modifier = Modifier.fillMaxWidth(),
-            borderColor = MaterialTheme.colorScheme.primary
+            borderColor = GymSlutTheme.colors.primary
         ) {
             cardContent()
         }
@@ -482,8 +483,8 @@ private fun StudyCardMediaImage(
             .aspectRatio(16f / 9f)
             .clip(MaterialTheme.shapes.medium),
         shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(spacing.hairline, MaterialTheme.colorScheme.outlineVariant)
+        color = GymSlutTheme.colors.surfaceContainerLow,
+        border = BorderStroke(spacing.hairline, GymSlutTheme.colors.outlineVariant)
     ) {
         when (resolvedImage) {
             is ResolvedCatalogImage.LocalFile -> {
@@ -503,7 +504,7 @@ private fun StudyCardMediaImage(
                         Text(
                             text = "Não foi possível carregar a foto local.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = GymSlutTheme.colors.onSurfaceVariant
                         )
                     }
                 }
@@ -578,17 +579,9 @@ private fun AcademyRatingButton(
 
     when (option.rating) {
         AcademyRating.GOOD -> {
-            Button(
+            GymSlutPrimaryButton(
                 onClick = onClick,
                 enabled = enabled,
-                shape = MaterialTheme.shapes.small,
-                elevation = null,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                    disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                    disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                ),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                 modifier = modifier
                     .heightIn(min = 56.dp)
@@ -603,19 +596,9 @@ private fun AcademyRatingButton(
         }
 
         AcademyRating.AGAIN -> {
-            OutlinedButton(
+            GymSlutDestructiveButton(
                 onClick = onClick,
                 enabled = enabled,
-                shape = MaterialTheme.shapes.small,
-                border = BorderStroke(
-                    GymSlutTheme.spacing.hairline,
-                    if (enabled) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outlineVariant
-                ),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = Color.Transparent,
-                    contentColor = MaterialTheme.colorScheme.error,
-                    disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                ),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                 modifier = modifier
                     .heightIn(min = 56.dp)
@@ -631,25 +614,9 @@ private fun AcademyRatingButton(
 
         AcademyRating.HARD,
         AcademyRating.EASY -> {
-            val borderColor = when {
-                !enabled -> MaterialTheme.colorScheme.outlineVariant
-                option.rating == AcademyRating.EASY -> MaterialTheme.colorScheme.secondary
-                else -> MaterialTheme.colorScheme.outline
-            }
-            val contentColor = when {
-                option.rating == AcademyRating.EASY -> MaterialTheme.colorScheme.secondary
-                else -> MaterialTheme.colorScheme.onSurface
-            }
-            OutlinedButton(
+            GymSlutSecondaryButton(
                 onClick = onClick,
                 enabled = enabled,
-                shape = MaterialTheme.shapes.small,
-                border = BorderStroke(GymSlutTheme.spacing.hairline, borderColor),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = Color.Transparent,
-                    contentColor = contentColor,
-                    disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                ),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                 modifier = modifier
                     .heightIn(min = 56.dp)
@@ -779,13 +746,13 @@ private fun AssetFeedbackDialog(
                 Text(
                     text = stringResource(R.string.asset_feedback_dialog_description),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = GymSlutTheme.colors.onSurfaceVariant
                 )
 
                 Text(
                     text = stringResource(R.string.asset_feedback_reason_label),
                     style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = GymSlutTheme.colors.onSurface
                 )
 
                 Column(
@@ -815,7 +782,7 @@ private fun AssetFeedbackDialog(
                             Text(
                                 text = reason.optionLabel,
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = GymSlutTheme.colors.onSurface
                             )
                         }
                     }
@@ -834,7 +801,7 @@ private fun AssetFeedbackDialog(
                 Text(
                     text = "${comment.length}/${AssetFeedbackUrlBuilder.MAX_COMMENT_LENGTH}",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = GymSlutTheme.colors.onSurfaceVariant,
                     modifier = Modifier.align(Alignment.End)
                 )
 
@@ -842,7 +809,7 @@ private fun AssetFeedbackDialog(
                     Text(
                         text = stringResource(R.string.asset_feedback_no_browser_message),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
+                        color = GymSlutTheme.colors.error
                     )
                 }
 
@@ -869,7 +836,7 @@ private fun AssetFeedbackDialog(
             GymSlutTextButton(onClick = onDismiss) {
                 Text(
                     text = stringResource(R.string.asset_feedback_action_cancel),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = GymSlutTheme.colors.onSurfaceVariant
                 )
             }
         }

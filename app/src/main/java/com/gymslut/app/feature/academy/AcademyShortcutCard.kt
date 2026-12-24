@@ -55,7 +55,7 @@ internal fun AcademyCatalogShortcutCard(
             Icon(
                 imageVector = Icons.Outlined.School,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary
+                tint = GymSlutTheme.colors.primary
             )
             Column(
                 modifier = Modifier.weight(1f),
@@ -64,12 +64,12 @@ internal fun AcademyCatalogShortcutCard(
                 Text(
                     text = "Gym Academy",
                     style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = GymSlutTheme.colors.onSurface
                 )
                 Text(
                     text = formatAcademyDueSubtitle(dueCount),
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = GymSlutTheme.colors.onSurfaceVariant
                 )
             }
             if (dueCount > 0) {
@@ -78,7 +78,7 @@ internal fun AcademyCatalogShortcutCard(
             Icon(
                 imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                tint = GymSlutTheme.colors.onSurfaceVariant
             )
         }
     }
@@ -97,7 +97,7 @@ internal fun AcademyTodayDueCard(
     val spacing = GymSlutTheme.spacing
     GymSlutCard(
         onClick = onClick,
-        borderColor = MaterialTheme.colorScheme.primary,
+        borderColor = GymSlutTheme.colors.primary,
         modifier = modifier
             .fillMaxWidth()
             .semantics(mergeDescendants = true) {}
@@ -112,7 +112,7 @@ internal fun AcademyTodayDueCard(
             Icon(
                 imageVector = Icons.Outlined.School,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary
+                tint = GymSlutTheme.colors.primary
             )
             Column(
                 modifier = Modifier.weight(1f),
@@ -121,7 +121,7 @@ internal fun AcademyTodayDueCard(
                 Text(
                     text = "Gym Academy",
                     style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = GymSlutTheme.colors.onSurface
                 )
                 Text(
                     text = if (dueCount == 1) {
@@ -130,14 +130,14 @@ internal fun AcademyTodayDueCard(
                         "$dueCount revisões prontas para hoje"
                     },
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = GymSlutTheme.colors.onSurfaceVariant
                 )
             }
             GymSlutStatusBadge(text = "Revisar")
             Icon(
                 imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                tint = GymSlutTheme.colors.onSurfaceVariant
             )
         }
     }

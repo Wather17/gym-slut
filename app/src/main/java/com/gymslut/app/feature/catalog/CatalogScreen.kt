@@ -184,7 +184,7 @@ internal fun CatalogScreenContent(
     }
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = GymSlutTheme.colors.background,
         contentWindowInsets = WindowInsets(0),
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         floatingActionButton = {
@@ -568,7 +568,7 @@ private fun ExerciseList(
                         Text(
                             text = item.exercise.name,
                             style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = GymSlutTheme.colors.onSurface
                         )
                         val muscles = buildString {
                             append(item.exercise.primaryMuscle.labelPtBr)
@@ -587,13 +587,13 @@ private fun ExerciseList(
                         Text(
                             text = subtitle,
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = GymSlutTheme.colors.onSurfaceVariant
                         )
                         if (item.exercise.notes.isNotBlank()) {
                             Text(
                                 text = item.exercise.notes,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = GymSlutTheme.colors.onSurfaceVariant
                             )
                         }
                     }
@@ -601,14 +601,14 @@ private fun ExerciseList(
                         Icon(
                             Icons.Outlined.Edit,
                             contentDescription = "Editar exercício",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            tint = GymSlutTheme.colors.onSurfaceVariant
                         )
                     }
                     IconButton(onClick = { onDelete(item) }) {
                         Icon(
                             Icons.Outlined.Delete,
                             contentDescription = "Excluir exercício",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            tint = GymSlutTheme.colors.onSurfaceVariant
                         )
                     }
                 }
@@ -657,18 +657,18 @@ private fun EquipmentList(
                         Text(
                             text = eq.name,
                             style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = GymSlutTheme.colors.onSurface
                         )
                         Text(
                             text = eq.category.labelPtBr,
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = GymSlutTheme.colors.onSurfaceVariant
                         )
                         if (eq.notes.isNotBlank()) {
                             Text(
                                 text = eq.notes,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = GymSlutTheme.colors.onSurfaceVariant
                             )
                         }
                     }
@@ -676,14 +676,14 @@ private fun EquipmentList(
                         Icon(
                             Icons.Outlined.Edit,
                             contentDescription = "Editar aparelho",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            tint = GymSlutTheme.colors.onSurfaceVariant
                         )
                     }
                     IconButton(onClick = { onDelete(eq) }) {
                         Icon(
                             Icons.Outlined.Delete,
                             contentDescription = "Excluir aparelho",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            tint = GymSlutTheme.colors.onSurfaceVariant
                         )
                     }
                 }
@@ -866,7 +866,7 @@ private fun EquipmentFormDialog(
                     onDismiss()
                 }
             ) {
-                Text("Cancelar", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Cancelar", color = GymSlutTheme.colors.onSurfaceVariant)
             }
         }
     )
@@ -1194,7 +1194,7 @@ private fun ExerciseFormDialog(
                     onDismiss()
                 }
             ) {
-                Text("Cancelar", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Cancelar", color = GymSlutTheme.colors.onSurfaceVariant)
             }
         }
     )

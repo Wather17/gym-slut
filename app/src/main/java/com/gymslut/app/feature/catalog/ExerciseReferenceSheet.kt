@@ -20,7 +20,7 @@ import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
+import com.gymslut.app.core.designsystem.components.GymSlutBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -103,11 +103,9 @@ internal fun ExerciseReferenceSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    ModalBottomSheet(
+    GymSlutBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surface,
-        contentColor = MaterialTheme.colorScheme.onSurface
+        sheetState = sheetState
     ) {
         ExerciseReferenceSheetContent(
             data = data,
@@ -204,7 +202,7 @@ internal fun ExerciseReferenceSheetContent(
             Text(
                 text = data.exerciseName,
                 style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onSurface
+                color = GymSlutTheme.colors.onSurface
             )
 
             if (data.primaryMuscle != null || data.secondaryMuscle != null) {
@@ -218,9 +216,9 @@ internal fun ExerciseReferenceSheetContent(
                     data.secondaryMuscle?.let { secondary ->
                         GymSlutStatusBadge(
                             text = "Secundário: ${secondary.labelPtBr}",
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            contentColor = MaterialTheme.colorScheme.onSurface,
-                            borderColor = MaterialTheme.colorScheme.outlineVariant
+                            containerColor = GymSlutTheme.colors.surfaceContainerHigh,
+                            contentColor = GymSlutTheme.colors.onSurface,
+                            borderColor = GymSlutTheme.colors.outlineVariant
                         )
                     }
                 }
@@ -230,8 +228,8 @@ internal fun ExerciseReferenceSheetContent(
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = MaterialTheme.shapes.small,
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            border = BorderStroke(spacing.hairline, MaterialTheme.colorScheme.outlineVariant)
+            color = GymSlutTheme.colors.surfaceContainerLow,
+            border = BorderStroke(spacing.hairline, GymSlutTheme.colors.outlineVariant)
         ) {
             Column(
                 modifier = Modifier.padding(spacing.md),
@@ -240,7 +238,7 @@ internal fun ExerciseReferenceSheetContent(
                 Text(
                     text = "Aparelho",
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = GymSlutTheme.colors.onSurfaceVariant
                 )
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -249,15 +247,15 @@ internal fun ExerciseReferenceSheetContent(
                     Text(
                         text = data.equipmentName,
                         style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        color = GymSlutTheme.colors.onSurface,
                         modifier = Modifier.weight(1f, fill = false)
                     )
                     data.equipmentCategory?.let { category ->
                         GymSlutStatusBadge(
                             text = category.labelPtBr,
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            borderColor = MaterialTheme.colorScheme.outlineVariant
+                            containerColor = GymSlutTheme.colors.surfaceContainerHigh,
+                            contentColor = GymSlutTheme.colors.onSurfaceVariant,
+                            borderColor = GymSlutTheme.colors.outlineVariant
                         )
                     }
                 }
@@ -265,7 +263,7 @@ internal fun ExerciseReferenceSheetContent(
                     Text(
                         text = data.equipmentNotes,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = GymSlutTheme.colors.onSurfaceVariant
                     )
                 }
             }
@@ -275,8 +273,8 @@ internal fun ExerciseReferenceSheetContent(
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = MaterialTheme.shapes.small,
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                border = BorderStroke(spacing.hairline, MaterialTheme.colorScheme.outlineVariant)
+                color = GymSlutTheme.colors.surfaceContainerLow,
+                border = BorderStroke(spacing.hairline, GymSlutTheme.colors.outlineVariant)
             ) {
                 Column(
                     modifier = Modifier.padding(spacing.md),
@@ -285,12 +283,12 @@ internal fun ExerciseReferenceSheetContent(
                     Text(
                         text = "Observações técnicas",
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = GymSlutTheme.colors.onSurfaceVariant
                     )
                     Text(
                         text = data.exerciseNotes,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = GymSlutTheme.colors.onSurface
                     )
                 }
             }
@@ -301,14 +299,14 @@ internal fun ExerciseReferenceSheetContent(
                 Text(
                     text = externalErrorMessage,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error
+                    color = GymSlutTheme.colors.error
                 )
             }
             if (hasSavedVideo) {
                 Text(
                     text = "Vídeo salvo",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary
+                    color = GymSlutTheme.colors.primary
                 )
             }
             GymSlutPrimaryButton(

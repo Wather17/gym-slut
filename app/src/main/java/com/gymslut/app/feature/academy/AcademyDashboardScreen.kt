@@ -85,7 +85,7 @@ internal fun AcademyDashboardScreenContent(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background),
+                .background(GymSlutTheme.colors.background),
             contentAlignment = Alignment.Center
         ) {
             CircularProgressIndicator()
@@ -97,7 +97,7 @@ internal fun AcademyDashboardScreenContent(
         GymSlutEmptyState(
             title = "Não foi possível carregar a Gym Academy",
             description = state.errorMessage,
-            modifier = Modifier.background(MaterialTheme.colorScheme.background),
+            modifier = Modifier.background(GymSlutTheme.colors.background),
             action = {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -119,7 +119,7 @@ internal fun AcademyDashboardScreenContent(
         GymSlutEmptyState(
             title = "Nenhum cartão disponível",
             description = "Adicione aparelhos ou exercícios no Catálogo para gerar cartões de estudo automaticamente.",
-            modifier = Modifier.background(MaterialTheme.colorScheme.background),
+            modifier = Modifier.background(GymSlutTheme.colors.background),
             action = {
                 GymSlutSecondaryButton(onClick = onOpenSettings) {
                     Icon(
@@ -136,14 +136,14 @@ internal fun AcademyDashboardScreenContent(
     }
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = GymSlutTheme.colors.background,
         contentWindowInsets = WindowInsets(0)
     ) { innerPadding ->
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .background(MaterialTheme.colorScheme.background),
+                .background(GymSlutTheme.colors.background),
             contentPadding = PaddingValues(spacing.lg),
             verticalArrangement = Arrangement.spacedBy(spacing.md)
         ) {
@@ -151,7 +151,7 @@ internal fun AcademyDashboardScreenContent(
                 item {
                     GymSlutCard(
                         modifier = Modifier.fillMaxWidth(),
-                        borderColor = MaterialTheme.colorScheme.error
+                        borderColor = GymSlutTheme.colors.error
                     ) {
                         Column(
                             modifier = Modifier
@@ -162,7 +162,7 @@ internal fun AcademyDashboardScreenContent(
                             Text(
                                 text = state.errorMessage,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.error
+                                color = GymSlutTheme.colors.error
                             )
                             GymSlutTextButton(onClick = onRetrySync) {
                                 Text("Tentar sincronizar novamente")
@@ -214,7 +214,7 @@ internal fun AcademyDashboardScreenContent(
                             Text(
                                 text = "Priorizando próximos itens de: ${state.nextWorkoutHint}",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = GymSlutTheme.colors.onSurfaceVariant
                             )
                         }
 
@@ -235,7 +235,7 @@ internal fun AcademyDashboardScreenContent(
                             Text(
                                 text = "Nenhuma revisão vencida ou cartão novo restante para hoje.",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = GymSlutTheme.colors.onSurfaceVariant
                             )
                         }
 
@@ -257,9 +257,9 @@ internal fun AcademyDashboardScreenContent(
                 if (hasStudyWork) {
                     GymSlutAccentCard(
                         modifier = Modifier.fillMaxWidth(),
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        contentColor = MaterialTheme.colorScheme.onSurface,
-                        borderColor = MaterialTheme.colorScheme.primary
+                        containerColor = GymSlutTheme.colors.surface,
+                        contentColor = GymSlutTheme.colors.onSurface,
+                        borderColor = GymSlutTheme.colors.primary
                     ) {
                         cardContent()
                     }
@@ -301,24 +301,24 @@ internal fun AcademyDashboardScreenContent(
                                 Text(
                                     text = "Retenção desejada (meta FSRS)",
                                     style = MaterialTheme.typography.titleSmall,
-                                    color = MaterialTheme.colorScheme.onSurface
+                                    color = GymSlutTheme.colors.onSurface
                                 )
                                 Text(
                                     text = "Parâmetro configurado do agendador",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = GymSlutTheme.colors.onSurfaceVariant
                                 )
                             }
                             Text(
                                 text = AcademyIntervalFormatter.formatPercentage(stats.desiredRetention),
                                 style = numeric.metricMedium,
-                                color = MaterialTheme.colorScheme.primary
+                                color = GymSlutTheme.colors.primary
                             )
                         }
 
                         HorizontalDivider(
                             thickness = spacing.hairline,
-                            color = MaterialTheme.colorScheme.outlineVariant
+                            color = GymSlutTheme.colors.outlineVariant
                         )
 
                         Row(
@@ -337,7 +337,7 @@ internal fun AcademyDashboardScreenContent(
                                 Text(
                                     text = "Taxa de acerto observada",
                                     style = MaterialTheme.typography.titleSmall,
-                                    color = MaterialTheme.colorScheme.onSurface
+                                    color = GymSlutTheme.colors.onSurface
                                 )
                                 Text(
                                     text = if (stats.totalReviewCount == 0) {
@@ -346,7 +346,7 @@ internal fun AcademyDashboardScreenContent(
                                         "${stats.passedReviewCount} de ${stats.totalReviewCount} revisões com acerto"
                                     },
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = GymSlutTheme.colors.onSurfaceVariant
                                 )
                             }
                             Text(
@@ -354,7 +354,7 @@ internal fun AcademyDashboardScreenContent(
                                     AcademyIntervalFormatter.formatPercentage(it)
                                 } ?: "—",
                                 style = numeric.metricMedium,
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = GymSlutTheme.colors.onSurface
                             )
                         }
                     }
@@ -385,17 +385,17 @@ internal fun AcademyDashboardScreenContent(
                         Text(
                             text = "Resumo do acervo",
                             style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = GymSlutTheme.colors.onSurface
                         )
                         Text(
                             text = "${stats.totalActiveCards} cartões ativos • ${stats.learnedCount} em revisão • ${stats.learningCount} em aprendizado • ${stats.newTotalCount} novos",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = GymSlutTheme.colors.onSurfaceVariant
                         )
                         Text(
                             text = "Novos estudados hoje: ${stats.newReviewedToday} de ${stats.dailyNewLimit}",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = GymSlutTheme.colors.onSurfaceVariant
                         )
                     }
                 }
@@ -419,13 +419,13 @@ private fun DashboardMetricCell(
         Text(
             text = value,
             style = numeric.metricLarge,
-            color = MaterialTheme.colorScheme.onSurface,
+            color = GymSlutTheme.colors.onSurface,
             maxLines = 1
         )
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = GymSlutTheme.colors.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -460,13 +460,13 @@ private fun CategoryProgressCard(
                 Text(
                     text = item.labelPtBr,
                     style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = GymSlutTheme.colors.onSurface,
                     modifier = Modifier.weight(1f)
                 )
                 Text(
                     text = "${item.learnedCount}/${item.totalCount}",
                     style = numeric.metricSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = GymSlutTheme.colors.onSurfaceVariant
                 )
             }
             LinearProgressIndicator(
@@ -474,13 +474,13 @@ private fun CategoryProgressCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(6.dp),
-                color = MaterialTheme.colorScheme.primary,
-                trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
+                color = GymSlutTheme.colors.primary,
+                trackColor = GymSlutTheme.colors.surfaceContainerHighest
             )
             Text(
                 text = "${item.dueCount} devidos • ${item.learningCount} em aprendizado • ${item.newCount} novos",
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = GymSlutTheme.colors.onSurfaceVariant
             )
         }
     }

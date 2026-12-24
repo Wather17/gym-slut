@@ -146,7 +146,7 @@ internal fun AcademySettingsScreenContent(
     }
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = GymSlutTheme.colors.background,
         contentWindowInsets = WindowInsets(0),
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) }
     ) { innerPadding ->
@@ -154,7 +154,7 @@ internal fun AcademySettingsScreenContent(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .background(MaterialTheme.colorScheme.background),
+                .background(GymSlutTheme.colors.background),
             contentPadding = PaddingValues(spacing.lg),
             verticalArrangement = Arrangement.spacedBy(spacing.md)
         ) {
@@ -185,18 +185,18 @@ internal fun AcademySettingsScreenContent(
                                 Text(
                                     text = "Cartões novos por dia",
                                     style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onSurface
+                                    color = GymSlutTheme.colors.onSurface
                                 )
                                 Text(
                                     text = "Faixa permitida: 1 a 100. Revisões vencidas não consomem este limite.",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = GymSlutTheme.colors.onSurfaceVariant
                                 )
                             }
                             Text(
                                 text = "${state.dailyNewLimit}",
                                 style = numeric.metricLarge,
-                                color = MaterialTheme.colorScheme.primary
+                                color = GymSlutTheme.colors.primary
                             )
                         }
 
@@ -272,18 +272,18 @@ internal fun AcademySettingsScreenContent(
                                 Text(
                                     text = "Retenção desejada (FSRS-6)",
                                     style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onSurface
+                                    color = GymSlutTheme.colors.onSurface
                                 )
                                 Text(
                                     text = "Faixa permitida: 70% a 97%. Valores maiores aumentam a frequência de revisão.",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = GymSlutTheme.colors.onSurfaceVariant
                                 )
                             }
                             Text(
                                 text = "${state.desiredRetentionPercent}%",
                                 style = numeric.metricLarge,
-                                color = MaterialTheme.colorScheme.primary
+                                color = GymSlutTheme.colors.primary
                             )
                         }
 
@@ -374,12 +374,12 @@ internal fun AcademySettingsScreenContent(
                                 Text(
                                     text = stringResource(R.string.academy_reminder_toggle_title),
                                     style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onSurface
+                                    color = GymSlutTheme.colors.onSurface
                                 )
                                 Text(
                                     text = statusSubtitle,
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = GymSlutTheme.colors.onSurfaceVariant
                                 )
                             }
                             Switch(
@@ -403,12 +403,12 @@ internal fun AcademySettingsScreenContent(
                                 Text(
                                     text = stringResource(R.string.academy_reminder_time_label),
                                     style = MaterialTheme.typography.titleSmall,
-                                    color = MaterialTheme.colorScheme.onSurface
+                                    color = GymSlutTheme.colors.onSurface
                                 )
                                 Text(
                                     text = formattedTime,
                                     style = numeric.metricMedium,
-                                    color = MaterialTheme.colorScheme.primary
+                                    color = GymSlutTheme.colors.primary
                                 )
                             }
                             GymSlutSecondaryButton(onClick = { showReminderTimePicker = true }) {
@@ -434,7 +434,7 @@ internal fun AcademySettingsScreenContent(
                         Text(
                             text = stringResource(R.string.academy_reminder_permission_note),
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = GymSlutTheme.colors.onSurfaceVariant
                         )
                     }
                 }
