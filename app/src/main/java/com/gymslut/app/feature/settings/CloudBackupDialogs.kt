@@ -43,6 +43,9 @@ import com.gymslut.app.core.designsystem.GymSlutTheme
 import com.gymslut.app.core.designsystem.components.GymSlutConfirmDialog
 import com.gymslut.app.core.designsystem.components.GymSlutDestructiveButton
 import com.gymslut.app.core.designsystem.components.GymSlutDialog
+import com.gymslut.app.core.designsystem.components.GymSlutEmptyState
+import com.gymslut.app.core.designsystem.components.GymSlutErrorState
+import com.gymslut.app.core.designsystem.components.GymSlutLoadingState
 import com.gymslut.app.core.designsystem.components.GymSlutPrimaryButton
 import com.gymslut.app.core.designsystem.components.GymSlutSecondaryButton
 import com.gymslut.app.core.designsystem.components.GymSlutTextButton
@@ -87,7 +90,7 @@ internal fun CloudBackupConfigDialog(
                 Text(
                     text = "Informe as credenciais do seu bucket R2. As chaves ficam criptografadas apenas neste aparelho.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = GymSlutTheme.colors.onSurfaceVariant
                 )
 
                 GymSlutTextField(
@@ -138,10 +141,10 @@ internal fun CloudBackupConfigDialog(
                     modifier = Modifier.fillMaxWidth(),
                     shape = MaterialTheme.shapes.extraSmall,
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = MaterialTheme.colorScheme.primary,
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                        focusedBorderColor = GymSlutTheme.colors.primary,
+                        unfocusedBorderColor = GymSlutTheme.colors.outlineVariant,
+                        focusedContainerColor = GymSlutTheme.colors.surfaceContainerLow,
+                        unfocusedContainerColor = GymSlutTheme.colors.surfaceContainerLow
                     ),
                     visualTransformation = if (showSecret) {
                         VisualTransformation.None
@@ -175,7 +178,7 @@ internal fun CloudBackupConfigDialog(
                     Text(
                         text = errorMsg,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
+                        color = GymSlutTheme.colors.error
                     )
                 }
 
@@ -208,7 +211,7 @@ internal fun CloudBackupConfigDialog(
                     CircularProgressIndicator(
                         modifier = Modifier.size(18.dp),
                         strokeWidth = 2.dp,
-                        color = MaterialTheme.colorScheme.onPrimary
+                        color = GymSlutTheme.colors.onPrimary
                     )
                 } else {
                     Text("Testar e salvar")
@@ -261,51 +264,43 @@ internal fun CloudRestoreListDialog(
                 Text(
                     text = "Escolha um snapshot para baixar e validar antes de substituir os dados locais.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = GymSlutTheme.colors.onSurfaceVariant
                 )
 
                 when {
                     state.isLoadingRemoteBackups || state.isDownloadingRestore -> {
-                        Row(
+                        Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(vertical = spacing.lg),
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically
+                                .padding(vertical = spacing.sm),
+                            verticalArrangement = Arrangement.spacedBy(spacing.sm)
                         ) {
-                            CircularProgressIndicator(modifier = Modifier.size(24.dp))
                             Text(
                                 text = if (state.isDownloadingRestore) {
-                                    "  Baixando e validando backup..."
+                                    "Baixando e validando backup..."
                                 } else {
-                                    "  Carregando backups..."
+                                    "Carregando backups..."
                                 },
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                style = MaterialTheme.typography.bodySmall,
+                                color = GymSlutTheme.colors.onSurfaceVariant
                             )
+                            GymSlutLoadingState(rows = 2)
                         }
                     }
 
                     state.remoteBackupsError != null -> {
-                        Text(
-                            text = state.remoteBackupsError,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error
+                        GymSlutErrorState(
+                            title = "Erro ao listar backups",
+                            description = state.remoteBackupsError,
+                            retryLabel = "Tentar novamente",
+                            onRetry = onRetryList
                         )
-                        GymSlutSecondaryButton(
-                            onClick = onRetryList,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text("Tentar novamente")
-                        }
                     }
 
                     state.remoteBackups.isEmpty() -> {
-                        Text(
-                            text = "Nenhum backup encontrado neste bucket/prefixo.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(vertical = spacing.md)
+                        GymSlutEmptyState(
+                            title = "Nenhum backup encontrado",
+                            description = "Nenhum backup encontrado neste bucket/prefixo."
                         )
                     }
 
@@ -325,16 +320,16 @@ internal fun CloudRestoreListDialog(
                                     Text(
                                         text = formatSnapshotTitle(item),
                                         style = MaterialTheme.typography.titleSmall,
-                                        color = MaterialTheme.colorScheme.onSurface
+                                        color = GymSlutTheme.colors.onSurface
                                     )
                                     Text(
                                         text = "${item.key.substringAfterLast('/')} • ${formatBytes(item.sizeBytes)}",
                                         style = numeric.metricSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = GymSlutTheme.colors.onSurfaceVariant
                                     )
                                 }
                                 HorizontalDivider(
-                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                                    color = GymSlutTheme.colors.outlineVariant.copy(alpha = 0.5f)
                                 )
                             }
                         }
