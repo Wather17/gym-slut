@@ -81,3 +81,12 @@ Consulte apenas os gatilhos aplicáveis à tarefa atual. Quando um item **não**
 - Scripts Python invocados pelo Gradle devem usar `python3 -B` para não gerar `__pycache__`.
 - Preserve separação estrita `Gym Slut` (`com.gymslut.app`) vs `Gym Slut (Debug)` (`com.gymslut.app.debug`) e keystores distintas.
 - Atualize `docs/ARCHITECTURE.md` e `docs/REMINDERS.md` sempre que versões de Room, `BackupPayload`, seeds ou contratos mudarem (seguindo a skill `project-docs`).
+
+### 12. Arquitetura de Informação & Jornada do Usuário (Features Novas)
+- Toda nova feature visível deve nascer acoplada a **uma das 4 seções lógicas** do menu inferior (ou `Configurações` no `⚙` da `TopBar`) — nunca como tela solta, card órfão ou nova aba fixa sem revisão explícita:
+  - **`Hoje`** (*"O que eu faço agora?"*): ação imediata do dia e resumos curtos clicáveis (não hospedar cadastros, listas completas ou configurações).
+  - **`Treino`** (*"Meus treinos e biblioteca"*): planos, fichas, editor, biblioteca de exercícios/aparelhos (antigo Catálogo) e Gym Academy.
+  - **`Dieta`** (*"Minha alimentação"*): planos alimentares, lista de compras, orçamento e catálogo de alimentos.
+  - **`Progresso`** (*"Estou evoluindo?"*): histórico de sessões, PRs, medidas corporais, saúde e gamificação.
+  - **`Configurações`** (`TopBar`): tema, preferências, lembretes, backup/R2, privacidade e acesso Debug.
+- Antes de implementar uma feature nova, defina explicitamente na issue/PR: **(1)** em qual seção lógica ela mora, **(2)** como o usuário chega até ela a partir do fluxo principal, e **(3)** qual é a saída/retorno esperado (evitando acúmulo de funcionalidades desconexas).
