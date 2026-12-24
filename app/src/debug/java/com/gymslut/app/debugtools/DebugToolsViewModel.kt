@@ -48,6 +48,7 @@ data class DebugToolsUiState(
     val simulatedWeightState: DebugSimulatedWeightState = DebugSimulatedWeightState(),
     val simulatedWaistState: DebugSimulatedSeriesState = DebugSimulatedSeriesState(),
     val cloudBackupMode: DebugCloudBackupMode = DebugCloudBackupMode.REAL,
+    val healthSimulationMode: DebugHealthSimulationMode = DebugHealthSimulationMode.REAL,
     val isLoading: Boolean = false,
     val isBusy: Boolean = false,
     val feedbackMessage: String? = null
@@ -74,7 +75,8 @@ class DebugToolsViewModel internal constructor(
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val appContext: Context? = null,
     private val reminderManager: ReminderManager? = null,
-    private val healthSimulator: DebugHealthSimulator? = null
+    private val healthSimulator: DebugHealthSimulator? = null,
+    private val healthOverrideStore: DebugHealthOverrideStore? = null
 ) : ViewModel() {
 
     @Inject
@@ -97,7 +99,8 @@ class DebugToolsViewModel internal constructor(
         workoutNotificationController: ActiveWorkoutNotificationController,
         @ApplicationContext appContext: Context,
         reminderManager: ReminderManager,
-        healthSimulator: DebugHealthSimulator
+        healthSimulator: DebugHealthSimulator,
+        healthOverrideStore: DebugHealthOverrideStore?
     ) : this(
         diagnosticsRepository = diagnosticsRepository,
         debugDataManager = debugDataManager,
@@ -118,7 +121,8 @@ class DebugToolsViewModel internal constructor(
         ioDispatcher = Dispatchers.IO,
         appContext = appContext,
         reminderManager = reminderManager,
-        healthSimulator = healthSimulator
+        healthSimulator = healthSimulator,
+        healthOverrideStore = healthOverrideStore
     )
 
     private val _uiState = MutableStateFlow(
@@ -132,6 +136,7 @@ class DebugToolsViewModel internal constructor(
             simulatedWeightState = weightSimulator.state.value,
             simulatedWaistState = waistSimulator.state.value,
             cloudBackupMode = cloudOverrideStore?.mode?.value ?: DebugCloudBackupMode.REAL,
+            healthSimulationMode = healthOverrideStore?.mode?.value ?: DebugHealthSimulationMode.REAL,
             isLoading = true
         )
     )
@@ -184,6 +189,13 @@ class DebugToolsViewModel internal constructor(
             viewModelScope.launch {
                 store.mode.collect { mode ->
                     _uiState.update { it.copy(cloudBackupMode = mode) }
+                }
+            }
+        }
+        healthOverrideStore?.let { store ->
+            viewModelScope.launch {
+                store.mode.collect { mode ->
+                    _uiState.update { it.copy(healthSimulationMode = mode) }
                 }
             }
         }
@@ -450,6 +462,24 @@ class DebugToolsViewModel internal constructor(
             successMessage = "Dados de Saúde limpos (treinos, dieta e catálogo preservados)."
         ) {
             simulator.clearHealthDataOnly()
+        }
+    }
+
+    fun setHealthSimulationMode(mode: DebugHealthSimulationMode) {
+        val simulator = healthSimulator ?: run {
+            healthOverrideStore?.setMode(mode)
+            refreshDiagnostics()
+            return
+        }
+        if (mode == DebugHealthSimulationMode.STALE) {
+            runDataActionWithDynamicMessage {
+                val days = simulator.loadStaleHealthScenario()
+                "Simulação Saúde: ${mode.badgeLabel} ($days dias encerrados há ${DebugHealthSimulator.STALE_DAYS_BACK}d)."
+            }
+        } else {
+            simulator.setSimulationMode(mode)
+            refreshDiagnostics()
+            _uiState.update { it.copy(feedbackMessage = "Modo Saúde Debug: ${mode.badgeLabel}.") }
         }
     }
 

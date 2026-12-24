@@ -49,6 +49,7 @@ import com.gymslut.app.core.designsystem.components.GymSlutCard
 import com.gymslut.app.core.designsystem.components.GymSlutDialog
 import com.gymslut.app.core.designsystem.components.GymSlutEmptyState
 import com.gymslut.app.core.designsystem.components.GymSlutFilterChip
+import com.gymslut.app.core.designsystem.components.GymSlutLoadingState
 import com.gymslut.app.core.designsystem.components.GymSlutPrimaryButton
 import com.gymslut.app.core.designsystem.components.GymSlutSecondaryButton
 import com.gymslut.app.core.designsystem.components.GymSlutTextButton
@@ -140,17 +141,18 @@ internal fun HealthScreenContent(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background),
-            contentAlignment = Alignment.Center
+                .background(GymSlutTheme.colors.background)
+                .padding(spacing.lg),
+            contentAlignment = Alignment.TopCenter
         ) {
-            CircularProgressIndicator()
+            GymSlutLoadingState(rows = 3)
         }
         return
     }
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = GymSlutTheme.colors.background,
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) }
     ) { innerPadding ->
         val insights = state.insights
@@ -161,7 +163,7 @@ internal fun HealthScreenContent(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding)
-                    .background(MaterialTheme.colorScheme.background),
+                    .background(GymSlutTheme.colors.background),
                 contentPadding = PaddingValues(spacing.lg),
                 verticalArrangement = Arrangement.spacedBy(spacing.md)
             ) {
@@ -228,7 +230,7 @@ internal fun HealthScreenContent(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .background(MaterialTheme.colorScheme.background),
+                .background(GymSlutTheme.colors.background),
             contentPadding = PaddingValues(spacing.lg),
             verticalArrangement = Arrangement.spacedBy(spacing.md)
         ) {
@@ -246,12 +248,12 @@ internal fun HealthScreenContent(
                             Text(
                                 text = "ÚLTIMA SINCRONIZAÇÃO",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = GymSlutTheme.colors.onSurfaceVariant
                             )
                             Text(
                                 text = HealthFormatters.formatLastSync(state.lastSyncEpochMs, state.zoneId),
                                 style = numeric.metricSmall,
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = GymSlutTheme.colors.onSurface
                             )
                         }
                         GymSlutSecondaryButton(
@@ -356,7 +358,7 @@ internal fun HealthScreenContent(
                 Text(
                     text = "Cruzamentos com sua Rotina",
                     style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onBackground,
+                    color = GymSlutTheme.colors.onBackground,
                     modifier = Modifier.padding(top = spacing.xs)
                 )
             }
@@ -424,7 +426,7 @@ private fun SleepSectionCard(
             Text(
                 text = "SONO",
                 style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary
+                color = GymSlutTheme.colors.primary
             )
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -435,7 +437,7 @@ private fun SleepSectionCard(
                     Text(
                         text = HealthFormatters.formatDurationMinutes(latest?.sleepDurationMinutes),
                         style = numeric.metricLarge,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = GymSlutTheme.colors.onSurface
                     )
                     val windowLabel = if (latest?.sleepStartEpochMs != null && latest.sleepEndEpochMs != null) {
                         "${HealthFormatters.formatTime(latest.sleepStartEpochMs, zoneId)} → ${
@@ -447,19 +449,19 @@ private fun SleepSectionCard(
                     Text(
                         text = windowLabel,
                         style = numeric.metricSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = GymSlutTheme.colors.onSurfaceVariant
                     )
                 }
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
                         text = "MÉDIA ${windowDays}D",
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = GymSlutTheme.colors.onSurfaceVariant
                     )
                     Text(
                         text = HealthFormatters.formatDurationMinutes(summary.averageSleepMinutes?.roundToInt()),
                         style = numeric.metricMedium,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = GymSlutTheme.colors.onSurface
                     )
                 }
             }
@@ -481,13 +483,13 @@ private fun SleepSectionCard(
                 Text(
                     text = "Sem estágios detalhados para a última noite.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = GymSlutTheme.colors.onSurfaceVariant
                 )
             }
 
             HorizontalDivider(
                 thickness = spacing.hairline,
-                color = MaterialTheme.colorScheme.outlineVariant
+                color = GymSlutTheme.colors.outlineVariant
             )
 
             Row(
@@ -539,7 +541,7 @@ private fun SleepSectionCard(
                 points = sleepPoints,
                 referenceValue = 420.0,
                 referenceLabel = "Ref. 7h",
-                barColor = MaterialTheme.colorScheme.primary,
+                barColor = GymSlutTheme.colors.primary,
                 emptyStateText = sleepEmptyText,
                 a11ySummary = "Gráfico de sono dos últimos $windowDays dias com referência de 7 horas."
             )
@@ -566,7 +568,7 @@ private fun StepsSectionCard(
             Text(
                 text = "PASSOS (NEAT)",
                 style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary
+                color = GymSlutTheme.colors.primary
             )
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -594,7 +596,7 @@ private fun StepsSectionCard(
             }
             HealthBarTrendChart(
                 points = points,
-                barColor = MaterialTheme.colorScheme.secondary,
+                barColor = GymSlutTheme.colors.secondary,
                 emptyStateText = stepsEmptyText,
                 a11ySummary = "Gráfico de passos diários dos últimos $windowDays dias."
             )
@@ -641,13 +643,13 @@ private fun HydrationSectionCard(
                 Text(
                     text = "HIDRATAÇÃO",
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary
+                    color = GymSlutTheme.colors.primary
                 )
                 todaySource?.let { source ->
                     Text(
                         text = "Fonte: ${source.labelPtBr}",
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = GymSlutTheme.colors.onSurfaceVariant
                     )
                 }
             }
@@ -655,14 +657,14 @@ private fun HydrationSectionCard(
                 Text(
                     text = "Registros importados têm prioridade sobre lançamentos manuais.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = GymSlutTheme.colors.onSurfaceVariant
                 )
             }
             if (freshness.isStale && freshness.daysSinceLastRecord != null) {
                 Text(
                     text = "Dados de hidratação defasados (último registro há ${freshness.daysSinceLastRecord} dias).",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error
+                    color = GymSlutTheme.colors.onSurfaceVariant
                 )
             }
             Row(
@@ -677,7 +679,7 @@ private fun HydrationSectionCard(
             Text(
                 text = refLabel,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = GymSlutTheme.colors.onSurfaceVariant
             )
 
             Row(
@@ -717,7 +719,7 @@ private fun HydrationSectionCard(
             if (todayEntries.isNotEmpty()) {
                 HorizontalDivider(
                     thickness = spacing.hairline,
-                    color = MaterialTheme.colorScheme.outlineVariant
+                    color = GymSlutTheme.colors.outlineVariant
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
                     todayEntries.forEach { entry ->
@@ -730,7 +732,7 @@ private fun HydrationSectionCard(
                                 Text(
                                     text = HealthFormatters.formatHydrationMl(entry.volumeMl),
                                     style = numeric.metricSmall,
-                                    color = MaterialTheme.colorScheme.onSurface
+                                    color = GymSlutTheme.colors.onSurface
                                 )
                                 val timeSuffix = entry.recordedAtEpochMs?.let {
                                     " • ${HealthFormatters.formatTime(it, zoneId)}"
@@ -738,7 +740,7 @@ private fun HydrationSectionCard(
                                 Text(
                                     text = "${entry.source.labelPtBr}$timeSuffix",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = GymSlutTheme.colors.onSurfaceVariant
                                 )
                             }
                             if (entry.source.isManual) {
@@ -751,7 +753,7 @@ private fun HydrationSectionCard(
                                     Icon(
                                         imageVector = Icons.Outlined.Delete,
                                         contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                        tint = GymSlutTheme.colors.onSurfaceVariant
                                     )
                                 }
                             }
@@ -779,7 +781,7 @@ private fun HydrationSectionCard(
                     points = points,
                     referenceValue = reference.targetMl.toDouble(),
                     referenceLabel = refLabel,
-                    barColor = MaterialTheme.colorScheme.primary,
+                    barColor = GymSlutTheme.colors.primary,
                     emptyStateText = hydrationEmptyText,
                     a11ySummary = "Gráfico de hidratação dos últimos $windowDays dias com referência de ${
                         HealthFormatters.formatHydrationLiters(reference.targetMl)
@@ -859,7 +861,7 @@ private fun DailyTotalHydrationDialog(
                 Text(
                     text = "Salva o total completo do dia sem horários individuais. Uma importação futura do Samsung Health poderá sobrescrever este fechamento automaticamente.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = GymSlutTheme.colors.onSurfaceVariant
                 )
                 GymSlutTextField(
                     value = volumeInput,
@@ -902,7 +904,7 @@ private fun ActivityEnergySectionCard(
             Text(
                 text = "GASTO E ATIVIDADE (ESTIMADO)",
                 style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary
+                color = GymSlutTheme.colors.primary
             )
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -937,14 +939,14 @@ private fun ActivityEnergySectionCard(
             }
             HealthBarTrendChart(
                 points = points,
-                barColor = MaterialTheme.colorScheme.secondary,
+                barColor = GymSlutTheme.colors.secondary,
                 emptyStateText = "Sem registros de gasto ativo nesta janela.",
                 a11ySummary = "Gráfico de gasto calórico ativo estimado dos últimos $windowDays dias."
             )
             Text(
                 text = "Valores estimados pelo wearable — use como tendência educativa, não como prescrição calórica.",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = GymSlutTheme.colors.onSurfaceVariant
             )
         }
     }
@@ -967,7 +969,7 @@ private fun HeartRateSectionCard(
             Text(
                 text = "FREQUÊNCIA CARDÍACA",
                 style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary
+                color = GymSlutTheme.colors.primary
             )
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -988,7 +990,7 @@ private fun HeartRateSectionCard(
             }
             HealthBarTrendChart(
                 points = points,
-                barColor = MaterialTheme.colorScheme.primary,
+                barColor = GymSlutTheme.colors.primary,
                 emptyStateText = "Sem registros de frequência cardíaca nesta janela.",
                 a11ySummary = "Gráfico de frequência cardíaca mínima diária dos últimos $windowDays dias."
             )
@@ -1096,18 +1098,18 @@ private fun <T> CorrelationCard(
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface
+                color = GymSlutTheme.colors.onSurface
             )
             when (result) {
                 is CorrelationResult.Available -> Text(
                     text = formatAvailable(result.data),
                     style = numeric.metricSmall,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = GymSlutTheme.colors.onSurface
                 )
                 is CorrelationResult.InsufficientData -> Text(
                     text = result.message,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = GymSlutTheme.colors.onSurfaceVariant
                 )
             }
         }
@@ -1121,12 +1123,12 @@ private fun MiniMetric(label: String, value: String) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = GymSlutTheme.colors.onSurfaceVariant
         )
         Text(
             text = value,
             style = numeric.metricSmall,
-            color = MaterialTheme.colorScheme.onSurface
+            color = GymSlutTheme.colors.onSurface
         )
     }
 }

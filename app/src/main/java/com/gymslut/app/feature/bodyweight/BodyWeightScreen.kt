@@ -35,7 +35,6 @@ import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Switch
 import androidx.compose.material3.HorizontalDivider
@@ -82,6 +81,7 @@ import com.gymslut.app.core.designsystem.GymSlutTheme
 import com.gymslut.app.core.designsystem.components.GymSlutCard
 import com.gymslut.app.core.designsystem.components.GymSlutConfirmDialog
 import com.gymslut.app.core.designsystem.components.GymSlutDialog
+import com.gymslut.app.core.designsystem.components.GymSlutFilterChip
 import com.gymslut.app.core.designsystem.components.GymSlutPrimaryButton
 import com.gymslut.app.core.designsystem.components.GymSlutSecondaryButton
 import com.gymslut.app.core.designsystem.components.GymSlutSectionHeader
@@ -148,22 +148,22 @@ private fun ReminderSettingsDialog(
                 }
                 Text("Recorrência", style = MaterialTheme.typography.titleSmall)
                 recurrenceOptions.forEach { (option, label) ->
-                    FilterChip(
+                    GymSlutFilterChip(
                         selected = recurrence == option,
                         onClick = { recurrence = option },
-                        label = { Text(label) }
+                        label = label
                     )
                 }
                 if (recurrence == ReminderRecurrence.WEEKLY_DAYS) {
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         listOf("S", "T", "Q", "Q", "S", "S", "D").forEachIndexed { index, label ->
-                            FilterChip(
+                            GymSlutFilterChip(
                                 selected = index + 1 in weekdays,
                                 onClick = {
                                     weekdays = if (index + 1 in weekdays) weekdays - (index + 1)
                                     else weekdays + (index + 1)
                                 },
-                                label = { Text(label) }
+                                label = label
                             )
                         }
                     }
@@ -187,7 +187,7 @@ private fun ReminderSettingsDialog(
                     Checkbox(checked = suppress, onCheckedChange = { suppress = it })
                     Text("Não lembrar se já registrei hoje")
                 }
-                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                error?.let { Text(it, color = GymSlutTheme.colors.error) }
             }
         },
         confirmButton = {
@@ -362,14 +362,14 @@ internal fun BodyWeightScreenContent(
     }
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = GymSlutTheme.colors.background,
         contentWindowInsets = WindowInsets(0),
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) }
     ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
+                .background(GymSlutTheme.colors.background)
                 .padding(innerPadding)
         ) {
             SingleChoiceSegmentedButtonRow(
@@ -421,7 +421,7 @@ internal fun BodyWeightScreenContent(
                             Text(
                                 text = "RESUMO ATUAL",
                                 style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.primary
+                                color = GymSlutTheme.colors.primary
                             )
                             activeRenderModel.deltaLabel?.let { delta ->
                                 GymSlutStatusBadge(text = delta)
@@ -438,17 +438,17 @@ internal fun BodyWeightScreenContent(
                                 Text(
                                     text = activeRenderModel.currentValueTitle,
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = GymSlutTheme.colors.onSurfaceVariant
                                 )
                                 Text(
                                     text = activeRenderModel.latestValueLabel ?: "—",
                                     style = numeric.metricLarge,
-                                    color = MaterialTheme.colorScheme.onSurface
+                                    color = GymSlutTheme.colors.onSurface
                                 )
                                 Text(
                                     text = activeRenderModel.latestDateLabel ?: "Sem registros",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = GymSlutTheme.colors.onSurfaceVariant
                                 )
                             }
                             Column(
@@ -458,15 +458,15 @@ internal fun BodyWeightScreenContent(
                                 Text(
                                     text = "Tendência 7 dias",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = GymSlutTheme.colors.onSurfaceVariant
                                 )
                                 Text(
                                     text = activeRenderModel.latestTrendLabel ?: "—",
                                     style = numeric.metricLarge,
                                     color = if (activeRenderModel.latestTrendLabel != null) {
-                                        MaterialTheme.colorScheme.primary
+                                        GymSlutTheme.colors.primary
                                     } else {
-                                        MaterialTheme.colorScheme.onSurface
+                                        GymSlutTheme.colors.onSurface
                                     }
                                 )
                                 Text(
@@ -476,7 +476,7 @@ internal fun BodyWeightScreenContent(
                                         "Disponível com 2+ dias na janela"
                                     },
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = GymSlutTheme.colors.onSurfaceVariant
                                 )
                             }
                         }
@@ -484,7 +484,7 @@ internal fun BodyWeightScreenContent(
                             Text(
                                 text = "Variação acumulada na série: ${activeRenderModel.seriesDeltaLabel}",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = GymSlutTheme.colors.onSurfaceVariant
                             )
                         }
                         GymSlutPrimaryButton(
@@ -514,7 +514,7 @@ internal fun BodyWeightScreenContent(
                                 Text(
                                     text = if (reminder.enabled) "Próximo: ${nextOccurrenceLabel(reminder)}" else "Desativado",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = GymSlutTheme.colors.onSurfaceVariant
                                 )
                             }
                             GymSlutSecondaryButton(onClick = { showReminderDialog = true }) {
@@ -558,12 +558,12 @@ internal fun BodyWeightScreenContent(
                             Text(
                                 text = activeRenderModel.emptyHistoryTitle,
                                 style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = GymSlutTheme.colors.onSurface
                             )
                             Text(
                                 text = activeRenderModel.emptyHistorySubtitle,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = GymSlutTheme.colors.onSurfaceVariant
                             )
                         }
                     }
@@ -600,25 +600,25 @@ internal fun BodyWeightScreenContent(
                                             Text(
                                                 text = entry.formattedValue,
                                                 style = numeric.metricLarge,
-                                                color = MaterialTheme.colorScheme.onSurface
+                                                color = GymSlutTheme.colors.onSurface
                                             )
                                             if (entry.hasMultipleOnSameDay) {
                                                 GymSlutStatusBadge(
                                                     text = if (entry.isDayRepresentative) "1ª DO DIA" else "EXTRA DO DIA",
                                                     containerColor = if (entry.isDayRepresentative) {
-                                                        MaterialTheme.colorScheme.primaryContainer
+                                                        GymSlutTheme.colors.primaryContainer
                                                     } else {
-                                                        MaterialTheme.colorScheme.surfaceContainerHigh
+                                                        GymSlutTheme.colors.surfaceContainerHigh
                                                     },
                                                     contentColor = if (entry.isDayRepresentative) {
-                                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                                        GymSlutTheme.colors.onPrimaryContainer
                                                     } else {
-                                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                                        GymSlutTheme.colors.onSurfaceVariant
                                                     },
                                                     borderColor = if (entry.isDayRepresentative) {
-                                                        MaterialTheme.colorScheme.primary
+                                                        GymSlutTheme.colors.primary
                                                     } else {
-                                                        MaterialTheme.colorScheme.outlineVariant
+                                                        GymSlutTheme.colors.outlineVariant
                                                     }
                                                 )
                                             }
@@ -626,7 +626,7 @@ internal fun BodyWeightScreenContent(
                                         Text(
                                             text = entry.formattedDateTime,
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            color = GymSlutTheme.colors.onSurfaceVariant
                                         )
                                     }
                                     IconButton(
@@ -639,14 +639,14 @@ internal fun BodyWeightScreenContent(
                                         Icon(
                                             Icons.Outlined.Edit,
                                             contentDescription = activeRenderModel.editContentDescription,
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                            tint = GymSlutTheme.colors.onSurfaceVariant
                                         )
                                     }
                                     IconButton(onClick = { deletingEntry = entry }) {
                                         Icon(
                                             Icons.Outlined.Delete,
                                             contentDescription = activeRenderModel.deleteContentDescription,
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                            tint = GymSlutTheme.colors.onSurfaceVariant
                                         )
                                     }
                                 }
@@ -738,8 +738,8 @@ private fun HistoryMonthHeader(
                 stateDescription = if (isExpanded) "Expandido" else "Recolhido"
             },
         shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        color = GymSlutTheme.colors.surfaceContainerLow,
+        border = BorderStroke(1.dp, GymSlutTheme.colors.outlineVariant)
     ) {
         Row(
             modifier = Modifier
@@ -756,14 +756,14 @@ private fun HistoryMonthHeader(
                 Text(
                     text = monthLabel,
                     style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = GymSlutTheme.colors.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = "•",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = GymSlutTheme.colors.onSurfaceVariant
                 )
                 Text(
                     text = countLabel,
@@ -771,7 +771,7 @@ private fun HistoryMonthHeader(
                         fontFamily = GeistMonoFontFamily,
                         fontFeatureSettings = "tnum"
                     ),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = GymSlutTheme.colors.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -779,7 +779,7 @@ private fun HistoryMonthHeader(
             Icon(
                 imageVector = if (isExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                tint = GymSlutTheme.colors.onSurfaceVariant
             )
         }
     }
@@ -930,13 +930,13 @@ private fun MeasurementFormDialog(
             ) {
                 Surface(
                     shape = MaterialTheme.shapes.small,
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    border = BorderStroke(spacing.hairline, MaterialTheme.colorScheme.outlineVariant)
+                    color = GymSlutTheme.colors.surfaceContainerLow,
+                    border = BorderStroke(spacing.hairline, GymSlutTheme.colors.outlineVariant)
                 ) {
                     Text(
                         text = guideText,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = GymSlutTheme.colors.onSurfaceVariant,
                         modifier = Modifier.padding(spacing.md)
                     )
                 }
@@ -956,7 +956,7 @@ private fun MeasurementFormDialog(
 
                 HorizontalDivider(
                     thickness = spacing.hairline,
-                    color = MaterialTheme.colorScheme.outlineVariant
+                    color = GymSlutTheme.colors.outlineVariant
                 )
 
                 Column(
@@ -1019,7 +1019,7 @@ private fun MeasurementFormDialog(
         },
         dismissButton = {
             GymSlutTextButton(onClick = onDismiss) {
-                Text("Cancelar", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Cancelar", color = GymSlutTheme.colors.onSurfaceVariant)
             }
         }
     )
@@ -1054,7 +1054,7 @@ private fun MeasurementFormDialog(
             },
             dismissButton = {
                 GymSlutTextButton(onClick = { showDatePicker = false }) {
-                    Text("Cancelar", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Cancelar", color = GymSlutTheme.colors.onSurfaceVariant)
                 }
             }
         ) {
@@ -1094,7 +1094,7 @@ private fun MeasurementFormDialog(
             },
             dismissButton = {
                 GymSlutTextButton(onClick = { showTimePicker = false }) {
-                    Text("Cancelar", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Cancelar", color = GymSlutTheme.colors.onSurfaceVariant)
                 }
             }
         )

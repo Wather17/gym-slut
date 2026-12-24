@@ -13,13 +13,10 @@ class DesignSystemGuardTest {
     private val rawMaterialWidgetPattern = Regex("""\b(Button|OutlinedButton|TextButton|AlertDialog|FilterChip|ModalBottomSheet)\(""")
 
     /**
-     * Allowlist temporária dos 7 arquivos existentes mapeados na Onda 0 (#291).
-     * Cada onda subsequente (1, 4 e 5) deve remover seus respectivos arquivos desta lista.
+     * Allowlist temporária dos arquivos existentes mapeados na Onda 0 (#291).
+     * Zerada na Onda 5 (#296): nenhum arquivo em `feature/` usa widgets Material 3 crus.
      */
-    private val temporaryAllowlist = setOf(
-        "feature/bodyweight/BodyWeightScreen.kt",
-        "feature/health/HealthConnectPrivacyRationaleActivity.kt"
-    )
+    private val temporaryAllowlist = emptySet<String>()
 
     @Test
     fun featureFilesDoNotIntroduceNewRawMaterialWidgets() {

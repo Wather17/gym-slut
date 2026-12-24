@@ -68,7 +68,7 @@ internal fun HealthTodayCard(
                 Icon(
                     imageVector = Icons.Outlined.Bedtime,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    tint = GymSlutTheme.colors.onSurfaceVariant
                 )
                 Column(
                     modifier = Modifier.weight(1f),
@@ -77,7 +77,7 @@ internal fun HealthTodayCard(
                     Text(
                         text = "Saúde",
                         style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = GymSlutTheme.colors.onSurface
                     )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -92,7 +92,7 @@ internal fun HealthTodayCard(
                 Icon(
                     imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    tint = GymSlutTheme.colors.onSurfaceVariant
                 )
             }
 
@@ -137,12 +137,12 @@ private fun CompactTriadItem(
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = GymSlutTheme.colors.onSurfaceVariant
         )
         Text(
             text = value,
             style = valueStyle,
-            color = MaterialTheme.colorScheme.onSurface
+            color = GymSlutTheme.colors.onSurface
         )
     }
 }

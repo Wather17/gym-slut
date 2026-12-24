@@ -26,7 +26,8 @@ import javax.inject.Singleton
 internal fun formatActiveOverridesBanner(
     simulatedDate: LocalDate?,
     timerOverrideSeconds: Int?,
-    cloudMode: DebugCloudBackupMode = DebugCloudBackupMode.REAL
+    cloudMode: DebugCloudBackupMode = DebugCloudBackupMode.REAL,
+    healthMode: DebugHealthSimulationMode = DebugHealthSimulationMode.REAL
 ): String? {
     val parts = buildList {
         if (simulatedDate != null) {
@@ -38,9 +39,12 @@ internal fun formatActiveOverridesBanner(
         if (cloudMode != DebugCloudBackupMode.REAL) {
             add("Nuvem: ${cloudMode.badgeLabel}")
         }
+        if (healthMode != DebugHealthSimulationMode.REAL) {
+            add("Saúde: ${healthMode.badgeLabel}")
+        }
     }
     if (parts.isEmpty()) return null
-    return if (parts.size == 1 && cloudMode == DebugCloudBackupMode.REAL) {
+    return if (parts.size == 1 && cloudMode == DebugCloudBackupMode.REAL && healthMode == DebugHealthSimulationMode.REAL) {
         when {
             simulatedDate != null -> "DEBUG • Data simulada: ${DebugDateFormatter.formatShort(simulatedDate)}"
             timerOverrideSeconds != null -> "DEBUG • Timer forçado: ${timerOverrideSeconds}s"
@@ -55,7 +59,8 @@ internal fun formatActiveOverridesBanner(
 class DebugToolsEntryImpl @Inject constructor(
     private val dateOverrideStore: DebugDateOverrideStore,
     private val timerOverrideStore: DebugTimerOverrideStore,
-    private val cloudOverrideStore: DebugCloudBackupOverrideStore? = null
+    private val cloudOverrideStore: DebugCloudBackupOverrideStore? = null,
+    private val healthOverrideStore: DebugHealthOverrideStore? = null
 ) : DebugToolsEntry {
 
     override val isAvailable: Boolean = true
@@ -66,7 +71,9 @@ class DebugToolsEntryImpl @Inject constructor(
         val timerOverrideSeconds by timerOverrideStore.overrideSeconds.collectAsStateWithLifecycle()
         val cloudMode = cloudOverrideStore?.mode?.collectAsStateWithLifecycle()?.value
             ?: DebugCloudBackupMode.REAL
-        val bannerText = formatActiveOverridesBanner(simulatedDate, timerOverrideSeconds, cloudMode)
+        val healthMode = healthOverrideStore?.mode?.collectAsStateWithLifecycle()?.value
+            ?: DebugHealthSimulationMode.REAL
+        val bannerText = formatActiveOverridesBanner(simulatedDate, timerOverrideSeconds, cloudMode, healthMode)
             ?: return
 
         val spacing = GymSlutTheme.spacing
@@ -97,6 +104,7 @@ class DebugToolsEntryImpl @Inject constructor(
                             dateOverrideStore.clear()
                             timerOverrideStore.clear()
                             cloudOverrideStore?.clear()
+                            healthOverrideStore?.clear()
                         }
                     ) {
                         Text(

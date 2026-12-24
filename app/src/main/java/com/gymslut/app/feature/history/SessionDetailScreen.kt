@@ -61,7 +61,7 @@ internal fun SessionDetailScreenContent(
     if (session == null) {
         GymSlutEmptyState(
             title = "Sessão não encontrada.",
-            modifier = Modifier.background(MaterialTheme.colorScheme.background)
+            modifier = Modifier.background(GymSlutTheme.colors.background)
         )
         return
     }
@@ -69,7 +69,7 @@ internal fun SessionDetailScreenContent(
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
+            .background(GymSlutTheme.colors.background),
         contentPadding = PaddingValues(spacing.lg),
         verticalArrangement = Arrangement.spacedBy(spacing.md)
     ) {
@@ -84,16 +84,16 @@ internal fun SessionDetailScreenContent(
                     Text(
                         text = session.workoutNameSnapshot,
                         style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = GymSlutTheme.colors.onSurface
                     )
                     Text(
                         text = HistoryFormatters.formatEpochMs(session.startedAtEpochMs),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = GymSlutTheme.colors.onSurfaceVariant
                     )
                     HorizontalDivider(
                         thickness = spacing.hairline,
-                        color = MaterialTheme.colorScheme.outlineVariant
+                        color = GymSlutTheme.colors.outlineVariant
                     )
                     val duration = session.finishedAtEpochMs?.let {
                         HistoryFormatters.formatDuration(session.startedAtEpochMs, it)
@@ -131,14 +131,14 @@ internal fun SessionDetailScreenContent(
                                 "${if (comparison.volumeDeltaKg >= 0) "+" else ""}${HistoryFormatters.formatKg(comparison.volumeDeltaKg)} · " +
                                 "${if (comparison.completedSetsDelta >= 0) "+" else ""}${comparison.completedSetsDelta} séries",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.primary
+                            color = GymSlutTheme.colors.primary
                         )
                     }
                     if (state.prCount > 0) {
                         Text(
                             "${state.prCount} PR${if (state.prCount == 1) "" else "s"} nesta sessão",
                             style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary
+                            color = GymSlutTheme.colors.primary
                         )
                     }
                 }
@@ -157,20 +157,20 @@ internal fun SessionDetailScreenContent(
                         Text(
                             text = group.exerciseName,
                             style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = GymSlutTheme.colors.onSurface
                         )
                         if (group.exerciseId in state.prExerciseIds) {
-                            Text("PR nesta sessão", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                            Text("PR nesta sessão", style = MaterialTheme.typography.labelMedium, color = GymSlutTheme.colors.primary)
                         }
                         Text(
                             text = group.equipmentName,
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = GymSlutTheme.colors.onSurfaceVariant
                         )
                     }
                     HorizontalDivider(
                         thickness = spacing.hairline,
-                        color = MaterialTheme.colorScheme.outlineVariant
+                        color = GymSlutTheme.colors.outlineVariant
                     )
                     group.sets.forEach { set ->
                         Row(
@@ -181,16 +181,16 @@ internal fun SessionDetailScreenContent(
                             Text(
                                 text = "S${set.setNumber}",
                                 style = numeric.metricSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = GymSlutTheme.colors.onSurfaceVariant
                             )
                             Text(
                                 text = HistoryFormatters.formatSetSummary(set) +
                                     if (set.completed) "" else " (não concluída)",
                                 style = numeric.metricMedium,
                                 color = if (set.completed) {
-                                    MaterialTheme.colorScheme.onSurface
+                                    GymSlutTheme.colors.onSurface
                                 } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                    GymSlutTheme.colors.onSurfaceVariant
                                 }
                             )
                         }
@@ -199,7 +199,7 @@ internal fun SessionDetailScreenContent(
                         Text(
                             text = "Ver evolução deste exercício →",
                             style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary
+                            color = GymSlutTheme.colors.primary
                         )
                     }
                 }

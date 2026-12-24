@@ -2,8 +2,6 @@ package com.gymslut.app.di
 
 import com.gymslut.app.core.academy.fsrs.Fsrs6Scheduler
 import com.gymslut.app.core.academy.fsrs.SpacedRepetitionScheduler
-import com.gymslut.app.core.health.AndroidHealthConnectGateway
-import com.gymslut.app.core.health.HealthConnectGateway
 import com.gymslut.app.core.media.AndroidCatalogMediaStorage
 import com.gymslut.app.core.media.CatalogMediaStorage
 import com.gymslut.app.core.notification.AcademyReminderEligibilityChecker
@@ -210,10 +208,4 @@ abstract class RepositoryModule {
     abstract fun bindHydrationEntryRepository(
         impl: RoomHydrationEntryRepository
     ): HydrationEntryRepository
-
-    @Binds
-    @Singleton
-    abstract fun bindHealthConnectGateway(
-        impl: AndroidHealthConnectGateway
-    ): HealthConnectGateway
 }
