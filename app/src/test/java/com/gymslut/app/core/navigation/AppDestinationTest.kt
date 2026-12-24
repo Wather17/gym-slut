@@ -8,32 +8,38 @@ import org.junit.Test
 class AppDestinationTest {
 
     @Test
-    fun bottomNavTabs_containsExactlyFiveTabsInExpectedOrder() {
-        assertEquals(5, BottomNavTabs.size)
+    fun bottomNavTabs_containsExactlyFourLogicalTabsInExpectedOrder() {
+        assertEquals(4, BottomNavTabs.size)
         assertEquals(
             listOf(
                 AppDestination.Today,
-                AppDestination.Plans,
-                AppDestination.Catalog,
+                AppDestination.Training,
                 AppDestination.Meals,
-                AppDestination.History
+                AppDestination.Progress
             ),
             BottomNavTabs.map { it.destination }
         )
         assertEquals(
             listOf(
                 R.string.nav_today,
-                R.string.nav_plans,
-                R.string.nav_catalog,
+                R.string.nav_training,
                 R.string.nav_meals,
-                R.string.nav_history
+                R.string.nav_progress
             ),
             BottomNavTabs.map { it.labelRes }
         )
     }
 
     @Test
-    fun secondaryDestinations_createExpectedRoutes() {
+    fun secondaryAndLegacyDestinations_preserveExpectedRoutes() {
+        assertEquals("training", AppDestination.Training.route)
+        assertEquals("progress", AppDestination.Progress.route)
+        assertEquals("plans", AppDestination.Plans.route)
+        assertEquals("catalog", AppDestination.Catalog.route)
+        assertEquals("meals", AppDestination.Meals.route)
+        assertEquals("history", AppDestination.History.route)
+        assertEquals("health", AppDestination.Health.route)
+        assertEquals("gamification", AppDestination.Gamification.route)
         assertEquals("settings", AppDestination.Settings.route)
         assertEquals("plan_detail/42", AppDestination.PlanDetail.createRoute(42L))
         assertEquals("workout_editor/7", AppDestination.WorkoutEditor.createRoute(7L))

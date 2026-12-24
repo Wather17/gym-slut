@@ -1,10 +1,10 @@
 package com.gymslut.app.core.designsystem
 
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ListAlt
 import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.FitnessCenter
-import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.RestaurantMenu
+import androidx.compose.material.icons.outlined.ShowChart
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -30,12 +30,12 @@ class GymSlutBottomBarSemanticsTest {
 
     @Test
     fun bottomBar_exposesEachTabLabelWithoutDuplicatedIconDescription() {
-        val labels = listOf("Hoje", "Planos", "Catálogo", "Histórico")
+        val labels = listOf("Hoje", "Treino", "Dieta", "Progresso")
         val items = listOf(
             GymSlutBottomNavItem("today", labels[0], Icons.Outlined.CalendarToday, true) {},
-            GymSlutBottomNavItem("plans", labels[1], Icons.AutoMirrored.Outlined.ListAlt, false) {},
-            GymSlutBottomNavItem("catalog", labels[2], Icons.Outlined.FitnessCenter, false) {},
-            GymSlutBottomNavItem("history", labels[3], Icons.Outlined.History, false) {}
+            GymSlutBottomNavItem("training", labels[1], Icons.Outlined.FitnessCenter, false) {},
+            GymSlutBottomNavItem("meals", labels[2], Icons.Outlined.RestaurantMenu, false) {},
+            GymSlutBottomNavItem("progress", labels[3], Icons.Outlined.ShowChart, false) {}
         )
 
         composeRule.setContent {
