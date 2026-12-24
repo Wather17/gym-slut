@@ -26,9 +26,7 @@ import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FileDownload
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -61,6 +59,7 @@ import com.gymslut.app.core.designsystem.components.GymSlutConfirmDialog
 import com.gymslut.app.core.designsystem.components.GymSlutDialog
 import com.gymslut.app.core.designsystem.components.GymSlutEmptyState
 import com.gymslut.app.core.designsystem.components.GymSlutFab
+import com.gymslut.app.core.designsystem.components.GymSlutLoadingState
 import com.gymslut.app.core.designsystem.components.GymSlutPrimaryButton
 import com.gymslut.app.core.designsystem.components.GymSlutSecondaryButton
 import com.gymslut.app.core.designsystem.components.GymSlutSectionHeader
@@ -157,7 +156,7 @@ internal fun PlanDetailScreenContent(
     }
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = GymSlutTheme.colors.background,
         contentWindowInsets = WindowInsets(0),
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         floatingActionButton = {
@@ -180,9 +179,12 @@ internal fun PlanDetailScreenContent(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding),
-                contentAlignment = Alignment.Center
+                contentAlignment = Alignment.TopCenter
             ) {
-                CircularProgressIndicator()
+                GymSlutLoadingState(
+                    rows = 3,
+                    contentDescription = "Carregando plano"
+                )
             }
         } else if (plan == null) {
             GymSlutEmptyState(
@@ -201,9 +203,9 @@ internal fun PlanDetailScreenContent(
                     GymSlutCard(
                         modifier = Modifier.fillMaxWidth(),
                         borderColor = if (plan.isActive) {
-                            MaterialTheme.colorScheme.primary
+                            GymSlutTheme.colors.primary
                         } else {
-                            MaterialTheme.colorScheme.outlineVariant
+                            GymSlutTheme.colors.outlineVariant
                         }
                     ) {
                         Row(
@@ -220,7 +222,7 @@ internal fun PlanDetailScreenContent(
                                 Text(
                                     text = plan.name,
                                     style = MaterialTheme.typography.titleLarge,
-                                    color = MaterialTheme.colorScheme.onSurface
+                                    color = GymSlutTheme.colors.onSurface
                                 )
                                 if (plan.isActive) {
                                     GymSlutStatusBadge(text = "PLANO ATIVO")
@@ -228,7 +230,7 @@ internal fun PlanDetailScreenContent(
                                     Text(
                                         text = "Plano inativo",
                                         style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = GymSlutTheme.colors.onSurfaceVariant
                                     )
                                 }
                             }
@@ -258,7 +260,7 @@ internal fun PlanDetailScreenContent(
                             Text(
                                 text = "Nenhum treino cadastrado neste plano. Toque em + para criar (ex.: Treino A).",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = GymSlutTheme.colors.onSurfaceVariant,
                                 modifier = Modifier.padding(spacing.lg)
                             )
                         }
@@ -285,18 +287,18 @@ internal fun PlanDetailScreenContent(
                                     Text(
                                         text = template.name,
                                         style = MaterialTheme.typography.titleMedium,
-                                        color = MaterialTheme.colorScheme.onSurface,
+                                        color = GymSlutTheme.colors.onSurface,
                                         modifier = Modifier.weight(1f)
                                     )
                                     Text(
                                         text = "Editar ficha",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.primary
+                                        color = GymSlutTheme.colors.primary
                                     )
                                 }
                                 HorizontalDivider(
                                     thickness = spacing.hairline,
-                                    color = MaterialTheme.colorScheme.outlineVariant
+                                    color = GymSlutTheme.colors.outlineVariant
                                 )
                                 Row(
                                     modifier = Modifier
@@ -366,7 +368,7 @@ internal fun PlanDetailScreenContent(
                     Text(
                         text = "Copie o JSON para pedir ajustes a uma IA ou salve um arquivo .json portátil.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = GymSlutTheme.colors.onSurfaceVariant
                     )
                     GymSlutPrimaryButton(
                         onClick = {
@@ -399,7 +401,7 @@ internal fun PlanDetailScreenContent(
                 com.gymslut.app.core.designsystem.components.GymSlutTextButton(
                     onClick = { showExportDialog = false }
                 ) {
-                    Text("Fechar", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Fechar", color = GymSlutTheme.colors.onSurfaceVariant)
                 }
             }
         )
@@ -459,7 +461,7 @@ private fun ScheduleDayRow(
             Text(
                 text = dayLabel,
                 style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = GymSlutTheme.colors.onSurface,
                 modifier = Modifier.weight(1f)
             )
             Box {
@@ -470,9 +472,9 @@ private fun ScheduleDayRow(
                     Text(
                         text = assignedLabel,
                         color = if (hasWorkout) {
-                            MaterialTheme.colorScheme.primary
+                            GymSlutTheme.colors.primary
                         } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
+                            GymSlutTheme.colors.onSurfaceVariant
                         }
                     )
                 }
