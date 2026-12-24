@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -52,6 +51,7 @@ import com.gymslut.app.core.designsystem.components.GymSlutCard
 import com.gymslut.app.core.designsystem.components.GymSlutConfirmDialog
 import com.gymslut.app.core.designsystem.components.GymSlutDialog
 import com.gymslut.app.core.designsystem.components.GymSlutEmptyState
+import com.gymslut.app.core.designsystem.components.GymSlutLoadingState
 import com.gymslut.app.core.designsystem.components.GymSlutPrimaryButton
 import com.gymslut.app.core.designsystem.components.GymSlutSecondaryButton
 import com.gymslut.app.core.designsystem.components.GymSlutStatusBadge
@@ -159,10 +159,13 @@ internal fun TodayScreenContent(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background),
-            contentAlignment = Alignment.Center
+                .background(GymSlutTheme.colors.background),
+            contentAlignment = Alignment.TopCenter
         ) {
-            CircularProgressIndicator()
+            GymSlutLoadingState(
+                rows = 3,
+                contentDescription = "Carregando treino de hoje"
+            )
         }
         return
     }
@@ -170,7 +173,7 @@ internal fun TodayScreenContent(
         GymSlutEmptyState(
             title = "Nenhum plano de treino ativo",
             description = "Crie ou ative um plano de treino para organizar seu cronograma semanal.",
-            modifier = Modifier.background(MaterialTheme.colorScheme.background),
+            modifier = Modifier.background(GymSlutTheme.colors.background),
             action = {
                 Column(verticalArrangement = Arrangement.spacedBy(GymSlutTheme.spacing.md)) {
                     GymSlutPrimaryButton(onClick = onNavigateToPlans) {
@@ -205,14 +208,14 @@ internal fun TodayScreenContent(
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = GymSlutTheme.colors.background,
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) }
     ) { innerPadding ->
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
             .padding(innerPadding)
-            .background(MaterialTheme.colorScheme.background),
+            .background(GymSlutTheme.colors.background),
         contentPadding = PaddingValues(spacing.lg),
         verticalArrangement = Arrangement.spacedBy(spacing.md)
     ) {
@@ -221,12 +224,12 @@ internal fun TodayScreenContent(
                 Text(
                     text = WeekdayLabels.fullName(state.todayDayOfWeek).uppercase(),
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary
+                    color = GymSlutTheme.colors.primary
                 )
                 Text(
                     text = activePlan.name,
                     style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.onBackground
+                    color = GymSlutTheme.colors.onBackground
                 )
             }
         }
@@ -238,14 +241,14 @@ internal fun TodayScreenContent(
             ) {
                 state.weekDays.forEach { day ->
                     val containerColor = if (day.isSelected) {
-                        MaterialTheme.colorScheme.primaryContainer
+                        GymSlutTheme.colors.primaryContainer
                     } else {
-                        MaterialTheme.colorScheme.surface
+                        GymSlutTheme.colors.surface
                     }
                     val borderColor = if (day.isToday || day.isSelected) {
-                        MaterialTheme.colorScheme.primary
+                        GymSlutTheme.colors.primary
                     } else {
-                        MaterialTheme.colorScheme.outlineVariant
+                        GymSlutTheme.colors.outlineVariant
                     }
                     val fullDayName = when (day.dayOfWeek) {
                         1 -> "Segunda-feira"
@@ -296,9 +299,9 @@ internal fun TodayScreenContent(
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = if (day.isToday || day.isSelected) FontWeight.Bold else FontWeight.Medium,
                                 color = if (day.isSelected) {
-                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                    GymSlutTheme.colors.onPrimaryContainer
                                 } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                    GymSlutTheme.colors.onSurfaceVariant
                                 },
                                 maxLines = 1
                             )
@@ -307,12 +310,12 @@ internal fun TodayScreenContent(
                                 style = MaterialTheme.typography.labelMedium,
                                 color = if (day.workoutName != null) {
                                     if (day.isSelected) {
-                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                        GymSlutTheme.colors.onPrimaryContainer
                                     } else {
-                                        MaterialTheme.colorScheme.primary
+                                        GymSlutTheme.colors.primary
                                     }
                                 } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                    GymSlutTheme.colors.onSurfaceVariant
                                 }
                             )
                         }
@@ -332,14 +335,14 @@ internal fun TodayScreenContent(
                     ) {
                         GymSlutStatusBadge(
                             text = "EM ANDAMENTO",
-                            containerColor = MaterialTheme.colorScheme.secondary,
-                            contentColor = MaterialTheme.colorScheme.onSecondary,
-                            borderColor = MaterialTheme.colorScheme.secondary
+                            containerColor = GymSlutTheme.colors.secondary,
+                            contentColor = GymSlutTheme.colors.onSecondary,
+                            borderColor = GymSlutTheme.colors.secondary
                         )
                         Text(
                             text = openSession.workoutNameSnapshot,
                             style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                            color = GymSlutTheme.colors.onSecondaryContainer
                         )
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -367,7 +370,14 @@ internal fun TodayScreenContent(
         item {
             val scheduled = state.scheduledTemplate
             if (scheduled != null) {
-                GymSlutCard(modifier = Modifier.fillMaxWidth()) {
+                GymSlutCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    borderColor = if (isPreviewingOtherDay) {
+                        GymSlutTheme.colors.outlineVariant
+                    } else {
+                        GymSlutTheme.colors.primary
+                    }
+                ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -386,31 +396,31 @@ internal fun TodayScreenContent(
                                     "TREINO DE HOJE"
                                 },
                                 style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.primary
+                                color = GymSlutTheme.colors.primary
                             )
                             if (state.scheduledExercises.isNotEmpty()) {
                                 Text(
                                     text = "${state.scheduledExercises.size} exerc.",
                                     style = numeric.metricSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = GymSlutTheme.colors.onSurfaceVariant
                                 )
                             }
                         }
                         Text(
                             text = scheduled.name,
                             style = MaterialTheme.typography.headlineSmall,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = GymSlutTheme.colors.onSurface
                         )
                         if (state.scheduledExercises.isEmpty()) {
                             Text(
                                 text = "Esta ficha ainda não possui exercícios cadastrados.",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = GymSlutTheme.colors.onSurfaceVariant
                             )
                         } else {
                             HorizontalDivider(
                                 thickness = spacing.hairline,
-                                color = MaterialTheme.colorScheme.outlineVariant
+                                color = GymSlutTheme.colors.outlineVariant
                             )
                             state.scheduledExercises.forEach { ex ->
                                 Row(
@@ -421,7 +431,7 @@ internal fun TodayScreenContent(
                                     Text(
                                         text = ex.exerciseName,
                                         style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurface,
+                                        color = GymSlutTheme.colors.onSurface,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier
@@ -431,7 +441,7 @@ internal fun TodayScreenContent(
                                     Text(
                                         text = ExerciseMetricsFormatter.formatPrescription(ex, includeRest = false),
                                         style = numeric.metricSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = GymSlutTheme.colors.onSurfaceVariant
                                     )
                                 }
                             }
@@ -470,12 +480,12 @@ internal fun TodayScreenContent(
                                 "DESCANSO PROGRAMADO"
                             },
                             style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = GymSlutTheme.colors.onSurfaceVariant
                         )
                         Text(
                             text = "Dia de descanso",
                             style = MaterialTheme.typography.headlineSmall,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = GymSlutTheme.colors.onSurface
                         )
                         Text(
                             text = if (isPreviewingOtherDay) {
@@ -484,7 +494,7 @@ internal fun TodayScreenContent(
                                 "Hoje está marcado como descanso no cronograma. Se quiser compensar uma falta, você pode iniciar qualquer outro treino do plano."
                             },
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = GymSlutTheme.colors.onSurfaceVariant
                         )
                         if (isPreviewingOtherDay) {
                             GymSlutTextButton(
@@ -595,16 +605,16 @@ internal fun TodayScreenContent(
                                     text = template.name,
                                     style = MaterialTheme.typography.titleMedium,
                                     color = if (hasExercises) {
-                                        MaterialTheme.colorScheme.onSurface
+                                        GymSlutTheme.colors.onSurface
                                     } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                        GymSlutTheme.colors.onSurfaceVariant
                                     }
                                 )
                                 if (!hasExercises) {
                                     Text(
                                         text = "Sem exercícios",
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = GymSlutTheme.colors.onSurfaceVariant
                                     )
                                 }
                             }
@@ -615,7 +625,7 @@ internal fun TodayScreenContent(
             confirmButton = {},
             dismissButton = {
                 GymSlutTextButton(onClick = { showOtherWorkoutsDialog = false }) {
-                    Text("Cancelar", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Cancelar", color = GymSlutTheme.colors.onSurfaceVariant)
                 }
             }
         )

@@ -249,13 +249,13 @@ internal fun ActiveWorkoutScreenContent(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background),
+                .background(GymSlutTheme.colors.background),
             contentAlignment = Alignment.Center
         ) {
             Text(
                 text = "Carregando treino...",
                 style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = GymSlutTheme.colors.onSurfaceVariant
             )
         }
         return
@@ -269,7 +269,7 @@ internal fun ActiveWorkoutScreenContent(
 
     Scaffold(
         modifier = Modifier.imePadding(),
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = GymSlutTheme.colors.background,
         contentWindowInsets = WindowInsets(0),
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         bottomBar = {
@@ -299,7 +299,7 @@ internal fun ActiveWorkoutScreenContent(
                         Text(
                             text = session.workoutNameSnapshot,
                             style = MaterialTheme.typography.headlineSmall,
-                            color = MaterialTheme.colorScheme.onBackground,
+                            color = GymSlutTheme.colors.onBackground,
                             modifier = Modifier
                                 .weight(1f)
                                 .padding(end = spacing.sm)
@@ -307,7 +307,7 @@ internal fun ActiveWorkoutScreenContent(
                         Text(
                             text = "${state.completedSetsCount}/${state.totalSetsCount} séries",
                             style = numeric.metricSmall,
-                            color = MaterialTheme.colorScheme.primary
+                            color = GymSlutTheme.colors.primary
                         )
                     }
                     LinearProgressIndicator(
@@ -316,8 +316,8 @@ internal fun ActiveWorkoutScreenContent(
                             .fillMaxWidth()
                             .height(4.dp)
                             .clip(MaterialTheme.shapes.extraSmall),
-                        color = MaterialTheme.colorScheme.primary,
-                        trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        color = GymSlutTheme.colors.primary,
+                        trackColor = GymSlutTheme.colors.surfaceContainerHighest,
                         drawStopIndicator = {}
                     )
                 }
@@ -533,13 +533,13 @@ private fun ExerciseActionConfirmDialog(
                 Text(
                     text = message,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = GymSlutTheme.colors.onSurfaceVariant
                 )
                 if (completedSetsCount > 0) {
                     Text(
                         text = "$completedSetsCount série(s) já concluída(s) deste exercício nesta sessão serão descartadas.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
+                        color = GymSlutTheme.colors.error
                     )
                 }
                 if (showUpdateTemplateOption) {
@@ -558,7 +558,7 @@ private fun ExerciseActionConfirmDialog(
                         Text(
                             text = "Também atualizar a ficha original",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = GymSlutTheme.colors.onSurface
                         )
                     }
                 }
@@ -574,7 +574,7 @@ private fun ExerciseActionConfirmDialog(
         },
         dismissButton = {
             GymSlutTextButton(onClick = onDismiss) {
-                Text("Cancelar", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Cancelar", color = GymSlutTheme.colors.onSurfaceVariant)
             }
         }
     )
@@ -620,12 +620,12 @@ private fun AddSessionExerciseConfirmDialog(
                 Text(
                     text = exercise.name,
                     style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = GymSlutTheme.colors.onSurface
                 )
                 Text(
                     text = "${exerciseWithEquipment.equipmentName} • ${exercise.trackingType.labelPtBr}",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = GymSlutTheme.colors.onSurfaceVariant
                 )
                 GymSlutTextField(
                     value = setsText,
@@ -659,7 +659,7 @@ private fun AddSessionExerciseConfirmDialog(
                         Text(
                             text = "Também atualizar a ficha original",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = GymSlutTheme.colors.onSurface
                         )
                     }
                 }
@@ -679,7 +679,7 @@ private fun AddSessionExerciseConfirmDialog(
         },
         dismissButton = {
             GymSlutTextButton(onClick = onDismiss) {
-                Text("Cancelar", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Cancelar", color = GymSlutTheme.colors.onSurfaceVariant)
             }
         }
     )
@@ -728,7 +728,7 @@ private fun ActiveExerciseCard(
                     Text(
                         text = group.exerciseName,
                         style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = GymSlutTheme.colors.onSurface
                     )
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(spacing.xs),
@@ -737,12 +737,12 @@ private fun ActiveExerciseCard(
                         Text(
                             text = "${group.equipmentName} •",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = GymSlutTheme.colors.onSurfaceVariant
                         )
                         Text(
                             text = "Descanso ${group.restSeconds}s",
                             style = numeric.metricSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = GymSlutTheme.colors.onSurfaceVariant,
                             maxLines = 1
                         )
                     }
@@ -754,7 +754,7 @@ private fun ActiveExerciseCard(
                             Icon(
                                 imageVector = Icons.Outlined.History,
                                 contentDescription = "Histórico de ${group.exerciseName}",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                tint = GymSlutTheme.colors.onSurfaceVariant
                             )
                         }
                     }
@@ -762,7 +762,7 @@ private fun ActiveExerciseCard(
                         Icon(
                             imageVector = Icons.Outlined.PlayCircleOutline,
                             contentDescription = "Ver guia de execução",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            tint = GymSlutTheme.colors.onSurfaceVariant
                         )
                     }
                     Box {
@@ -770,7 +770,7 @@ private fun ActiveExerciseCard(
                             Icon(
                                 imageVector = Icons.Outlined.MoreVert,
                                 contentDescription = "Ações de ${group.exerciseName}",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                tint = GymSlutTheme.colors.onSurfaceVariant
                             )
                         }
                         DropdownMenu(
@@ -795,7 +795,7 @@ private fun ActiveExerciseCard(
                                         Text(
                                             text = "Use Descartar para cancelar o treino",
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            color = GymSlutTheme.colors.onSurfaceVariant
                                         )
                                     }
                                 }
@@ -842,14 +842,14 @@ private fun ActiveExerciseCard(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.shapes.medium)
+                        .background(GymSlutTheme.colors.secondaryContainer, MaterialTheme.shapes.medium)
                         .padding(spacing.sm),
                     verticalArrangement = Arrangement.spacedBy(spacing.xs)
                 ) {
                     Text(
                         text = message,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                        color = GymSlutTheme.colors.onSecondaryContainer
                     )
                     if (suggestion.guidance in setOf(
                             ProgressionSuggestionEngine.Suggestion.Guidance.INCREASE_LOAD,
@@ -866,7 +866,7 @@ private fun ActiveExerciseCard(
 
             HorizontalDivider(
                 thickness = spacing.hairline,
-                color = MaterialTheme.colorScheme.outlineVariant
+                color = GymSlutTheme.colors.outlineVariant
             )
 
             // Cabeçalho único de colunas (ergonomia Hevy)
@@ -878,7 +878,7 @@ private fun ActiveExerciseCard(
                 Text(
                     text = "#",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = GymSlutTheme.colors.onSurfaceVariant,
                     modifier = Modifier.width(28.dp),
                     textAlign = TextAlign.Center,
                     maxLines = 1
@@ -888,7 +888,7 @@ private fun ActiveExerciseCard(
                         Text(
                             text = "KG",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = GymSlutTheme.colors.onSurfaceVariant,
                             modifier = Modifier.weight(1.3f),
                             textAlign = TextAlign.Center,
                             maxLines = 1
@@ -896,7 +896,7 @@ private fun ActiveExerciseCard(
                         Text(
                             text = "REPS",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = GymSlutTheme.colors.onSurfaceVariant,
                             modifier = Modifier.weight(0.85f),
                             textAlign = TextAlign.Center,
                             maxLines = 1
@@ -907,7 +907,7 @@ private fun ActiveExerciseCard(
                         Text(
                             text = "REPS",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = GymSlutTheme.colors.onSurfaceVariant,
                             modifier = Modifier.weight(1f),
                             textAlign = TextAlign.Center,
                             maxLines = 1
@@ -918,7 +918,7 @@ private fun ActiveExerciseCard(
                         Text(
                             text = "TEMPO (s)",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = GymSlutTheme.colors.onSurfaceVariant,
                             modifier = Modifier.weight(1f),
                             textAlign = TextAlign.Center,
                             maxLines = 1
@@ -929,7 +929,7 @@ private fun ActiveExerciseCard(
                         Text(
                             text = "MIN",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = GymSlutTheme.colors.onSurfaceVariant,
                             modifier = Modifier.weight(1f),
                             textAlign = TextAlign.Center,
                             maxLines = 1
@@ -937,7 +937,7 @@ private fun ActiveExerciseCard(
                         Text(
                             text = "KM",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = GymSlutTheme.colors.onSurfaceVariant,
                             modifier = Modifier.weight(1f),
                             textAlign = TextAlign.Center,
                             maxLines = 1
@@ -947,7 +947,7 @@ private fun ActiveExerciseCard(
                 Text(
                     text = "OK",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = GymSlutTheme.colors.onSurfaceVariant,
                     modifier = Modifier.width(48.dp),
                     textAlign = TextAlign.Center,
                     maxLines = 1
@@ -1016,9 +1016,9 @@ private fun ActiveSetRow(
     }
 
     val rowBackground = if (set.completed) {
-        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
+        GymSlutTheme.colors.primaryContainer.copy(alpha = 0.35f)
     } else {
-        MaterialTheme.colorScheme.surface
+        GymSlutTheme.colors.surface
     }
 
     Column(
@@ -1037,9 +1037,9 @@ private fun ActiveSetRow(
             text = "S${set.setNumber}",
             style = numeric.metricSmall,
             color = if (set.completed) {
-                MaterialTheme.colorScheme.primary
+                GymSlutTheme.colors.primary
             } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
+                GymSlutTheme.colors.onSurfaceVariant
             },
             modifier = Modifier.width(28.dp),
             textAlign = TextAlign.Center,
@@ -1178,9 +1178,9 @@ private fun ActiveSetRow(
                 checked = set.completed,
                 onCheckedChange = { onToggleCompleted() },
                 colors = CheckboxDefaults.colors(
-                    checkedColor = MaterialTheme.colorScheme.primary,
-                    checkmarkColor = MaterialTheme.colorScheme.onPrimary,
-                    uncheckedColor = MaterialTheme.colorScheme.outline
+                    checkedColor = GymSlutTheme.colors.primary,
+                    checkmarkColor = GymSlutTheme.colors.onPrimary,
+                    uncheckedColor = GymSlutTheme.colors.outline
                 )
             )
         }
@@ -1190,7 +1190,7 @@ private fun ActiveSetRow(
                 Icon(
                     imageVector = Icons.Outlined.Delete,
                     contentDescription = "Remover série",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    tint = GymSlutTheme.colors.onSurfaceVariant
                 )
             }
                 }
@@ -1206,20 +1206,20 @@ private fun ActiveSetRow(
           Text(
               text = "Ant: ${progression?.previousSummary ?: "—"}",
               style = MaterialTheme.typography.labelSmall,
-              color = MaterialTheme.colorScheme.onSurfaceVariant
+              color = GymSlutTheme.colors.onSurfaceVariant
           )
           progression?.deltaLabel?.let { delta ->
               Text(
                   text = delta,
                   style = MaterialTheme.typography.labelSmall,
-                  color = MaterialTheme.colorScheme.primary
+                  color = GymSlutTheme.colors.primary
               )
           }
           if (progression?.isPr == true) {
               Text(
                   text = "PR${progression.prReasonLabel?.let { " • $it" }.orEmpty()}",
                   style = MaterialTheme.typography.labelSmall,
-                  color = MaterialTheme.colorScheme.tertiary,
+                  color = GymSlutTheme.colors.secondary,
                   modifier = Modifier.semantics {
                       contentDescription = "Novo recorde pessoal${progression.prReasonLabel?.let { ": $it" }.orEmpty()}"
                   }
@@ -1246,15 +1246,15 @@ private fun CompactNumericInput(
     var isFocused by remember { mutableStateOf(false) }
 
     val borderColor = if (isFocused) {
-        MaterialTheme.colorScheme.primary
+        GymSlutTheme.colors.primary
     } else {
-        MaterialTheme.colorScheme.outlineVariant
+        GymSlutTheme.colors.outlineVariant
     }
 
     Surface(
         modifier = modifier.heightIn(min = spacing.minTouchTarget),
         shape = MaterialTheme.shapes.extraSmall,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = GymSlutTheme.colors.surfaceContainerLow,
         border = BorderStroke(
             width = if (isFocused) 1.5.dp else spacing.hairline,
             color = borderColor
@@ -1276,10 +1276,10 @@ private fun CompactNumericInput(
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
                 textStyle = inputTextStyle.copy(
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = GymSlutTheme.colors.onSurface,
                     textAlign = TextAlign.Center
                 ),
-                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                cursorBrush = SolidColor(GymSlutTheme.colors.primary),
                 modifier = Modifier
                     .fillMaxWidth()
                     .onFocusChanged { focusState ->
@@ -1298,7 +1298,7 @@ private fun CompactNumericInput(
                             Text(
                                 text = placeholder,
                                 style = inputTextStyle,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = GymSlutTheme.colors.onSurfaceVariant,
                                 textAlign = TextAlign.Center
                             )
                         }
