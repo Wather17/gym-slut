@@ -26,16 +26,17 @@ import com.gymslut.app.core.preferences.ThemeMode
 @Composable
 internal fun GymSlutComponentShowcase() {
     val spacing = GymSlutTheme.spacing
+    val colors = GymSlutTheme.colors
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.background)
+            .background(colors.background)
             .padding(spacing.lg),
         verticalArrangement = Arrangement.spacedBy(spacing.md)
     ) {
         GymSlutSectionHeader(
             title = "Controles e Estados",
-            subtitle = "Industrial Neon • Grid 4 dp • Alvo ≥ 48 dp"
+            subtitle = "Cold Monochrome + Razor Pink • Grid 4 dp • Alvo ≥ 48 dp"
         )
 
         Row(

@@ -12,34 +12,91 @@ import kotlin.math.pow
 class ColorContrastTest {
 
     @Test
-    fun darkColorSchemeExposesFiveBrandColorsInExpectedRoles() {
-        assertEquals(Color(0xFF000000), GymSlutDarkColorScheme.background)
-        assertEquals(Color(0xFF121212), GymSlutDarkColorScheme.surface)
-        assertEquals(Color(0xFFF5F2F4), GymSlutDarkColorScheme.onBackground)
-        assertEquals(Color(0xFFF5F2F4), GymSlutDarkColorScheme.onSurface)
-        assertEquals(Color(0xFFFF0A78), GymSlutDarkColorScheme.primary)
-        assertEquals(Color(0xFF000000), GymSlutDarkColorScheme.onPrimary)
-        assertEquals(Color(0xFF8A3FFC), GymSlutDarkColorScheme.secondary)
+    fun darkColorSchemeExposesColdMonochromeBrandColorsInExpectedRoles() {
+        assertEquals(Color(0xFF050608), GymSlutDarkColorScheme.background)
+        assertEquals(Color(0xFF0E1116), GymSlutDarkColorScheme.surface)
+        assertEquals(Color(0xFF090B0F), GymSlutDarkColorScheme.surfaceContainerLow)
+        assertEquals(Color(0xFF161B22), GymSlutDarkColorScheme.surfaceContainerHigh)
+        assertEquals(Color(0xFF1F2630), GymSlutDarkColorScheme.surfaceContainerHighest)
+        assertEquals(Color(0xFFF1F5F9), GymSlutDarkColorScheme.onBackground)
+        assertEquals(Color(0xFFF1F5F9), GymSlutDarkColorScheme.onSurface)
+        assertEquals(Color(0xFF8B95A5), GymSlutDarkColorScheme.onSurfaceVariant)
+        assertEquals(Color(0xFF64748B), GymSlutDarkColorScheme.outline)
+        assertEquals(Color(0xFF1F2630), GymSlutDarkColorScheme.outlineVariant)
+        assertEquals(Color(0xFFFF1F7D), GymSlutDarkColorScheme.primary)
+        assertEquals(Color(0xFF050608), GymSlutDarkColorScheme.onPrimary)
+        assertEquals(Color(0xFF2E0818), GymSlutDarkColorScheme.primaryContainer)
+        assertEquals(Color(0xFFFFD1E3), GymSlutDarkColorScheme.onPrimaryContainer)
+        assertEquals(Color(0xFF64748B), GymSlutDarkColorScheme.secondary)
+        assertEquals(Color(0xFFFFFFFF), GymSlutDarkColorScheme.onSecondary)
+        assertEquals(Color(0xFF161B22), GymSlutDarkColorScheme.secondaryContainer)
+        assertEquals(Color(0xFFCBD5E1), GymSlutDarkColorScheme.onSecondaryContainer)
+        assertEquals(Color(0xFFFF5C6C), GymSlutDarkColorScheme.error)
+        assertEquals(Color(0xFF050608), GymSlutDarkColorScheme.onError)
+        assertEquals(Color(0xFF3B0A12), GymSlutDarkColorScheme.errorContainer)
+        assertEquals(Color(0xFFFFD9DD), GymSlutDarkColorScheme.onErrorContainer)
         assertEquals(Color.Transparent, GymSlutDarkColorScheme.surfaceTint)
     }
 
     @Test
-    fun colorSchemesDoNotContainLegacyLimeAccent() {
-        val legacyLime = Color(0xFFC8FF3D)
+    fun lightColorSchemeExposesColdPorcelainColorsInExpectedRoles() {
+        assertEquals(Color(0xFFF6F8FA), GymSlutLightColorScheme.background)
+        assertEquals(Color(0xFFFFFFFF), GymSlutLightColorScheme.surface)
+        assertEquals(Color(0xFF0B0E14), GymSlutLightColorScheme.onBackground)
+        assertEquals(Color(0xFF0B0E14), GymSlutLightColorScheme.onSurface)
+        assertEquals(Color(0xFF4E5868), GymSlutLightColorScheme.onSurfaceVariant)
+        assertEquals(Color(0xFF64748B), GymSlutLightColorScheme.outline)
+        assertEquals(Color(0xFFDCE2EA), GymSlutLightColorScheme.outlineVariant)
+        assertEquals(Color(0xFFC8005B), GymSlutLightColorScheme.primary)
+        assertEquals(Color(0xFFFFFFFF), GymSlutLightColorScheme.onPrimary)
+        assertEquals(Color(0xFFFFE4F0), GymSlutLightColorScheme.primaryContainer)
+        assertEquals(Color(0xFF69002D), GymSlutLightColorScheme.onPrimaryContainer)
+        assertEquals(Color(0xFF475569), GymSlutLightColorScheme.secondary)
+        assertEquals(Color(0xFFFFFFFF), GymSlutLightColorScheme.onSecondary)
+        assertEquals(Color(0xFFEEF2F6), GymSlutLightColorScheme.secondaryContainer)
+        assertEquals(Color(0xFF1E293B), GymSlutLightColorScheme.onSecondaryContainer)
+        assertEquals(Color(0xFFC62839), GymSlutLightColorScheme.error)
+        assertEquals(Color(0xFFFFFFFF), GymSlutLightColorScheme.onError)
+        assertEquals(Color.Transparent, GymSlutLightColorScheme.surfaceTint)
+    }
+
+    @Test
+    fun colorSchemesDoNotContainLegacyLimeOrVioletOrHotPink() {
+        val forbidden = listOf(
+            Color(0xFFC8FF3D), // verde-lima legado
+            Color(0xFF8A3FFC), // Tech Violet legado
+            Color(0xFFFF0A78)  // Hot Pink anterior
+        )
         val allDark = listOf(
+            GymSlutDarkColors.background,
+            GymSlutDarkColors.surface,
+            GymSlutDarkColors.primary,
+            GymSlutDarkColors.primaryContainer,
+            GymSlutDarkColors.secondary,
+            GymSlutDarkColors.secondaryContainer,
+            GymSlutDarkColors.error,
             GymSlutDarkColorScheme.primary,
             GymSlutDarkColorScheme.primaryContainer,
             GymSlutDarkColorScheme.secondary,
             GymSlutDarkColorScheme.tertiary
         )
         val allLight = listOf(
+            GymSlutLightColors.background,
+            GymSlutLightColors.surface,
+            GymSlutLightColors.primary,
+            GymSlutLightColors.primaryContainer,
+            GymSlutLightColors.secondary,
+            GymSlutLightColors.secondaryContainer,
+            GymSlutLightColors.error,
             GymSlutLightColorScheme.primary,
             GymSlutLightColorScheme.primaryContainer,
             GymSlutLightColorScheme.secondary,
             GymSlutLightColorScheme.tertiary
         )
         (allDark + allLight).forEach { color ->
-            assertNotEquals("Cor verde-lima legada não deve permanecer", legacyLime, color)
+            forbidden.forEach { banned ->
+                assertNotEquals("Cor legada proibida encontrada no tema: $banned", banned, color)
+            }
         }
     }
 

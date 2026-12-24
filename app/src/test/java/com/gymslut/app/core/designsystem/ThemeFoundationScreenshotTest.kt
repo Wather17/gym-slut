@@ -40,7 +40,7 @@ class ThemeFoundationScreenshotTest {
     fun foundationSpecimenDark() {
         composeRule.setContent {
             GymSlutTheme(themeMode = ThemeMode.DARK) {
-                FoundationSpecimen("Industrial Neon — Dark AMOLED")
+                FoundationSpecimen("Cold Monochrome — Dark Obsidian")
             }
         }
         composeRule.onRoot().captureRoboImage()
@@ -50,7 +50,7 @@ class ThemeFoundationScreenshotTest {
     fun foundationSpecimenLight() {
         composeRule.setContent {
             GymSlutTheme(themeMode = ThemeMode.LIGHT) {
-                FoundationSpecimen("Industrial Neon — Light")
+                FoundationSpecimen("Cold Porcelain — Light")
             }
         }
         composeRule.onRoot().captureRoboImage()
@@ -61,7 +61,7 @@ class ThemeFoundationScreenshotTest {
 private fun FoundationSpecimen(title: String) {
     val spacing = GymSlutTheme.spacing
     val numeric = GymSlutTheme.numericTypography
-    val colors = MaterialTheme.colorScheme
+    val colors = GymSlutTheme.colors
 
     Column(
         modifier = Modifier

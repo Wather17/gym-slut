@@ -1,6 +1,5 @@
 package com.gymslut.app.core.designsystem.components
 
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -19,20 +18,19 @@ import com.gymslut.app.core.preferences.ThemeMode
 
 /**
  * Wordmark tipográfico oficial da marca: `gymslut.` em Geist Sans ExtraBold (800),
- * com `gym` em alto contraste neutro e `slut.` em acento primário.
+ * com `gym` em alto contraste neutro e `slut.` em acento primário (Razor Pink).
  */
 @Composable
 fun GymSlutWordmark(
     modifier: Modifier = Modifier,
     fontSize: TextUnit = 22.sp
 ) {
-    val neutralColor = MaterialTheme.colorScheme.onBackground
-    val accentColor = MaterialTheme.colorScheme.primary
+    val colors = GymSlutTheme.colors
     val text = buildAnnotatedString {
-        withStyle(SpanStyle(color = neutralColor)) {
+        withStyle(SpanStyle(color = colors.onBackground)) {
             append("gym")
         }
-        withStyle(SpanStyle(color = accentColor)) {
+        withStyle(SpanStyle(color = colors.primary)) {
             append("slut.")
         }
     }
@@ -48,7 +46,7 @@ fun GymSlutWordmark(
     )
 }
 
-@Preview(name = "Wordmark Dark", showBackground = true, backgroundColor = 0xFF000000)
+@Preview(name = "Wordmark Dark", showBackground = true, backgroundColor = 0xFF050608)
 @Composable
 private fun GymSlutWordmarkDarkPreview() {
     GymSlutTheme(themeMode = ThemeMode.DARK) {
@@ -56,7 +54,7 @@ private fun GymSlutWordmarkDarkPreview() {
     }
 }
 
-@Preview(name = "Wordmark Light", showBackground = true, backgroundColor = 0xFFFAFAFA)
+@Preview(name = "Wordmark Light", showBackground = true, backgroundColor = 0xFFF6F8FA)
 @Composable
 private fun GymSlutWordmarkLightPreview() {
     GymSlutTheme(themeMode = ThemeMode.LIGHT) {

@@ -17,16 +17,17 @@ import com.gymslut.app.core.designsystem.GymSlutTheme
 @Composable
 fun GymSlutCard(
     modifier: Modifier = Modifier,
-    containerColor: Color = MaterialTheme.colorScheme.surface,
-    borderColor: Color = MaterialTheme.colorScheme.outlineVariant,
+    containerColor: Color = GymSlutTheme.colors.surface,
+    borderColor: Color = GymSlutTheme.colors.outlineVariant,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    val colors = GymSlutTheme.colors
     Card(
         modifier = modifier,
         shape = MaterialTheme.shapes.medium,
         colors = CardDefaults.cardColors(
             containerColor = containerColor,
-            contentColor = MaterialTheme.colorScheme.onSurface
+            contentColor = colors.onSurface
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         border = BorderStroke(GymSlutTheme.spacing.hairline, borderColor),
@@ -39,10 +40,11 @@ fun GymSlutCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    containerColor: Color = MaterialTheme.colorScheme.surface,
-    borderColor: Color = MaterialTheme.colorScheme.outlineVariant,
+    containerColor: Color = GymSlutTheme.colors.surface,
+    borderColor: Color = GymSlutTheme.colors.outlineVariant,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    val colors = GymSlutTheme.colors
     Card(
         onClick = onClick,
         modifier = modifier,
@@ -50,9 +52,9 @@ fun GymSlutCard(
         shape = MaterialTheme.shapes.medium,
         colors = CardDefaults.cardColors(
             containerColor = containerColor,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-            disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-            disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant
+            contentColor = colors.onSurface,
+            disabledContainerColor = colors.surfaceContainerLow,
+            disabledContentColor = colors.onSurfaceVariant
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         border = BorderStroke(GymSlutTheme.spacing.hairline, borderColor),
@@ -63,9 +65,9 @@ fun GymSlutCard(
 @Composable
 fun GymSlutAccentCard(
     modifier: Modifier = Modifier,
-    containerColor: Color = MaterialTheme.colorScheme.secondaryContainer,
-    contentColor: Color = MaterialTheme.colorScheme.onSecondaryContainer,
-    borderColor: Color = MaterialTheme.colorScheme.secondary,
+    containerColor: Color = GymSlutTheme.colors.secondaryContainer,
+    contentColor: Color = GymSlutTheme.colors.onSecondaryContainer,
+    borderColor: Color = GymSlutTheme.colors.secondary,
     content: @Composable ColumnScope.() -> Unit
 ) {
     Card(
@@ -88,9 +90,9 @@ fun GymSlutAccentCard(
 fun GymSlutStatusBadge(
     text: String,
     modifier: Modifier = Modifier,
-    containerColor: Color = MaterialTheme.colorScheme.primaryContainer,
-    contentColor: Color = MaterialTheme.colorScheme.onPrimaryContainer,
-    borderColor: Color = MaterialTheme.colorScheme.primary
+    containerColor: Color = GymSlutTheme.colors.primaryContainer,
+    contentColor: Color = GymSlutTheme.colors.onPrimaryContainer,
+    borderColor: Color = GymSlutTheme.colors.primary
 ) {
     Surface(
         modifier = modifier,

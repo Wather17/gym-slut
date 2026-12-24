@@ -44,6 +44,7 @@ fun GymSlutTopBar(
     onSettingsClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val colors = GymSlutTheme.colors
     Column(modifier = modifier) {
         TopAppBar(
             title = title,
@@ -68,16 +69,16 @@ fun GymSlutTopBar(
                 }
             },
             colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = MaterialTheme.colorScheme.background,
-                scrolledContainerColor = MaterialTheme.colorScheme.background,
-                navigationIconContentColor = MaterialTheme.colorScheme.onBackground,
-                titleContentColor = MaterialTheme.colorScheme.onBackground,
-                actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                containerColor = colors.background,
+                scrolledContainerColor = colors.background,
+                navigationIconContentColor = colors.onBackground,
+                titleContentColor = colors.onBackground,
+                actionIconContentColor = colors.onSurfaceVariant
             )
         )
         HorizontalDivider(
             thickness = GymSlutTheme.spacing.hairline,
-            color = MaterialTheme.colorScheme.outlineVariant
+            color = colors.outlineVariant
         )
     }
 }
@@ -87,14 +88,15 @@ fun GymSlutBottomBar(
     items: List<GymSlutBottomNavItem>,
     modifier: Modifier = Modifier
 ) {
+    val colors = GymSlutTheme.colors
     Column(modifier = modifier) {
         HorizontalDivider(
             thickness = GymSlutTheme.spacing.hairline,
-            color = MaterialTheme.colorScheme.outlineVariant
+            color = colors.outlineVariant
         )
         NavigationBar(
-            containerColor = MaterialTheme.colorScheme.background,
-            contentColor = MaterialTheme.colorScheme.onBackground,
+            containerColor = colors.background,
+            contentColor = colors.onBackground,
             tonalElevation = 0.dp
         ) {
             items.forEach { item ->
@@ -117,11 +119,11 @@ fun GymSlutBottomBar(
                         )
                     },
                     colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = MaterialTheme.colorScheme.primary,
-                        selectedTextColor = MaterialTheme.colorScheme.primary,
+                        selectedIconColor = colors.primary,
+                        selectedTextColor = colors.primary,
                         indicatorColor = Color.Transparent,
-                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                        unselectedIconColor = colors.onSurfaceVariant,
+                        unselectedTextColor = colors.onSurfaceVariant
                     )
                 )
             }
