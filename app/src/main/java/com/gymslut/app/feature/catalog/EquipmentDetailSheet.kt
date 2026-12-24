@@ -16,7 +16,6 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -28,6 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.gymslut.app.core.designsystem.GymSlutTheme
+import com.gymslut.app.core.designsystem.components.GymSlutBottomSheet
 import com.gymslut.app.core.designsystem.components.GymSlutSecondaryButton
 import com.gymslut.app.core.designsystem.components.GymSlutStatusBadge
 import com.gymslut.app.core.media.CatalogImageResolver
@@ -45,11 +45,9 @@ internal fun EquipmentDetailSheet(
     onEditEquipment: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(
+    GymSlutBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surface,
-        contentColor = MaterialTheme.colorScheme.onSurface
+        sheetState = sheetState
     ) {
         EquipmentDetailSheetContent(
             equipment = equipment,
@@ -101,7 +99,7 @@ internal fun EquipmentDetailSheetContent(
             Text(
                 text = equipment.name,
                 style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = GymSlutTheme.colors.onSurface,
                 modifier = Modifier.weight(1f)
             )
             Spacer(modifier = Modifier.width(spacing.sm))
@@ -112,8 +110,8 @@ internal fun EquipmentDetailSheetContent(
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = MaterialTheme.shapes.small,
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                border = BorderStroke(spacing.hairline, MaterialTheme.colorScheme.outlineVariant)
+                color = GymSlutTheme.colors.surfaceContainerLow,
+                border = BorderStroke(spacing.hairline, GymSlutTheme.colors.outlineVariant)
             ) {
                 Column(
                     modifier = Modifier.padding(spacing.md),
@@ -122,12 +120,12 @@ internal fun EquipmentDetailSheetContent(
                     Text(
                         text = "Observações de uso",
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = GymSlutTheme.colors.onSurfaceVariant
                     )
                     Text(
                         text = equipment.notes,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = GymSlutTheme.colors.onSurface
                     )
                 }
             }
@@ -136,8 +134,8 @@ internal fun EquipmentDetailSheetContent(
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = MaterialTheme.shapes.small,
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            border = BorderStroke(spacing.hairline, MaterialTheme.colorScheme.outlineVariant)
+            color = GymSlutTheme.colors.surfaceContainerLow,
+            border = BorderStroke(spacing.hairline, GymSlutTheme.colors.outlineVariant)
         ) {
             Column(
                 modifier = Modifier.padding(spacing.md),
@@ -146,27 +144,27 @@ internal fun EquipmentDetailSheetContent(
                 Text(
                     text = "Exercícios vinculados (${linkedExercises.size})",
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = GymSlutTheme.colors.onSurfaceVariant
                 )
                 if (linkedExercises.isEmpty()) {
                     Text(
                         text = "Nenhum exercício vinculado a este aparelho.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = GymSlutTheme.colors.onSurfaceVariant
                     )
                 } else {
                     linkedExercises.take(5).forEach { ex ->
                         Text(
                             text = "• ${ex.exercise.name}",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = GymSlutTheme.colors.onSurface
                         )
                     }
                     if (linkedExercises.size > 5) {
                         Text(
                             text = "+ ${linkedExercises.size - 5} outro(s)",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = GymSlutTheme.colors.onSurfaceVariant
                         )
                     }
                 }

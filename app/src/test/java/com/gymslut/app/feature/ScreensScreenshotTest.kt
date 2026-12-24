@@ -194,6 +194,12 @@ class ScreensScreenshotTest {
     @Test
     fun catalogScreenLight() = renderCatalog(ThemeMode.LIGHT)
 
+    @Test
+    fun catalogEquipmentScreenDark() = renderCatalogEquipment(ThemeMode.DARK)
+
+    @Test
+    fun catalogEquipmentScreenLight() = renderCatalogEquipment(ThemeMode.LIGHT)
+
     // 7. Histórico
     @Test
     fun historyScreenDark() = renderHistory(ThemeMode.DARK)
@@ -706,6 +712,37 @@ class ScreensScreenshotTest {
             }
         }
         composeRule.onNodeWithText("Supino reto com barra").assertIsDisplayed()
+        composeRule.onRoot().captureRoboImage()
+    }
+
+    private fun renderCatalogEquipment(mode: ThemeMode) {
+        val eq1 = EquipmentEntity(1L, "Banco reto + Barra", EquipmentCategory.FREE_WEIGHT, notes = "Regulagem padrão")
+        val eq2 = EquipmentEntity(2L, "Polia alta", EquipmentCategory.CABLE, notes = "Cabo regulado para puxada")
+        composeRule.setContent {
+            GymSlutTheme(themeMode = mode) {
+                CatalogScreenContent(
+                    state = CatalogUiState(
+                        activeTab = CatalogTab.EQUIPMENT,
+                        allEquipment = listOf(eq1, eq2),
+                        filteredEquipment = listOf(eq1, eq2),
+                        academyDueCount = 4
+                    ),
+                    onSelectTab = {},
+                    onUpdateSearchQuery = {},
+                    onClearFilters = {},
+                    onSelectMuscleFilter = {},
+                    onSelectEquipmentFilter = {},
+                    onSelectCategoryFilter = {},
+                    onSaveEquipment = { _, _, _, _, _, _, _, _ -> },
+                    onDeleteEquipment = {},
+                    onSaveExercise = { _, _, _, _, _, _, _, _, _, _, _, _ -> },
+                    onDeleteExercise = {},
+                    onClearFormError = {},
+                    onClearFeedbackMessage = {}
+                )
+            }
+        }
+        composeRule.onNodeWithText("Banco reto + Barra").assertIsDisplayed()
         composeRule.onRoot().captureRoboImage()
     }
 

@@ -34,7 +34,8 @@ import androidx.compose.material.icons.outlined.ZoomIn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.foundation.layout.PaddingValues
+import com.gymslut.app.core.designsystem.components.GymSlutSecondaryButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -184,8 +185,8 @@ internal fun CatalogMediaThumbnail(
     Surface(
         modifier = modifier.size(56.dp),
         shape = MaterialTheme.shapes.small,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(spacing.hairline, MaterialTheme.colorScheme.outlineVariant)
+        color = GymSlutTheme.colors.surfaceContainerLow,
+        border = BorderStroke(spacing.hairline, GymSlutTheme.colors.outlineVariant)
     ) {
         when (resolvedImage) {
             is ResolvedCatalogImage.LocalFile -> {
@@ -236,8 +237,8 @@ internal fun CatalogMediaHero(
             .aspectRatio(16f / 9f)
             .clip(MaterialTheme.shapes.medium),
         shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(spacing.hairline, MaterialTheme.colorScheme.outlineVariant)
+        color = GymSlutTheme.colors.surfaceContainerLow,
+        border = BorderStroke(spacing.hairline, GymSlutTheme.colors.outlineVariant)
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             Box(
@@ -288,9 +289,9 @@ internal fun CatalogMediaHero(
             if (!badgeText.isNullOrBlank()) {
                 GymSlutStatusBadge(
                     text = badgeText,
-                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
-                    contentColor = MaterialTheme.colorScheme.onSurface,
-                    borderColor = MaterialTheme.colorScheme.outlineVariant,
+                    containerColor = GymSlutTheme.colors.surface.copy(alpha = 0.9f),
+                    contentColor = GymSlutTheme.colors.onSurface,
+                    borderColor = GymSlutTheme.colors.outlineVariant,
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .padding(spacing.sm)
@@ -300,8 +301,8 @@ internal fun CatalogMediaHero(
             if (canExpand) {
                 Surface(
                     shape = MaterialTheme.shapes.small,
-                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
-                    border = BorderStroke(spacing.hairline, MaterialTheme.colorScheme.outlineVariant),
+                    color = GymSlutTheme.colors.surface.copy(alpha = 0.85f),
+                    border = BorderStroke(spacing.hairline, GymSlutTheme.colors.outlineVariant),
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
                         .padding(spacing.sm)
@@ -309,7 +310,7 @@ internal fun CatalogMediaHero(
                     Icon(
                         imageVector = Icons.Outlined.ZoomIn,
                         contentDescription = "Ampliar imagem",
-                        tint = MaterialTheme.colorScheme.onSurface,
+                        tint = GymSlutTheme.colors.onSurface,
                         modifier = Modifier
                             .padding(spacing.xs)
                             .size(20.dp)
@@ -332,7 +333,7 @@ internal fun FullScreenMediaDialog(
     ) {
         Surface(
             modifier = Modifier.fillMaxSize(),
-            color = MaterialTheme.colorScheme.background
+            color = GymSlutTheme.colors.background
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
                 when (resolvedImage) {
@@ -369,14 +370,14 @@ internal fun FullScreenMediaDialog(
                     Text(
                         text = title,
                         style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onBackground,
+                        color = GymSlutTheme.colors.onBackground,
                         modifier = Modifier.weight(1f)
                     )
                     IconButton(onClick = onDismiss) {
                         Icon(
                             imageVector = Icons.Outlined.Close,
                             contentDescription = "Fechar visualização",
-                            tint = MaterialTheme.colorScheme.onBackground
+                            tint = GymSlutTheme.colors.onBackground
                         )
                     }
                 }
@@ -401,7 +402,7 @@ internal fun MediaFormPickerSection(
         Text(
             text = "Foto (opcional)",
             style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = GymSlutTheme.colors.onSurfaceVariant
         )
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -412,8 +413,8 @@ internal fun MediaFormPickerSection(
                 Surface(
                     modifier = Modifier.size(56.dp),
                     shape = MaterialTheme.shapes.small,
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    border = BorderStroke(spacing.hairline, MaterialTheme.colorScheme.outlineVariant)
+                    color = GymSlutTheme.colors.surfaceContainerLow,
+                    border = BorderStroke(spacing.hairline, GymSlutTheme.colors.outlineVariant)
                 ) {
                     Image(
                         bitmap = pendingBitmap,
@@ -434,30 +435,33 @@ internal fun MediaFormPickerSection(
                 verticalArrangement = Arrangement.spacedBy(spacing.xs)
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
-                    OutlinedButton(
+                    GymSlutSecondaryButton(
                         onClick = onPickGallery,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.PhotoLibrary,
-                            contentDescription = null,
+                            contentDescription = "Escolher da galeria",
                             modifier = Modifier.size(18.dp)
                         )
                     }
-                    OutlinedButton(
+                    GymSlutSecondaryButton(
                         onClick = onTakeCamera,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.PhotoCamera,
-                            contentDescription = null,
+                            contentDescription = "Tirar foto",
                             modifier = Modifier.size(18.dp)
                         )
                     }
-                    OutlinedButton(
+                    GymSlutSecondaryButton(
                         onClick = onRemovePhoto,
                         enabled = hasCustomPhoto,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.DeleteOutline,
@@ -469,7 +473,7 @@ internal fun MediaFormPickerSection(
                 Text(
                     text = "Galeria • Câmera • Remover",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = GymSlutTheme.colors.onSurfaceVariant
                 )
             }
         }
@@ -481,13 +485,13 @@ private fun PlaceholderIconBox(icon: ImageVector) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.surfaceContainerLow),
+            .background(GymSlutTheme.colors.surfaceContainerLow),
         contentAlignment = Alignment.Center
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
+            tint = GymSlutTheme.colors.primary,
             modifier = Modifier.size(24.dp)
         )
     }
@@ -510,14 +514,14 @@ private fun HeroPlaceholder(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
+                tint = GymSlutTheme.colors.primary,
                 modifier = Modifier.size(40.dp)
             )
             if (!subtitle.isNullOrBlank()) {
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = GymSlutTheme.colors.onSurfaceVariant
                 )
             }
         }

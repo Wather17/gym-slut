@@ -17,10 +17,6 @@ class DesignSystemGuardTest {
      * Cada onda subsequente (1, 4 e 5) deve remover seus respectivos arquivos desta lista.
      */
     private val temporaryAllowlist = setOf(
-        "feature/academy/AcademyStudyScreen.kt",
-        "feature/catalog/CatalogMediaComponents.kt",
-        "feature/catalog/EquipmentDetailSheet.kt",
-        "feature/catalog/ExerciseReferenceSheet.kt",
         "feature/bodyweight/BodyWeightScreen.kt",
         "feature/health/HealthConnectPrivacyRationaleActivity.kt"
     )

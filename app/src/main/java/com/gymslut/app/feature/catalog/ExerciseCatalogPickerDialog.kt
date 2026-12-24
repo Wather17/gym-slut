@@ -82,7 +82,7 @@ internal fun ExerciseCatalogPickerDialog(
                     Text(
                         text = "Nenhum exercício encontrado para os filtros atuais.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = GymSlutTheme.colors.onSurfaceVariant,
                         modifier = Modifier.padding(vertical = spacing.md)
                     )
                 } else {
@@ -112,12 +112,12 @@ internal fun ExerciseCatalogPickerDialog(
                                         Text(
                                             text = item.exercise.name,
                                             style = MaterialTheme.typography.titleSmall,
-                                            color = MaterialTheme.colorScheme.onSurface
+                                            color = GymSlutTheme.colors.onSurface
                                         )
                                         Text(
                                             text = "${item.exercise.primaryMuscle.labelPtBr} • ${item.equipmentName}",
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            color = GymSlutTheme.colors.onSurfaceVariant
                                         )
                                     }
                                     if (onInspectExercise != null) {
@@ -125,7 +125,7 @@ internal fun ExerciseCatalogPickerDialog(
                                             Icon(
                                                 imageVector = Icons.Outlined.PlayCircleOutline,
                                                 contentDescription = "Ver guia de execução",
-                                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                                tint = GymSlutTheme.colors.onSurfaceVariant
                                             )
                                         }
                                     }
@@ -139,7 +139,7 @@ internal fun ExerciseCatalogPickerDialog(
         confirmButton = {},
         dismissButton = {
             GymSlutTextButton(onClick = onDismiss) {
-                Text("Fechar", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Fechar", color = GymSlutTheme.colors.onSurfaceVariant)
             }
         }
     )
