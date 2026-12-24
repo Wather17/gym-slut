@@ -29,7 +29,8 @@ class DebugHealthSimulator internal constructor(
     private val currentTimeProvider: CurrentTimeProvider,
     private val zoneId: ZoneId,
     private val healthSyncManager: HealthSyncManager? = null,
-    private val hydrationEntryRepository: HydrationEntryRepository? = null
+    private val hydrationEntryRepository: HydrationEntryRepository? = null,
+    private val overrideStore: DebugHealthOverrideStore? = null
 ) {
     @Inject
     constructor(
@@ -38,7 +39,8 @@ class DebugHealthSimulator internal constructor(
         currentDateProvider: CurrentDateProvider,
         currentTimeProvider: CurrentTimeProvider,
         healthSyncManager: HealthSyncManager,
-        hydrationEntryRepository: HydrationEntryRepository
+        hydrationEntryRepository: HydrationEntryRepository,
+        overrideStore: DebugHealthOverrideStore
     ) : this(
         healthMetricRepository = healthMetricRepository,
         preferencesRepository = preferencesRepository,
@@ -46,8 +48,13 @@ class DebugHealthSimulator internal constructor(
         currentTimeProvider = currentTimeProvider,
         zoneId = ZoneId.systemDefault(),
         healthSyncManager = healthSyncManager,
-        hydrationEntryRepository = hydrationEntryRepository
+        hydrationEntryRepository = hydrationEntryRepository,
+        overrideStore = overrideStore
     )
+
+    fun setSimulationMode(mode: DebugHealthSimulationMode) {
+        overrideStore?.setMode(mode)
+    }
 
     /**
      * Popula 28 dias determinísticos em `daily_health_metrics` (ancorados em [CurrentDateProvider.today])
@@ -58,29 +65,39 @@ class DebugHealthSimulator internal constructor(
      * - Dias bem hidratados (`2.500–3.200 mL`) e dias de baixa hidratação (`1.100–1.400 mL`);
      * - Pelo menos 1 dia sem estágios de sono (`offset = 4`) e 1 dia parcial sem água (`offset = 3`).
      */
-    suspend fun loadTwentyEightDayScenario(): Int {
-        val today = currentDateProvider.today()
-        val nowEpochMs = currentTimeProvider.nowEpochMs()
+    suspend fun loadTwentyEightDayScenario(daysBackOffset: Long = 0L): Int {
+        val anchorDate = currentDateProvider.today().minusDays(daysBackOffset.coerceAtLeast(0L))
+        val syncedAtEpochMs = currentTimeProvider.nowEpochMs() - (daysBackOffset.coerceAtLeast(0L) * 86_400_000L)
         val entries = buildTwentyEightDayScenario(
-            today = today,
-            syncedAtEpochMs = nowEpochMs,
+            today = anchorDate,
+            syncedAtEpochMs = syncedAtEpochMs,
             zoneId = zoneId
         )
         hydrationEntryRepository?.deleteAll()
         healthMetricRepository.deleteAll()
         healthMetricRepository.upsertAll(entries)
-        val hydrationEntries = buildHydrationEntriesForScenario(entries, today, nowEpochMs, zoneId)
+        val hydrationEntries = buildHydrationEntriesForScenario(entries, anchorDate, syncedAtEpochMs, zoneId)
         if (hydrationEntries.isNotEmpty()) {
             hydrationEntryRepository?.upsertAll(hydrationEntries)
         }
-        preferencesRepository.setHealthConnectLastSyncEpochMs(nowEpochMs)
+        preferencesRepository.setHealthConnectLastSyncEpochMs(syncedAtEpochMs)
         preferencesRepository.setHealthConnectInitialBackfillCompleted(true)
         return entries.size
     }
 
     /**
+     * Popula o cenário determinístico de 28 dias encerrado há [STALE_DAYS_BACK] dias para
+     * facilitar a inspeção visual do estado calmo de dados defasados (stale data).
+     */
+    suspend fun loadStaleHealthScenario(): Int {
+        overrideStore?.setMode(DebugHealthSimulationMode.STALE)
+        return loadTwentyEightDayScenario(daysBackOffset = STALE_DAYS_BACK)
+    }
+
+    /**
      * Remove apenas os dados de Saúde (`daily_health_metrics`, `hydration_entries`,
-     * `healthConnectLastSyncEpochMs` e `healthConnectInitialBackfillCompleted`), preservando
+     * `healthConnectLastSyncEpochMs` e `healthConnectInitialBackfillCompleted`), além de
+     * restaurar o modo de simulação para [DebugHealthSimulationMode.REAL], preservando
      * treinos, dieta, catálogo e demais preferências.
      */
     suspend fun clearHealthDataOnly() {
@@ -89,6 +106,7 @@ class DebugHealthSimulator internal constructor(
         preferencesRepository.setHealthConnectLastSyncEpochMs(null)
         preferencesRepository.setHealthConnectInitialBackfillCompleted(false)
         healthSyncManager?.clearDiagnostics()
+        overrideStore?.clear()
     }
 
     internal fun buildHydrationEntriesForScenario(
@@ -189,6 +207,7 @@ class DebugHealthSimulator internal constructor(
 
     companion object {
         const val SCENARIO_DAYS = 28
+        const val STALE_DAYS_BACK = 6L
 
         private fun adequate(
             sleepMin: Int,

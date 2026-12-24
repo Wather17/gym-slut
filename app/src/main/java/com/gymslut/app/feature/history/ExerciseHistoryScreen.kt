@@ -63,7 +63,7 @@ internal fun ExerciseHistoryScreenContent(
         GymSlutEmptyState(
             title = "Sem histórico registrado",
             description = "Nenhuma sessão concluída registrada para este exercício.",
-            modifier = Modifier.background(MaterialTheme.colorScheme.background)
+            modifier = Modifier.background(GymSlutTheme.colors.background)
         )
         return
     }
@@ -71,7 +71,7 @@ internal fun ExerciseHistoryScreenContent(
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
+            .background(GymSlutTheme.colors.background),
         contentPadding = PaddingValues(spacing.lg),
         verticalArrangement = Arrangement.spacedBy(spacing.sm)
     ) {
@@ -83,13 +83,13 @@ internal fun ExerciseHistoryScreenContent(
                 Text(
                     text = state.exerciseName,
                     style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.onBackground
+                    color = GymSlutTheme.colors.onBackground
                 )
                 if (state.equipmentName.isNotBlank()) {
                     Text(
                         text = state.equipmentName,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = GymSlutTheme.colors.onSurfaceVariant
                     )
                 }
             }
@@ -100,13 +100,13 @@ internal fun ExerciseHistoryScreenContent(
                 Text(
                     text = "Recordes pessoais",
                     style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onBackground
+                    color = GymSlutTheme.colors.onBackground
                 )
                 if (state.personalRecords.isEmpty()) {
                     Text(
                         text = "Ainda não há séries elegíveis para calcular recordes.",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = GymSlutTheme.colors.onSurfaceVariant
                     )
                 } else {
                     state.personalRecords.forEach { record ->
@@ -119,7 +119,7 @@ internal fun ExerciseHistoryScreenContent(
                         Text(
                             text = "e1RM indisponível: registre séries entre 1 e 15 repetições.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = GymSlutTheme.colors.onSurfaceVariant
                         )
                     }
                 }
@@ -131,14 +131,14 @@ internal fun ExerciseHistoryScreenContent(
                 Text(
                     text = "Evolução por sessão",
                     style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onBackground
+                    color = GymSlutTheme.colors.onBackground
                 )
                 if (state.chartPoints.size < 2 || state.selectedChartMetric == null) {
                     GymSlutCard(modifier = Modifier.fillMaxWidth()) {
                         Text(
                             text = "Registre mais uma sessão concluída para comparar a evolução.",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = GymSlutTheme.colors.onSurfaceVariant,
                             modifier = Modifier.padding(spacing.lg)
                         )
                     }
@@ -181,12 +181,12 @@ internal fun ExerciseHistoryScreenContent(
                         Text(
                             text = entry.formattedDate,
                             style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = GymSlutTheme.colors.onSurface
                         )
                         Text(
                             text = entry.workoutName,
                             style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary,
+                            color = GymSlutTheme.colors.primary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             textAlign = TextAlign.End,
@@ -200,12 +200,12 @@ internal fun ExerciseHistoryScreenContent(
                         Text(
                             text = summary,
                             style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary
+                            color = GymSlutTheme.colors.primary
                         )
                     }
                     HorizontalDivider(
                         thickness = spacing.hairline,
-                        color = MaterialTheme.colorScheme.outlineVariant
+                        color = GymSlutTheme.colors.outlineVariant
                     )
                     entry.sets.forEach { set ->
                         Row(
@@ -216,12 +216,12 @@ internal fun ExerciseHistoryScreenContent(
                             Text(
                                 text = "S${set.setNumber}",
                                 style = numeric.metricSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = GymSlutTheme.colors.onSurfaceVariant
                             )
                             Text(
                                 text = HistoryFormatters.formatSetSummary(set),
                                 style = numeric.metricMedium,
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = GymSlutTheme.colors.onSurface
                             )
                         }
                     }
@@ -244,17 +244,17 @@ private fun PersonalRecordCard(record: ExercisePrRecord) {
             Text(
                 text = record.metric.label,
                 style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = GymSlutTheme.colors.onSurfaceVariant
             )
             Text(
                 text = HistoryFormatters.formatPrValue(record),
                 style = GymSlutTheme.numericTypography.metricMedium,
-                color = MaterialTheme.colorScheme.onSurface
+                color = GymSlutTheme.colors.onSurface
             )
             Text(
                 text = "Alcançado em ${HistoryFormatters.formatEpochMs(record.achievedAtEpochMs)}",
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = GymSlutTheme.colors.onSurfaceVariant
             )
         }
     }
@@ -266,8 +266,8 @@ private fun ExerciseProgressChart(
     points: List<ExerciseProgressPoint>
 ) {
     val spacing = GymSlutTheme.spacing
-    val lineColor = MaterialTheme.colorScheme.primary
-    val pointColor = MaterialTheme.colorScheme.primary
+    val lineColor = GymSlutTheme.colors.primary
+    val pointColor = GymSlutTheme.colors.primary
     val chartDescription = buildString {
         append("Gráfico de ")
         append(metric.label)
@@ -289,7 +289,7 @@ private fun ExerciseProgressChart(
             Text(
                 text = points.lastOrNull()?.let { formatMetricValue(metric, it.value) }.orEmpty(),
                 style = GymSlutTheme.numericTypography.metricMedium,
-                color = MaterialTheme.colorScheme.onSurface
+                color = GymSlutTheme.colors.onSurface
             )
             Canvas(
                 modifier = Modifier
@@ -333,12 +333,12 @@ private fun ExerciseProgressChart(
                 Text(
                     text = HistoryFormatters.formatEpochMs(points.first().dateEpochMs),
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = GymSlutTheme.colors.onSurfaceVariant
                 )
                 Text(
                     text = HistoryFormatters.formatEpochMs(points.last().dateEpochMs),
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = GymSlutTheme.colors.onSurfaceVariant,
                     textAlign = TextAlign.End
                 )
             }

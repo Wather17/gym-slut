@@ -82,7 +82,7 @@ internal fun HistoryScreenContent(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(GymSlutTheme.colors.background)
     ) {
         Column(
             modifier = Modifier
@@ -194,23 +194,23 @@ internal fun HistoryScreenContent(
                                 Text(
                                     text = session.workoutName,
                                     style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onSurface,
+                                    color = GymSlutTheme.colors.onSurface,
                                     modifier = Modifier.weight(1f)
                                 )
                                 Text(
                                     text = session.formattedDuration,
                                     style = numeric.metricSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = GymSlutTheme.colors.onSurfaceVariant
                                 )
                             }
                             Text(
                                 text = session.formattedDate,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = GymSlutTheme.colors.onSurfaceVariant
                             )
                             HorizontalDivider(
                                 thickness = spacing.hairline,
-                                color = MaterialTheme.colorScheme.outlineVariant
+                                color = GymSlutTheme.colors.outlineVariant
                             )
                             FlowRow(
                                 modifier = Modifier.fillMaxWidth(),
@@ -279,12 +279,12 @@ internal fun HistoryScreenContent(
                                     Text(
                                         text = item.exercise.name,
                                         style = MaterialTheme.typography.titleSmall,
-                                        color = MaterialTheme.colorScheme.onSurface
+                                        color = GymSlutTheme.colors.onSurface
                                     )
                                     Text(
                                         text = item.equipmentName,
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = GymSlutTheme.colors.onSurfaceVariant
                                     )
                                 }
                             }
@@ -295,7 +295,7 @@ internal fun HistoryScreenContent(
             confirmButton = {},
             dismissButton = {
                 GymSlutTextButton(onClick = { showExercisePicker = false }) {
-                    Text("Fechar", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Fechar", color = GymSlutTheme.colors.onSurfaceVariant)
                 }
             }
         )
@@ -317,15 +317,15 @@ internal fun MetricCell(
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = GymSlutTheme.colors.onSurfaceVariant
         )
         Text(
             text = value,
             style = numeric.metricMedium,
             color = if (accent) {
-                MaterialTheme.colorScheme.primary
+                GymSlutTheme.colors.primary
             } else {
-                MaterialTheme.colorScheme.onSurface
+                GymSlutTheme.colors.onSurface
             }
         )
     }

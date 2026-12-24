@@ -287,6 +287,53 @@ class DebugHealthSimulatorTest {
         assertTrue(clearCalled)
     }
 
+    @Test
+    fun healthSimulationModes_loadStaleScenarioClearResetsOverrideAndBannerFormats() =
+        runTest(testDispatcher) {
+            val context = ApplicationProvider.getApplicationContext<Context>()
+            val prefsStore = context.getSharedPreferences("test_health_override", Context.MODE_PRIVATE)
+            prefsStore.edit().clear().commit()
+            val overrideStore = DebugHealthOverrideStore(prefsStore)
+            val today = LocalDate.of(2026, 12, 20)
+            val nowInstant = today.atTime(10, 0).toInstant(ZoneOffset.UTC)
+            val dateOverrideStore = DebugDateOverrideStore.inMemory { today }
+            val currentDateProvider = DebugCurrentDateProvider(dateOverrideStore)
+            val currentTimeProvider = object : CurrentTimeProvider {
+                override fun nowInstant(): Instant = nowInstant
+            }
+            val prefs = InMemoryPrefs()
+            val simulator = DebugHealthSimulator(
+                healthMetricRepository = healthRepo,
+                preferencesRepository = prefs,
+                currentDateProvider = currentDateProvider,
+                currentTimeProvider = currentTimeProvider,
+                zoneId = ZoneOffset.UTC,
+                overrideStore = overrideStore
+            )
+
+            simulator.setSimulationMode(DebugHealthSimulationMode.NO_PERMISSION)
+            assertEquals(DebugHealthSimulationMode.NO_PERMISSION, overrideStore.mode.value)
+            assertEquals(
+                "DEBUG • Saúde: SEM PERM",
+                formatActiveOverridesBanner(null, null, DebugCloudBackupMode.REAL, overrideStore.mode.value)
+            )
+
+            val loaded = simulator.loadStaleHealthScenario()
+            assertEquals(28, loaded)
+            assertEquals(DebugHealthSimulationMode.STALE, overrideStore.mode.value)
+            val latestEpochDay = healthRepo.observeAll().first().maxOf { it.dateEpochDay }
+            assertEquals(today.minusDays(DebugHealthSimulator.STALE_DAYS_BACK).toEpochDay(), latestEpochDay)
+            val freshness = HealthInsightsCalculator.calculateHydrationFreshness(
+                metrics = healthRepo.observeAll().first(),
+                today = today
+            )
+            assertTrue(freshness.isStale)
+
+            simulator.clearHealthDataOnly()
+            assertEquals(DebugHealthSimulationMode.REAL, overrideStore.mode.value)
+            assertNull(formatActiveOverridesBanner(null, null, DebugCloudBackupMode.REAL, overrideStore.mode.value))
+        }
+
     private class InMemoryPrefs : PreferencesRepository {
         private val theme = MutableStateFlow(ThemeMode.DARK)
         private val workout = MutableStateFlow(WorkoutPreferences())

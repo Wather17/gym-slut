@@ -51,10 +51,10 @@ internal fun MeasurementTrendChart(
 ) {
     val spacing = GymSlutTheme.spacing
     val numeric = GymSlutTheme.numericTypography
-    val dailyColor = MaterialTheme.colorScheme.primary
-    val trendColor = MaterialTheme.colorScheme.secondary
-    val gridColor = MaterialTheme.colorScheme.outlineVariant
-    val surfaceColor = MaterialTheme.colorScheme.surface
+    val dailyColor = GymSlutTheme.colors.primary
+    val trendColor = GymSlutTheme.colors.secondary
+    val gridColor = GymSlutTheme.colors.outlineVariant
+    val surfaceColor = GymSlutTheme.colors.surface
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -63,7 +63,7 @@ internal fun MeasurementTrendChart(
         Text(
             text = title,
             style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface
+            color = GymSlutTheme.colors.onSurface
         )
 
         FlowRow(
@@ -86,7 +86,7 @@ internal fun MeasurementTrendChart(
             Text(
                 text = emptyStateText,
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = GymSlutTheme.colors.onSurfaceVariant,
                 modifier = Modifier.padding(vertical = spacing.md)
             )
             return
@@ -125,7 +125,7 @@ internal fun MeasurementTrendChart(
                     Text(
                         text = "${BodyWeightFormatters.formatAxisValue(tick, axisSpan)} $unitSuffix",
                         style = numeric.metricSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = GymSlutTheme.colors.onSurfaceVariant
                     )
                 }
             }
@@ -279,7 +279,7 @@ internal fun MeasurementTrendChart(
                         Text(
                             text = label,
                             style = numeric.metricSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = GymSlutTheme.colors.onSurfaceVariant
                         )
                     }
                 }
@@ -316,7 +316,7 @@ private fun ChartLegendItem(
         Text(
             text = label,
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = GymSlutTheme.colors.onSurfaceVariant
         )
     }
 }

@@ -68,12 +68,12 @@ internal fun SamsungHealthImportSheet(
                 Text(
                     text = "Período encontrado: $rangeLabel",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = GymSlutTheme.colors.onSurfaceVariant
                 )
                 Text(
                     text = "Por padrão, apenas dados indisponíveis no Health Connect vêm marcados.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = GymSlutTheme.colors.onSurfaceVariant
                 )
 
                 ImportDomainCheckboxRow(
@@ -152,7 +152,7 @@ internal fun SamsungHealthImportSheet(
                     Text(
                         text = "Atenção: ${preview.manualHydrationDaysToReplace} dia(s) de Hidratação com lançamento manual serão substituídos pelos dados importados (dono da verdade).",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
+                        color = GymSlutTheme.colors.onSurfaceVariant
                     )
                 }
 
@@ -160,7 +160,7 @@ internal fun SamsungHealthImportSheet(
                     Text(
                         text = "${data.skippedRows} linha(s) inválida(s) serão ignoradas.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = GymSlutTheme.colors.onSurfaceVariant
                     )
                 }
             }
@@ -208,15 +208,15 @@ private fun ImportDomainCheckboxRow(
                 text = title,
                 style = MaterialTheme.typography.bodyMedium,
                 color = if (enabled) {
-                    MaterialTheme.colorScheme.onSurface
+                    GymSlutTheme.colors.onSurface
                 } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
+                    GymSlutTheme.colors.onSurfaceVariant
                 }
             )
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = GymSlutTheme.colors.onSurfaceVariant
             )
         }
     }

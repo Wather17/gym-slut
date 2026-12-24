@@ -332,6 +332,21 @@ class ScreensScreenshotTest {
     @Test
     fun todayWithHealthLight() = renderTodayWithHealth(ThemeMode.LIGHT)
 
+    @Test
+    fun healthConnectPrivacyRationaleDark() = renderHealthConnectPrivacyRationale(ThemeMode.DARK)
+
+    @Test
+    fun healthConnectPrivacyRationaleLight() = renderHealthConnectPrivacyRationale(ThemeMode.LIGHT)
+
+    private fun renderHealthConnectPrivacyRationale(mode: ThemeMode) {
+        composeRule.setContent {
+            GymSlutTheme(themeMode = mode) {
+                com.gymslut.app.feature.health.HealthConnectPrivacyRationaleScreen(onClose = {})
+            }
+        }
+        composeRule.onRoot().captureRoboImage()
+    }
+
     private fun renderHealthScreen(mode: ThemeMode) {
         val sampleDate = LocalDate.of(2026, 12, 19)
         val zone = java.time.ZoneId.of("UTC")

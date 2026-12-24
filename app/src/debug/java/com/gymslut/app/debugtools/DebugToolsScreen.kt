@@ -107,6 +107,7 @@ fun DebugToolsScreen(
         onResetAcademyOnly = viewModel::resetAcademyOnly,
         onLoadHealthScenario = viewModel::loadTwentyEightDayHealthScenario,
         onClearHealthDataOnly = viewModel::clearHealthDataOnly,
+        onSetHealthSimulationMode = viewModel::setHealthSimulationMode,
         onCopyValidMealPlanJson = {
             clipboardManager.setText(AnnotatedString(viewModel.buildSampleValidMealPlanJson()))
             viewModel.reportSampleMealPlanJsonCopied(valid = true)
@@ -166,6 +167,7 @@ internal fun DebugToolsScreenContent(
     onResetAcademyOnly: () -> Unit = {},
     onLoadHealthScenario: () -> Unit = {},
     onClearHealthDataOnly: () -> Unit = {},
+    onSetHealthSimulationMode: (DebugHealthSimulationMode) -> Unit = {},
     onCopyValidMealPlanJson: () -> Unit = {},
     onCopyInvalidMealPlanJson: () -> Unit = {},
     onGenerateMockCatalogPhotos: () -> Unit = {},
@@ -863,6 +865,24 @@ internal fun DebugToolsScreenContent(
                         "Última FC mín.",
                         diag.health.latestMinHeartRateBpm?.let { "$it bpm" } ?: "-"
                     )
+                    Text(
+                        text = "Simular estado de Saúde (Debug)",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                        verticalArrangement = Arrangement.spacedBy(spacing.xs)
+                    ) {
+                        DebugHealthSimulationMode.entries.forEach { mode ->
+                            GymSlutFilterChip(
+                                selected = state.healthSimulationMode == mode,
+                                onClick = { onSetHealthSimulationMode(mode) },
+                                label = mode.chipLabel
+                            )
+                        }
+                    }
                     GymSlutPrimaryButton(
                         onClick = onLoadHealthScenario,
                         enabled = !state.isBusy,

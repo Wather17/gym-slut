@@ -84,7 +84,8 @@ class DebugDataManager internal constructor(
         override fun nowInstant(): java.time.Instant =
             currentDateProvider.today().atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant()
     },
-    private val healthSyncManager: HealthSyncManager? = null
+    private val healthSyncManager: HealthSyncManager? = null,
+    private val healthOverrideStore: DebugHealthOverrideStore? = null
 ) {
 
     @Inject
@@ -103,7 +104,8 @@ class DebugDataManager internal constructor(
         cloudBackupScheduler: CloudBackupScheduler?,
         reminderManager: ReminderManager,
         currentTimeProvider: CurrentTimeProvider,
-        healthSyncManager: HealthSyncManager
+        healthSyncManager: HealthSyncManager,
+        healthOverrideStore: DebugHealthOverrideStore?
     ) : this(
         backupDao = backupDao,
         preferencesRepository = preferencesRepository,
@@ -120,7 +122,8 @@ class DebugDataManager internal constructor(
         ioDispatcher = Dispatchers.IO,
         reminderManager = reminderManager,
         currentTimeProvider = currentTimeProvider,
-        healthSyncManager = healthSyncManager
+        healthSyncManager = healthSyncManager,
+        healthOverrideStore = healthOverrideStore
     )
 
     suspend fun applyPreset(preset: DebugMockPreset) {
@@ -184,6 +187,7 @@ class DebugDataManager internal constructor(
         preferencesRepository.setHealthConnectLastSyncEpochMs(null)
         preferencesRepository.setHealthConnectInitialBackfillCompleted(false)
         healthSyncManager?.clearDiagnostics()
+        healthOverrideStore?.clear()
         debugCloudBackupClient?.clearFakeBucket()
     }
 

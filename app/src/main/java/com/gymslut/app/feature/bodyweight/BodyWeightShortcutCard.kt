@@ -39,7 +39,7 @@ internal fun BodyWeightShortcutCard(
             Icon(
                 imageVector = Icons.Outlined.MonitorWeight,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary
+                tint = GymSlutTheme.colors.primary
             )
             Column(
                 modifier = Modifier.weight(1f),
@@ -48,18 +48,18 @@ internal fun BodyWeightShortcutCard(
                 Text(
                     text = "Medidas corporais",
                     style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = GymSlutTheme.colors.onSurface
                 )
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = GymSlutTheme.colors.onSurfaceVariant
                 )
             }
             Icon(
                 imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                tint = GymSlutTheme.colors.onSurfaceVariant
             )
         }
     }

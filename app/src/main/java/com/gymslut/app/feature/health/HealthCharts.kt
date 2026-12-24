@@ -47,10 +47,10 @@ internal fun SleepStagesBar(
     val spacing = GymSlutTheme.spacing
     val numeric = GymSlutTheme.numericTypography
 
-    val deepColor = MaterialTheme.colorScheme.secondary
-    val remColor = MaterialTheme.colorScheme.primary
-    val lightColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
-    val awakeColor = MaterialTheme.colorScheme.outline
+    val deepColor = GymSlutTheme.colors.secondary
+    val remColor = GymSlutTheme.colors.primary
+    val lightColor = GymSlutTheme.colors.primary.copy(alpha = 0.45f)
+    val awakeColor = GymSlutTheme.colors.outline
 
     val segments = listOf(
         Triple("Profundo", deepMinutes, deepColor),
@@ -101,7 +101,7 @@ internal fun SleepStagesBar(
                     Text(
                         text = "$label ${HealthFormatters.formatDurationMinutes(mins)} ($pct%)",
                         style = numeric.metricSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = GymSlutTheme.colors.onSurfaceVariant
                     )
                 }
             }
@@ -114,20 +114,20 @@ internal fun HealthBarTrendChart(
     points: List<HealthBarPoint>,
     referenceValue: Double? = null,
     referenceLabel: String? = null,
-    barColor: Color = MaterialTheme.colorScheme.primary,
+    barColor: Color = GymSlutTheme.colors.primary,
     emptyStateText: String,
     a11ySummary: String,
     modifier: Modifier = Modifier
 ) {
     val spacing = GymSlutTheme.spacing
-    val gridColor = MaterialTheme.colorScheme.outlineVariant
-    val refColor = MaterialTheme.colorScheme.secondary
+    val gridColor = GymSlutTheme.colors.outlineVariant
+    val refColor = GymSlutTheme.colors.secondary
 
     if (points.isEmpty()) {
         Text(
             text = emptyStateText,
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = GymSlutTheme.colors.onSurfaceVariant,
             modifier = modifier
         )
         return
@@ -204,19 +204,19 @@ internal fun HealthBarTrendChart(
             Text(
                 text = points.first().label,
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = GymSlutTheme.colors.onSurfaceVariant
             )
             if (referenceLabel != null) {
                 Text(
                     text = referenceLabel,
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.secondary
+                    color = GymSlutTheme.colors.secondary
                 )
             }
             Text(
                 text = points.last().label,
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = GymSlutTheme.colors.onSurfaceVariant
             )
         }
     }
