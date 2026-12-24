@@ -2,23 +2,28 @@ package com.gymslut.app.core.navigation
 
 import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ListAlt
 import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.FitnessCenter
-import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.RestaurantMenu
+import androidx.compose.material.icons.outlined.ShowChart
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.gymslut.app.R
 import com.gymslut.app.feature.bodyweight.BodyMeasurementTab
 
 /**
  * Destinos de navegação principais e secundários do Gym Slut.
+ *
+ * Rotas legadas de primeiro nível (`plans`, `catalog`, `academy`, `history`, `body_weight`,
+ * `health`, `gamification`) permanecem registradas no `NavHost` para compatibilidade total
+ * com deep links, lembretes e notificações.
  */
 sealed class AppDestination(val route: String) {
     data object Today : AppDestination("today")
+    data object Training : AppDestination("training")
     data object Plans : AppDestination("plans")
     data object Catalog : AppDestination("catalog")
     data object Meals : AppDestination("meals")
+    data object Progress : AppDestination("progress")
     data object History : AppDestination("history")
     data object Settings : AppDestination("settings")
     data object PlanDetail : AppDestination("plan_detail/{planId}") {
@@ -65,6 +70,19 @@ data class BottomNavTab(
     val icon: ImageVector
 )
 
+/**
+ * As 4 abas lógicas oficiais da barra de navegação inferior, organizadas pela intenção do usuário.
+ *
+ * | Aba | Pergunta central | O que entra | O que **não** entra |
+ * |---|---|---|---|
+ * | **Hoje** ([AppDestination.Today]) | *"O que eu faço agora?"* | Hero do treino do dia (ou sessão ativa), resumo rápido de dieta, saúde, cards vencidos da Academy e atalho discreto de sequência. | Cadastros, listas completas ou configurações. |
+ * | **Treino** ([AppDestination.Training]) | *"Meus treinos e biblioteca"* | Planos, divisões, editor, import JSON, Biblioteca (Exercícios & Aparelhos) e Gym Academy. | Métricas de saúde, medidas corporais ou dieta. |
+ * | **Dieta** ([AppDestination.Meals]) | *"Minha alimentação"* | Planos alimentares, compras, orçamento e catálogo de alimentos. | Treinos, fichas ou histórico de cargas. |
+ * | **Progresso** ([AppDestination.Progress]) | *"Estou evoluindo?"* | Histórico de sessões, PRs, medidas (peso/cintura), saúde (sono/passos/hidratação) e gamificação (nível/XP/conquistas). | Edição de fichas ou cadastros de dieta. |
+ *
+ * `Configurações` ([AppDestination.Settings]) permanece no ícone `⚙` da `TopBar`.
+ * Toda nova feature visível deve declarar pertencimento explícito a uma dessas 4 abas (ou `Configurações`).
+ */
 val BottomNavTabs: List<BottomNavTab> = listOf(
     BottomNavTab(
         destination = AppDestination.Today,
@@ -72,13 +90,8 @@ val BottomNavTabs: List<BottomNavTab> = listOf(
         icon = Icons.Outlined.CalendarToday
     ),
     BottomNavTab(
-        destination = AppDestination.Plans,
-        labelRes = R.string.nav_plans,
-        icon = Icons.AutoMirrored.Outlined.ListAlt
-    ),
-    BottomNavTab(
-        destination = AppDestination.Catalog,
-        labelRes = R.string.nav_catalog,
+        destination = AppDestination.Training,
+        labelRes = R.string.nav_training,
         icon = Icons.Outlined.FitnessCenter
     ),
     BottomNavTab(
@@ -87,8 +100,8 @@ val BottomNavTabs: List<BottomNavTab> = listOf(
         icon = Icons.Outlined.RestaurantMenu
     ),
     BottomNavTab(
-        destination = AppDestination.History,
-        labelRes = R.string.nav_history,
-        icon = Icons.Outlined.History
+        destination = AppDestination.Progress,
+        labelRes = R.string.nav_progress,
+        icon = Icons.Outlined.ShowChart
     )
 )

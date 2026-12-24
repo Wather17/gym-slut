@@ -1,9 +1,11 @@
 <resources>
     <string name="app_name">Gym Slut</string>
     <string name="nav_today">Hoje</string>
+    <string name="nav_training">Treino</string>
     <string name="nav_plans">Planos</string>
     <string name="nav_catalog">Catálogo</string>
     <string name="nav_meals">Dieta</string>
+    <string name="nav_progress">Progresso</string>
     <string name="nav_history">Histórico</string>
     <string name="nav_settings">Configurações</string>
     <string name="nav_plan_detail">Detalhes do Plano</string>

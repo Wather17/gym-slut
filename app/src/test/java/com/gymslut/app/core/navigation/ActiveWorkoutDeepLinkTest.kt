@@ -12,7 +12,13 @@ class ActiveWorkoutDeepLinkTest {
     @Test
     fun usageEventsMapOnlyStableVisibleRoutes() {
         assertEquals(UsageEventType.SCREEN_TODAY_OPENED, usageEventForRoute(AppDestination.Today.route))
+        assertEquals(UsageEventType.SCREEN_PLANS_OPENED, usageEventForRoute(AppDestination.Training.route))
         assertEquals(UsageEventType.SCREEN_PLANS_OPENED, usageEventForRoute(AppDestination.Plans.route))
+        assertEquals(UsageEventType.SCREEN_CATALOG_OPENED, usageEventForRoute(AppDestination.Catalog.route))
+        assertEquals(UsageEventType.SCREEN_HISTORY_OPENED, usageEventForRoute(AppDestination.Progress.route))
+        assertEquals(UsageEventType.SCREEN_HISTORY_OPENED, usageEventForRoute(AppDestination.History.route))
+        assertEquals(UsageEventType.SCREEN_HEALTH_OPENED, usageEventForRoute(AppDestination.Health.route))
+        assertEquals(UsageEventType.SCREEN_GAMIFICATION_OPENED, usageEventForRoute(AppDestination.Gamification.route))
         assertEquals(
             UsageEventType.SCREEN_PLAN_DETAIL_OPENED,
             usageEventForRoute(AppDestination.PlanDetail.route)

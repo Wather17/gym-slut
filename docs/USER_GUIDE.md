@@ -12,9 +12,24 @@ Guia rápido para instalar, configurar seus treinos e acompanhar suas cargas no 
 
 ---
 
+## 1.1 Navegação Principal (4 Abas)
+
+O menu inferior do Gym Slut é organizado em **4 abas lógicas** conforme o que você quer fazer:
+
+| Aba | Pergunta | O que você encontra |
+|---|---|---|
+| **Hoje** | *"O que eu faço agora?"* | Treino do dia (ou sessão ativa), resumo rápido da dieta, saúde, revisões vencidas da Academy e atalho da sequência. |
+| **Treino** | *"Meus treinos e biblioteca"* | **Planos** (ativo, divisões, editor, import JSON), **Biblioteca** (Exercícios & Aparelhos) e **Academy**. |
+| **Dieta** | *"Minha alimentação"* | **Planos**, **Compras**, **Orçamento** e **Alimentos**. |
+| **Progresso** | *"Estou evoluindo?"* | **Histórico** (sessões, PRs e cargas), **Medidas** (peso e cintura), **Saúde** (sono, passos e hidratação) e **Nível** (XP e conquistas). |
+
+As **Configurações** (tema, lembretes, backup local `.zip`, Cloudflare R2 e privacidade) ficam no ícone `⚙` no topo da tela.
+
+---
+
 ## 2. Catálogo de Aparelhos e Exercícios
 
-Na aba **Catálogo**, o app já vem pronto com **55 aparelhos** e **118 exercícios** em PT-BR (incluindo máquinas guiadas, polias, halteres, barras, peso corporal e cardio).
+Em **Treino → Biblioteca**, o app já vem pronto com **55 aparelhos** e **118 exercícios** em PT-BR (incluindo máquinas guiadas, polias, halteres, barras, peso corporal e cardio).
 
 - Use a barra de busca e os filtros por **grupo muscular** ou **aparelho** para encontrar exercícios rapidamente.
 - Precisa de uma máquina específica da sua academia? Cadastre aparelhos e exercícios customizados direto pela aba **Catálogo** (com campo de observações para anotar regulagem do banco ou dicas de postura, foto via **Galeria** ou **Câmera** salva 100% offline e campo opcional de **Link do YouTube** para o vídeo de execução).

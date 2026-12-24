@@ -46,8 +46,10 @@ import com.gymslut.app.feature.meals.MealsHubScreen
 import com.gymslut.app.feature.plans.PlanDetailScreen
 import com.gymslut.app.feature.plans.PlansScreen
 import com.gymslut.app.feature.plans.WorkoutEditorScreen
+import com.gymslut.app.feature.progress.ProgressHubScreen
 import com.gymslut.app.feature.settings.SettingsScreen
 import com.gymslut.app.feature.today.TodayScreen
+import com.gymslut.app.feature.training.TrainingHubScreen
 import com.gymslut.app.feature.workout.ActiveWorkoutScreen
 
 internal fun shouldNavigateToActiveWorkout(
@@ -58,6 +60,7 @@ internal fun shouldNavigateToActiveWorkout(
 
 internal fun usageEventForRoute(route: String?): UsageEventType? = when (route) {
     AppDestination.Today.route -> UsageEventType.SCREEN_TODAY_OPENED
+    AppDestination.Training.route,
     AppDestination.Plans.route -> UsageEventType.SCREEN_PLANS_OPENED
     AppDestination.PlanDetail.route -> UsageEventType.SCREEN_PLAN_DETAIL_OPENED
     AppDestination.WorkoutEditor.route -> UsageEventType.SCREEN_WORKOUT_EDITOR_OPENED
@@ -66,6 +69,7 @@ internal fun usageEventForRoute(route: String?): UsageEventType? = when (route) 
     AppDestination.Meals.route -> UsageEventType.SCREEN_MEALS_OPENED
     AppDestination.MealPlanDetail.route -> UsageEventType.SCREEN_MEAL_PLAN_DETAIL_OPENED
     AppDestination.MealOptionEditor.route -> UsageEventType.SCREEN_MEAL_OPTION_EDITOR_OPENED
+    AppDestination.Progress.route,
     AppDestination.History.route -> UsageEventType.SCREEN_HISTORY_OPENED
     AppDestination.SessionDetail.route -> UsageEventType.SCREEN_SESSION_DETAIL_OPENED
     AppDestination.ExerciseHistory.route -> UsageEventType.SCREEN_EXERCISE_HISTORY_OPENED
@@ -129,9 +133,11 @@ fun GymSlutAppShell(
 
     val topBarTitle = when (currentRoute) {
         AppDestination.Today.route -> stringResource(R.string.nav_today)
+        AppDestination.Training.route -> stringResource(R.string.nav_training)
         AppDestination.Plans.route -> stringResource(R.string.nav_plans)
         AppDestination.Catalog.route -> stringResource(R.string.nav_catalog)
         AppDestination.Meals.route -> stringResource(R.string.nav_meals)
+        AppDestination.Progress.route -> stringResource(R.string.nav_progress)
         AppDestination.History.route -> stringResource(R.string.nav_history)
         AppDestination.Settings.route -> stringResource(R.string.nav_settings)
         AppDestination.PlanDetail.route -> stringResource(R.string.nav_plan_detail)
@@ -227,7 +233,7 @@ fun GymSlutAppShell(
             composable(AppDestination.Today.route) {
                 TodayScreen(
                     onNavigateToPlans = {
-                        navController.navigate(AppDestination.Plans.route) {
+                        navController.navigate(AppDestination.Training.route) {
                             popUpTo(navController.graph.findStartDestination().id) {
                                 saveState = true
                             }
@@ -269,6 +275,46 @@ fun GymSlutAppShell(
                             launchSingleTop = true
                         }
                     }
+                )
+            }
+            composable(AppDestination.Training.route) {
+                TrainingHubScreen(
+                    onOpenPlan = { planId ->
+                        navController.navigate(AppDestination.PlanDetail.createRoute(planId)) {
+                            launchSingleTop = true
+                        }
+                    },
+                    onOpenAcademyStudy = {
+                        navController.navigate(AppDestination.AcademyStudy.route) {
+                            launchSingleTop = true
+                        }
+                    },
+                    onOpenAcademySettings = {
+                        navController.navigate(AppDestination.AcademySettings.route) {
+                            launchSingleTop = true
+                        }
+                    },
+                    onSubTabViewed = { event -> usageTelemetry.record(event) }
+                )
+            }
+            composable(AppDestination.Progress.route) {
+                ProgressHubScreen(
+                    onOpenSessionDetail = { sessionId ->
+                        navController.navigate(AppDestination.SessionDetail.createRoute(sessionId)) {
+                            launchSingleTop = true
+                        }
+                    },
+                    onOpenExerciseHistory = { exerciseId ->
+                        navController.navigate(AppDestination.ExerciseHistory.createRoute(exerciseId)) {
+                            launchSingleTop = true
+                        }
+                    },
+                    onOpenSettings = {
+                        navController.navigate(AppDestination.Settings.route) {
+                            launchSingleTop = true
+                        }
+                    },
+                    onSubTabViewed = { event -> usageTelemetry.record(event) }
                 )
             }
             composable(AppDestination.Health.route) {

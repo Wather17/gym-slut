@@ -76,9 +76,9 @@ class ComponentsScreenshotTest {
             }
         }
         composeRule.onAllNodesWithText("Hoje").assertCountEquals(2)
-        composeRule.onNodeWithText("Planos").assertIsDisplayed()
-        composeRule.onNodeWithText("Catálogo").assertIsDisplayed()
-        composeRule.onNodeWithText("Histórico").assertIsDisplayed()
+        composeRule.onNodeWithText("Treino").assertIsDisplayed()
+        composeRule.onNodeWithText("Dieta").assertIsDisplayed()
+        composeRule.onNodeWithText("Progresso").assertIsDisplayed()
         composeRule.onRoot().captureRoboImage()
     }
 
@@ -86,7 +86,7 @@ class ComponentsScreenshotTest {
     fun navigationShellLight() {
         composeRule.setContent {
             GymSlutTheme(themeMode = ThemeMode.LIGHT) {
-                ShellPreviewScaffold(activeRoute = AppDestination.Plans.route)
+                ShellPreviewScaffold(activeRoute = AppDestination.Training.route)
             }
         }
         composeRule.onRoot().captureRoboImage()
@@ -97,12 +97,12 @@ class ComponentsScreenshotTest {
 private fun ShellPreviewScaffold(activeRoute: String) {
     val labels = mapOf(
         AppDestination.Today.route to "Hoje",
-        AppDestination.Plans.route to "Planos",
-        AppDestination.Catalog.route to "Catálogo",
-        AppDestination.History.route to "Histórico"
+        AppDestination.Training.route to "Treino",
+        AppDestination.Meals.route to "Dieta",
+        AppDestination.Progress.route to "Progresso"
     )
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = GymSlutTheme.colors.background,
         topBar = {
             GymSlutTopBar(
                 title = {
@@ -136,14 +136,14 @@ private fun ShellPreviewScaffold(activeRoute: String) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
+                .background(GymSlutTheme.colors.background)
                 .padding(innerPadding),
             contentAlignment = Alignment.Center
         ) {
             Text(
                 text = "Conteúdo da aba ${labels[activeRoute]}",
                 style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = GymSlutTheme.colors.onSurfaceVariant
             )
         }
     }

@@ -52,15 +52,32 @@ com.gymslut.app
 ├── di                 # DatabaseModule, RepositoryModule, CloudBackupModule e BuildVariantModule (debug/release)
 └── feature
     ├── today          # Tela Hoje (treino agendado do dia + acesso rápido a outros treinos e medidas corporais)
+    ├── training       # Hub da aba Treino (Planos, Biblioteca/Catálogo e Gym Academy)
     ├── plans          # Planos, fichas de treino, editor de ficha e cronograma semanal
-    ├── catalog        # Catálogo de aparelhos/exercícios, guia rápido (`ExerciseReferenceSheet`) e picker compartilhado (`ExerciseCatalogPickerDialog`)
+    ├── catalog        # Biblioteca de aparelhos/exercícios, guia rápido (`ExerciseReferenceSheet`) e picker compartilhado (`ExerciseCatalogPickerDialog`)
     ├── workout        # Execução de treino ativo (substituição/exclusão na sessão), sugestão de carga e RestTimerController
+    ├── progress       # Hub da aba Progresso (Histórico, Medidas, Saúde e Gamificação)
     ├── history        # Histórico de sessões concluídas, detalhes e evolução por exercício
     ├── bodyweight     # Hub Medidas Corporais (Peso e Cintura): série diária, MeasurementTrendCalculator e gráfico Canvas
     ├── gamification   # Tela Progresso & Conquistas (patentes, constância, próximos marcos, filtros) e card discreto em Hoje
     ├── health         # Tela Saúde (tríade Sono/Passos/Hidratação, gráficos, cruzamentos, HealthTodayCard e Rationale Activity)
     └── settings       # Preferência de tema e exportação/restauração de backup JSON
 ```
+
+### Arquitetura de Informação — Navegação Inferior em 4 Abas (`BottomNavTabs`)
+
+O shell principal (`GymSlutAppShell`) expõe exatamente **4 abas lógicas** orientadas à intenção do usuário. Todas as rotas anteriores (`plans`, `catalog`, `academy`, `history`, `body_weight`, `body_weight/{tab}`, `health`, `gamification`) permanecem registradas no `NavHost` para compatibilidade total com deep links, lembretes e notificações.
+
+| Aba | Pergunta central | O que entra | O que **não** entra |
+|---|---|---|---|
+| **Hoje** (`today`) | *"O que eu faço agora?"* | Hero do treino do dia (ou sessão ativa), resumo rápido de dieta, saúde, cards vencidos da Academy e atalho discreto de sequência. | Cadastros, listas completas ou configurações. |
+| **Treino** (`training`) | *"Meus treinos e biblioteca"* | `TrainingHubScreen`: Planos (ativo, divisões, editor, import JSON), Biblioteca (antigo Catálogo) e Gym Academy. | Métricas de saúde, medidas corporais ou dieta. |
+| **Dieta** (`meals`) | *"Minha alimentação"* | `MealsHubScreen`: Planos, Compras, Orçamento e Alimentos. | Treinos, fichas ou histórico de cargas. |
+| **Progresso** (`progress`) | *"Estou evoluindo?"* | `ProgressHubScreen`: Histórico (sessões, PRs, evolução por exercício), Medidas (peso/cintura), Saúde (sono/passos/hidratação) e Gamificação (nível/XP/conquistas). | Edição de fichas ou cadastros de dieta. |
+
+- `Configurações` (`settings`) permanece no ícone `⚙` da `TopBar`.
+- **Regra para novas features:** toda funcionalidade visível deve declarar explicitamente a qual das 4 abas (ou `Configurações`) pertence, evitando telas soltas ou abas extras.
+- **Telemetria:** `TrainingHubScreen` e `ProgressHubScreen` preservam os eventos `UsageEventType` originais ao alternar sub-abas.
 
 ---
 
