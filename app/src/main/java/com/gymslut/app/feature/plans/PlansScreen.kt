@@ -121,7 +121,7 @@ internal fun PlansScreenContent(
     }
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = GymSlutTheme.colors.background,
         contentWindowInsets = WindowInsets(0),
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         floatingActionButton = {
@@ -140,7 +140,7 @@ internal fun PlansScreenContent(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .background(MaterialTheme.colorScheme.background)
+                .background(GymSlutTheme.colors.background)
         ) {
             Row(
                 modifier = Modifier
@@ -179,7 +179,7 @@ internal fun PlansScreenContent(
                     description = "Toque em + para criar sua primeira divisão de treinos ou importe um JSON.",
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(MaterialTheme.colorScheme.background)
+                        .background(GymSlutTheme.colors.background)
                 )
             } else {
                 LazyColumn(
@@ -192,9 +192,9 @@ internal fun PlansScreenContent(
                         onClick = { onOpenPlan(plan.id) },
                         modifier = Modifier.fillMaxWidth(),
                         borderColor = if (plan.isActive) {
-                            MaterialTheme.colorScheme.primary
+                            GymSlutTheme.colors.primary
                         } else {
-                            MaterialTheme.colorScheme.outlineVariant
+                            GymSlutTheme.colors.outlineVariant
                         }
                     ) {
                         Row(
@@ -212,9 +212,9 @@ internal fun PlansScreenContent(
                                     },
                                     contentDescription = if (plan.isActive) "Plano ativo" else "Ativar plano",
                                     tint = if (plan.isActive) {
-                                        MaterialTheme.colorScheme.primary
+                                        GymSlutTheme.colors.primary
                                     } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                        GymSlutTheme.colors.onSurfaceVariant
                                     }
                                 )
                             }
@@ -226,7 +226,7 @@ internal fun PlansScreenContent(
                                 Text(
                                     text = plan.name,
                                     style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onSurface
+                                    color = GymSlutTheme.colors.onSurface
                                 )
                                 if (plan.isActive) {
                                     Spacer(modifier = Modifier.height(spacing.xs))
@@ -243,14 +243,14 @@ internal fun PlansScreenContent(
                                 Icon(
                                     Icons.Outlined.Edit,
                                     contentDescription = "Renomear plano",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    tint = GymSlutTheme.colors.onSurfaceVariant
                                 )
                             }
                             IconButton(onClick = { deletingPlan = plan }) {
                                 Icon(
                                     Icons.Outlined.Delete,
                                     contentDescription = "Excluir plano",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    tint = GymSlutTheme.colors.onSurfaceVariant
                                 )
                             }
                         }
@@ -345,7 +345,7 @@ internal fun PlanNameDialog(
         },
         dismissButton = {
             GymSlutTextButton(onClick = onDismiss) {
-                Text("Cancelar", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Cancelar", color = GymSlutTheme.colors.onSurfaceVariant)
             }
         }
     )

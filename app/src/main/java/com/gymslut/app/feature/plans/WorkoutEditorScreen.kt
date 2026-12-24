@@ -137,7 +137,7 @@ internal fun WorkoutEditorScreenContent(
     }
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = GymSlutTheme.colors.background,
         contentWindowInsets = WindowInsets(0),
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         floatingActionButton = {
@@ -158,9 +158,12 @@ internal fun WorkoutEditorScreenContent(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding),
-                contentAlignment = Alignment.Center
+                contentAlignment = Alignment.TopCenter
             ) {
-                androidx.compose.material3.CircularProgressIndicator()
+                com.gymslut.app.core.designsystem.components.GymSlutLoadingState(
+                    rows = 3,
+                    contentDescription = "Carregando ficha"
+                )
             }
             return@Scaffold
         }
@@ -181,7 +184,7 @@ internal fun WorkoutEditorScreenContent(
                 Text(
                     text = template.name,
                     style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.onBackground,
+                    color = GymSlutTheme.colors.onBackground,
                     modifier = Modifier.padding(top = spacing.md)
                 )
             }
@@ -214,7 +217,7 @@ internal fun WorkoutEditorScreenContent(
                                     Text(
                                         text = item.exerciseName,
                                         style = MaterialTheme.typography.titleMedium,
-                                        color = MaterialTheme.colorScheme.onSurface
+                                        color = GymSlutTheme.colors.onSurface
                                     )
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
@@ -224,19 +227,19 @@ internal fun WorkoutEditorScreenContent(
                                         Text(
                                             text = item.equipmentName,
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            color = GymSlutTheme.colors.onSurfaceVariant,
                                             modifier = Modifier.weight(1f)
                                         )
                                         Text(
                                             text = ExerciseMetricsFormatter.formatPrescription(item, includeRest = true),
                                             style = numeric.metricSmall,
-                                            color = MaterialTheme.colorScheme.primary
+                                            color = GymSlutTheme.colors.primary
                                         )
                                     }
                                 }
                                 HorizontalDivider(
                                     thickness = spacing.hairline,
-                                    color = MaterialTheme.colorScheme.outlineVariant
+                                    color = GymSlutTheme.colors.outlineVariant
                                 )
                                 Row(
                                     modifier = Modifier
@@ -521,7 +524,7 @@ private fun PrescriptionDialog(
         },
         dismissButton = {
             GymSlutTextButton(onClick = onDismiss) {
-                Text("Cancelar", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Cancelar", color = GymSlutTheme.colors.onSurfaceVariant)
             }
         }
     )

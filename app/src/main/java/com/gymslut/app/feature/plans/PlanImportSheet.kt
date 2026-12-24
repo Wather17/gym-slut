@@ -140,7 +140,7 @@ internal fun PlanImportDialog(
                     Text(
                         text = "Cole o JSON gerado por IA (aceita blocos ```json```) ou abra um arquivo .json.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = GymSlutTheme.colors.onSurfaceVariant
                     )
                     GymSlutSecondaryButton(
                         onClick = {
@@ -173,7 +173,7 @@ internal fun PlanImportDialog(
             },
             dismissButton = {
                 GymSlutTextButton(onClick = onDismiss) {
-                    Text("Cancelar", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Cancelar", color = GymSlutTheme.colors.onSurfaceVariant)
                 }
             }
         )
@@ -200,32 +200,31 @@ internal fun PlanImportDialog(
                     if (importPreview.unresolvedCount > 0) {
                         GymSlutStatusBadge(
                             text = "${importPreview.unresolvedCount} PENDÊNCIA(S) NO CATÁLOGO",
-                            containerColor = MaterialTheme.colorScheme.errorContainer,
-                            contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                            borderColor = MaterialTheme.colorScheme.error
+                            containerColor = GymSlutTheme.colors.errorContainer,
+                            contentColor = GymSlutTheme.colors.onErrorContainer,
+                            borderColor = GymSlutTheme.colors.error
                         )
                     }
                     if (importPreview.typeErrorCount > 0) {
                         GymSlutStatusBadge(
                             text = "${importPreview.typeErrorCount} INCOMPATIBILIDADE(S) DE TIPO",
-                            containerColor = MaterialTheme.colorScheme.errorContainer,
-                            contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                            borderColor = MaterialTheme.colorScheme.error
+                            containerColor = GymSlutTheme.colors.errorContainer,
+                            contentColor = GymSlutTheme.colors.onErrorContainer,
+                            borderColor = GymSlutTheme.colors.error
                         )
                     }
                     if (importPreview.unresolvedCount == 0 && importPreview.typeErrorCount == 0 && importPreview.hasEmptyWorkout) {
                         Text(
                             text = "Todo treino precisa manter ao menos 1 exercício.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error
+                            color = GymSlutTheme.colors.error
                         )
                     }
 
                     importError?.let { err ->
-                        Text(
-                            text = err,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error
+                        com.gymslut.app.core.designsystem.components.GymSlutErrorState(
+                            title = "Erro na importação",
+                            description = err
                         )
                     }
 
@@ -240,11 +239,11 @@ internal fun PlanImportDialog(
                                 Text(
                                     text = workout.name,
                                     style = MaterialTheme.typography.titleSmall,
-                                    color = MaterialTheme.colorScheme.onSurface
+                                    color = GymSlutTheme.colors.onSurface
                                 )
                                 HorizontalDivider(
                                     thickness = spacing.hairline,
-                                    color = MaterialTheme.colorScheme.outlineVariant
+                                    color = GymSlutTheme.colors.outlineVariant
                                 )
                                 workout.exercises.forEach { item ->
                                     Column(
@@ -262,9 +261,9 @@ internal fun PlanImportDialog(
                                             style = MaterialTheme.typography.bodySmall,
                                             textDecoration = if (item.ignored) TextDecoration.LineThrough else null,
                                             color = when {
-                                                item.ignored -> MaterialTheme.colorScheme.onSurfaceVariant
-                                                item.resolvedExercise == null -> MaterialTheme.colorScheme.error
-                                                else -> MaterialTheme.colorScheme.onSurface
+                                                item.ignored -> GymSlutTheme.colors.onSurfaceVariant
+                                                item.resolvedExercise == null -> GymSlutTheme.colors.error
+                                                else -> GymSlutTheme.colors.onSurface
                                             }
                                         )
                                         val summary = ExerciseMetricsFormatter.formatPrescription(
@@ -280,13 +279,13 @@ internal fun PlanImportDialog(
                                         Text(
                                             text = summary,
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            color = GymSlutTheme.colors.onSurfaceVariant
                                         )
                                         item.validationError?.let { typeErr ->
                                             Text(
                                                 text = typeErr,
                                                 style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.error
+                                                color = GymSlutTheme.colors.error
                                             )
                                         }
                                         if (!item.ignored && (item.resolvedExercise == null || item.validationError != null)) {
@@ -327,7 +326,7 @@ internal fun PlanImportDialog(
                             "Cronograma: $activeDays"
                         },
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = GymSlutTheme.colors.onSurfaceVariant
                     )
 
                     Row(
@@ -338,7 +337,7 @@ internal fun PlanImportDialog(
                         Text(
                             text = "Ativar plano ao importar",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            color = GymSlutTheme.colors.onSurface,
                             modifier = Modifier.weight(1f)
                         )
                         Switch(
@@ -362,7 +361,7 @@ internal fun PlanImportDialog(
                         Text("Voltar")
                     }
                     GymSlutTextButton(onClick = onDismiss) {
-                        Text("Cancelar", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Cancelar", color = GymSlutTheme.colors.onSurfaceVariant)
                     }
                 }
             }
