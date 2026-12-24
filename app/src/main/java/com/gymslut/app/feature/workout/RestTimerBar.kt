@@ -39,8 +39,8 @@ fun RestTimerBar(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = spacing.lg, vertical = spacing.sm),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        borderColor = MaterialTheme.colorScheme.primary
+        containerColor = GymSlutTheme.colors.surfaceContainerHigh,
+        borderColor = GymSlutTheme.colors.primary
     ) {
         Column(
             modifier = Modifier
@@ -61,12 +61,12 @@ fun RestTimerBar(
                     Text(
                         text = if (state.isPaused) "DESCANSO PAUSADO" else "DESCANSO",
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary
+                        color = GymSlutTheme.colors.primary
                     )
                     Text(
                         text = state.exerciseName,
                         style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        color = GymSlutTheme.colors.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -74,7 +74,7 @@ fun RestTimerBar(
                 Text(
                     text = formatCountdown(state.remainingSeconds),
                     style = numeric.timerDisplay,
-                    color = MaterialTheme.colorScheme.primary
+                    color = GymSlutTheme.colors.primary
                 )
             }
 
@@ -102,7 +102,7 @@ fun RestTimerBar(
                         ) {
                             Text(
                                 text = "Pular",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = GymSlutTheme.colors.onSurfaceVariant,
                                 maxLines = 1
                             )
                         }
@@ -170,7 +170,7 @@ fun RestTimerBar(
                     ) {
                         Text(
                             text = "Pular",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = GymSlutTheme.colors.onSurfaceVariant,
                             maxLines = 1
                         )
                     }

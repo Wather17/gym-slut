@@ -8,10 +8,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -23,7 +21,10 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gymslut.app.core.designsystem.GymSlutTheme
 import com.gymslut.app.core.designsystem.components.GymSlutCard
+import com.gymslut.app.core.designsystem.components.GymSlutDialog
 import com.gymslut.app.core.designsystem.components.GymSlutFilterChip
+import com.gymslut.app.core.designsystem.components.GymSlutSecondaryButton
+import com.gymslut.app.core.designsystem.components.GymSlutTextButton
 import com.gymslut.app.core.meals.DietAdherenceAndReview
 import com.gymslut.app.core.meals.DietAdherenceAndReviewCalculator
 import com.gymslut.app.core.meals.MealDailyMenuCalculator
@@ -326,7 +327,7 @@ fun MealTodaySummaryCard(
                                 Text(
                                     "Registro: ${entry.status?.labelPtBr ?: "pendente"}",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = GymSlutTheme.colors.onSurfaceVariant
                                 )
                             }
                         }
@@ -356,16 +357,20 @@ fun MealTodaySummaryCard(
     }
     swappingEntry?.let { entry ->
         val alternatives = entry.options.filter { it.id != entry.scheduledOption.id }
-        AlertDialog(
+        GymSlutDialog(
             onDismissRequest = { swappingEntry = null },
-            title = { Text("Escolher outra combinação") },
+            title = "Escolher outra combinação",
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
                     if (alternatives.isEmpty()) {
-                        Text("Cadastre outra combinação para esta refeição antes de trocar.")
+                        Text(
+                            text = "Cadastre outra combinação para esta refeição antes de trocar.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = GymSlutTheme.colors.onSurfaceVariant
+                        )
                     } else {
                         alternatives.forEach { option ->
-                            TextButton(
+                            GymSlutSecondaryButton(
                                 onClick = {
                                     onCheckIn?.invoke(entry, MealCheckInStatus.SWAPPED_OPTION, option.id)
                                     swappingEntry = null
@@ -379,7 +384,9 @@ fun MealTodaySummaryCard(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { swappingEntry = null }) { Text("Fechar") }
+                GymSlutTextButton(onClick = { swappingEntry = null }) {
+                    Text("Fechar", color = GymSlutTheme.colors.onSurfaceVariant)
+                }
             }
         )
     }
@@ -413,7 +420,7 @@ private fun MealAdherenceSummary(adherence: DietAdherenceAndReview, showOpenDiet
                 Text(
                     text = note,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = GymSlutTheme.colors.onSurfaceVariant
                 )
             }
         }
