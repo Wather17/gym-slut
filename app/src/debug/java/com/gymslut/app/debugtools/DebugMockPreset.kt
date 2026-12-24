@@ -37,5 +37,10 @@ enum class DebugMockPreset(
         title = "Vitrine Gamificação (Constância)",
         subtitle = "45 dias multi-domínio (Treino, Dieta, Medidas e Academy), dias de descanso, OFF_PLAN e dia só de medida.",
         badge = "Gamificação"
+    ),
+    FULL_DIET_SHOWCASE(
+        title = "Dieta Completa (Compras & Orçamento)",
+        subtitle = "Plano alimentar ativo com metas, cardápio semanal, preços preenchidos, lista de compras e check-ins.",
+        badge = "Dieta"
     )
 }

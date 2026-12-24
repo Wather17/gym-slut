@@ -248,6 +248,30 @@ class ScreensScreenshotTest {
     @Test
     fun mealsHubPlansWithTargetsScreenLight() = renderMealsHubPlansWithTargets(ThemeMode.LIGHT)
 
+    @Test
+    fun shoppingListScreenDark() = renderShoppingList(ThemeMode.DARK)
+
+    @Test
+    fun shoppingListScreenLight() = renderShoppingList(ThemeMode.LIGHT)
+
+    @Test
+    fun mealBudgetScreenDark() = renderMealBudget(ThemeMode.DARK)
+
+    @Test
+    fun mealBudgetScreenLight() = renderMealBudget(ThemeMode.LIGHT)
+
+    @Test
+    fun foodCatalogScreenDark() = renderFoodCatalog(ThemeMode.DARK)
+
+    @Test
+    fun foodCatalogScreenLight() = renderFoodCatalog(ThemeMode.LIGHT)
+
+    @Test
+    fun mealOptionEditorScreenDark() = renderMealOptionEditor(ThemeMode.DARK)
+
+    @Test
+    fun mealOptionEditorScreenLight() = renderMealOptionEditor(ThemeMode.LIGHT)
+
     // 13. Gym Academy (Dashboard, Estudo, Configurações)
     @Test
     fun academyDashboardScreenDark() = renderAcademyDashboard(ThemeMode.DARK)
@@ -1382,4 +1406,268 @@ class ScreensScreenshotTest {
             )
         )
     )
+
+    private fun renderShoppingList(themeMode: ThemeMode) {
+        val sampleFood = com.gymslut.app.data.local.entity.FoodItemEntity(
+            id = 1L,
+            stableKey = "frango",
+            name = "Peito de Frango",
+            category = com.gymslut.app.data.local.entity.FoodCategory.PROTEIN,
+            referenceQuantity = 100.0,
+            referenceUnit = com.gymslut.app.data.local.entity.FoodUnit.GRAM,
+            referencePrepState = com.gymslut.app.data.local.entity.FoodPrepState.RAW,
+            kcal = 110.0,
+            proteinGrams = 23.0,
+            carbsGrams = 0.0,
+            fatGrams = 2.0
+        )
+        val riceFood = sampleFood.copy(
+            id = 2L,
+            stableKey = "arroz",
+            name = "Arroz Branco",
+            category = com.gymslut.app.data.local.entity.FoodCategory.CARB,
+            kcal = 130.0,
+            proteinGrams = 2.7,
+            carbsGrams = 28.0,
+            fatGrams = 0.3
+        )
+        val state = com.gymslut.app.feature.meals.ShoppingListUiState(
+            activePlanName = "Dieta Hipertrofia",
+            periodWeeks = 1,
+            listResult = com.gymslut.app.core.meals.ShoppingListResult(
+                periodWeeks = 1,
+                hasPlannedFrequencies = true,
+                essentialItems = listOf(
+                    com.gymslut.app.core.meals.ShoppingListItem(
+                        entryKey = "frango:RAW:G",
+                        food = sampleFood,
+                        priority = com.gymslut.app.data.local.entity.ShoppingPriority.ESSENTIAL,
+                        portions = listOf(
+                            com.gymslut.app.core.meals.ShoppingPortion(
+                                quantity = 1200.0,
+                                unit = com.gymslut.app.data.local.entity.FoodUnit.GRAM,
+                                prepState = com.gymslut.app.data.local.entity.FoodPrepState.RAW
+                            )
+                        ),
+                        hasPendingConversion = false,
+                        checked = false
+                    ),
+                    com.gymslut.app.core.meals.ShoppingListItem(
+                        entryKey = "arroz:RAW:G",
+                        food = riceFood,
+                        priority = com.gymslut.app.data.local.entity.ShoppingPriority.ESSENTIAL,
+                        portions = listOf(
+                            com.gymslut.app.core.meals.ShoppingPortion(
+                                quantity = 900.0,
+                                unit = com.gymslut.app.data.local.entity.FoodUnit.GRAM,
+                                prepState = com.gymslut.app.data.local.entity.FoodPrepState.RAW
+                            )
+                        ),
+                        hasPendingConversion = false,
+                        checked = true
+                    )
+                ),
+                optionalPlannedItems = emptyList(),
+                manualOptionalItems = emptyList()
+            ),
+            catalogFoods = listOf(sampleFood, riceFood)
+        )
+        composeRule.setContent {
+            GymSlutTheme(themeMode = themeMode) {
+                com.gymslut.app.feature.meals.ShoppingListScreenContent(
+                    state = state,
+                    onSelectPeriod = {},
+                    onPickerSearchChange = {},
+                    onPickerCategorySelect = {},
+                    onResetPickerFilters = {},
+                    onConsumeBanner = {},
+                    onTogglePlannedChecked = { _, _ -> },
+                    onTogglePriority = { _, _ -> },
+                    onAddManualItem = { _, _, _, _ -> },
+                    onToggleManualChecked = { _, _ -> },
+                    onRemoveManualItem = {},
+                    onStartNewTrip = {}
+                )
+            }
+        }
+        composeRule.onRoot().captureRoboImage()
+    }
+
+    private fun renderMealBudget(themeMode: ThemeMode) {
+        val slot = MealSlotEntity(
+            id = 1L,
+            mealPlanId = 1L,
+            mealType = MealType.LUNCH,
+            label = "Almoço",
+            orderIndex = 0
+        )
+        val option = MealOptionEntity(
+            id = 1L,
+            mealSlotId = 1L,
+            name = "Arroz e Frango",
+            orderIndex = 0,
+            occurrencesPerWeek = 7
+        )
+        val state = com.gymslut.app.feature.meals.MealBudgetUiState(
+            activePlanName = "Dieta Hipertrofia",
+            monthlyDaysInput = "30",
+            projection = com.gymslut.app.core.meals.MealPlanBudgetProjection(
+                weeklyTotalBrl = java.math.BigDecimal("142.50"),
+                biweeklyTotalBrl = java.math.BigDecimal("285.00"),
+                monthlyDays = 30,
+                monthlyTotalBrl = java.math.BigDecimal("610.71"),
+                isPartial = false,
+                missingItems = emptyList(),
+                slots = listOf(
+                    com.gymslut.app.core.meals.MealSlotBudget(
+                        slot = slot,
+                        options = listOf(
+                            com.gymslut.app.core.meals.MealOptionBudget(
+                                option = option,
+                                totalCostBrl = java.math.BigDecimal("20.36"),
+                                isPartial = false,
+                                missingItems = emptyList(),
+                                itemCosts = emptyList()
+                            )
+                        ),
+                        weeklyTotalBrl = java.math.BigDecimal("142.50"),
+                        isPartial = false
+                    )
+                )
+            )
+        )
+        composeRule.setContent {
+            GymSlutTheme(themeMode = themeMode) {
+                com.gymslut.app.feature.meals.MealBudgetScreenContent(
+                    state = state,
+                    onMonthlyDaysChange = {},
+                    onSelectDaysPreset = {},
+                    onOpenFood = {}
+                )
+            }
+        }
+        composeRule.onRoot().captureRoboImage()
+    }
+
+    private fun renderFoodCatalog(themeMode: ThemeMode) {
+        val chicken = com.gymslut.app.data.local.entity.FoodItemEntity(
+            id = 1L,
+            stableKey = "frango",
+            name = "Peito de Frango",
+            category = com.gymslut.app.data.local.entity.FoodCategory.PROTEIN,
+            referenceQuantity = 100.0,
+            referenceUnit = com.gymslut.app.data.local.entity.FoodUnit.GRAM,
+            referencePrepState = com.gymslut.app.data.local.entity.FoodPrepState.RAW,
+            kcal = 110.0,
+            proteinGrams = 23.0,
+            carbsGrams = 0.0,
+            fatGrams = 2.0
+        )
+        val rice = chicken.copy(
+            id = 2L,
+            stableKey = "arroz",
+            name = "Arroz Branco",
+            category = com.gymslut.app.data.local.entity.FoodCategory.CARB,
+            kcal = 130.0,
+            proteinGrams = 2.7,
+            carbsGrams = 28.0,
+            fatGrams = 0.3
+        )
+        val state = com.gymslut.app.feature.meals.FoodCatalogUiState(
+            allFoods = listOf(chicken, rice),
+            filteredFoods = listOf(chicken, rice),
+            pricesByFoodId = mapOf(
+                1L to com.gymslut.app.data.local.entity.FoodPriceEntity(
+                    foodItemId = 1L,
+                    priceCents = 2290L,
+                    packageQuantity = 1000.0,
+                    packageUnit = com.gymslut.app.data.local.entity.FoodUnit.GRAM,
+                    packagePrepState = com.gymslut.app.data.local.entity.FoodPrepState.RAW
+                )
+            )
+        )
+        composeRule.setContent {
+            GymSlutTheme(themeMode = themeMode) {
+                com.gymslut.app.feature.meals.FoodCatalogScreenContent(
+                    state = state,
+                    onSearchChange = {},
+                    onSelectCategory = {},
+                    onClearEditorError = {},
+                    onConsumeBanner = {},
+                    onSaveFood = { _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _ -> },
+                    onDeleteFood = {}
+                )
+            }
+        }
+        composeRule.onRoot().captureRoboImage()
+    }
+
+    private fun renderMealOptionEditor(themeMode: ThemeMode) {
+        val chicken = com.gymslut.app.data.local.entity.FoodItemEntity(
+            id = 1L,
+            stableKey = "frango",
+            name = "Peito de Frango",
+            category = com.gymslut.app.data.local.entity.FoodCategory.PROTEIN,
+            referenceQuantity = 100.0,
+            referenceUnit = com.gymslut.app.data.local.entity.FoodUnit.GRAM,
+            referencePrepState = com.gymslut.app.data.local.entity.FoodPrepState.RAW,
+            kcal = 110.0,
+            proteinGrams = 23.0,
+            carbsGrams = 0.0,
+            fatGrams = 2.0
+        )
+        val itemNutrition = NutritionSummary(kcal = 198.0, proteinGrams = 41.4, carbsGrams = 0.0, fatGrams = 3.6)
+        val state = com.gymslut.app.feature.meals.MealOptionEditorUiState(
+            isEditing = true,
+            slotLabel = "Almoço",
+            name = "Arroz e Frango",
+            occurrencesText = "5",
+            prepTimeText = "25",
+            practicality = com.gymslut.app.data.local.entity.MealPracticality.MODERATE,
+            items = listOf(
+                com.gymslut.app.feature.meals.MealOptionEditorItemUi(
+                    localId = 1L,
+                    food = chicken,
+                    quantityText = "180",
+                    unit = com.gymslut.app.data.local.entity.FoodUnit.GRAM,
+                    prepState = com.gymslut.app.data.local.entity.FoodPrepState.RAW,
+                    nutritionResult = com.gymslut.app.core.meals.FoodNutritionResult.Success(
+                        summary = itemNutrition,
+                        equivalentReferenceQuantity = 180.0
+                    )
+                )
+            ),
+            previewNutrition = com.gymslut.app.core.meals.MealOptionNutrition(
+                totalSummary = itemNutrition,
+                isComplete = true,
+                unavailableItems = emptyList(),
+                itemBreakdowns = emptyList()
+            ),
+            allFoods = listOf(chicken),
+            catalogFoods = listOf(chicken)
+        )
+        composeRule.setContent {
+            GymSlutTheme(themeMode = themeMode) {
+                com.gymslut.app.feature.meals.MealOptionEditorScreenContent(
+                    state = state,
+                    onNameChange = {},
+                    onOccurrencesChange = {},
+                    onPrepTimeChange = {},
+                    onPracticalityChange = {},
+                    onYieldServingsChange = {},
+                    onNotesChange = {},
+                    onPickerSearchChange = {},
+                    onPickerCategorySelect = {},
+                    onResetPickerFilters = {},
+                    onAddFood = {},
+                    onItemQuantityChange = { _, _ -> },
+                    onItemUnitChange = { _, _ -> },
+                    onItemPrepStateChange = { _, _ -> },
+                    onRemoveItem = {},
+                    onSave = {}
+                )
+            }
+        }
+        composeRule.onRoot().captureRoboImage()
+    }
 }

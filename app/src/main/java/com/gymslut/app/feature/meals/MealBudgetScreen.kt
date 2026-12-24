@@ -68,7 +68,7 @@ internal fun MealBudgetScreenContent(
             Text(
                 text = "Ative um plano alimentar para projetar o orçamento.",
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = GymSlutTheme.colors.onSurfaceVariant
             )
         }
         return
@@ -105,12 +105,12 @@ internal fun MealBudgetScreenContent(
                     Text(
                         text = "Custo proporcional das porções planejadas (não arredonda para embalagens fechadas).",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = GymSlutTheme.colors.onSurfaceVariant
                     )
                     Text(
                         text = "Semanal (7d): ${BrlCurrencyFormatter.formatBrl(projection.weeklyTotalBrl)}",
                         style = numeric.metricLarge,
-                        color = MaterialTheme.colorScheme.primary
+                        color = GymSlutTheme.colors.primary
                     )
                     Text(
                         text = "Quinzenal (14d): ${BrlCurrencyFormatter.formatBrl(projection.biweeklyTotalBrl)}",
@@ -156,7 +156,7 @@ internal fun MealBudgetScreenContent(
                             Text(
                                 text = "Itens pendentes (${projection.missingItems.size})",
                                 style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.error,
+                                color = GymSlutTheme.colors.error,
                                 fontWeight = FontWeight.SemiBold
                             )
                             GymSlutTextButton(
@@ -176,7 +176,7 @@ internal fun MealBudgetScreenContent(
                                 Text(
                                     text = "• ${missing.food.name}: ${missing.reason.labelPtBr}",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = GymSlutTheme.colors.onSurfaceVariant,
                                     modifier = Modifier.weight(1f)
                                 )
                                 GymSlutTextButton(onClick = { onOpenFood(missing.food.id) }) {
@@ -208,7 +208,7 @@ internal fun MealBudgetScreenContent(
                         Text(
                             text = "${BrlCurrencyFormatter.formatBrl(slotBudget.weeklyTotalBrl)}/sem",
                             style = numeric.metricSmall,
-                            color = if (slotBudget.isPartial) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                            color = if (slotBudget.isPartial) GymSlutTheme.colors.onSurfaceVariant else GymSlutTheme.colors.primary
                         )
                     }
                     slotBudget.options.forEach { optBudget ->
@@ -227,7 +227,7 @@ internal fun MealBudgetScreenContent(
                             Text(
                                 text = "  • ${itemCost.food.name}: $costText",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = GymSlutTheme.colors.onSurfaceVariant
                             )
                         }
                     }

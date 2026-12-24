@@ -151,7 +151,7 @@ internal fun MealPlanImportDialog(
                     Text(
                         text = "Cole o JSON do plano alimentar (aceita blocos ```json```) ou abra um arquivo .json.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = GymSlutTheme.colors.onSurfaceVariant
                     )
                     GymSlutSecondaryButton(
                         onClick = {
@@ -184,7 +184,7 @@ internal fun MealPlanImportDialog(
             },
             dismissButton = {
                 GymSlutTextButton(onClick = onDismiss) {
-                    Text("Cancelar", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Cancelar", color = GymSlutTheme.colors.onSurfaceVariant)
                 }
             }
         )
@@ -215,9 +215,9 @@ internal fun MealPlanImportDialog(
                         if (importPreview.unresolvedCount > 0) {
                             GymSlutStatusBadge(
                                 text = "${importPreview.unresolvedCount} PENDÊNCIA(S)",
-                                containerColor = MaterialTheme.colorScheme.errorContainer,
-                                contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                                borderColor = MaterialTheme.colorScheme.error
+                                containerColor = GymSlutTheme.colors.errorContainer,
+                                contentColor = GymSlutTheme.colors.onErrorContainer,
+                                borderColor = GymSlutTheme.colors.error
                             )
                         }
                         if (importPreview.newFoodCount > 0) {
@@ -236,7 +236,7 @@ internal fun MealPlanImportDialog(
                         Text(
                             text = "Toda combinação precisa manter ao menos 1 alimento válido.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error
+                            color = GymSlutTheme.colors.error
                         )
                     }
 
@@ -244,7 +244,7 @@ internal fun MealPlanImportDialog(
                         Text(
                             text = err,
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error
+                            color = GymSlutTheme.colors.error
                         )
                     }
 
@@ -264,7 +264,7 @@ internal fun MealPlanImportDialog(
                                 meal.options.forEach { option ->
                                     HorizontalDivider(
                                         thickness = spacing.hairline,
-                                        color = MaterialTheme.colorScheme.outlineVariant
+                                        color = GymSlutTheme.colors.outlineVariant
                                     )
                                     Text(
                                         text = "${option.name} • ${option.occurrencesPerWeek}x/sem",
@@ -315,10 +315,10 @@ internal fun MealPlanImportDialog(
             dismissButton = {
                 Row(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
                     GymSlutTextButton(onClick = onBackToInput, enabled = !isImporting) {
-                        Text("Voltar", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Voltar", color = GymSlutTheme.colors.onSurfaceVariant)
                     }
                     GymSlutTextButton(onClick = onDismiss, enabled = !isImporting) {
-                        Text("Cancelar", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Cancelar", color = GymSlutTheme.colors.onSurfaceVariant)
                     }
                 }
             }
@@ -348,7 +348,7 @@ internal fun MealPlanImportDialog(
                         Text(
                             text = "Múltiplas variantes encontradas para \"${targetItem?.sourceFoodName}\":",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = GymSlutTheme.colors.onSurfaceVariant
                         )
                     }
                     GymSlutTextField(
@@ -383,7 +383,7 @@ internal fun MealPlanImportDialog(
                                     Text(
                                         text = "${food.category.labelPtBr} • ${food.kcal.toInt()} kcal / ${formatImportQty(food.referenceQuantity)}${food.referenceUnit.symbolPtBr}",
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = GymSlutTheme.colors.onSurfaceVariant
                                     )
                                 }
                             }
@@ -394,7 +394,7 @@ internal fun MealPlanImportDialog(
             confirmButton = {},
             dismissButton = {
                 GymSlutTextButton(onClick = { pickingItemKey = null }) {
-                    Text("Fechar", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Fechar", color = GymSlutTheme.colors.onSurfaceVariant)
                 }
             }
         )
@@ -443,14 +443,14 @@ private fun MealPlanImportItemRow(
                 Text(
                     text = "Vinculado localmente: $localLabel",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary
+                    color = GymSlutTheme.colors.primary
                 )
             }
             is MealPlanImportItemAction.CreateNewFood -> {
                 Text(
                     text = "Novo alimento a cadastrar: ${action.foodDto.name} (${action.foodDto.category.labelPtBr}, ${action.foodDto.kcal.toInt()} kcal)",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.secondary
+                    color = GymSlutTheme.colors.secondary
                 )
             }
             MealPlanImportItemAction.PendingResolution -> {
@@ -462,14 +462,14 @@ private fun MealPlanImportItemRow(
                 Text(
                     text = msg,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error
+                    color = GymSlutTheme.colors.error
                 )
             }
             MealPlanImportItemAction.IgnoreItem -> {
                 Text(
                     text = "Item ignorado na importação",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = GymSlutTheme.colors.onSurfaceVariant
                 )
             }
         }
@@ -487,7 +487,7 @@ private fun MealPlanImportItemRow(
             }
             if (item.action !is MealPlanImportItemAction.IgnoreItem) {
                 GymSlutTextButton(onClick = onIgnore) {
-                    Text("Ignorar", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Ignorar", color = GymSlutTheme.colors.onSurfaceVariant)
                 }
             }
         }

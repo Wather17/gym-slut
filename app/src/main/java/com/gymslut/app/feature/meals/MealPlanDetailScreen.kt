@@ -182,7 +182,7 @@ internal fun MealPlanDetailScreenContent(
     val plan = state.plan
     if (plan == null) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text("Carregando plano alimentar...", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Carregando plano alimentar...", color = GymSlutTheme.colors.onSurfaceVariant)
         }
         return
     }
@@ -227,7 +227,7 @@ internal fun MealPlanDetailScreenContent(
                             Text(
                                 text = "Média diária planejada$suffix: ${formatMealNum(avg.dailyAverageSummary.kcal)} kcal • P ${formatMealNum(avg.dailyAverageSummary.proteinGrams)}g • C ${formatMealNum(avg.dailyAverageSummary.carbsGrams)}g • G ${formatMealNum(avg.dailyAverageSummary.fatGrams)}g",
                                 style = numeric.metricSmall,
-                                color = if (avg.isComplete) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                                color = if (avg.isComplete) GymSlutTheme.colors.primary else GymSlutTheme.colors.onSurfaceVariant
                             )
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
@@ -326,7 +326,7 @@ internal fun MealPlanDetailScreenContent(
                                 Text(
                                     text = "${slotUi.slot.mealType.labelPtBr} • ${slotUi.weeklyAverage.totalWeeklyOccurrences}×/sem",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = GymSlutTheme.colors.onSurfaceVariant
                                 )
                             }
                             IconButton(onClick = { onEditOption(slotUi.slot.id, null) }) {
@@ -343,7 +343,7 @@ internal fun MealPlanDetailScreenContent(
                             Text(
                                 text = "Nenhuma combinação cadastrada.",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = GymSlutTheme.colors.onSurfaceVariant
                             )
                         } else {
                             slotUi.options.forEach { optionUi ->
@@ -394,7 +394,7 @@ internal fun MealPlanDetailScreenContent(
                                             "Totais parciais (${formatMealNum(nut.totalSummary.kcal)} kcal) — sem conversão para: ${nut.unavailableItems.joinToString { it.food.name }}"
                                         },
                                         style = numeric.metricSmall,
-                                        color = if (nut.isComplete) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error
+                                        color = if (nut.isComplete) GymSlutTheme.colors.onSurface else GymSlutTheme.colors.onSurfaceVariant
                                     )
 
                                     optionUi.budget?.let { budget ->
@@ -406,7 +406,7 @@ internal fun MealPlanDetailScreenContent(
                                         Text(
                                             text = costLabel,
                                             style = numeric.metricSmall,
-                                            color = if (budget.isPartial) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary
+                                            color = if (budget.isPartial) GymSlutTheme.colors.onSurfaceVariant else GymSlutTheme.colors.primary
                                         )
                                     }
 
@@ -415,7 +415,7 @@ internal fun MealPlanDetailScreenContent(
                                         Text(
                                             text = "• ${entry.food.name}: ${formatMealNum(entry.item.quantity)} ${entry.item.unit.symbolPtBr} (${entry.item.prepState.labelPtBr})$warn",
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = if (warn.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error
+                                            color = if (warn.isEmpty()) GymSlutTheme.colors.onSurfaceVariant else GymSlutTheme.colors.onSurfaceVariant
                                         )
                                     }
 
@@ -519,7 +519,7 @@ internal fun MealPlanDetailScreenContent(
             },
             dismissButton = {
                 GymSlutTextButton(onClick = { showAddSlotDialog = false }) {
-                    Text("Cancelar", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Cancelar", color = GymSlutTheme.colors.onSurfaceVariant)
                 }
             }
         )
@@ -625,7 +625,7 @@ internal fun MealPlanDetailScreenContent(
                     Text(
                         "Copie o JSON ou salve um arquivo portátil com refeições, cardápio, metas e alimentos usados.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = GymSlutTheme.colors.onSurfaceVariant
                     )
                     GymSlutSecondaryButton(
                         onClick = {
@@ -658,7 +658,7 @@ internal fun MealPlanDetailScreenContent(
             confirmButton = {},
             dismissButton = {
                 GymSlutTextButton(onClick = { showExportDialog = false }) {
-                    Text("Fechar", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Fechar", color = GymSlutTheme.colors.onSurfaceVariant)
                 }
             }
         )
@@ -719,20 +719,20 @@ private fun MealPlanNutritionTargetsCard(
                 Text(
                     "Sem metas configuradas. Você pode preencher os valores manualmente ou estimá-los pelo perfil metabólico.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = GymSlutTheme.colors.onSurfaceVariant
                 )
             } else if (summary == null) {
                 Text(
                     "As metas estão salvas. Monte combinações para comparar o planejado.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = GymSlutTheme.colors.onSurfaceVariant
                 )
             } else {
                 Text(
                     text = (if (isDailyMenu) "Cardápio de ${WeekdayLabels.fullName(selectedDay)}" else "Média diária semanal") +
                         if (isComplete) "" else " • parcial",
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (isComplete) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error
+                    color = if (isComplete) GymSlutTheme.colors.onSurfaceVariant else GymSlutTheme.colors.onSurfaceVariant
                 )
                 configuredTargets.forEach { (label, target, unit) ->
                     val actual = when (label) {
@@ -916,7 +916,7 @@ private fun MealPlanTargetsDialog(
                         "Pré-preenchido com sua pesagem mais recente. O cálculo não cria nem altera registros de peso."
                     } ?: "Informe um peso ou registre uma pesagem para usá-la como sugestão. O cálculo não grava pesagens.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = GymSlutTheme.colors.onSurfaceVariant
                 )
                 GymSlutSecondaryButton(
                     onClick = {
@@ -982,10 +982,10 @@ private fun MealPlanTargetsDialog(
                     Text(it, style = MaterialTheme.typography.bodySmall)
                 }
                 calculatorWarnings.forEach {
-                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = GymSlutTheme.colors.error)
                 }
                 formError?.let {
-                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = GymSlutTheme.colors.error)
                 }
             }
         },
@@ -1017,7 +1017,7 @@ private fun MealPlanTargetsDialog(
                     }
                 }
                 GymSlutTextButton(onClick = onDismiss) {
-                    Text("Cancelar", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Cancelar", color = GymSlutTheme.colors.onSurfaceVariant)
                 }
             }
         }

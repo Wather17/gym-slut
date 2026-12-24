@@ -20,6 +20,8 @@ import com.gymslut.app.data.local.entity.ExerciseEntity
 import com.gymslut.app.data.local.entity.ExerciseTrackingType
 import com.gymslut.app.data.local.entity.FoodItemEntity
 import com.gymslut.app.data.local.entity.FoodPrepState
+import com.gymslut.app.data.local.entity.FoodPriceEntity
+import com.gymslut.app.data.local.entity.FoodShoppingPreferenceEntity
 import com.gymslut.app.data.local.entity.FoodUnit
 import com.gymslut.app.data.local.entity.MealCheckInEntity
 import com.gymslut.app.data.local.entity.MealCheckInStatus
@@ -31,6 +33,8 @@ import com.gymslut.app.data.local.entity.MealPracticality
 import com.gymslut.app.data.local.entity.MealSlotEntity
 import com.gymslut.app.data.local.entity.MealType
 import com.gymslut.app.data.local.entity.SessionSetEntity
+import com.gymslut.app.data.local.entity.ShoppingManualItemEntity
+import com.gymslut.app.data.local.entity.ShoppingPriority
 import com.gymslut.app.data.local.entity.TrainingPlanEntity
 import com.gymslut.app.data.local.entity.WaistMeasurementEntity
 import com.gymslut.app.data.local.entity.WeeklyScheduleEntity
@@ -88,6 +92,14 @@ class DebugMockDatasetGenerator @Inject constructor() {
                 equipment = equipment,
                 exercises = exercises,
                 equipmentById = equipmentById,
+                referenceDate = referenceDate
+            )
+        }
+
+        if (preset == DebugMockPreset.FULL_DIET_SHOWCASE) {
+            return generateFullDietShowcaseDataset(
+                equipment = equipment,
+                exercises = exercises,
                 referenceDate = referenceDate
             )
         }
@@ -288,7 +300,8 @@ class DebugMockDatasetGenerator @Inject constructor() {
             DebugMockPreset.IN_PROGRESS_EDGE_CASES -> 6
             DebugMockPreset.EMPTY_FRESH,
             DebugMockPreset.MIXED_TRACKING_MODES,
-            DebugMockPreset.GAMIFICATION_CONSISTENCY_SHOWCASE -> 0
+            DebugMockPreset.GAMIFICATION_CONSISTENCY_SHOWCASE,
+            DebugMockPreset.FULL_DIET_SHOWCASE -> 0
         }
 
         val spanDays = when (preset) {
@@ -297,7 +310,8 @@ class DebugMockDatasetGenerator @Inject constructor() {
             DebugMockPreset.IN_PROGRESS_EDGE_CASES -> 14L
             DebugMockPreset.EMPTY_FRESH,
             DebugMockPreset.MIXED_TRACKING_MODES,
-            DebugMockPreset.GAMIFICATION_CONSISTENCY_SHOWCASE -> 0L
+            DebugMockPreset.GAMIFICATION_CONSISTENCY_SHOWCASE,
+            DebugMockPreset.FULL_DIET_SHOWCASE -> 0L
         }
 
         for (index in 0 until completedSessionsCount) {
@@ -929,6 +943,127 @@ class DebugMockDatasetGenerator @Inject constructor() {
             mealCheckIns = mealCheckIns,
             academyCards = academyCards,
             academyReviewLogs = academyReviewLogs
+        )
+    }
+
+    private fun generateFullDietShowcaseDataset(
+        equipment: List<EquipmentEntity>,
+        exercises: List<ExerciseEntity>,
+        referenceDate: LocalDate
+    ): DatabaseBackupSnapshot {
+        val nowMs = referenceDate.atTime(12, 0).toInstant(ZoneOffset.UTC).toEpochMilli()
+        val foodItems: List<FoodItemEntity> = FoodSeedData.defaultFoods.mapIndexed { idx, seed ->
+            seed.copy(id = (idx + 1).toLong())
+        }
+        val foodIdByKey = foodItems.associate { it.stableKey to it.id }
+
+        val mealPlan = MealPlanEntity(
+            id = 1L,
+            name = "Dieta Hipertrofia — Completa",
+            isActive = true,
+            notes = "Preset Debug com metas nutricionais, preços preenchidos, lista de compras e check-ins.",
+            targetKcal = 2_450.0,
+            targetProteinGrams = 175.0,
+            targetCarbsGrams = 285.0,
+            targetFatGrams = 68.0
+        )
+        val mealSlots = listOf(
+            MealSlotEntity(id = 1L, mealPlanId = 1L, mealType = MealType.BREAKFAST, label = "Café da manhã", orderIndex = 0),
+            MealSlotEntity(id = 2L, mealPlanId = 1L, mealType = MealType.LUNCH, label = "Almoço", orderIndex = 1),
+            MealSlotEntity(id = 3L, mealPlanId = 1L, mealType = MealType.DINNER, label = "Jantar", orderIndex = 2)
+        )
+        val mealOptions = listOf(
+            MealOptionEntity(1L, 1L, "Pão com Ovo", orderIndex = 0, occurrencesPerWeek = 4, prepTimeMinutes = 10, practicalityLevel = MealPracticality.QUICK),
+            MealOptionEntity(2L, 1L, "Aveia com Banana", orderIndex = 1, occurrencesPerWeek = 3, prepTimeMinutes = 8, practicalityLevel = MealPracticality.QUICK),
+            MealOptionEntity(3L, 2L, "Arroz e Frango", orderIndex = 0, occurrencesPerWeek = 5, prepTimeMinutes = 25, practicalityLevel = MealPracticality.MODERATE),
+            MealOptionEntity(4L, 2L, "Batata e Carne", orderIndex = 1, occurrencesPerWeek = 2, prepTimeMinutes = 30, practicalityLevel = MealPracticality.MODERATE),
+            MealOptionEntity(5L, 3L, "Frango com Batata", orderIndex = 0, occurrencesPerWeek = 7, prepTimeMinutes = 25, practicalityLevel = MealPracticality.MODERATE)
+        )
+        val mealOptionItems = listOf(
+            MealOptionItemEntity(1L, 1L, foodIdByKey.getValue("pao_frances"), 0, 2.0, FoodUnit.UNIT, FoodPrepState.PREPARED),
+            MealOptionItemEntity(2L, 1L, foodIdByKey.getValue("ovo"), 1, 3.0, FoodUnit.UNIT, FoodPrepState.RAW),
+            MealOptionItemEntity(3L, 2L, foodIdByKey.getValue("aveia"), 0, 60.0, FoodUnit.GRAM, FoodPrepState.RAW),
+            MealOptionItemEntity(4L, 2L, foodIdByKey.getValue("banana"), 1, 2.0, FoodUnit.UNIT, FoodPrepState.RAW),
+            MealOptionItemEntity(5L, 3L, foodIdByKey.getValue("arroz"), 0, 280.0, FoodUnit.GRAM, FoodPrepState.PREPARED),
+            MealOptionItemEntity(6L, 3L, foodIdByKey.getValue("frango"), 1, 180.0, FoodUnit.GRAM, FoodPrepState.PREPARED),
+            MealOptionItemEntity(7L, 4L, foodIdByKey.getValue("batata"), 0, 250.0, FoodUnit.GRAM, FoodPrepState.RAW),
+            MealOptionItemEntity(8L, 4L, foodIdByKey.getValue("carne_bovina"), 1, 160.0, FoodUnit.GRAM, FoodPrepState.PREPARED),
+            MealOptionItemEntity(9L, 5L, foodIdByKey.getValue("frango"), 0, 160.0, FoodUnit.GRAM, FoodPrepState.PREPARED),
+            MealOptionItemEntity(10L, 5L, foodIdByKey.getValue("batata"), 1, 220.0, FoodUnit.GRAM, FoodPrepState.RAW)
+        )
+        val mealDaySchedules = buildList {
+            var scheduleId = 1L
+            for (day in 1..7) {
+                add(MealDayScheduleEntity(scheduleId++, 1L, 1L, day, if (day % 2 == 1) 1L else 2L))
+                add(MealDayScheduleEntity(scheduleId++, 1L, 2L, day, if (day in listOf(3, 7)) 4L else 3L))
+                add(MealDayScheduleEntity(scheduleId++, 1L, 3L, day, 5L))
+            }
+        }
+        val foodPrices = listOf(
+            FoodPriceEntity(foodIdByKey.getValue("pao_frances"), 80L, 1.0, FoodUnit.UNIT, FoodPrepState.PREPARED, nowMs),
+            FoodPriceEntity(foodIdByKey.getValue("ovo"), 2490L, 30.0, FoodUnit.UNIT, FoodPrepState.RAW, nowMs),
+            FoodPriceEntity(foodIdByKey.getValue("aveia"), 990L, 500.0, FoodUnit.GRAM, FoodPrepState.RAW, nowMs),
+            FoodPriceEntity(foodIdByKey.getValue("banana"), 790L, 6.0, FoodUnit.UNIT, FoodPrepState.RAW, nowMs),
+            FoodPriceEntity(foodIdByKey.getValue("arroz"), 690L, 1000.0, FoodUnit.GRAM, FoodPrepState.RAW, nowMs),
+            FoodPriceEntity(foodIdByKey.getValue("frango"), 2290L, 1000.0, FoodUnit.GRAM, FoodPrepState.RAW, nowMs),
+            FoodPriceEntity(foodIdByKey.getValue("batata"), 590L, 1000.0, FoodUnit.GRAM, FoodPrepState.RAW, nowMs),
+            FoodPriceEntity(foodIdByKey.getValue("carne_bovina"), 4490L, 1000.0, FoodUnit.GRAM, FoodPrepState.RAW, nowMs)
+        )
+        val foodShoppingPreferences = listOf(
+            FoodShoppingPreferenceEntity(foodIdByKey.getValue("frango"), ShoppingPriority.ESSENTIAL),
+            FoodShoppingPreferenceEntity(foodIdByKey.getValue("ovo"), ShoppingPriority.ESSENTIAL),
+            FoodShoppingPreferenceEntity(foodIdByKey.getValue("aveia"), ShoppingPriority.OPTIONAL)
+        )
+        val shoppingManualItems = listOf(
+            ShoppingManualItemEntity(
+                id = 1L,
+                foodItemId = foodIdByKey.getValue("banana"),
+                quantity = 6.0,
+                unit = FoodUnit.UNIT,
+                prepState = FoodPrepState.RAW,
+                checked = false
+            )
+        )
+        val mealCheckIns = listOf(
+            MealCheckInEntity(
+                id = 1L,
+                dateEpochDay = referenceDate.toEpochDay(),
+                mealPlanId = 1L,
+                mealSlotId = 1L,
+                status = MealCheckInStatus.FOLLOWED_PLAN,
+                followedOptionId = 1L,
+                updatedAtEpochMs = nowMs
+            ),
+            MealCheckInEntity(
+                id = 2L,
+                dateEpochDay = referenceDate.minusDays(1).toEpochDay(),
+                mealPlanId = 1L,
+                mealSlotId = 2L,
+                status = MealCheckInStatus.SWAPPED_OPTION,
+                followedOptionId = 4L,
+                updatedAtEpochMs = nowMs - 86_400_000L
+            )
+        )
+
+        return DatabaseBackupSnapshot(
+            equipment = equipment,
+            exercises = exercises,
+            plans = emptyList(),
+            templates = emptyList(),
+            workoutExercises = emptyList(),
+            weeklySchedule = emptyList(),
+            sessions = emptyList(),
+            sessionSets = emptyList(),
+            foodItems = foodItems,
+            mealPlans = listOf(mealPlan),
+            mealSlots = mealSlots,
+            mealOptions = mealOptions,
+            mealOptionItems = mealOptionItems,
+            mealDaySchedules = mealDaySchedules,
+            mealCheckIns = mealCheckIns,
+            foodPrices = foodPrices,
+            foodShoppingPreferences = foodShoppingPreferences,
+            shoppingManualItems = shoppingManualItems
         )
     }
 
