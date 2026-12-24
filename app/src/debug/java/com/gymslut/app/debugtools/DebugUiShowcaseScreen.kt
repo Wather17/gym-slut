@@ -2,21 +2,28 @@ package com.gymslut.app.debugtools
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -29,8 +36,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gymslut.app.R
 import com.gymslut.app.core.designsystem.GymSlutTheme
+import com.gymslut.app.core.designsystem.components.GymSlutBottomSheet
 import com.gymslut.app.core.designsystem.components.GymSlutCard
 import com.gymslut.app.core.designsystem.components.GymSlutComponentShowcase
+import com.gymslut.app.core.designsystem.components.GymSlutEmptyState
+import com.gymslut.app.core.designsystem.components.GymSlutErrorState
+import com.gymslut.app.core.designsystem.components.GymSlutLoadingState
+import com.gymslut.app.core.designsystem.components.GymSlutPrimaryButton
+import com.gymslut.app.core.designsystem.components.GymSlutSecondaryButton
 import com.gymslut.app.core.designsystem.components.GymSlutSectionHeader
 import com.gymslut.app.core.designsystem.components.GymSlutWordmark
 import com.gymslut.app.core.media.CatalogAssetRegistry
@@ -39,17 +52,79 @@ import com.gymslut.app.data.local.entity.EquipmentCategory
 import com.gymslut.app.data.local.entity.MuscleGroup
 import com.gymslut.app.feature.catalog.CatalogMediaThumbnail
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DebugUiShowcaseScreen() {
     val spacing = GymSlutTheme.spacing
+    val colors = GymSlutTheme.colors
+    var showSheet by remember { mutableStateOf(false) }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(colors.background)
             .verticalScroll(rememberScrollState())
             .padding(vertical = spacing.lg),
         verticalArrangement = Arrangement.spacedBy(spacing.lg)
     ) {
+        Column(
+            modifier = Modifier.padding(horizontal = spacing.lg),
+            verticalArrangement = Arrangement.spacedBy(spacing.md)
+        ) {
+            GymSlutSectionHeader(
+                title = "Paleta Cold Monochrome + Razor Pink",
+                subtitle = if (colors.isDark) "Tema escuro (Obsidian #050608)" else "Tema claro (Cold Porcelain #F6F8FA)"
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(spacing.sm)
+            ) {
+                PaletteSwatch("BG", colors.background, colors.onBackground, colors.outlineVariant, Modifier.weight(1f))
+                PaletteSwatch("Surface", colors.surface, colors.onSurface, colors.outlineVariant, Modifier.weight(1f))
+                PaletteSwatch("High", colors.surfaceContainerHigh, colors.onSurface, colors.outlineVariant, Modifier.weight(1f))
+                PaletteSwatch("Primary", colors.primary, colors.onPrimary, colors.primary, Modifier.weight(1f))
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(spacing.sm)
+            ) {
+                PaletteSwatch("PrimaryC", colors.primaryContainer, colors.onPrimaryContainer, colors.primary, Modifier.weight(1f))
+                PaletteSwatch("Secondary", colors.secondary, colors.onSecondary, colors.secondary, Modifier.weight(1f))
+                PaletteSwatch("Outline", colors.outline, colors.pureWhiteFallback(), colors.outline, Modifier.weight(1f))
+                PaletteSwatch("Error", colors.error, colors.onError, colors.error, Modifier.weight(1f))
+            }
+        }
+
+        Column(
+            modifier = Modifier.padding(horizontal = spacing.lg),
+            verticalArrangement = Arrangement.spacedBy(spacing.md)
+        ) {
+            GymSlutSectionHeader(
+                title = "Wrappers Foundation",
+                subtitle = "GymSlutBottomSheet e estados padrão (Empty, Error, Loading)."
+            )
+            GymSlutSecondaryButton(
+                onClick = { showSheet = true },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Abrir GymSlutBottomSheet")
+            }
+            GymSlutCard(modifier = Modifier.fillMaxWidth()) {
+                GymSlutEmptyState(
+                    title = "Nenhum registro ainda",
+                    description = "Estado vazio padronizado em Compose Foundation.",
+                    modifier = Modifier.height(180.dp)
+                )
+            }
+            GymSlutErrorState(
+                title = "Falha ao carregar dados",
+                description = "Tente novamente em instantes.",
+                retryLabel = "Tentar novamente",
+                onRetry = {}
+            )
+            GymSlutLoadingState(rows = 2)
+        }
+
         Column(
             modifier = Modifier.padding(horizontal = spacing.lg),
             verticalArrangement = Arrangement.spacedBy(spacing.md)
@@ -72,14 +147,14 @@ fun DebugUiShowcaseScreen() {
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceEvenly
             ) {
-                IconMaskPreview("Círculo", CircleShape, Color.Black, R.drawable.ic_launcher_foreground, null)
-                IconMaskPreview("Arredond.", RoundedCornerShape(14.dp), Color.Black, R.drawable.ic_launcher_foreground, null)
+                IconMaskPreview("Círculo", CircleShape, Color(0xFF050608), R.drawable.ic_launcher_foreground, null)
+                IconMaskPreview("Arredond.", RoundedCornerShape(14.dp), Color(0xFF050608), R.drawable.ic_launcher_foreground, null)
                 IconMaskPreview(
                     "Themed",
                     CircleShape,
-                    MaterialTheme.colorScheme.secondaryContainer,
+                    colors.secondaryContainer,
                     R.drawable.ic_launcher_monochrome,
-                    ColorFilter.tint(MaterialTheme.colorScheme.onSecondaryContainer)
+                    ColorFilter.tint(colors.onSecondaryContainer)
                 )
             }
         }
@@ -90,7 +165,7 @@ fun DebugUiShowcaseScreen() {
         ) {
             GymSlutSectionHeader(
                 title = "Mídia do Catálogo",
-                subtitle = "Placeholders vetoriais Industrial Neon (aparelhos e músculos)."
+                subtitle = "Placeholders vetoriais Cold Monochrome (aparelhos e músculos)."
             )
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -141,7 +216,7 @@ fun DebugUiShowcaseScreen() {
                             Text(
                                 text = key,
                                 style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = colors.onSurface
                             )
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -149,16 +224,16 @@ fun DebugUiShowcaseScreen() {
                             ) {
                                 EmbeddedAssetPreviewBox(
                                     label = "Dark",
-                                    background = Color(0xFF0D0D0F),
-                                    labelColor = Color(0xFFE5E7EB),
+                                    background = Color(0xFF050608),
+                                    labelColor = Color(0xFFF1F5F9),
                                     drawableRes = resId,
                                     contentDescription = "$key em fundo escuro",
                                     modifier = Modifier.weight(1f)
                                 )
                                 EmbeddedAssetPreviewBox(
                                     label = "Light",
-                                    background = Color(0xFFF7F7FA),
-                                    labelColor = Color(0xFF1F2937),
+                                    background = Color(0xFFF6F8FA),
+                                    labelColor = Color(0xFF0B0E14),
                                     drawableRes = resId,
                                     contentDescription = "$key em fundo claro",
                                     modifier = Modifier.weight(1f)
@@ -171,6 +246,61 @@ fun DebugUiShowcaseScreen() {
         }
 
         GymSlutComponentShowcase()
+    }
+
+    if (showSheet) {
+        GymSlutBottomSheet(onDismissRequest = { showSheet = false }) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = spacing.lg, vertical = spacing.md),
+                verticalArrangement = Arrangement.spacedBy(spacing.md)
+            ) {
+                Text(
+                    text = "GymSlutBottomSheet",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = colors.onSurface
+                )
+                Text(
+                    text = "Casca flat em surfaceContainerHigh, raio superior 16.dp e handle 36×4.dp.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.onSurfaceVariant
+                )
+                GymSlutPrimaryButton(
+                    onClick = { showSheet = false },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Fechar")
+                }
+            }
+        }
+    }
+}
+
+private fun com.gymslut.app.core.designsystem.GymSlutColorPalette.pureWhiteFallback(): Color = Color(0xFFFFFFFF)
+
+@Composable
+private fun PaletteSwatch(
+    label: String,
+    container: Color,
+    content: Color,
+    border: Color,
+    modifier: Modifier = Modifier
+) {
+    val shape = RoundedCornerShape(8.dp)
+    Box(
+        modifier = modifier
+            .height(48.dp)
+            .clip(shape)
+            .background(container)
+            .border(GymSlutTheme.spacing.hairline, border, shape),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = content
+        )
     }
 }
 
@@ -235,7 +365,7 @@ private fun IconMaskPreview(
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = GymSlutTheme.colors.onSurfaceVariant
         )
     }
 }

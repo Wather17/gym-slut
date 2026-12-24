@@ -27,6 +27,7 @@ fun GymSlutPrimaryButton(
     contentPadding: PaddingValues = DefaultButtonPadding,
     content: @Composable RowScope.() -> Unit
 ) {
+    val colors = GymSlutTheme.colors
     Button(
         onClick = onClick,
         modifier = modifier.heightIn(min = GymSlutTheme.spacing.minTouchTarget),
@@ -34,10 +35,10 @@ fun GymSlutPrimaryButton(
         shape = MaterialTheme.shapes.small,
         elevation = null,
         colors = ButtonDefaults.buttonColors(
-            containerColor = MaterialTheme.colorScheme.primary,
-            contentColor = MaterialTheme.colorScheme.onPrimary,
-            disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-            disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant
+            containerColor = colors.primary,
+            contentColor = colors.onPrimary,
+            disabledContainerColor = colors.surfaceContainerHighest,
+            disabledContentColor = colors.onSurfaceVariant
         ),
         contentPadding = contentPadding,
         content = content
@@ -52,11 +53,8 @@ fun GymSlutSecondaryButton(
     contentPadding: PaddingValues = DefaultButtonPadding,
     content: @Composable RowScope.() -> Unit
 ) {
-    val borderColor = if (enabled) {
-        MaterialTheme.colorScheme.outline
-    } else {
-        MaterialTheme.colorScheme.outlineVariant
-    }
+    val colors = GymSlutTheme.colors
+    val borderColor = if (enabled) colors.outline else colors.outlineVariant
     OutlinedButton(
         onClick = onClick,
         modifier = modifier.heightIn(min = GymSlutTheme.spacing.minTouchTarget),
@@ -65,8 +63,8 @@ fun GymSlutSecondaryButton(
         border = BorderStroke(GymSlutTheme.spacing.hairline, borderColor),
         colors = ButtonDefaults.outlinedButtonColors(
             containerColor = Color.Transparent,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-            disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant
+            contentColor = colors.onSurface,
+            disabledContentColor = colors.onSurfaceVariant
         ),
         contentPadding = contentPadding,
         content = content
@@ -82,6 +80,7 @@ fun GymSlutDestructiveButton(
     contentPadding: PaddingValues = DefaultButtonPadding,
     content: @Composable RowScope.() -> Unit
 ) {
+    val colors = GymSlutTheme.colors
     if (filled) {
         Button(
             onClick = onClick,
@@ -90,20 +89,16 @@ fun GymSlutDestructiveButton(
             shape = MaterialTheme.shapes.small,
             elevation = null,
             colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.error,
-                contentColor = MaterialTheme.colorScheme.onError,
-                disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                containerColor = colors.error,
+                contentColor = colors.onError,
+                disabledContainerColor = colors.surfaceContainerHighest,
+                disabledContentColor = colors.onSurfaceVariant
             ),
             contentPadding = contentPadding,
             content = content
         )
     } else {
-        val borderColor = if (enabled) {
-            MaterialTheme.colorScheme.error
-        } else {
-            MaterialTheme.colorScheme.outlineVariant
-        }
+        val borderColor = if (enabled) colors.error else colors.outlineVariant
         OutlinedButton(
             onClick = onClick,
             modifier = modifier.heightIn(min = GymSlutTheme.spacing.minTouchTarget),
@@ -112,8 +107,8 @@ fun GymSlutDestructiveButton(
             border = BorderStroke(GymSlutTheme.spacing.hairline, borderColor),
             colors = ButtonDefaults.outlinedButtonColors(
                 containerColor = Color.Transparent,
-                contentColor = MaterialTheme.colorScheme.error,
-                disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                contentColor = colors.error,
+                disabledContentColor = colors.onSurfaceVariant
             ),
             contentPadding = contentPadding,
             content = content
@@ -130,18 +125,15 @@ fun GymSlutTextButton(
     contentPadding: PaddingValues = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
     content: @Composable RowScope.() -> Unit
 ) {
+    val colors = GymSlutTheme.colors
     TextButton(
         onClick = onClick,
         modifier = modifier.heightIn(min = GymSlutTheme.spacing.minTouchTarget),
         enabled = enabled,
         shape = MaterialTheme.shapes.small,
         colors = ButtonDefaults.textButtonColors(
-            contentColor = if (destructive) {
-                MaterialTheme.colorScheme.error
-            } else {
-                MaterialTheme.colorScheme.primary
-            },
-            disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant
+            contentColor = if (destructive) colors.error else colors.primary,
+            disabledContentColor = colors.onSurfaceVariant
         ),
         contentPadding = contentPadding,
         content = content
@@ -154,12 +146,13 @@ fun GymSlutFab(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
+    val colors = GymSlutTheme.colors
     FloatingActionButton(
         onClick = onClick,
         modifier = modifier,
         shape = MaterialTheme.shapes.medium,
-        containerColor = MaterialTheme.colorScheme.primary,
-        contentColor = MaterialTheme.colorScheme.onPrimary,
+        containerColor = colors.primary,
+        contentColor = colors.onPrimary,
         elevation = FloatingActionButtonDefaults.elevation(
             defaultElevation = 0.dp,
             pressedElevation = 0.dp,

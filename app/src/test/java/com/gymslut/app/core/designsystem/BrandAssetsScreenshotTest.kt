@@ -107,20 +107,20 @@ private fun BrandAssetsSheet() {
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            LauncherMaskSample("Círculo", CircleShape, Color.Black, R.drawable.ic_launcher_foreground, null)
-            LauncherMaskSample("Arredond.", RoundedCornerShape(16.dp), Color.Black, R.drawable.ic_launcher_foreground, null)
-            LauncherMaskSample("Quadrado", RectangleShape, Color.Black, R.drawable.ic_launcher_foreground, null)
+            LauncherMaskSample("Círculo", CircleShape, Color(0xFF050608), R.drawable.ic_launcher_foreground, null)
+            LauncherMaskSample("Arredond.", RoundedCornerShape(16.dp), Color(0xFF050608), R.drawable.ic_launcher_foreground, null)
+            LauncherMaskSample("Quadrado", RectangleShape, Color(0xFF050608), R.drawable.ic_launcher_foreground, null)
             LauncherMaskSample(
                 "Themed",
                 CircleShape,
-                Color(0xFF2B2830),
+                Color(0xFF161B22),
                 R.drawable.ic_launcher_monochrome,
-                ColorFilter.tint(Color(0xFFE5D4FF))
+                ColorFilter.tint(Color(0xFFCBD5E1))
             )
         }
 
         Text(
-            text = "Splash Screen AMOLED (#000000)",
+            text = "Splash Screen Obsidian (#050608)",
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -128,7 +128,7 @@ private fun BrandAssetsSheet() {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(Color.Black, MaterialTheme.shapes.medium)
+                .background(Color(0xFF050608), MaterialTheme.shapes.medium)
                 .padding(vertical = 40.dp),
             contentAlignment = Alignment.Center
         ) {

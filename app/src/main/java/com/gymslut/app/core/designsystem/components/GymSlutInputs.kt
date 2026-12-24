@@ -38,6 +38,7 @@ fun GymSlutTextField(
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default
 ) {
+    val colors = GymSlutTheme.colors
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
@@ -54,7 +55,7 @@ fun GymSlutTextField(
                 Text(
                     text = msg,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error
+                    color = colors.error
                 )
             }
         },
@@ -65,17 +66,17 @@ fun GymSlutTextField(
         keyboardActions = keyboardActions,
         shape = MaterialTheme.shapes.extraSmall,
         colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = MaterialTheme.colorScheme.primary,
-            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-            disabledBorderColor = MaterialTheme.colorScheme.outlineVariant,
-            errorBorderColor = MaterialTheme.colorScheme.error,
-            focusedLabelColor = MaterialTheme.colorScheme.primary,
-            unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            cursorColor = MaterialTheme.colorScheme.primary,
-            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-            disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-            errorContainerColor = MaterialTheme.colorScheme.surfaceContainerLow
+            focusedBorderColor = colors.primary,
+            unfocusedBorderColor = colors.outlineVariant,
+            disabledBorderColor = colors.outlineVariant,
+            errorBorderColor = colors.error,
+            focusedLabelColor = colors.primary,
+            unfocusedLabelColor = colors.onSurfaceVariant,
+            cursorColor = colors.primary,
+            focusedContainerColor = colors.surfaceContainerLow,
+            unfocusedContainerColor = colors.surfaceContainerLow,
+            disabledContainerColor = colors.surfaceContainerLowest,
+            errorContainerColor = colors.surfaceContainerLow
         )
     )
 }
@@ -88,6 +89,7 @@ fun GymSlutFilterChip(
     modifier: Modifier = Modifier,
     enabled: Boolean = true
 ) {
+    val colors = GymSlutTheme.colors
     FilterChip(
         selected = selected,
         onClick = onClick,
@@ -104,33 +106,36 @@ fun GymSlutFilterChip(
         border = BorderStroke(
             width = if (selected) 1.5.dp else GymSlutTheme.spacing.hairline,
             color = when {
-                !enabled -> MaterialTheme.colorScheme.outlineVariant
-                selected -> MaterialTheme.colorScheme.primary
-                else -> MaterialTheme.colorScheme.outlineVariant
+                !enabled -> colors.outlineVariant
+                selected -> colors.primary
+                else -> colors.outlineVariant
             }
         ),
         colors = FilterChipDefaults.filterChipColors(
-            containerColor = MaterialTheme.colorScheme.surface,
-            labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-            disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant
+            containerColor = colors.surface,
+            labelColor = colors.onSurfaceVariant,
+            selectedContainerColor = colors.primaryContainer,
+            selectedLabelColor = colors.onPrimaryContainer,
+            selectedLeadingIconColor = colors.onPrimaryContainer,
+            disabledContainerColor = colors.surfaceContainerLow,
+            disabledLabelColor = colors.onSurfaceVariant
         )
     )
 }
 
 @Composable
-fun gymSlutSegmentedButtonColors(): SegmentedButtonColors = SegmentedButtonDefaults.colors(
-    activeContainerColor = MaterialTheme.colorScheme.primaryContainer,
-    activeContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-    activeBorderColor = MaterialTheme.colorScheme.primary,
-    inactiveContainerColor = MaterialTheme.colorScheme.surface,
-    inactiveContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-    inactiveBorderColor = MaterialTheme.colorScheme.outlineVariant,
-    disabledActiveContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-    disabledActiveContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-    disabledInactiveContainerColor = Color.Transparent,
-    disabledInactiveContentColor = MaterialTheme.colorScheme.onSurfaceVariant
-)
+fun gymSlutSegmentedButtonColors(): SegmentedButtonColors {
+    val colors = GymSlutTheme.colors
+    return SegmentedButtonDefaults.colors(
+        activeContainerColor = colors.primaryContainer,
+        activeContentColor = colors.onPrimaryContainer,
+        activeBorderColor = colors.primary,
+        inactiveContainerColor = colors.surface,
+        inactiveContentColor = colors.onSurfaceVariant,
+        inactiveBorderColor = colors.outlineVariant,
+        disabledActiveContainerColor = colors.surfaceContainerHighest,
+        disabledActiveContentColor = colors.onSurfaceVariant,
+        disabledInactiveContainerColor = Color.Transparent,
+        disabledInactiveContentColor = colors.onSurfaceVariant
+    )
+}

@@ -6,6 +6,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.gymslut.app.core.designsystem.GymSlutTheme
 
 @Composable
 fun GymSlutDialog(
@@ -16,13 +17,14 @@ fun GymSlutDialog(
     modifier: Modifier = Modifier,
     dismissButton: @Composable (() -> Unit)? = null
 ) {
+    val colors = GymSlutTheme.colors
     AlertDialog(
         onDismissRequest = onDismissRequest,
         modifier = modifier,
         shape = MaterialTheme.shapes.extraLarge,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        titleContentColor = MaterialTheme.colorScheme.onSurface,
-        textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        containerColor = colors.surfaceContainerHigh,
+        titleContentColor = colors.onSurface,
+        textContentColor = colors.onSurfaceVariant,
         tonalElevation = 0.dp,
         title = {
             Text(
@@ -46,6 +48,7 @@ fun GymSlutConfirmDialog(
     dismissLabel: String = "Cancelar",
     isDestructive: Boolean = false
 ) {
+    val colors = GymSlutTheme.colors
     GymSlutDialog(
         onDismissRequest = onDismissRequest,
         title = title,
@@ -53,7 +56,7 @@ fun GymSlutConfirmDialog(
             Text(
                 text = message,
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = colors.onSurfaceVariant
             )
         },
         confirmButton = {
@@ -68,7 +71,7 @@ fun GymSlutConfirmDialog(
             GymSlutTextButton(onClick = onDismissRequest) {
                 Text(
                     text = dismissLabel,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = colors.onSurfaceVariant
                 )
             }
         }
