@@ -58,7 +58,7 @@ internal fun GamificationTodayCard(
             Icon(
                 imageVector = Icons.Outlined.EmojiEvents,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                tint = GymSlutTheme.colors.onSurfaceVariant
             )
             Column(
                 modifier = Modifier.weight(1f),
@@ -72,12 +72,12 @@ internal fun GamificationTodayCard(
                     Text(
                         text = levelTitle,
                         style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = GymSlutTheme.colors.onSurface
                     )
                     Text(
                         text = "${state.totalXp} XP",
                         style = numeric.metricSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = GymSlutTheme.colors.onSurfaceVariant
                     )
                 }
                 LinearProgressIndicator(
@@ -86,19 +86,19 @@ internal fun GamificationTodayCard(
                         .fillMaxWidth()
                         .height(4.dp)
                         .clip(MaterialTheme.shapes.extraSmall),
-                    color = MaterialTheme.colorScheme.primary,
-                    trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
+                    color = GymSlutTheme.colors.primary,
+                    trackColor = GymSlutTheme.colors.surfaceContainerHighest
                 )
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = GymSlutTheme.colors.onSurfaceVariant
                 )
             }
             Icon(
                 imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                tint = GymSlutTheme.colors.onSurfaceVariant
             )
         }
     }

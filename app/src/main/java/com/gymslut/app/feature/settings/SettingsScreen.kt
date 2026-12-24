@@ -311,7 +311,7 @@ internal fun SettingsScreenContent(
     }
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = GymSlutTheme.colors.background,
         contentWindowInsets = WindowInsets(0),
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) }
     ) { innerPadding ->
@@ -333,12 +333,12 @@ internal fun SettingsScreenContent(
                     Text(
                         text = "Telemetria de uso",
                         style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = GymSlutTheme.colors.onSurface
                     )
                     Text(
                         text = "Registra apenas áreas abertas e ações concluídas, sem valores pessoais.",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = GymSlutTheme.colors.onSurfaceVariant
                     )
                     PreferenceSwitchRow(
                         title = "Coletar telemetria de uso",
@@ -377,7 +377,7 @@ internal fun SettingsScreenContent(
                     Text(
                         text = "Aparência",
                         style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = GymSlutTheme.colors.onSurface
                     )
                     Spacer(modifier = Modifier.height(spacing.xs))
                     ThemeMode.entries.forEach { mode ->
@@ -395,7 +395,7 @@ internal fun SettingsScreenContent(
                             Text(
                                 text = mode.labelPtBr,
                                 style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = GymSlutTheme.colors.onSurface
                             )
                         }
                     }
@@ -412,7 +412,7 @@ internal fun SettingsScreenContent(
                     Text(
                         text = "Treino e descanso",
                         style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = GymSlutTheme.colors.onSurface
                     )
                     PreferenceSwitchRow(
                         title = "Manter tela ligada durante o treino",
@@ -422,7 +422,7 @@ internal fun SettingsScreenContent(
                     )
                     HorizontalDivider(
                         thickness = spacing.hairline,
-                        color = MaterialTheme.colorScheme.outlineVariant
+                        color = GymSlutTheme.colors.outlineVariant
                     )
                     PreferenceSwitchRow(
                         title = "Feedback tátil nas séries",
@@ -432,7 +432,7 @@ internal fun SettingsScreenContent(
                     )
                     HorizontalDivider(
                         thickness = spacing.hairline,
-                        color = MaterialTheme.colorScheme.outlineVariant
+                        color = GymSlutTheme.colors.outlineVariant
                     )
                     PreferenceSwitchRow(
                         title = "Iniciar descanso automaticamente",
@@ -442,7 +442,7 @@ internal fun SettingsScreenContent(
                     )
                     HorizontalDivider(
                         thickness = spacing.hairline,
-                        color = MaterialTheme.colorScheme.outlineVariant
+                        color = GymSlutTheme.colors.outlineVariant
                     )
                     PreferenceSwitchRow(
                         title = "Vibrar ao finalizar o descanso",
@@ -452,7 +452,7 @@ internal fun SettingsScreenContent(
                     )
                     HorizontalDivider(
                         thickness = spacing.hairline,
-                        color = MaterialTheme.colorScheme.outlineVariant
+                        color = GymSlutTheme.colors.outlineVariant
                     )
                     PreferenceSwitchRow(
                         title = "Controle na barra de notificações",
@@ -462,7 +462,7 @@ internal fun SettingsScreenContent(
                     )
                     HorizontalDivider(
                         thickness = spacing.hairline,
-                        color = MaterialTheme.colorScheme.outlineVariant
+                        color = GymSlutTheme.colors.outlineVariant
                     )
                     PreferenceSwitchRow(
                         title = "Gamificação (XP, níveis e streaks)",
@@ -483,12 +483,12 @@ internal fun SettingsScreenContent(
                     Text(
                         text = "Backup de dados",
                         style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = GymSlutTheme.colors.onSurface
                     )
                     Text(
                         text = "Exporte um pacote .zip com seus aparelhos, exercícios, planos, histórico, fotos customizadas e preferências do app, ou restaure backups .zip e .json antigos.",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = GymSlutTheme.colors.onSurfaceVariant
                     )
                     Spacer(modifier = Modifier.height(spacing.xs))
                     GymSlutPrimaryButton(
@@ -557,7 +557,7 @@ internal fun SettingsScreenContent(
                     Text(
                         text = "Sobre",
                         style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = GymSlutTheme.colors.onSurface
                     )
                     Spacer(modifier = Modifier.height(spacing.xs))
                     GymSlutWordmark()
@@ -565,12 +565,12 @@ internal fun SettingsScreenContent(
                     Text(
                         text = "v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})$buildLabel",
                         style = numeric.metricSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = GymSlutTheme.colors.onSurfaceVariant
                     )
                     Text(
                         text = "100% offline • Licença MIT",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = GymSlutTheme.colors.onSurfaceVariant
                     )
                 }
             }
@@ -585,19 +585,19 @@ internal fun SettingsScreenContent(
                     ) {
                         GymSlutStatusBadge(
                             text = "DEBUG ONLY",
-                            containerColor = MaterialTheme.colorScheme.secondary,
-                            contentColor = MaterialTheme.colorScheme.onSecondary,
-                            borderColor = MaterialTheme.colorScheme.secondary
+                            containerColor = GymSlutTheme.colors.secondary,
+                            contentColor = GymSlutTheme.colors.onSecondary,
+                            borderColor = GymSlutTheme.colors.secondary
                         )
                         Text(
                             text = "Ferramentas de Debug",
                             style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                            color = GymSlutTheme.colors.onSecondaryContainer
                         )
                         Text(
                             text = "Diagnóstico local do Room, vitrine do Design System e utilitários exclusivos desta variante de testes.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                            color = GymSlutTheme.colors.onSecondaryContainer
                         )
                         GymSlutPrimaryButton(
                             onClick = onOpenDebugTools,
@@ -683,27 +683,27 @@ private fun CloudBackupSectionCard(
     val (badgeText, badgeContainer, badgeContent, badgeBorder) = when {
         !cloudState.isConfigured -> Tuple4(
             "NÃO CONFIGURADO",
-            MaterialTheme.colorScheme.surfaceVariant,
-            MaterialTheme.colorScheme.onSurfaceVariant,
-            MaterialTheme.colorScheme.outlineVariant
+            GymSlutTheme.colors.surfaceVariant,
+            GymSlutTheme.colors.onSurfaceVariant,
+            GymSlutTheme.colors.outlineVariant
         )
         cloudState.isSyncing -> Tuple4(
             "SINCRONIZANDO",
-            MaterialTheme.colorScheme.secondaryContainer,
-            MaterialTheme.colorScheme.onSecondaryContainer,
-            MaterialTheme.colorScheme.secondary
+            GymSlutTheme.colors.secondaryContainer,
+            GymSlutTheme.colors.onSecondaryContainer,
+            GymSlutTheme.colors.secondary
         )
         cloudState.status.lastStatus == CloudSyncStatus.ERROR -> Tuple4(
             "ERRO",
-            MaterialTheme.colorScheme.errorContainer,
-            MaterialTheme.colorScheme.onErrorContainer,
-            MaterialTheme.colorScheme.error
+            GymSlutTheme.colors.errorContainer,
+            GymSlutTheme.colors.onErrorContainer,
+            GymSlutTheme.colors.error
         )
         else -> Tuple4(
             "CONECTADO",
-            MaterialTheme.colorScheme.primaryContainer,
-            MaterialTheme.colorScheme.onPrimaryContainer,
-            MaterialTheme.colorScheme.primary
+            GymSlutTheme.colors.primaryContainer,
+            GymSlutTheme.colors.onPrimaryContainer,
+            GymSlutTheme.colors.primary
         )
     }
 
@@ -722,7 +722,7 @@ private fun CloudBackupSectionCard(
                 Text(
                     text = "Backup na Nuvem (Cloudflare R2)",
                     style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = GymSlutTheme.colors.onSurface,
                     modifier = Modifier.weight(1f)
                 )
                 GymSlutStatusBadge(
@@ -737,7 +737,7 @@ private fun CloudBackupSectionCard(
                 Text(
                     text = "Envie seus backups .zip (dados e fotos) automaticamente para o seu próprio bucket Cloudflare R2, 100% sob seu controle.",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = GymSlutTheme.colors.onSurfaceVariant
                 )
                 Spacer(modifier = Modifier.height(spacing.xs))
                 GymSlutPrimaryButton(
@@ -750,7 +750,7 @@ private fun CloudBackupSectionCard(
                 Text(
                     text = "${cloudState.bucketName} • ${cloudState.keyPrefix.ifEmpty { "/" }}",
                     style = numeric.metricSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = GymSlutTheme.colors.onSurfaceVariant
                 )
 
                 val lastSuccessMs = cloudState.status.lastSuccessEpochMs
@@ -760,7 +760,7 @@ private fun CloudBackupSectionCard(
                     Text(
                         text = "Último backup: ${formatEpochTimestamp(lastSuccessMs)}$sizeLabel",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = GymSlutTheme.colors.onSurfaceVariant
                     )
                 }
 
@@ -768,11 +768,11 @@ private fun CloudBackupSectionCard(
                     Text(
                         text = errorMsg,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
+                        color = GymSlutTheme.colors.error
                     )
                 }
 
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                HorizontalDivider(color = GymSlutTheme.colors.outlineVariant.copy(alpha = 0.5f))
 
                 PreferenceSwitchRow(
                     title = "Backup automático",
@@ -780,19 +780,19 @@ private fun CloudBackupSectionCard(
                     checked = cloudState.settings.autoBackupEnabled,
                     onCheckedChange = onSetAutoBackupEnabled
                 )
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                HorizontalDivider(color = GymSlutTheme.colors.outlineVariant.copy(alpha = 0.5f))
                 PreferenceSwitchRow(
                     title = "Somente no Wi-Fi",
                     subtitle = "Evita consumo de dados móveis com fotos",
                     checked = cloudState.settings.wifiOnly,
                     onCheckedChange = onSetWifiOnly
                 )
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                HorizontalDivider(color = GymSlutTheme.colors.outlineVariant.copy(alpha = 0.5f))
 
                 Text(
                     text = "Manter últimos backups",
                     style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = GymSlutTheme.colors.onSurface
                 )
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
@@ -866,12 +866,12 @@ private fun PreferenceSwitchRow(
             Text(
                 text = title,
                 style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurface
+                color = GymSlutTheme.colors.onSurface
             )
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = GymSlutTheme.colors.onSurfaceVariant
             )
         }
         Switch(
@@ -931,24 +931,24 @@ private fun HealthConnectSectionCard(
                 Text(
                     text = "Saúde (Health Connect)",
                     style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = GymSlutTheme.colors.onSurface
                 )
                 GymSlutStatusBadge(
                     text = statusText.uppercase(),
                     containerColor = if (healthState.permissions.hasAnyDataPermission) {
-                        MaterialTheme.colorScheme.primaryContainer
+                        GymSlutTheme.colors.primaryContainer
                     } else {
-                        MaterialTheme.colorScheme.surfaceContainerHighest
+                        GymSlutTheme.colors.surfaceContainerHighest
                     },
                     contentColor = if (healthState.permissions.hasAnyDataPermission) {
-                        MaterialTheme.colorScheme.onPrimaryContainer
+                        GymSlutTheme.colors.onPrimaryContainer
                     } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
+                        GymSlutTheme.colors.onSurfaceVariant
                     },
                     borderColor = if (healthState.permissions.hasAnyDataPermission) {
-                        MaterialTheme.colorScheme.primary
+                        GymSlutTheme.colors.primary
                     } else {
-                        MaterialTheme.colorScheme.outlineVariant
+                        GymSlutTheme.colors.outlineVariant
                     }
                 )
             }
@@ -956,17 +956,17 @@ private fun HealthConnectSectionCard(
             Text(
                 text = "Permissões ativas: $activePermissionsSummary",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = GymSlutTheme.colors.onSurfaceVariant
             )
             Text(
                 text = "Última sync: ${HealthFormatters.formatLastSync(healthState.lastSyncEpochMs)}",
                 style = numeric.metricSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = GymSlutTheme.colors.onSurfaceVariant
             )
             Text(
                 text = "Para Galaxy Fit/Watch, ative Configurações → Health Connect dentro do app Samsung Health.",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = GymSlutTheme.colors.onSurfaceVariant
             )
 
             Spacer(modifier = Modifier.height(spacing.xs))
@@ -1014,7 +1014,7 @@ private fun HealthConnectSectionCard(
                     Text(
                         text = "Este dispositivo não suporta a leitura do Android Health Connect.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = GymSlutTheme.colors.onSurfaceVariant
                     )
                 }
             }

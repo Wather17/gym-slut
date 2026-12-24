@@ -18,7 +18,6 @@ import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -42,6 +41,7 @@ import com.gymslut.app.core.designsystem.GymSlutTheme
 import com.gymslut.app.core.designsystem.components.GymSlutCard
 import com.gymslut.app.core.designsystem.components.GymSlutEmptyState
 import com.gymslut.app.core.designsystem.components.GymSlutFilterChip
+import com.gymslut.app.core.designsystem.components.GymSlutLoadingState
 import com.gymslut.app.core.designsystem.components.GymSlutPrimaryButton
 import com.gymslut.app.core.designsystem.components.GymSlutSectionHeader
 import com.gymslut.app.core.designsystem.components.GymSlutStatusBadge
@@ -80,10 +80,11 @@ internal fun GamificationScreenContent(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background),
-            contentAlignment = Alignment.Center
+                .background(GymSlutTheme.colors.background)
+                .padding(spacing.lg),
+            contentAlignment = Alignment.TopCenter
         ) {
-            CircularProgressIndicator()
+            GymSlutLoadingState(rows = 3)
         }
         return
     }
@@ -93,7 +94,7 @@ internal fun GamificationScreenContent(
         GymSlutEmptyState(
             title = "Gamificação desativada",
             description = "Você pode reativar XP, níveis e streaks a qualquer momento nas Configurações.",
-            modifier = Modifier.background(MaterialTheme.colorScheme.background),
+            modifier = Modifier.background(GymSlutTheme.colors.background),
             action = {
                 GymSlutPrimaryButton(onClick = onOpenSettings) {
                     Text("Abrir Configurações")
@@ -127,7 +128,7 @@ internal fun GamificationScreenContent(
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
+            .background(GymSlutTheme.colors.background),
         contentPadding = PaddingValues(spacing.lg),
         verticalArrangement = Arrangement.spacedBy(spacing.lg)
     ) {
@@ -213,12 +214,12 @@ internal fun GamificationScreenContent(
                         Text(
                             text = "Nenhuma conquista neste filtro",
                             style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = GymSlutTheme.colors.onSurface
                         )
                         Text(
                             text = "Ajuste o status ou a categoria para ver outras conquistas.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = GymSlutTheme.colors.onSurfaceVariant
                         )
                     }
                 }
@@ -279,18 +280,18 @@ private fun LevelHeroCard(snapshot: GamificationSnapshot) {
                     Icon(
                         imageVector = Icons.Outlined.EmojiEvents,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary
+                        tint = GymSlutTheme.colors.primary
                     )
                     Column {
                         Text(
                             text = "Nível ${progress.level}",
                             style = MaterialTheme.typography.headlineSmall,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = GymSlutTheme.colors.onSurface
                         )
                         Text(
                             text = progress.rankTier.labelPtBr,
                             style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = GymSlutTheme.colors.onSurfaceVariant
                         )
                     }
                 }
@@ -303,8 +304,8 @@ private fun LevelHeroCard(snapshot: GamificationSnapshot) {
                     .fillMaxWidth()
                     .height(8.dp)
                     .clip(MaterialTheme.shapes.small),
-                color = MaterialTheme.colorScheme.primary,
-                trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
+                color = GymSlutTheme.colors.primary,
+                trackColor = GymSlutTheme.colors.surfaceContainerHighest
             )
 
             Row(
@@ -314,7 +315,7 @@ private fun LevelHeroCard(snapshot: GamificationSnapshot) {
                 Text(
                     text = "${snapshot.totalXp} XP total",
                     style = numeric.metricMedium,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = GymSlutTheme.colors.onSurface
                 )
                 Text(
                     text = if (progress.xpRequiredForNextLevel <= 0L) {
@@ -323,7 +324,7 @@ private fun LevelHeroCard(snapshot: GamificationSnapshot) {
                         "${progress.xpIntoLevel}/${progress.xpRequiredForNextLevel} XP para o nível ${progress.level + 1}"
                     },
                     style = numeric.metricSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = GymSlutTheme.colors.onSurfaceVariant
                 )
             }
         }
@@ -358,12 +359,12 @@ private fun StreakSummaryCard(
                 Icon(
                     imageVector = Icons.Outlined.LocalFireDepartment,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary
+                    tint = GymSlutTheme.colors.primary
                 )
                 Text(
                     text = "Sequência & Constância",
                     style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = GymSlutTheme.colors.onSurface
                 )
             }
             Row(
@@ -377,18 +378,18 @@ private fun StreakSummaryCard(
             Text(
                 text = "Dias de descanso do plano ativo preservam a sequência. A constância considera Treinos, Dieta e Gym Academy; medidas somam XP sem exigir pesagem diária.",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = GymSlutTheme.colors.onSurfaceVariant
             )
 
             HorizontalDivider(
                 thickness = spacing.hairline,
-                color = MaterialTheme.colorScheme.outlineVariant
+                color = GymSlutTheme.colors.outlineVariant
             )
 
             Text(
                 text = "Semanas consistentes (Seg–Dom)",
                 style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurface
+                color = GymSlutTheme.colors.onSurface
             )
             ConsistencySummaryRow(
                 label = "Semanas firmes (≥ 3 treinos)",
@@ -409,13 +410,13 @@ private fun StreakSummaryCard(
 
             HorizontalDivider(
                 thickness = spacing.hairline,
-                color = MaterialTheme.colorScheme.outlineVariant
+                color = GymSlutTheme.colors.outlineVariant
             )
 
             Text(
                 text = "Dias por domínio",
                 style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurface
+                color = GymSlutTheme.colors.onSurface
             )
             ConsistencySummaryRow(
                 label = "Treinos",
@@ -458,12 +459,12 @@ private fun ConsistencySummaryRow(
         Text(
             text = label,
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = GymSlutTheme.colors.onSurfaceVariant
         )
         Text(
             text = value,
             style = numeric.metricSmall,
-            color = MaterialTheme.colorScheme.onSurface
+            color = GymSlutTheme.colors.onSurface
         )
     }
 }
@@ -478,12 +479,12 @@ private fun StreakMetric(
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = GymSlutTheme.colors.onSurfaceVariant
         )
         Text(
             text = value,
             style = numericStyle,
-            color = MaterialTheme.colorScheme.onSurface
+            color = GymSlutTheme.colors.onSurface
         )
     }
 }
@@ -506,12 +507,12 @@ private fun AchievementCategoryHeader(
         Text(
             text = categoryLabel,
             style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.onSurface
+            color = GymSlutTheme.colors.onSurface
         )
         Text(
             text = "$unlockedCount/$totalCount",
             style = numeric.metricSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = GymSlutTheme.colors.onSurfaceVariant
         )
     }
 }
@@ -531,13 +532,13 @@ private fun DomainXpBreakdownCard(domains: List<DomainXpSummary>) {
             Text(
                 text = "XP por domínio (hoje vs teto diário)",
                 style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface
+                color = GymSlutTheme.colors.onSurface
             )
             domains.forEachIndexed { index, summary ->
                 if (index > 0) {
                     HorizontalDivider(
                         thickness = spacing.hairline,
-                        color = MaterialTheme.colorScheme.outlineVariant
+                        color = GymSlutTheme.colors.outlineVariant
                     )
                 }
                 val fraction = if (summary.dailyCapXp > 0) {
@@ -559,12 +560,12 @@ private fun DomainXpBreakdownCard(domains: List<DomainXpSummary>) {
                         Text(
                             text = summary.domain.labelPtBr,
                             style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = GymSlutTheme.colors.onSurface
                         )
                         Text(
                             text = "${summary.todayXp}/${summary.dailyCapXp} XP hoje • ${summary.totalXp} XP total",
                             style = numeric.metricSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = GymSlutTheme.colors.onSurfaceVariant
                         )
                     }
                     LinearProgressIndicator(
@@ -573,8 +574,8 @@ private fun DomainXpBreakdownCard(domains: List<DomainXpSummary>) {
                             .fillMaxWidth()
                             .height(6.dp)
                             .clip(MaterialTheme.shapes.extraSmall),
-                        color = MaterialTheme.colorScheme.primary,
-                        trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
+                        color = GymSlutTheme.colors.primary,
+                        trackColor = GymSlutTheme.colors.surfaceContainerHighest
                     )
                 }
             }
@@ -616,9 +617,9 @@ private fun AchievementRowCard(achievement: GamificationAchievement) {
                     },
                     contentDescription = null,
                     tint = if (achievement.unlocked) {
-                        MaterialTheme.colorScheme.primary
+                        GymSlutTheme.colors.primary
                     } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
+                        GymSlutTheme.colors.onSurfaceVariant
                     }
                 )
                 Column(
@@ -629,24 +630,24 @@ private fun AchievementRowCard(achievement: GamificationAchievement) {
                         text = achievement.titlePtBr,
                         style = MaterialTheme.typography.titleSmall,
                         color = if (achievement.unlocked) {
-                            MaterialTheme.colorScheme.onSurface
+                            GymSlutTheme.colors.onSurface
                         } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
+                            GymSlutTheme.colors.onSurfaceVariant
                         }
                     )
                     Text(
                         text = achievement.descriptionPtBr,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = GymSlutTheme.colors.onSurfaceVariant
                     )
                 }
                 Text(
                     text = "${achievement.currentValue}/${achievement.targetValue}",
                     style = numeric.metricSmall,
                     color = if (achievement.unlocked) {
-                        MaterialTheme.colorScheme.primary
+                        GymSlutTheme.colors.primary
                     } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
+                        GymSlutTheme.colors.onSurfaceVariant
                     }
                 )
             }
@@ -657,11 +658,11 @@ private fun AchievementRowCard(achievement: GamificationAchievement) {
                     .height(4.dp)
                     .clip(MaterialTheme.shapes.extraSmall),
                 color = if (achievement.unlocked) {
-                    MaterialTheme.colorScheme.primary
+                    GymSlutTheme.colors.primary
                 } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
+                    GymSlutTheme.colors.onSurfaceVariant
                 },
-                trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
+                trackColor = GymSlutTheme.colors.surfaceContainerHighest
             )
         }
     }
