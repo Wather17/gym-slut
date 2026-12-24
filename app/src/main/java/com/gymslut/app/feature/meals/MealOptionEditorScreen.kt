@@ -136,7 +136,7 @@ internal fun MealOptionEditorScreenContent(
                 Text(
                     text = "Refeição: ${state.slotLabel}",
                     style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary
+                    color = GymSlutTheme.colors.primary
                 )
             }
         }
@@ -146,7 +146,7 @@ internal fun MealOptionEditorScreenContent(
                 Text(
                     text = state.errorMessage,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error
+                    color = GymSlutTheme.colors.error
                 )
             }
         }
@@ -228,7 +228,7 @@ internal fun MealOptionEditorScreenContent(
                         Text(
                             text = "${formatEditorNum(nut.totalSummary.kcal)} kcal • P ${formatEditorNum(nut.totalSummary.proteinGrams)}g • C ${formatEditorNum(nut.totalSummary.carbsGrams)}g • G ${formatEditorNum(nut.totalSummary.fatGrams)}g",
                             style = numeric.metricMedium,
-                            color = if (nut.isComplete) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                            color = if (nut.isComplete) GymSlutTheme.colors.primary else GymSlutTheme.colors.onSurfaceVariant
                         )
                     }
                 }
@@ -302,17 +302,17 @@ internal fun MealOptionEditorScreenContent(
                         is FoodNutritionResult.Unavailable -> Text(
                             text = "Conversão indisponível: falta ${res.missingFactors.joinToString { it.labelPtBr }}",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error
+                            color = GymSlutTheme.colors.error
                         )
                         is FoodNutritionResult.Success -> Text(
                             text = "${formatEditorNum(res.summary.kcal)} kcal • P ${formatEditorNum(res.summary.proteinGrams)}g • C ${formatEditorNum(res.summary.carbsGrams)}g • G ${formatEditorNum(res.summary.fatGrams)}g",
                             style = numeric.metricSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = GymSlutTheme.colors.onSurfaceVariant
                         )
                         null -> Text(
                             text = "Informe uma quantidade > 0.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error
+                            color = GymSlutTheme.colors.error
                         )
                     }
                 }
@@ -412,7 +412,7 @@ internal fun MealOptionEditorScreenContent(
                                 Text(
                                     food.category.labelPtBr,
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = GymSlutTheme.colors.onSurfaceVariant
                                 )
                             }
                         }

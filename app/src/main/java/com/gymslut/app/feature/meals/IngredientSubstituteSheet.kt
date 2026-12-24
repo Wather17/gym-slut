@@ -171,7 +171,7 @@ internal fun IngredientSubstituteSheet(
                                     Text(
                                         candidate.category.labelPtBr,
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = GymSlutTheme.colors.onSurfaceVariant
                                     )
                                 }
                                 when (quickResult) {
@@ -222,14 +222,14 @@ internal fun IngredientSubstituteSheet(
                         is EquivalenceResult.Unavailable -> Text(
                             text = "Indisponível: ${previewResult.reason}",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error
+                            color = GymSlutTheme.colors.error
                         )
                         is EquivalenceResult.Success -> {
                             Text(
                                 text = "Porção equivalente: ${formatEqNum(previewResult.practicalQuantity)} ${previewResult.targetUnit.symbolPtBr} (${previewResult.targetPrepState.labelPtBr})",
                                 style = numeric.metricMedium,
                                 fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.primary
+                                color = GymSlutTheme.colors.primary
                             )
                             Text(
                                 text = "Antes: ${formatEqNum(previewResult.sourceSummary.kcal)} kcal • P ${formatEqNum(previewResult.sourceSummary.proteinGrams)}g • C ${formatEqNum(previewResult.sourceSummary.carbsGrams)}g • G ${formatEqNum(previewResult.sourceSummary.fatGrams)}g",
@@ -249,7 +249,7 @@ internal fun IngredientSubstituteSheet(
                                 Text(
                                     text = "Alerta de divergência > 15%: $alerts",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.error
+                                    color = GymSlutTheme.colors.error
                                 )
                             }
 

@@ -240,7 +240,7 @@ internal fun MealPlansListContent(
                     Icon(
                         imageVector = Icons.Outlined.RestaurantMenu,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        tint = GymSlutTheme.colors.onSurfaceVariant
                     )
                     Text(
                         text = "Nenhum plano alimentar criado.",
@@ -249,7 +249,7 @@ internal fun MealPlansListContent(
                     Text(
                         text = "Toque em + para montar seu plano com refeições e combinações.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = GymSlutTheme.colors.onSurfaceVariant
                     )
                     Spacer(modifier = Modifier.height(spacing.sm))
                     Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
@@ -337,7 +337,7 @@ internal fun MealPlansListContent(
                                 Text(
                                     text = plan.notes,
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = GymSlutTheme.colors.onSurfaceVariant
                                 )
                             }
                             val targetSummary = buildList {
@@ -348,7 +348,7 @@ internal fun MealPlansListContent(
                                 Text(
                                     text = "Meta: ${targetSummary.joinToString(" • ")}",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.primary
+                                    color = GymSlutTheme.colors.primary
                                 )
                             }
                             Row(
@@ -463,7 +463,7 @@ private fun MealPlanEditorDialog(
                     Text(
                         text = errorMessage,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
+                        color = GymSlutTheme.colors.error
                     )
                 }
                 GymSlutTextField(
@@ -499,7 +499,7 @@ private fun MealPlanEditorDialog(
         },
         dismissButton = {
             GymSlutTextButton(onClick = onDismiss) {
-                Text("Cancelar", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Cancelar", color = GymSlutTheme.colors.onSurfaceVariant)
             }
         }
     )

@@ -218,7 +218,7 @@ internal fun FoodCatalogScreenContent(
                         Icon(
                             imageVector = Icons.Outlined.RestaurantMenu,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            tint = GymSlutTheme.colors.onSurfaceVariant
                         )
                         Text(
                             text = if (state.allFoods.isEmpty()) {
@@ -227,7 +227,7 @@ internal fun FoodCatalogScreenContent(
                                 "Nenhum alimento encontrado para esse filtro."
                             },
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = GymSlutTheme.colors.onSurfaceVariant
                         )
                     }
                 }
@@ -379,13 +379,13 @@ private fun FoodItemCard(
             Text(
                 text = "Base: ${formatNumber(food.referenceQuantity)} ${food.referenceUnit.symbolPtBr} • ${food.referencePrepState.labelPtBr}",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = GymSlutTheme.colors.onSurfaceVariant
             )
 
             Text(
                 text = "${formatNumber(food.kcal)} kcal  |  P ${formatNumber(food.proteinGrams)}g  •  C ${formatNumber(food.carbsGrams)}g  •  G ${formatNumber(food.fatGrams)}g",
                 style = numeric.metricMedium,
-                color = MaterialTheme.colorScheme.onSurface
+                color = GymSlutTheme.colors.onSurface
             )
 
             FlowRow(
@@ -408,7 +408,7 @@ private fun FoodItemCard(
                 Text(
                     text = "${BrlCurrencyFormatter.formatCents(price.priceCents)} / ${formatNumber(price.packageQuantity)} ${price.packageUnit.symbolPtBr} • ${BrlCurrencyFormatter.formatBrl(unitCost)}/${price.packageUnit.symbolPtBr}",
                     style = numeric.metricSmall,
-                    color = MaterialTheme.colorScheme.primary
+                    color = GymSlutTheme.colors.primary
                 )
             }
         }
@@ -447,13 +447,13 @@ private fun FoodDetailDialog(
                 Text(
                     text = "${food.category.labelPtBr} • Base: ${formatNumber(food.referenceQuantity)} ${food.referenceUnit.symbolPtBr} (${food.referencePrepState.labelPtBr})",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = GymSlutTheme.colors.onSurfaceVariant
                 )
                 if (food.notes.isNotBlank()) {
                     Text(
                         text = food.notes,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = GymSlutTheme.colors.onSurfaceVariant
                     )
                 }
 
@@ -490,19 +490,19 @@ private fun FoodDetailDialog(
                     null -> Text(
                         text = "Informe uma quantidade válida (>= 0).",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
+                        color = GymSlutTheme.colors.error
                     )
                     is FoodNutritionResult.Unavailable -> Text(
                         text = "Conversão indisponível: falta ${nutritionResult.missingFactors.joinToString(", ") { it.labelPtBr }}.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
+                        color = GymSlutTheme.colors.error
                     )
                     is FoodNutritionResult.Success -> {
                         val s = nutritionResult.summary
                         Text(
                             text = "${formatNumber(s.kcal)} kcal • P ${formatNumber(s.proteinGrams)}g • C ${formatNumber(s.carbsGrams)}g • G ${formatNumber(s.fatGrams)}g",
                             style = numeric.metricMedium,
-                            color = MaterialTheme.colorScheme.primary
+                            color = GymSlutTheme.colors.primary
                         )
                     }
                 }
@@ -514,17 +514,17 @@ private fun FoodDetailDialog(
                     is PortionCostResult.Calculated -> Text(
                         text = "Custo estimado da porção: ${BrlCurrencyFormatter.formatBrl(portionCost.costBrl)}",
                         style = numeric.metricSmall,
-                        color = MaterialTheme.colorScheme.primary
+                        color = GymSlutTheme.colors.primary
                     )
                     PortionCostResult.MissingPrice -> Text(
                         text = "Sem preço de referência cadastrado.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = GymSlutTheme.colors.onSurfaceVariant
                     )
                     is PortionCostResult.ConversionUnavailable -> Text(
                         text = "Custo indisponível: falta ${portionCost.missingFactors.joinToString { it.labelPtBr }}",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
+                        color = GymSlutTheme.colors.error
                     )
                     null -> Unit
                 }
@@ -611,7 +611,7 @@ private fun FoodPriceEditorDialog(
                     Text(
                         text = errorMessage,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
+                        color = GymSlutTheme.colors.error
                     )
                 }
                 GymSlutTextField(
@@ -640,7 +640,7 @@ private fun FoodPriceEditorDialog(
                     Text(
                         text = "${BrlCurrencyFormatter.formatCents(previewCents)} por ${formatNumber(previewQty)} ${unit.symbolPtBr} • ${BrlCurrencyFormatter.formatBrl(previewUnitCost)}/${unit.symbolPtBr}",
                         style = numeric.metricSmall,
-                        color = MaterialTheme.colorScheme.primary
+                        color = GymSlutTheme.colors.primary
                     )
                 }
                 if (initialPrice != null) {
@@ -657,7 +657,7 @@ private fun FoodPriceEditorDialog(
         },
         dismissButton = {
             GymSlutTextButton(onClick = onDismiss) {
-                Text("Cancelar", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Cancelar", color = GymSlutTheme.colors.onSurfaceVariant)
             }
         }
     )
@@ -731,7 +731,7 @@ private fun FoodEditorDialog(
                     Text(
                         text = errorMessage,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
+                        color = GymSlutTheme.colors.error
                     )
                 }
                 GymSlutTextField(
@@ -896,7 +896,7 @@ private fun FoodEditorDialog(
         },
         dismissButton = {
             GymSlutTextButton(onClick = onDismiss) {
-                Text("Cancelar", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Cancelar", color = GymSlutTheme.colors.onSurfaceVariant)
             }
         }
     )

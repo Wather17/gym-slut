@@ -120,7 +120,7 @@ internal fun ShoppingListScreenContent(
                     Text(
                         text = state.activePlanName?.let { "Plano ativo: $it" } ?: "Nenhum plano alimentar ativo",
                         style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary
+                        color = GymSlutTheme.colors.primary
                     )
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
                         listOf(1, 2, 4).forEach { weeks ->
@@ -160,7 +160,7 @@ internal fun ShoppingListScreenContent(
                         Text(
                             text = "Nenhuma frequência planejada nas combinações do plano ativo (defina ocorrências > 0×/sem).",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = GymSlutTheme.colors.onSurfaceVariant,
                             modifier = Modifier.padding(spacing.lg)
                         )
                     }
@@ -224,7 +224,7 @@ internal fun ShoppingListScreenContent(
                                 Text(
                                     text = "${formatShopNum(qty)} $unitLabel$prepLabel",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = GymSlutTheme.colors.onSurfaceVariant
                                 )
                             }
                         }
@@ -293,7 +293,7 @@ internal fun ShoppingListScreenContent(
                                     Text(
                                         food.category.labelPtBr,
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = GymSlutTheme.colors.onSurfaceVariant
                                     )
                                 }
                             }
@@ -370,13 +370,13 @@ private fun ShoppingPlannedRow(
                 Text(
                     text = qtyText,
                     style = numeric.metricSmall,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = GymSlutTheme.colors.onSurface
                 )
                 if (item.hasPendingConversion) {
                     Text(
                         text = "Conversão pendente — parcelas mantidas separadas",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
+                        color = GymSlutTheme.colors.error
                     )
                 }
             }
