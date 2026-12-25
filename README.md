@@ -15,9 +15,9 @@ Baixe o APK oficial assinado diretamente na página de releases do GitHub:
 
 - **[Baixar última versão (GitHub Releases)](https://github.com/Wather17/gym-slut/releases/latest)**
 
-> **Atualizações preservam seus dados:** todas as releases publicam dois APKs assinados com chaves persistentes independentes:
-> - **`gym-slut-<tag>.apk`** (`com.gymslut.app`, **Gym Slut**): versão de produção com R8.
-> - **`gym-slut-<tag>-debug.apk`** (`com.gymslut.app.debug`, **Gym Slut (Debug)**): versão de testes instalável lado a lado, com dados isolados e upgrades in-place contínuos entre tags. Consulte [docs/RELEASE.md](docs/RELEASE.md) para verificação de SHA-256 e detalhes de migração inicial.
+> **Atualizações preservam seus dados:**
+> - **`gym-slut-<tag>.apk`** (`com.gymslut.app`, **Gym Slut**): release oficial de produção (R8 + shrink), publicada a cada tag SemVer na aba Releases.
+> - **`gym-slut-debug-YYYYMMDD-<sha>.apk`** (`com.gymslut.app.debug`, **Gym Slut (Debug)**): APK de verificação manual com assinatura persistente exclusiva e dados isolados, gerado sob demanda via `workflow_dispatch` como artifact (`android-debug-dist-apk`, 30 dias). Consulte [docs/RELEASE.md](docs/RELEASE.md) para entender a separação, os motivos e os comandos `gh run download` / SHA-256.
 
 ---
 
@@ -91,8 +91,9 @@ Baixe o APK oficial assinado diretamente na página de releases do GitHub:
 
 ## CI/CD e Fluxo de Issues
 
-- **CI** ([android-ci.yml](.github/workflows/android-ci.yml)): executa `testDebugUnitTest`, `koverVerifyDebug`, `verifyRoborazziDebug`, `lintDebug`, `assembleDebug` e `assembleRelease` (R8) em todo push/PR para `main`.
-- **CD** ([android-release.yml](.github/workflows/android-release.yml)): tags SemVer (`vX.Y.Z` ou `vX.Y.Z-rc.N`) geram os APKs Release (R8) e Debug com assinaturas persistentes independentes, validam certificados (`apksigner`) e metadados (`aapt2`), calculam `.sha256` individuais e publicam os 4 assets atomicamente na GitHub Release.
+- **CI** ([android-ci.yml](.github/workflows/android-ci.yml)): executa `testDebugUnitTest`, `koverVerifyDebug`, `verifyRoborazziDebug`, `lintDebug`, `assembleDebug` (artifact efêmero `android-debug-apk`, 7 dias em PRs) e `assembleRelease` (R8) em todo push/PR para `main`.
+- **CD de Produção** ([android-release.yml](.github/workflows/android-release.yml)): tags SemVer (`vX.Y.Z` ou `vX.Y.Z-rc.N`) geram apenas o APK Release (`com.gymslut.app`, R8) com a assinatura de produção, validam certificado (`apksigner`) e metadados (`aapt2`), calculam `.sha256` e publicam os 2 assets atomicamente na GitHub Release.
+- **Debug de Distribuição sob Demanda** ([android-debug-dist.yml](.github/workflows/android-debug-dist.yml)): disparo manual (`workflow_dispatch`, sem tag) com acesso apenas à keystore `DEBUG_KEYSTORE_*` e versionamento monotônico independente (`epoch_seconds / 60`). Publica o artifact `android-debug-dist-apk` (30 dias) para verificação em fases grandes do projeto via `gh run download`. Veja [docs/RELEASE.md](docs/RELEASE.md).
 - **Issues**: o backlog é gerenciado via issues atômicas no GitHub (`1` issue por branch `issue/<numero>-<slug>` e PR para `main`). Para sincronizar o cache local em `./issues/`:
 
 ```bash
