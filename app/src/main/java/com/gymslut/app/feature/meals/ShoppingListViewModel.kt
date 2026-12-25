@@ -2,6 +2,7 @@ package com.gymslut.app.feature.meals
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gymslut.app.R
 import com.gymslut.app.core.meals.ShoppingListGenerator
 import com.gymslut.app.core.meals.ShoppingListResult
 import com.gymslut.app.data.local.entity.FoodCategory
@@ -9,6 +10,7 @@ import com.gymslut.app.data.local.entity.FoodItemEntity
 import com.gymslut.app.data.local.entity.FoodPrepState
 import com.gymslut.app.data.local.entity.FoodUnit
 import com.gymslut.app.data.local.entity.ShoppingPriority
+import com.gymslut.app.data.model.normalizePtBrSearch
 import com.gymslut.app.data.repository.FoodPriceRepository
 import com.gymslut.app.data.repository.FoodRepository
 import com.gymslut.app.data.repository.MealPlanRepository
@@ -107,10 +109,9 @@ class ShoppingListViewModel @Inject constructor(
             purchaseFormsByFoodId = purchaseForms
         )
 
-        val cleanSearch = search.trim().lowercase()
+        val cleanSearch = search.trim().normalizePtBrSearch()
         val filteredCatalog = foods.filter { food ->
-            (category == null || food.category == category) &&
-                (cleanSearch.isEmpty() || food.name.lowercase().contains(cleanSearch) || food.variant.lowercase().contains(cleanSearch))
+            (category == null || food.category == category) && food.matchesSearchQuery(cleanSearch)
         }
 
         ShoppingListUiState(
@@ -176,13 +177,16 @@ class ShoppingListViewModel @Inject constructor(
             null
         } else {
             FoodCatalogViewModel.parseDecimal(rawQuantity)?.takeIf { it > 0.0 } ?: run {
-                bannerMessage.value = "Informe uma quantidade maior que zero ou deixe em branco."
+                bannerMessage.value = encodeMealRes(R.string.meals_err_shopping_qty_positive)
                 return
             }
         }
         viewModelScope.launch {
             shoppingRepository.addManualItem(food.id, qty, unit, prepState)
-            bannerMessage.value = "\"${food.name}\" adicionado aos opcionais manuais."
+            bannerMessage.value = encodeMealRes(
+                R.string.meals_msg_shopping_manual_added,
+                encodeMealFoodNameArg(food)
+            )
         }
     }
 
@@ -201,7 +205,7 @@ class ShoppingListViewModel @Inject constructor(
     fun startNewShoppingTrip() {
         viewModelScope.launch {
             shoppingRepository.startNewShoppingTrip()
-            bannerMessage.value = "Nova compra iniciada; classificações preservadas."
+            bannerMessage.value = encodeMealRes(R.string.meals_msg_shopping_new_trip)
         }
     }
 }

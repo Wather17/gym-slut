@@ -1,7 +1,9 @@
 package com.gymslut.app.feature.academy
 
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gymslut.app.R
 import com.gymslut.app.core.academy.AcademyDashboardStats
 import com.gymslut.app.core.academy.AcademyQueueBuilder
 import com.gymslut.app.core.academy.AcademyStatsCalculator
@@ -36,7 +38,8 @@ data class AcademyDashboardUiState(
     val isLoading: Boolean = true,
     val stats: AcademyDashboardStats = AcademyDashboardStats.EMPTY,
     val nextWorkoutHint: String? = null,
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
+    @StringRes val errorMessageRes: Int? = null
 )
 
 @HiltViewModel
@@ -84,6 +87,7 @@ class AcademyDashboardViewModel internal constructor(
 
     private val syncCompleted = MutableStateFlow(false)
     private val errorMessage = MutableStateFlow<String?>(null)
+    private val errorMessageRes = MutableStateFlow<Int?>(null)
     private val refreshTick = MutableStateFlow(0L)
 
     private val coreInputsFlow: Flow<CoreInputs> = combine(
@@ -100,9 +104,13 @@ class AcademyDashboardViewModel internal constructor(
         coreInputsFlow,
         observeActivePlanScheduleSnapshot(planRepository),
         sessionRepository.observeCompletedSessionsWithSets(),
-        combine(syncCompleted, errorMessage, refreshTick) { done, err, tick -> Triple(done, err, tick) }
+        combine(syncCompleted, errorMessage, errorMessageRes, refreshTick) { done, err, errRes, tick ->
+            SyncMeta(done, err, errRes, tick)
+        }
     ) { core, planSnapshot, completedSessions, syncMeta ->
-        val (isSynced, error, _) = syncMeta
+        val isSynced = syncMeta.done
+        val error = syncMeta.error
+        val errRes = syncMeta.errorRes
         val nowEpochMs = currentTimeProvider.nowEpochMs()
         val todayDayOfWeek = currentDateProvider.today().dayOfWeek.value
 
@@ -146,7 +154,8 @@ class AcademyDashboardViewModel internal constructor(
             isLoading = !isSynced && error == null,
             stats = stats,
             nextWorkoutHint = nextWorkout.templateName?.takeIf { queue.newCards.isNotEmpty() },
-            errorMessage = error
+            errorMessage = error,
+            errorMessageRes = errRes
         )
     }.stateIn(
         scope = viewModelScope,
@@ -167,8 +176,16 @@ class AcademyDashboardViewModel internal constructor(
         syncCatalog()
     }
 
+    private data class SyncMeta(
+        val done: Boolean,
+        val error: String?,
+        val errorRes: Int?,
+        val tick: Long
+    )
+
     fun clearError() {
         errorMessage.value = null
+        errorMessageRes.value = null
     }
 
     private fun syncCatalog() {
@@ -176,11 +193,18 @@ class AcademyDashboardViewModel internal constructor(
             try {
                 synchronizer.syncCatalogCards()
                 errorMessage.value = null
+                errorMessageRes.value = null
             } catch (ce: CancellationException) {
                 throw ce
             } catch (t: Throwable) {
-                errorMessage.value = t.message?.takeIf { it.isNotBlank() }
-                    ?: "Não foi possível sincronizar os cartões da Gym Academy."
+                val msg = t.message?.takeIf { it.isNotBlank() }
+                if (msg != null) {
+                    errorMessage.value = msg
+                    errorMessageRes.value = null
+                } else {
+                    errorMessage.value = "Não foi possível sincronizar os cartões da Gym Academy." // i18n-ignore: JVM test fallback when appContext is null
+                    errorMessageRes.value = R.string.academy_dashboard_sync_error
+                }
             } finally {
                 syncCompleted.value = true
                 refreshTick.value += 1L

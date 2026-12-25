@@ -250,7 +250,7 @@ class ActiveWorkoutScreenTest {
         composeRule.onNodeWithText("Peito").performClick()
         composeRule.onNodeWithText("Crucifixo Inclinado").performClick()
 
-        composeRule.onNodeWithText("1 série(s) já concluída(s) deste exercício nesta sessão serão descartadas.").assertIsDisplayed()
+        composeRule.onNodeWithText("1 série já concluída deste exercício nesta sessão será descartada.").assertIsDisplayed()
         composeRule.onNodeWithText("Também atualizar a ficha original").assertIsDisplayed()
 
         // Checkbox desmarcado por padrão; usuário precisa optar explicitamente

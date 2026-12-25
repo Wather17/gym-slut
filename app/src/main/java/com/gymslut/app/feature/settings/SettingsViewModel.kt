@@ -2,8 +2,10 @@ package com.gymslut.app.feature.settings
 
 import android.content.Context
 import android.net.Uri
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gymslut.app.R
 import com.gymslut.app.core.cloud.CloudBackupClient
 import com.gymslut.app.core.cloud.CloudBackupException
 import com.gymslut.app.core.cloud.CloudBackupManager
@@ -19,7 +21,7 @@ import com.gymslut.app.core.health.HealthConnectAvailability
 import com.gymslut.app.core.health.HealthConnectGateway
 import com.gymslut.app.core.health.HealthPermissionsState
 import com.gymslut.app.core.health.HealthSyncManager
-import com.gymslut.app.core.health.HealthSyncResult
+import com.gymslut.app.core.locale.AppLocaleHelper
 import com.gymslut.app.core.preferences.PreferencesRepository
 import com.gymslut.app.core.preferences.ThemeMode
 import com.gymslut.app.core.preferences.WorkoutPreferences
@@ -38,7 +40,11 @@ import com.gymslut.app.data.repository.PreparedBackupSummary
 import com.gymslut.app.data.repository.SamsungHealthDomainSelection
 import com.gymslut.app.data.repository.SamsungHealthImportManager
 import com.gymslut.app.data.repository.SamsungHealthImportPreview
+import com.gymslut.app.feature.health.HealthSyncFeedbackFormatter
+import com.gymslut.app.feature.health.formatSamsungHealthImportSummary
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -132,7 +138,7 @@ private data class SettingsPreferencesUiState(
 )
 
 @HiltViewModel
-class SettingsViewModel @Inject constructor(
+class SettingsViewModel internal constructor(
     private val preferencesRepository: PreferencesRepository,
     private val backupRepository: BackupRepository,
     private val r2CredentialsStore: R2CredentialsStore? = null,
@@ -145,8 +151,52 @@ class SettingsViewModel @Inject constructor(
     private val healthConnectGateway: HealthConnectGateway? = null,
     private val healthSyncManager: HealthSyncManager? = null,
     private val usageTelemetry: UsageTelemetry = NoOpUsageTelemetry,
-    private val samsungHealthImportManager: SamsungHealthImportManager? = null
+    private val samsungHealthImportManager: SamsungHealthImportManager? = null,
+    private val appContext: Context? = null
 ) : ViewModel() {
+
+    @Inject
+    constructor(
+        @ApplicationContext appContext: Context,
+        preferencesRepository: PreferencesRepository,
+        backupRepository: BackupRepository,
+        r2CredentialsStore: R2CredentialsStore? = null,
+        cloudBackupClient: CloudBackupClient? = null,
+        cloudBackupPreferencesStore: CloudBackupPreferencesStore? = null,
+        cloudBackupManager: CloudBackupManager? = null,
+        cloudBackupScheduler: CloudBackupScheduler = NoOpCloudBackupScheduler,
+        reminderManager: ReminderManager? = null,
+        currentDateProvider: CurrentDateProvider? = null,
+        healthConnectGateway: HealthConnectGateway? = null,
+        healthSyncManager: HealthSyncManager? = null,
+        usageTelemetry: UsageTelemetry = NoOpUsageTelemetry,
+        samsungHealthImportManager: SamsungHealthImportManager? = null
+    ) : this(
+        preferencesRepository = preferencesRepository,
+        backupRepository = backupRepository,
+        r2CredentialsStore = r2CredentialsStore,
+        cloudBackupClient = cloudBackupClient,
+        cloudBackupPreferencesStore = cloudBackupPreferencesStore,
+        cloudBackupManager = cloudBackupManager,
+        cloudBackupScheduler = cloudBackupScheduler,
+        reminderManager = reminderManager,
+        currentDateProvider = currentDateProvider,
+        healthConnectGateway = healthConnectGateway,
+        healthSyncManager = healthSyncManager,
+        usageTelemetry = usageTelemetry,
+        samsungHealthImportManager = samsungHealthImportManager,
+        appContext = appContext as Context?
+    )
+
+    private fun localizedContext(): Context? = appContext?.let(AppLocaleHelper::localizedContext)
+
+    private fun activeLocale(): Locale =
+        if (appContext != null) AppLocaleHelper.activeLocale(appContext) else AppLocaleHelper.PT_BR
+
+    private fun string(@StringRes resId: Int, fallback: String, vararg args: Any): String {
+        val ctx = localizedContext()
+        return if (ctx != null) ctx.getString(resId, *args) else fallback
+    }
 
     private val pendingRestoreSummary = MutableStateFlow<PreparedBackupSummary?>(null)
     private val feedbackState = MutableStateFlow<Pair<String?, Boolean>>(null to false)
@@ -340,9 +390,16 @@ class SettingsViewModel @Inject constructor(
 
     fun reportTelemetryExportCompleted(formatLabel: String, success: Boolean, errorMessage: String? = null) {
         feedbackState.value = if (success) {
-            "Telemetria exportada em $formatLabel com sucesso." to false
+            string(
+                R.string.settings_telemetry_export_success,
+                "Telemetria exportada em $formatLabel com sucesso.",
+                formatLabel
+            ) to false
         } else {
-            (errorMessage ?: "Não foi possível salvar a exportação de telemetria.") to true
+            (errorMessage ?: string(
+                R.string.settings_telemetry_export_error_generic,
+                "Não foi possível salvar a exportação de telemetria." // i18n-ignore: JVM test fallback when appContext is null
+            )) to true
         }
     }
 
@@ -389,7 +446,12 @@ class SettingsViewModel @Inject constructor(
             healthIsSyncingFlow.value = true
             try {
                 val result = manager.syncIfNeeded(force = true, forceFullBackfill = forceFullBackfill)
-                feedbackState.value = com.gymslut.app.feature.health.HealthSyncFeedbackFormatter.format(result)
+                val ctx = localizedContext()
+                feedbackState.value = if (ctx != null) {
+                    HealthSyncFeedbackFormatter.format(ctx, result)
+                } else {
+                    HealthSyncFeedbackFormatter.format(result, activeLocale())
+                }
                 refreshHealthConnectStatus()
             } finally {
                 healthIsSyncingFlow.value = false
@@ -400,7 +462,10 @@ class SettingsViewModel @Inject constructor(
     fun openHealthConnectApp() {
         val opened = healthConnectGateway?.openHealthConnectSettingsOrStore() ?: false
         if (!opened) {
-            feedbackState.value = "Não foi possível abrir o Health Connect neste aparelho." to true
+            feedbackState.value = string(
+                R.string.health_open_hc_error,
+                "Não foi possível abrir o Health Connect neste aparelho." // i18n-ignore: JVM test fallback when appContext is null
+            ) to true
         }
     }
 
@@ -412,14 +477,20 @@ class SettingsViewModel @Inject constructor(
             try {
                 val preview = importer.prepareFromDocumentUri(context, uri)
                 if (preview.parsedData.isEmpty) {
-                    feedbackState.value = "Nenhum dado compatível do Samsung Health foi encontrado neste arquivo." to true
+                    feedbackState.value = string(
+                        R.string.samsung_import_file_empty,
+                        "Nenhum dado compatível do Samsung Health foi encontrado neste arquivo." // i18n-ignore: JVM test fallback when appContext is null
+                    ) to true
                 } else {
                     pendingSamsungImportFlow.value = preview
                 }
             } catch (ce: CancellationException) {
                 throw ce
             } catch (e: Exception) {
-                feedbackState.value = (e.message ?: "Erro ao ler export do Samsung Health.") to true
+                feedbackState.value = (e.message ?: string(
+                    R.string.samsung_import_read_file_error,
+                    "Erro ao ler export do Samsung Health."
+                )) to true
             } finally {
                 isImportingSamsungFlow.value = false
             }
@@ -434,14 +505,20 @@ class SettingsViewModel @Inject constructor(
             try {
                 val preview = importer.prepareFromDocumentTree(context, treeUri)
                 if (preview.parsedData.isEmpty) {
-                    feedbackState.value = "Nenhum CSV compatível do Samsung Health foi encontrado nesta pasta." to true
+                    feedbackState.value = string(
+                        R.string.samsung_import_folder_empty,
+                        "Nenhum CSV compatível do Samsung Health foi encontrado nesta pasta." // i18n-ignore: JVM test fallback when appContext is null
+                    ) to true
                 } else {
                     pendingSamsungImportFlow.value = preview
                 }
             } catch (ce: CancellationException) {
                 throw ce
             } catch (e: Exception) {
-                feedbackState.value = (e.message ?: "Erro ao ler pasta do Samsung Health.") to true
+                feedbackState.value = (e.message ?: string(
+                    R.string.samsung_import_read_folder_error,
+                    "Erro ao ler pasta do Samsung Health."
+                )) to true
             } finally {
                 isImportingSamsungFlow.value = false
             }
@@ -457,11 +534,16 @@ class SettingsViewModel @Inject constructor(
             try {
                 val result = importer.commitImport(preview, selection)
                 pendingSamsungImportFlow.value = null
-                feedbackState.value = result.formatSummaryPtBr() to false
+                feedbackState.value = formatSamsungHealthImportSummary(localizedContext(), result) to false
             } catch (ce: CancellationException) {
                 throw ce
             } catch (e: Exception) {
-                feedbackState.value = "Erro ao importar Samsung Health: ${e.message ?: "erro"}" to true
+                val err = e.message ?: string(R.string.settings_short_error, "erro")
+                feedbackState.value = string(
+                    R.string.samsung_import_commit_error,
+                    "Erro ao importar Samsung Health: $err",
+                    err
+                ) to true
             } finally {
                 isImportingSamsungFlow.value = false
             }
@@ -533,7 +615,10 @@ class SettingsViewModel @Inject constructor(
                         configDialogError = null
                     )
                 }
-                feedbackState.value = "Cloudflare R2 conectado com sucesso." to false
+                feedbackState.value = string(
+                    R.string.settings_cloud_connected_feedback,
+                    "Cloudflare R2 conectado com sucesso."
+                ) to false
             } catch (e: CancellationException) {
                 throw e
             } catch (e: CloudBackupException) {
@@ -547,7 +632,10 @@ class SettingsViewModel @Inject constructor(
                 cloudTransientState.update {
                     it.copy(
                         isTestingConnection = false,
-                        configDialogError = e.message ?: "Não foi possível validar a conexão."
+                        configDialogError = e.message ?: string(
+                            R.string.settings_cloud_validate_error,
+                            "Não foi possível validar a conexão." // i18n-ignore: JVM test fallback when appContext is null
+                        )
                     )
                 }
             }
@@ -575,7 +663,10 @@ class SettingsViewModel @Inject constructor(
                     configDialogError = null
                 )
             }
-            feedbackState.value = "Cloudflare R2 desconectado." to false
+            feedbackState.value = string(
+                R.string.settings_cloud_disconnected_feedback,
+                "Cloudflare R2 desconectado."
+            ) to false
         }
     }
 
@@ -608,13 +699,21 @@ class SettingsViewModel @Inject constructor(
         manualBackupJob = viewModelScope.launch {
             try {
                 manager.uploadBackupNow()
-                feedbackState.value = "Backup enviado para o Cloudflare R2." to false
+                feedbackState.value = string(
+                    R.string.settings_cloud_uploaded_feedback,
+                    "Backup enviado para o Cloudflare R2."
+                ) to false
             } catch (e: CancellationException) {
                 throw e
             } catch (e: CloudBackupException) {
                 feedbackState.value = e.message to true
             } catch (e: Exception) {
-                feedbackState.value = "Falha no backup em nuvem: ${e.message ?: "erro"}" to true
+                val err = e.message ?: string(R.string.settings_short_error, "erro")
+                feedbackState.value = string(
+                    R.string.settings_cloud_upload_error,
+                    "Falha no backup em nuvem: $err",
+                    err
+                ) to true
             }
         }
     }
@@ -653,7 +752,10 @@ class SettingsViewModel @Inject constructor(
                 cloudTransientState.update {
                     it.copy(
                         isLoadingRemoteBackups = false,
-                        remoteBackupsError = e.message ?: "Não foi possível listar os backups."
+                        remoteBackupsError = e.message ?: string(
+                            R.string.settings_cloud_list_error,
+                            "Não foi possível listar os backups." // i18n-ignore: JVM test fallback when appContext is null
+                        )
                     )
                 }
             }
@@ -701,7 +803,10 @@ class SettingsViewModel @Inject constructor(
                 cloudTransientState.update {
                     it.copy(
                         isDownloadingRestore = false,
-                        remoteBackupsError = e.message ?: "Arquivo de backup inválido."
+                        remoteBackupsError = e.message ?: string(
+                            R.string.settings_backup_invalid,
+                            "Arquivo de backup inválido." // i18n-ignore: JVM test fallback when appContext is null
+                        )
                     )
                 }
             } catch (e: CloudBackupException) {
@@ -712,10 +817,15 @@ class SettingsViewModel @Inject constructor(
                     )
                 }
             } catch (e: Exception) {
+                val err = e.message ?: string(R.string.settings_short_error, "erro")
                 cloudTransientState.update {
                     it.copy(
                         isDownloadingRestore = false,
-                        remoteBackupsError = "Erro ao baixar backup: ${e.message ?: "erro"}"
+                        remoteBackupsError = string(
+                            R.string.settings_cloud_download_error,
+                            "Erro ao baixar backup: $err",
+                            err
+                        )
                     )
                 }
             }
@@ -729,9 +839,15 @@ class SettingsViewModel @Inject constructor(
 
     fun reportExportCompleted(success: Boolean, errorMessage: String? = null) {
         feedbackState.value = if (success) {
-            "Backup ZIP exportado com sucesso." to false
+            string(
+                R.string.settings_backup_export_success,
+                "Backup ZIP exportado com sucesso."
+            ) to false
         } else {
-            (errorMessage ?: "Não foi possível salvar o arquivo de backup.") to true
+            (errorMessage ?: string(
+                R.string.settings_backup_export_error_generic,
+                "Não foi possível salvar o arquivo de backup." // i18n-ignore: JVM test fallback when appContext is null
+            )) to true
         }
     }
 
@@ -745,9 +861,17 @@ class SettingsViewModel @Inject constructor(
                 activePreparedBackup = prepared
                 pendingRestoreSummary.value = prepared.summary
             } catch (e: BackupValidationException) {
-                feedbackState.value = (e.message ?: "Arquivo de backup inválido.") to true
+                feedbackState.value = (e.message ?: string(
+                    R.string.settings_backup_invalid,
+                    "Arquivo de backup inválido." // i18n-ignore: JVM test fallback when appContext is null
+                )) to true
             } catch (e: Exception) {
-                feedbackState.value = ("Não foi possível ler o backup: ${e.message ?: "erro"}") to true
+                val err = e.message ?: string(R.string.settings_short_error, "erro")
+                feedbackState.value = string(
+                    R.string.settings_backup_prepare_error,
+                    "Não foi possível ler o backup: $err", // i18n-ignore: JVM test fallback when appContext is null
+                    err
+                ) to true
             }
         }
     }
@@ -760,11 +884,22 @@ class SettingsViewModel @Inject constructor(
             try {
                 backupRepository.confirmRestore(prepared)
                 usageTelemetry.record(UsageEventType.BACKUP_RESTORED)
-                feedbackState.value = "Backup restaurado com sucesso." to false
+                feedbackState.value = string(
+                    R.string.settings_backup_restore_success,
+                    "Backup restaurado com sucesso."
+                ) to false
             } catch (e: BackupValidationException) {
-                feedbackState.value = (e.message ?: "Falha na validação do backup.") to true
+                feedbackState.value = (e.message ?: string(
+                    R.string.settings_backup_restore_validation_error,
+                    "Falha na validação do backup." // i18n-ignore: JVM test fallback when appContext is null
+                )) to true
             } catch (e: Exception) {
-                feedbackState.value = "Erro ao restaurar backup: ${e.message ?: "erro desconhecido"}" to true
+                val err = e.message ?: string(R.string.settings_unknown_error, "erro desconhecido")
+                feedbackState.value = string(
+                    R.string.settings_backup_restore_error,
+                    "Erro ao restaurar backup: $err",
+                    err
+                ) to true
             }
         }
     }

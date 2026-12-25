@@ -15,11 +15,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import com.gymslut.app.R
 import com.gymslut.app.core.designsystem.GymSlutTheme
 import com.gymslut.app.core.designsystem.components.GymSlutCard
 import com.gymslut.app.core.designsystem.components.GymSlutSecondaryButton
+import com.gymslut.app.core.locale.rememberAppLocale
 
 data class HealthTodayCardState(
     val sleepMinutes: Int? = null,
@@ -41,12 +44,19 @@ internal fun HealthTodayCard(
 ) {
     val spacing = GymSlutTheme.spacing
     val numeric = GymSlutTheme.numericTypography
+    val locale = rememberAppLocale()
 
     val sleepText = HealthFormatters.formatDurationMinutes(state.sleepMinutes)
-    val stepsText = HealthFormatters.formatSteps(state.stepsCount)
-    val hydrationText = HealthFormatters.formatHydrationLiters(state.hydrationMl)
-    val a11yDescription =
-        "Saúde. Sono: $sleepText. Passos: $stepsText. Água: $hydrationText. Toque para abrir detalhes."
+    val stepsText = HealthFormatters.formatSteps(state.stepsCount, locale)
+    val hydrationText = HealthFormatters.formatHydrationLiters(state.hydrationMl, locale)
+    val a11yDescription = stringResource(
+        R.string.health_today_card_a11y,
+        sleepText,
+        stepsText,
+        hydrationText
+    )
+    val add250Cd = stringResource(R.string.health_hydration_add_250_today_cd)
+    val add500Cd = stringResource(R.string.health_hydration_add_500_today_cd)
 
     GymSlutCard(modifier = modifier.fillMaxWidth()) {
         Column(
@@ -75,7 +85,7 @@ internal fun HealthTodayCard(
                     verticalArrangement = Arrangement.spacedBy(spacing.xs)
                 ) {
                     Text(
-                        text = "Saúde",
+                        text = stringResource(R.string.health_today_card_title),
                         style = MaterialTheme.typography.titleSmall,
                         color = GymSlutTheme.colors.onSurface
                     )
@@ -84,9 +94,21 @@ internal fun HealthTodayCard(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        CompactTriadItem(label = "SONO", value = sleepText, valueStyle = numeric.metricSmall)
-                        CompactTriadItem(label = "PASSOS", value = stepsText, valueStyle = numeric.metricSmall)
-                        CompactTriadItem(label = "ÁGUA", value = hydrationText, valueStyle = numeric.metricSmall)
+                        CompactTriadItem(
+                            label = stringResource(R.string.health_today_sleep_label),
+                            value = sleepText,
+                            valueStyle = numeric.metricSmall
+                        )
+                        CompactTriadItem(
+                            label = stringResource(R.string.health_today_steps_label),
+                            value = stepsText,
+                            valueStyle = numeric.metricSmall
+                        )
+                        CompactTriadItem(
+                            label = stringResource(R.string.health_today_water_label),
+                            value = hydrationText,
+                            valueStyle = numeric.metricSmall
+                        )
                     }
                 }
                 Icon(
@@ -106,20 +128,20 @@ internal fun HealthTodayCard(
                         modifier = Modifier
                             .weight(1f)
                             .semantics {
-                                contentDescription = "Registrar mais 250 mililitros de água hoje"
+                                contentDescription = add250Cd
                             }
                     ) {
-                        Text("+250 mL")
+                        Text(stringResource(R.string.health_hydration_add_250))
                     }
                     GymSlutSecondaryButton(
                         onClick = { onQuickAddHydration(500) },
                         modifier = Modifier
                             .weight(1f)
                             .semantics {
-                                contentDescription = "Registrar mais 500 mililitros de água hoje"
+                                contentDescription = add500Cd
                             }
                     ) {
-                        Text("+500 mL")
+                        Text(stringResource(R.string.health_hydration_add_500))
                     }
                 }
             }

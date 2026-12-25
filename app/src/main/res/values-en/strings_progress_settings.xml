@@ -1,0 +1,534 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- ==================== BODY WEIGHT / MEASUREMENTS ==================== -->
+    <string name="bodyweight_tab_weight">Weight</string>
+    <string name="bodyweight_tab_waist">Waist</string>
+    <string name="bodyweight_shortcut_title">Body measurements</string>
+    <string name="bodyweight_shortcut_empty_fallback">Log weight, waist, and track your 7-day trend</string>
+    <string name="bodyweight_subtitle_weight_and_waist">Weight: %1$s\nWaist: %2$s</string>
+    <string name="bodyweight_subtitle_weight_only">Weight: %1$s</string>
+    <string name="bodyweight_subtitle_waist_only">Waist: %1$s</string>
+    <string name="bodyweight_summary_trend_suffix">" • 7d trend: %1$s"</string>
+
+    <string name="bodyweight_summary_eyebrow">CURRENT SUMMARY</string>
+    <string name="bodyweight_no_records">No records</string>
+    <string name="bodyweight_trend_7d_label">7-day trend</string>
+    <string name="bodyweight_trend_moving_avg_range">Moving average [D-6..D]</string>
+    <string name="bodyweight_trend_unavailable_hint">Available with 2+ days in the window</string>
+    <string name="bodyweight_series_delta">Cumulative series change: %1$s</string>
+
+    <string name="bodyweight_reminder_card_title">Reminder</string>
+    <string name="bodyweight_reminder_next">Next: %1$s</string>
+    <string name="bodyweight_reminder_disabled">Off</string>
+    <string name="bodyweight_reminder_enabled">On</string>
+    <string name="bodyweight_reminder_no_next">No upcoming occurrences</string>
+    <string name="bodyweight_reminder_configure">Configure</string>
+    <string name="bodyweight_reminder_dialog_title_weight">Weight reminder</string>
+    <string name="bodyweight_reminder_dialog_title_waist">Waist reminder</string>
+    <string name="bodyweight_reminder_enable_toggle">Enable reminder</string>
+    <string name="bodyweight_reminder_recurrence_title">Recurrence</string>
+    <string name="bodyweight_reminder_recurrence_once">Once</string>
+    <string name="bodyweight_reminder_recurrence_daily">Daily</string>
+    <string name="bodyweight_reminder_recurrence_weekly">Days of the week</string>
+    <string name="bodyweight_reminder_recurrence_every_n">Every N days</string>
+    <string name="bodyweight_reminder_weekday_mon">M</string>
+    <string name="bodyweight_reminder_weekday_tue">T</string>
+    <string name="bodyweight_reminder_weekday_wed">W</string>
+    <string name="bodyweight_reminder_weekday_thu">T</string>
+    <string name="bodyweight_reminder_weekday_fri">F</string>
+    <string name="bodyweight_reminder_weekday_sat">S</string>
+    <string name="bodyweight_reminder_weekday_sun">S</string>
+    <string name="bodyweight_reminder_weekday_mon_cd">Monday</string>
+    <string name="bodyweight_reminder_weekday_tue_cd">Tuesday</string>
+    <string name="bodyweight_reminder_weekday_wed_cd">Wednesday</string>
+    <string name="bodyweight_reminder_weekday_thu_cd">Thursday</string>
+    <string name="bodyweight_reminder_weekday_fri_cd">Friday</string>
+    <string name="bodyweight_reminder_weekday_sat_cd">Saturday</string>
+    <string name="bodyweight_reminder_weekday_sun_cd">Sunday</string>
+    <string name="bodyweight_reminder_interval_label">Interval in days (1–365)</string>
+    <string name="bodyweight_reminder_time_button">Time: %1$s</string>
+    <string name="bodyweight_reminder_date_button">Start date: %1$s</string>
+    <string name="bodyweight_reminder_suppress_today">Skip if I already logged today</string>
+    <string name="bodyweight_reminder_error_interval">Interval must be between 1 and 365 days.</string>
+    <string name="bodyweight_reminder_error_weekdays">Select at least one day of the week.</string>
+    <string name="bodyweight_reminder_time_picker_title">Reminder time</string>
+    <string name="bodyweight_reminder_save_error">Could not save reminder.</string>
+    <string name="bodyweight_reminder_permission_denied">Notifications are disabled. Enable permission in app settings to receive reminders; you can still log measurements normally.</string>
+
+    <string name="bodyweight_chart_title">Progress and trend (7 days)</string>
+    <string name="bodyweight_chart_trend_legend">7d moving avg</string>
+    <string name="bodyweight_chart_a11y_trend_suffix">, current trend %1$s %2$s</string>
+    <plurals name="bodyweight_chart_a11y_summary">
+        <item quantity="one">%1$s chart with %2$d logged day, between %3$s and %4$s %5$s%6$s</item>
+        <item quantity="other">%1$s chart with %2$d logged days, between %3$s and %4$s %5$s%6$s</item>
+    </plurals>
+
+    <string name="bodyweight_badge_first_of_day">1ST OF DAY</string>
+    <string name="bodyweight_badge_extra_of_day">EXTRA TODAY</string>
+    <string name="bodyweight_month_expanded">Expanded</string>
+    <string name="bodyweight_month_collapsed">Collapsed</string>
+    <plurals name="bodyweight_entry_count">
+        <item quantity="one">%1$d record</item>
+        <item quantity="other">%1$d records</item>
+    </plurals>
+
+    <string name="bodyweight_weight_current_title">Today\'s weight</string>
+    <string name="bodyweight_weight_primary_action">Log weight</string>
+    <string name="bodyweight_weight_daily_legend">1st weigh-in of the day</string>
+    <string name="bodyweight_weight_chart_empty">Log your first weigh-in to see your daily curve and 7-day moving average.</string>
+    <string name="bodyweight_weight_history_title">Weight history</string>
+    <string name="bodyweight_weight_history_subtitle">All measurements are saved here. Only the 1st weigh-in of each day represents that day on the chart.</string>
+    <string name="bodyweight_weight_empty_title">No weigh-ins logged</string>
+    <string name="bodyweight_weight_empty_subtitle">Tap Log weight to enter your first morning measurement.</string>
+    <string name="bodyweight_weight_edit_cd">Edit weigh-in</string>
+    <string name="bodyweight_weight_delete_cd">Delete weigh-in</string>
+    <string name="bodyweight_weight_dialog_create_title">Log weight</string>
+    <string name="bodyweight_weight_dialog_edit_title">Edit weigh-in</string>
+    <string name="bodyweight_weight_dialog_guide">Standardized weigh-in: weigh yourself in the morning after using the bathroom, before eating, drinking, or training, using the same scale and similar clothing.</string>
+    <string name="bodyweight_weight_field_label">Weight (kg)</string>
+    <string name="bodyweight_weight_field_placeholder">E.g. 78.5</string>
+    <string name="bodyweight_weight_delete_dialog_title">Delete weigh-in</string>
+    <string name="bodyweight_weight_noun">Weigh-in</string>
+    <string name="bodyweight_weight_deleted">Weigh-in deleted.</string>
+
+    <string name="bodyweight_waist_current_title">Today\'s waist</string>
+    <string name="bodyweight_waist_primary_action">Log waist</string>
+    <string name="bodyweight_waist_daily_legend">1st measurement of the day</string>
+    <string name="bodyweight_waist_chart_empty">Log your first waist measurement to see your daily curve and 7-day moving average.</string>
+    <string name="bodyweight_waist_history_title">Waist history</string>
+    <string name="bodyweight_waist_history_subtitle">All measurements are saved here. Only the 1st measurement of each day represents that day on the chart.</string>
+    <string name="bodyweight_waist_empty_title">No measurements logged</string>
+    <string name="bodyweight_waist_empty_subtitle">Tap Log waist to enter your first standardized measurement.</string>
+    <string name="bodyweight_waist_edit_cd">Edit measurement</string>
+    <string name="bodyweight_waist_delete_cd">Delete measurement</string>
+    <string name="bodyweight_waist_dialog_create_title">Log waist</string>
+    <string name="bodyweight_waist_dialog_edit_title">Edit waist</string>
+    <string name="bodyweight_waist_dialog_guide">Standardized measurement: measure in the morning while fasted, with your abdomen relaxed after a normal exhale and the tape level at navel height without compressing the skin.</string>
+    <string name="bodyweight_waist_field_label">Waist (cm)</string>
+    <string name="bodyweight_waist_field_placeholder">E.g. 93.5</string>
+    <string name="bodyweight_waist_delete_dialog_title">Delete measurement</string>
+    <string name="bodyweight_waist_noun">Waist measurement</string>
+    <string name="bodyweight_waist_deleted">Waist measurement deleted.</string>
+
+    <string name="bodyweight_delete_message">Do you want to delete the %1$s record from %2$s?</string>
+    <string name="bodyweight_form_date_label">Date</string>
+    <string name="bodyweight_form_time_label">Time</string>
+    <string name="bodyweight_form_update_action">Update</string>
+    <string name="bodyweight_time_picker_title">Select time</string>
+    <string name="bodyweight_saved_future">%1$s saved for %2$s (visible starting on that date).</string>
+    <string name="bodyweight_saved">%1$s logged.</string>
+    <string name="bodyweight_updated_future">%1$s updated for %2$s (visible starting on that date).</string>
+    <string name="bodyweight_updated">%1$s updated.</string>
+    <string name="bodyweight_save_error">Could not save measurement.</string>
+
+    <string name="bodyweight_error_weight_empty">Enter weight in kg.</string>
+    <string name="bodyweight_error_weight_separator">Use only a comma or period as the decimal separator (e.g. 78.5).</string>
+    <string name="bodyweight_error_weight_invalid">Enter a valid numeric weight (e.g. 78.5).</string>
+    <string name="bodyweight_error_weight_non_positive">Weight must be greater than zero.</string>
+    <string name="bodyweight_error_weight_range">Enter a weight between 1 kg and 500 kg.</string>
+    <string name="bodyweight_error_waist_empty">Enter waist measurement in cm.</string>
+    <string name="bodyweight_error_waist_separator">Use only a comma or period as the decimal separator (e.g. 93.5).</string>
+    <string name="bodyweight_error_waist_invalid">Enter a valid numeric measurement (e.g. 93.5).</string>
+    <string name="bodyweight_error_waist_non_positive">Waist measurement must be greater than zero.</string>
+    <string name="bodyweight_error_waist_range">Enter a measurement between 10 cm and 300 cm.</string>
+
+    <!-- ==================== HEALTH ==================== -->
+    <string name="health_empty_title">No health data yet</string>
+    <string name="health_empty_description">Connect Android Health Connect to track Sleep, Steps (NEAT), and Hydration alongside your diet, workouts, and weight — or log hydration manually below.</string>
+    <string name="health_syncing_ellipsis">Syncing...</string>
+    <string name="health_syncing">Syncing</string>
+    <string name="health_sync_now">Sync now</string>
+    <string name="health_sync_short">Sync</string>
+    <string name="health_connect_in_settings">Connect in Settings</string>
+    <string name="health_install_hc">Install Health Connect</string>
+    <string name="health_import_samsung_button">Import from Samsung Health (.zip / CSV)</string>
+    <string name="health_last_sync_label">LAST SYNC</string>
+    <string name="health_never_synced">Never synced</string>
+    <string name="health_correlations_title">Routine insights</string>
+
+    <string name="health_sleep_title">SLEEP</string>
+    <string name="health_sleep_last_night">Last logged night</string>
+    <string name="health_average_window_label">%1$dD AVG</string>
+    <string name="health_sleep_no_stages">No detailed stages for last night.</string>
+    <string name="health_sleep_stage_deep">Deep</string>
+    <string name="health_sleep_stage_rem">REM</string>
+    <string name="health_sleep_stage_light">Light</string>
+    <string name="health_sleep_stage_awake">Awake</string>
+    <string name="health_sleep_stages_a11y">Sleep stages: deep %1$dmin, REM %2$dmin, light %3$dmin, awake %4$dmin</string>
+    <string name="health_sleep_gte_7h">≥ 7H</string>
+    <string name="health_sleep_lt_6h">&lt; 6H</string>
+    <plurals name="health_nights_count">
+        <item quantity="one">%1$d night</item>
+        <item quantity="other">%1$d nights</item>
+    </plurals>
+    <string name="health_sleep_avg_schedule">AVG SCHEDULE</string>
+    <string name="health_sleep_score_night">SCORE (NIGHT)</string>
+    <string name="health_sleep_score_avg">SCORE (%1$dD AVG)</string>
+    <string name="health_sleep_efficiency">EFFICIENCY</string>
+    <string name="health_sleep_empty_hc">No sleep records in Health Connect for this window.</string>
+    <string name="health_sleep_no_permission">Sleep permission not granted in Health Connect.</string>
+    <string name="health_sleep_ref_7h">Ref. 7h</string>
+    <string name="health_sleep_chart_a11y">Sleep chart for the last %1$d days with a 7-hour reference line.</string>
+
+    <string name="health_steps_title">STEPS (NEAT)</string>
+    <string name="health_today_upper">TODAY</string>
+    <string name="health_delta_7d_vs_prev">7D VS PREV.</string>
+    <string name="health_steps_empty_hc">No step records in Health Connect for this window.</string>
+    <string name="health_steps_no_permission">Steps permission not granted in Health Connect.</string>
+    <string name="health_steps_chart_a11y">Daily steps chart for the last %1$d days.</string>
+
+    <string name="health_hydration_title">HYDRATION</string>
+    <string name="health_hydration_source_label">Source: %1$s</string>
+    <string name="health_hydration_source_imported">Imported</string>
+    <string name="health_hydration_source_daily_total">Daily total</string>
+    <string name="health_hydration_source_manual">Manual</string>
+    <string name="health_hydration_source_hc">Health Connect</string>
+    <string name="health_hydration_imported_priority_note">Imported records take priority over manual entries.</string>
+    <plurals name="health_hydration_stale_note">
+        <item quantity="one">Hydration data is outdated (last record %1$d day ago).</item>
+        <item quantity="other">Hydration data is outdated (last record %1$d days ago).</item>
+    </plurals>
+    <string name="health_hydration_target_met">TARGET MET</string>
+    <plurals name="health_days_count">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
+    <string name="health_hydration_ref_weight">Ref. %1$s • 35 mL/kg</string>
+    <string name="health_hydration_ref">Ref. %1$s</string>
+    <string name="health_hydration_add_250">+250 mL</string>
+    <string name="health_hydration_add_500">+500 mL</string>
+    <string name="health_hydration_add_other">+ Other</string>
+    <string name="health_hydration_add_250_cd">Log 250 more milliliters of water</string>
+    <string name="health_hydration_add_500_cd">Log 500 more milliliters of water</string>
+    <string name="health_hydration_add_250_today_cd">Log 250 more milliliters of water today</string>
+    <string name="health_hydration_add_500_today_cd">Log 500 more milliliters of water today</string>
+    <string name="health_hydration_close_daily_total">Set daily total</string>
+    <string name="health_hydration_delete_entry_cd">Remove %1$s record</string>
+    <string name="health_hydration_empty_hc">No hydration records in Health Connect for this window (requires an app that writes water intake to HC).</string>
+    <string name="health_hydration_no_permission">Hydration permission not granted in Health Connect.</string>
+    <string name="health_hydration_chart_a11y">Hydration chart for the last %1$d days with a %2$s reference line.</string>
+    <string name="health_hydration_dialog_custom_title">Log water</string>
+    <string name="health_hydration_dialog_volume_label">Volume (mL)</string>
+    <string name="health_hydration_dialog_volume_error">Use between 1 and 30,000 mL</string>
+    <string name="health_hydration_dialog_time_label">Optional time (HH:mm)</string>
+    <string name="health_hydration_dialog_time_placeholder">E.g. 14:30</string>
+    <string name="health_hydration_dialog_total_title">Set daily total</string>
+    <string name="health_hydration_dialog_total_body">Saves the full daily total without individual timestamps. A future Samsung Health import may automatically overwrite this total.</string>
+    <string name="health_hydration_dialog_total_label">Daily total (mL)</string>
+    <string name="health_hydration_dialog_total_save">Save total</string>
+    <string name="health_hydration_added_plus">+%1$s logged.</string>
+    <string name="health_hydration_added">%1$s logged.</string>
+    <string name="health_hydration_volume_range_feedback">Enter a volume between 1 and 30,000 mL.</string>
+    <string name="health_hydration_total_range_feedback">Enter a total between 1 and 30,000 mL.</string>
+    <string name="health_hydration_invalid_time_feedback">Invalid time. Use the HH:mm format.</string>
+    <string name="health_hydration_total_saved">Daily total set to %1$s.</string>
+    <string name="health_hydration_deleted">Hydration record removed.</string>
+    <string name="health_hydration_delete_imported_error">Imported records cannot be deleted manually.</string>
+
+    <string name="health_activity_title">ENERGY &amp; ACTIVITY (ESTIMATED)</string>
+    <string name="health_activity_active">ACTIVE</string>
+    <string name="health_activity_basal">BASAL</string>
+    <string name="health_activity_total_est">EST. TOTAL</string>
+    <string name="health_activity_active_time">ACTIVE TIME</string>
+    <string name="health_activity_exercise">EXERCISE</string>
+    <string name="health_activity_empty">No active energy records for this window.</string>
+    <string name="health_activity_chart_a11y">Estimated active calorie burn chart for the last %1$d days.</string>
+    <string name="health_activity_disclaimer">Wearable-estimated values — use as an educational trend, not a calorie prescription.</string>
+
+    <string name="health_hr_title">HEART RATE</string>
+    <string name="health_hr_min_latest">MIN HR (LAST)</string>
+    <string name="health_hr_min_avg">AVG MIN HR</string>
+    <string name="health_hr_mean">AVG HR</string>
+    <string name="health_hr_empty">No heart rate records for this window.</string>
+    <string name="health_hr_chart_a11y">Daily minimum heart rate chart for the last %1$d days.</string>
+
+    <string name="health_corr_sleep_diet_title">Sleep × Diet</string>
+    <string name="health_corr_sleep_diet_body">Adherence ≥ 7h: %1$s (%2$dd) • &lt; 6h: %3$s (%4$dd).</string>
+    <string name="health_corr_sleep_workouts_title">Sleep × Workouts</string>
+    <string name="health_corr_sleep_workouts_body">Workouts after ≥ 7h: %1$s (%2$d/%3$d) • &lt; 6h: %4$s (%5$d/%6$d).</string>
+    <string name="health_corr_sleep_weight_title">Sleep × Weight Fluctuation</string>
+    <string name="health_corr_sleep_weight_body">Avg change ≥ 7h: %1$s (%2$d pairs) • &lt; 6h: %3$s (%4$d pairs).</string>
+    <string name="health_corr_steps_weight_title">Steps (NEAT) × Weight</string>
+    <string name="health_corr_steps_weight_body">Last 7d: %1$s/day vs %2$s/day (%3$s)%4$s.</string>
+    <string name="health_corr_weight_weekly_suffix">" • weight %1$s/wk"</string>
+    <string name="health_corr_hydration_title">Hydration × Routine</string>
+    <string name="health_corr_hydration_body">Workouts (≥ %1$s): %2$s vs low: %3$s.%4$s%5$s</string>
+    <string name="health_corr_hydration_diet_part">" Diet: %1$s vs %2$s."</string>
+    <plurals name="health_corr_hydration_stale_suffix">
+        <item quantity="one">" • Note: hydration data is outdated (last record %1$d day ago)."</item>
+        <item quantity="other">" • Note: hydration data is outdated (last record %1$d days ago)."</item>
+    </plurals>
+    <string name="health_corr_energy_weight_title">Estimated energy × Weight trend</string>
+    <string name="health_corr_energy_weight_body">Last 7d: %1$s/day vs %2$s/day (%3$s)%4$s. Educational context (estimated expenditure).</string>
+
+    <string name="health_today_card_title">Health</string>
+    <string name="health_today_card_a11y">Health. Sleep: %1$s. Steps: %2$s. Water: %3$s. Tap to open details.</string>
+    <string name="health_today_sleep_label">SLEEP</string>
+    <string name="health_today_steps_label">STEPS</string>
+    <string name="health_today_water_label">WATER</string>
+
+    <string name="health_open_hc_error">Could not open Health Connect on this device.</string>
+
+    <!-- Health Sync Feedback -->
+    <string name="health_domain_sleep">Sleep</string>
+    <string name="health_domain_steps">Steps</string>
+    <string name="health_domain_hydration">Hydration</string>
+    <string name="health_sync_empty">Health Connect checked — no records found in the last %1$d days. Make sure the source app (e.g. Samsung Health) is synced.</string>
+    <string name="health_sync_throttled">Wait a few minutes before syncing again.</string>
+    <string name="health_sync_missing_permissions">Grant at least one permission in Health Connect.</string>
+    <string name="health_sync_not_installed">Health Connect is not installed on this device.</string>
+    <string name="health_sync_not_supported">Health Connect is not supported on this device.</string>
+    <string name="health_sync_error">Error syncing health data: %1$s</string>
+    <string name="health_sync_success_full">Synced (%1$d days: %2$s).</string>
+    <string name="health_sync_success_partial_data">Synced (%1$d days: %2$s; no %3$s records in Health Connect).</string>
+    <string name="health_sync_success_generic">Synced (%1$d days updated).</string>
+    <string name="health_sync_partial_data_prefix">"%1$d days: %2$s; "</string>
+    <string name="health_sync_partial_days_prefix">"%1$d days; "</string>
+    <string name="health_sync_partial_failure_domains">failed to read %1$s</string>
+    <string name="health_sync_partial_failure_generic">partial failure</string>
+    <string name="health_sync_partial_wrapper">Partial sync (%1$s%2$s).</string>
+    <string name="health_sync_no_failures">none</string>
+
+    <!-- Samsung Health Import Sheet & Feedback -->
+    <string name="samsung_import_title">Import from Samsung Health</string>
+    <string name="samsung_import_range">Period found: %1$s</string>
+    <string name="samsung_import_no_valid_records">No valid records</string>
+    <string name="samsung_import_default_note">By default, only data unavailable in Health Connect is selected.</string>
+    <string name="samsung_import_domain_hydration">Hydration</string>
+    <string name="samsung_import_domain_sleep_quality">Sleep quality (score &amp; efficiency)</string>
+    <string name="samsung_import_domain_activity">Energy &amp; Activity</string>
+    <string name="samsung_import_domain_heart_rate">Heart Rate (daily)</string>
+    <string name="samsung_import_domain_sleep">Sleep (duration &amp; stages)</string>
+    <string name="samsung_import_domain_steps">Steps</string>
+    <string name="samsung_import_missing_in_file">Not in this file</string>
+    <string name="samsung_import_hydration_counts">%1$d records / %2$d days</string>
+    <plurals name="samsung_import_manual_replace_warning">
+        <item quantity="one">Warning: %1$d day of manually logged Hydration will be replaced by imported data (source of truth).</item>
+        <item quantity="other">Warning: %1$d days of manually logged Hydration will be replaced by imported data (source of truth).</item>
+    </plurals>
+    <plurals name="samsung_import_skipped_rows_warning">
+        <item quantity="one">%1$d invalid row will be skipped.</item>
+        <item quantity="other">%1$d invalid rows will be skipped.</item>
+    </plurals>
+    <string name="samsung_import_in_progress">Importing...</string>
+    <string name="samsung_import_file_empty">No compatible Samsung Health data was found in this file.</string>
+    <string name="samsung_import_folder_empty">No compatible Samsung Health CSV was found in this folder.</string>
+    <string name="samsung_import_read_file_error">Error reading Samsung Health export.</string>
+    <string name="samsung_import_read_folder_error">Error reading Samsung Health folder.</string>
+    <string name="samsung_import_commit_error">Error importing Samsung Health: %1$s</string>
+    <string name="samsung_import_summary_empty">No new data domains imported.</string>
+    <string name="samsung_import_summary_prefix">Imported — %1$s.</string>
+    <string name="samsung_import_summary_hydration">Hydration: %1$d days (%2$d rec.)</string>
+    <string name="samsung_import_summary_sleep">Sleep: %1$d days</string>
+    <string name="samsung_import_summary_sleep_quality">Sleep quality: %1$d days</string>
+    <string name="samsung_import_summary_steps">Steps: %1$d days</string>
+    <string name="samsung_import_summary_activity">Energy/Activity: %1$d days</string>
+    <string name="samsung_import_summary_heart_rate">Daily HR: %1$d days</string>
+    <plurals name="samsung_import_summary_replaced">
+        <item quantity="one">" %1$d manual day replaced."</item>
+        <item quantity="other">" %1$d manual days replaced."</item>
+    </plurals>
+    <plurals name="samsung_import_summary_skipped">
+        <item quantity="one">" %1$d row skipped."</item>
+        <item quantity="other">" %1$d rows skipped."</item>
+    </plurals>
+
+    <!-- ==================== HISTORY ==================== -->
+    <string name="history_health_shortcut">Health (Sleep, Steps &amp; Water)</string>
+    <string name="history_summary_title">Workout summary</string>
+    <string name="history_summary_this_week">This week: %1$s · %2$s · %3$d min</string>
+    <plurals name="history_workouts_count">
+        <item quantity="one">%1$d workout</item>
+        <item quantity="other">%1$d workouts</item>
+    </plurals>
+    <plurals name="history_sets_count">
+        <item quantity="one">%1$d set</item>
+        <item quantity="other">%1$d sets</item>
+    </plurals>
+    <string name="history_summary_volume">Volume: %1$s (%2$s%3$s vs. last week)</string>
+    <string name="history_summary_30d">Last 30 days: %1$s · streak: %2$d wk</string>
+    <string name="history_muscle_7d">7 days</string>
+    <string name="history_muscle_30d">30 days</string>
+    <string name="history_muscle_title">Sets by muscle group</string>
+    <string name="history_muscle_empty">No completed sets in this period.</string>
+    <string name="history_muscle_other">Other</string>
+    <string name="history_exercise_picker_button">Browse exercise history</string>
+    <string name="history_empty_title">No completed workouts</string>
+    <string name="history_empty_description">Finish a workout on the Today tab to track your history and volume here.</string>
+    <string name="history_metric_sets">SETS</string>
+    <string name="history_metric_volume">VOLUME</string>
+    <string name="history_metric_cardio">CARDIO</string>
+    <string name="history_metric_duration">DURATION</string>
+    <string name="history_metric_total_volume">TOTAL VOLUME</string>
+    <string name="history_exercise_picker_title">Exercise history</string>
+    <string name="history_exercise_picker_placeholder">Search exercise...</string>
+    <string name="history_exercise_fallback">Exercise</string>
+    <string name="history_duration_less_than_min">&lt; 1 min</string>
+    <string name="history_session_summary_volume">Volume %1$s</string>
+    <string name="history_session_summary_total_reps">Total %1$d reps</string>
+    <string name="history_session_summary_total_duration">Total %1$s</string>
+
+    <string name="history_session_not_found">Session not found.</string>
+    <string name="history_session_comparison">Vs. previous plan session: %1$s%2$s · %3$s%4$d sets</string>
+    <plurals name="history_session_pr_count">
+        <item quantity="one">%1$d PR in this session</item>
+        <item quantity="other">%1$d PRs in this session</item>
+    </plurals>
+    <string name="history_session_pr_badge">PR in this session</string>
+    <string name="history_session_set_incomplete">" (incomplete)"</string>
+    <string name="history_session_open_exercise_history">View progress for this exercise →</string>
+    <string name="history_session_delete_button">Delete session from history</string>
+    <string name="history_session_delete_dialog_title">Delete session</string>
+    <string name="history_session_delete_dialog_message">Remove this completed session from your history?</string>
+
+    <string name="exercise_history_empty_title">No history yet</string>
+    <string name="exercise_history_empty_description">No completed sessions logged for this exercise.</string>
+    <string name="exercise_history_prs_title">Personal records</string>
+    <string name="exercise_history_prs_empty">No eligible sets yet to calculate records.</string>
+    <string name="exercise_history_e1rm_hint">e1RM unavailable: log sets between 1 and 15 reps.</string>
+    <string name="exercise_history_evolution_title">Session progress</string>
+    <string name="exercise_history_evolution_empty">Complete one more session to compare progress.</string>
+    <string name="exercise_history_pr_badge">PR</string>
+    <string name="exercise_history_pr_achieved">Achieved on %1$s</string>
+    <string name="exercise_history_chart_a11y_prefix">"%1$s chart: "</string>
+
+    <!-- ==================== SETTINGS ==================== -->
+    <string name="settings_telemetry_title">Usage telemetry</string>
+    <string name="settings_telemetry_subtitle">Records only opened sections and completed actions, with no personal values.</string>
+    <string name="settings_telemetry_collect_title">Collect usage telemetry</string>
+    <string name="settings_telemetry_collect_subtitle">Turning this off stops new logs and keeps existing history</string>
+    <string name="settings_telemetry_backup_title">Include telemetry in backups</string>
+    <string name="settings_telemetry_backup_subtitle">Turning this off keeps events on-device and out of R2 backups</string>
+    <string name="settings_telemetry_export_csv">Export telemetry (CSV)</string>
+    <string name="settings_telemetry_export_json">Export telemetry (JSON)</string>
+    <string name="settings_telemetry_export_success">Telemetry exported to %1$s.</string>
+    <string name="settings_telemetry_export_error_generic">Could not save telemetry export.</string>
+    <string name="settings_telemetry_export_csv_error">Error writing CSV: %1$s</string>
+    <string name="settings_telemetry_export_json_error">Error writing JSON: %1$s</string>
+
+    <string name="settings_appearance_title">Appearance</string>
+    <string name="settings_theme_dark">Dark</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_theme_system">System</string>
+
+    <string name="settings_workout_title">Workout &amp; rest</string>
+    <string name="settings_keep_screen_on_title">Keep screen on during workout</string>
+    <string name="settings_keep_screen_on_subtitle">Prevents the screen from turning off mid-set</string>
+    <string name="settings_haptic_title">Haptic feedback for sets</string>
+    <string name="settings_haptic_subtitle">Light vibration when marking a set complete</string>
+    <string name="settings_auto_rest_title">Auto-start rest timer</string>
+    <string name="settings_auto_rest_subtitle">Starts the timer when you mark a set complete</string>
+    <string name="settings_rest_vibration_title">Vibrate when rest ends</string>
+    <string name="settings_rest_vibration_subtitle">Alerts with vibration when the timer reaches zero</string>
+    <string name="settings_notif_control_title">Notification bar controls</string>
+    <string name="settings_notif_control_subtitle">Log sets, weight, and reps without opening the app</string>
+    <string name="settings_gamification_title">Gamification (XP, levels &amp; streaks)</string>
+    <string name="settings_gamification_subtitle">Shows optional progress on the Today tab based on your history</string>
+
+    <string name="settings_backup_title">Data backup</string>
+    <string name="settings_backup_subtitle">Export a .zip bundle with your equipment, exercises, plans, history, custom photos, and app preferences, or restore older .zip and .json backups.</string>
+    <string name="settings_backup_export">Export backup (.zip)</string>
+    <string name="settings_backup_restore">Restore backup (.zip or .json)</string>
+    <string name="settings_backup_stream_out_error">Output stream unavailable.</string>
+    <string name="settings_backup_stream_in_error">Input stream unavailable.</string>
+    <string name="settings_backup_write_error">Error writing file: %1$s</string>
+    <string name="settings_backup_read_error">Could not read the selected file.</string>
+    <string name="settings_backup_export_success">ZIP backup exported successfully.</string>
+    <string name="settings_backup_export_error_generic">Could not save the backup file.</string>
+    <string name="settings_backup_invalid">Invalid backup file.</string>
+    <string name="settings_backup_prepare_error">Could not read backup: %1$s</string>
+    <string name="settings_backup_restore_success">Backup restored successfully.</string>
+    <string name="settings_backup_restore_validation_error">Backup validation failed.</string>
+    <string name="settings_backup_restore_error">Error restoring backup: %1$s</string>
+    <string name="settings_unknown_error">unknown error</string>
+    <string name="settings_short_error">error</string>
+
+    <string name="settings_restore_dialog_title">Restore backup</string>
+    <string name="settings_restore_legacy_note">\n\nLegacy JSON format (without local photos).</string>
+    <string name="settings_restore_preferences_note">\n• Theme, workout preferences, and cloud backup policies will also be restored.</string>
+    <string name="settings_restore_dialog_message">This will replace all current data with:\n• %1$d workout plan(s) and %2$d session(s)\n• %3$d equipment item(s) and %4$d exercise(s)\n• %5$d meal plan(s) and %6$d food item(s)\n• %7$d weigh-in(s) and %8$d waist measurement(s)\n• %9$d custom photo(s)%10$s%11$s\n\nDo you want to continue?</string>
+
+    <string name="settings_body_reminders_title">Body measurement reminders</string>
+    <string name="settings_body_reminders_status">Weight: %1$s · Waist: %2$s</string>
+    <string name="settings_body_reminders_action">Configure measurements</string>
+
+    <string name="settings_about_title">About</string>
+    <string name="settings_about_debug_suffix">" • Debug"</string>
+    <string name="settings_about_version">v%1$s (%2$d)%3$s</string>
+    <string name="settings_about_footer" formatted="false">100% offline • MIT License</string>
+
+    <string name="settings_debug_badge">DEBUG ONLY</string>
+    <string name="settings_debug_title">Debug Tools</string>
+    <string name="settings_debug_subtitle">Local Room diagnostics, Design System showcase, and utilities exclusive to this test build.</string>
+    <string name="settings_debug_open">Open Debug tools</string>
+
+    <!-- Cloud Backup (Cloudflare R2) -->
+    <string name="settings_cloud_title">Cloud Backup (Cloudflare R2)</string>
+    <string name="settings_cloud_badge_unconfigured">NOT CONFIGURED</string>
+    <string name="settings_cloud_badge_syncing">SYNCING</string>
+    <string name="settings_cloud_badge_error">ERROR</string>
+    <string name="settings_cloud_badge_connected">CONNECTED</string>
+    <string name="settings_cloud_description" formatted="false">Automatically upload your .zip backups (data and photos) to your own Cloudflare R2 bucket, 100% under your control.</string>
+    <string name="settings_cloud_configure">Configure Cloudflare R2</string>
+    <string name="settings_cloud_last_backup">Last backup: %1$s%2$s</string>
+    <string name="settings_cloud_auto_title">Auto backup</string>
+    <string name="settings_cloud_auto_subtitle">Uploads after finishing workouts and once a day</string>
+    <string name="settings_cloud_wifi_title">Wi-Fi only</string>
+    <string name="settings_cloud_wifi_subtitle">Avoids mobile data usage for photos</string>
+    <string name="settings_cloud_retention_title">Keep latest backups</string>
+    <string name="settings_cloud_backup_now">Back up now</string>
+    <string name="settings_cloud_restore">Restore from cloud</string>
+    <string name="settings_cloud_manage">Configure / Disconnect R2</string>
+
+    <string name="settings_cloud_config_intro">Enter your R2 bucket credentials. Keys are encrypted and stored only on this device.</string>
+    <string name="settings_cloud_account_id_label">Account ID</string>
+    <string name="settings_cloud_account_id_placeholder">e.g. 8f2a1c3d4e5f...</string>
+    <string name="settings_cloud_bucket_label">Bucket</string>
+    <string name="settings_cloud_bucket_placeholder">e.g. gymslut-backups</string>
+    <string name="settings_cloud_access_key_label">Access Key ID</string>
+    <string name="settings_cloud_secret_key_label">Secret Access Key</string>
+    <string name="settings_cloud_secret_key_keep_hint">Keep current key (leave blank)</string>
+    <string name="settings_cloud_secret_hide_cd">Hide key</string>
+    <string name="settings_cloud_secret_show_cd">Show key</string>
+    <string name="settings_cloud_prefix_label">Prefix</string>
+    <string name="settings_cloud_prefix_placeholder">gymslut/</string>
+    <string name="settings_cloud_disconnect">Disconnect</string>
+    <string name="settings_cloud_test_and_save">Test and save</string>
+    <string name="settings_cloud_disconnect_dialog_title">Disconnect Cloudflare R2</string>
+    <string name="settings_cloud_disconnect_dialog_message">Credentials saved on this device will be removed and auto backup will be turned off. Files already uploaded to the bucket will not be deleted.</string>
+    <string name="settings_cloud_connected_feedback">Cloudflare R2 connected successfully.</string>
+    <string name="settings_cloud_validate_error">Could not validate connection.</string>
+    <string name="settings_cloud_disconnected_feedback">Cloudflare R2 disconnected.</string>
+    <string name="settings_cloud_uploaded_feedback">Backup uploaded to Cloudflare R2.</string>
+    <string name="settings_cloud_upload_error">Cloud backup failed: %1$s</string>
+    <string name="settings_cloud_list_error">Could not list backups.</string>
+    <string name="settings_cloud_download_error">Error downloading backup: %1$s</string>
+
+    <string name="settings_cloud_restore_intro">Choose a snapshot to download and validate before replacing local data.</string>
+    <string name="settings_cloud_restore_downloading">Downloading and validating backup...</string>
+    <string name="settings_cloud_restore_loading">Loading backups...</string>
+    <string name="settings_cloud_restore_error_title">Error listing backups</string>
+    <string name="settings_cloud_restore_empty_title">No backups found</string>
+    <string name="settings_cloud_restore_empty_description">No backups found in this bucket/prefix.</string>
+
+    <!-- Health Connect Card in Settings -->
+    <string name="settings_hc_title">Health (Health Connect)</string>
+    <string name="settings_hc_status_not_installed">Health Connect not installed</string>
+    <string name="settings_hc_status_not_supported">Not supported on this device</string>
+    <string name="settings_hc_status_connected">Connected</string>
+    <string name="settings_hc_status_partial">Partial permissions</string>
+    <string name="settings_hc_status_pending">Permissions pending</string>
+    <string name="settings_hc_perm_history">History &gt; 30d</string>
+    <string name="settings_hc_perm_none">No permissions granted</string>
+    <string name="settings_hc_active_permissions">Active permissions: %1$s</string>
+    <string name="settings_hc_last_sync">Last sync: %1$s</string>
+    <string name="settings_hc_samsung_tip">For Galaxy Fit/Watch, enable Settings → Health Connect inside the Samsung Health app.</string>
+    <string name="settings_hc_manage_permissions">Manage permissions</string>
+    <string name="settings_hc_connect">Connect Health Connect</string>
+    <string name="settings_hc_reimport_history">Reimport history</string>
+    <string name="settings_hc_not_supported_description">This device does not support reading Android Health Connect.</string>
+    <string name="settings_hc_reading_export">Reading export...</string>
+    <string name="settings_hc_import_samsung_file">Import Samsung Health (.zip / CSV)</string>
+    <string name="settings_hc_import_samsung_folder">Import Samsung Health folder</string>
+    <string name="settings_hc_open_health">Open Health</string>
+</resources>

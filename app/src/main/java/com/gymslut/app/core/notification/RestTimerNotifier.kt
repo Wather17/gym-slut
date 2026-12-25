@@ -17,6 +17,8 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.gymslut.app.MainActivity
 import com.gymslut.app.R
+import com.gymslut.app.core.locale.AppLocaleHelper
+import com.gymslut.app.data.local.localization.CatalogLocalization
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -74,7 +76,10 @@ class AndroidRestTimerNotifier @Inject constructor(
             if (!granted) return
         }
 
-        ensureChannel()
+        val lContext = AppLocaleHelper.localizedContext(context)
+        val locale = AppLocaleHelper.activeLocale(lContext)
+        val localizedExercise = CatalogLocalization.localizeExerciseSnapshotName(exerciseName, locale = locale)
+        ensureChannel(lContext)
         val openAppIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
@@ -86,8 +91,8 @@ class AndroidRestTimerNotifier @Inject constructor(
         )
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-            .setContentTitle(context.getString(R.string.rest_finished_title))
-            .setContentText("Próxima série: $exerciseName")
+            .setContentTitle(lContext.getString(R.string.rest_finished_title))
+            .setContentText(lContext.getString(R.string.rest_finished_next_set, localizedExercise))
             .setContentIntent(contentIntent)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
@@ -96,20 +101,17 @@ class AndroidRestTimerNotifier @Inject constructor(
         NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
     }
 
-    private fun ensureChannel() {
+    private fun ensureChannel(lContext: Context) {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
             ?: return
-        val existing = manager.getNotificationChannel(CHANNEL_ID)
-        if (existing == null) {
-            val channel = NotificationChannel(
-                CHANNEL_ID,
-                context.getString(R.string.rest_channel_name),
-                NotificationManager.IMPORTANCE_HIGH
-            ).apply {
-                enableVibration(true)
-            }
-            manager.createNotificationChannel(channel)
+        val channel = NotificationChannel(
+            CHANNEL_ID,
+            lContext.getString(R.string.rest_channel_name),
+            NotificationManager.IMPORTANCE_HIGH
+        ).apply {
+            enableVibration(true)
         }
+        manager.createNotificationChannel(channel)
     }
 
     private companion object {

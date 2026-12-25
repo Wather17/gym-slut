@@ -1,8 +1,12 @@
 package com.gymslut.app.feature.plans
 
+import android.content.Context
+import androidx.annotation.StringRes
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gymslut.app.R
+import com.gymslut.app.core.locale.AppLocaleHelper
 import com.gymslut.app.core.telemetry.NoOpUsageTelemetry
 import com.gymslut.app.core.telemetry.UsageEventType
 import com.gymslut.app.core.telemetry.UsageTelemetry
@@ -13,6 +17,7 @@ import com.gymslut.app.data.model.DuplicateResourceException
 import com.gymslut.app.data.repository.PlanRepository
 import com.gymslut.app.data.repository.PlanTransferManager
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -32,11 +37,28 @@ data class PlanDetailUiState(
 )
 
 @HiltViewModel
-class PlanDetailViewModel @Inject constructor(
+class PlanDetailViewModel internal constructor(
     savedStateHandle: SavedStateHandle,
     private val planRepository: PlanRepository,
-    private val usageTelemetry: UsageTelemetry = NoOpUsageTelemetry
+    private val usageTelemetry: UsageTelemetry = NoOpUsageTelemetry,
+    private val appContext: Context? = null
 ) : ViewModel() {
+
+    @Inject
+    constructor(
+        @ApplicationContext appContext: Context,
+        savedStateHandle: SavedStateHandle,
+        planRepository: PlanRepository,
+        usageTelemetry: UsageTelemetry
+    ) : this(
+        savedStateHandle = savedStateHandle,
+        planRepository = planRepository,
+        usageTelemetry = usageTelemetry,
+        appContext = appContext as Context?
+    )
+
+    private fun str(@StringRes resId: Int, vararg args: Any, fallback: String): String =
+        appContext?.let { AppLocaleHelper.localizedContext(it).getString(resId, *args) } ?: fallback
 
     private val planId: Long = checkNotNull(savedStateHandle["planId"])
     private val formError = MutableStateFlow<String?>(null)
@@ -79,7 +101,10 @@ class PlanDetailViewModel @Inject constructor(
     fun activatePlan() {
         viewModelScope.launch {
             planRepository.setActivePlan(planId)
-            feedbackMessage.value = "Plano definido como ativo."
+            feedbackMessage.value = str(
+                R.string.plan_detail_feedback_plan_activated,
+                fallback = "Plano definido como ativo."
+            )
         }
     }
 
@@ -87,7 +112,10 @@ class PlanDetailViewModel @Inject constructor(
         if (isSavingTemplate) return
         val cleanName = name.trim()
         if (cleanName.isEmpty()) {
-            formError.value = "Informe o nome do treino."
+            formError.value = str(
+                R.string.plan_detail_error_workout_name_required,
+                fallback = "Informe o nome do treino."
+            )
             return
         }
         isSavingTemplate = true
@@ -95,10 +123,18 @@ class PlanDetailViewModel @Inject constructor(
             try {
                 if (editingId == null) {
                     planRepository.createWorkoutTemplate(planId, cleanName)
-                    feedbackMessage.value = "Treino \"$cleanName\" criado."
+                    feedbackMessage.value = str(
+                        R.string.plan_detail_feedback_workout_created,
+                        cleanName,
+                        fallback = "Treino \"$cleanName\" criado."
+                    )
                 } else {
                     planRepository.renameWorkoutTemplate(editingId, cleanName)
-                    feedbackMessage.value = "Treino renomeado para \"$cleanName\"."
+                    feedbackMessage.value = str(
+                        R.string.plan_detail_feedback_workout_renamed,
+                        cleanName,
+                        fallback = "Treino renomeado para \"$cleanName\"."
+                    )
                 }
                 usageTelemetry.record(UsageEventType.WORKOUT_TEMPLATE_SAVED)
                 formError.value = null
@@ -106,7 +142,10 @@ class PlanDetailViewModel @Inject constructor(
             } catch (e: DuplicateResourceException) {
                 formError.value = e.message
             } catch (e: IllegalArgumentException) {
-                formError.value = e.message ?: "Não foi possível salvar o treino."
+                formError.value = e.message ?: str(
+                    R.string.plan_detail_error_save_workout_failed,
+                    fallback = "Não foi possível salvar o treino." // i18n-ignore: JVM test fallback when appContext is null
+                )
             } finally {
                 isSavingTemplate = false
             }
@@ -117,7 +156,11 @@ class PlanDetailViewModel @Inject constructor(
         viewModelScope.launch {
             planRepository.deleteWorkoutTemplate(template.id)
             usageTelemetry.record(UsageEventType.WORKOUT_TEMPLATE_DELETED)
-            feedbackMessage.value = "Treino \"${template.name}\" excluído."
+            feedbackMessage.value = str(
+                R.string.plan_detail_feedback_workout_deleted,
+                template.name,
+                fallback = "Treino \"${template.name}\" excluído." // i18n-ignore: JVM test fallback when appContext is null
+            )
         }
     }
 
@@ -137,12 +180,16 @@ class PlanDetailViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 val json = planRepository.exportPlanToJson(planId)
-                val planName = uiState.value.plan?.name ?: "plano"
+                val planName = uiState.value.plan?.name
+                    ?: str(R.string.plan_detail_default_export_name, fallback = "plano")
                 val fileName = PlanTransferManager.suggestExportFileName(planName)
                 pendingExportJson = json
                 onReady(json, fileName)
             } catch (e: IllegalArgumentException) {
-                feedbackMessage.value = e.message ?: "Não foi possível exportar o plano."
+                feedbackMessage.value = e.message ?: str(
+                    R.string.plan_detail_error_export_failed,
+                    fallback = "Não foi possível exportar o plano." // i18n-ignore: JVM test fallback when appContext is null
+                )
             }
         }
     }
@@ -159,15 +206,24 @@ class PlanDetailViewModel @Inject constructor(
 
     fun notifyJsonCopied() {
         pendingExportJson = null
-        feedbackMessage.value = "JSON do plano copiado para a área de transferência."
+        feedbackMessage.value = str(
+            R.string.plan_detail_feedback_json_copied,
+            fallback = "JSON do plano copiado para a área de transferência." // i18n-ignore: JVM test fallback when appContext is null
+        )
     }
 
     fun notifyJsonSaved() {
-        feedbackMessage.value = "Plano exportado em JSON."
+        feedbackMessage.value = str(
+            R.string.plan_detail_feedback_json_saved,
+            fallback = "Plano exportado em JSON."
+        )
     }
 
     fun notifyJsonSaveFailed(errorMessage: String?) {
         feedbackMessage.value = errorMessage?.takeIf { it.isNotBlank() }
-            ?: "Não foi possível salvar o arquivo JSON."
+            ?: str(
+                R.string.plan_detail_error_save_json,
+                fallback = "Não foi possível salvar o arquivo JSON." // i18n-ignore: JVM test fallback when appContext is null
+            )
     }
 }

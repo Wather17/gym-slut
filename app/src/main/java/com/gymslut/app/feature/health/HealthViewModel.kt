@@ -2,8 +2,10 @@ package com.gymslut.app.feature.health
 
 import android.content.Context
 import android.net.Uri
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gymslut.app.R
 import com.gymslut.app.core.health.HealthConnectAvailability
 import com.gymslut.app.core.health.HealthConnectGateway
 import com.gymslut.app.core.health.HealthInsightsCalculator
@@ -13,6 +15,7 @@ import com.gymslut.app.core.health.HealthSyncManager
 import com.gymslut.app.core.health.HealthSyncResult
 import com.gymslut.app.core.health.HealthWindowSummary
 import com.gymslut.app.core.health.HydrationAggregationResolver
+import com.gymslut.app.core.locale.AppLocaleHelper
 import com.gymslut.app.core.preferences.PreferencesRepository
 import com.gymslut.app.core.time.CurrentDateProvider
 import com.gymslut.app.core.time.CurrentTimeProvider
@@ -32,8 +35,11 @@ import com.gymslut.app.data.repository.MealPlanRepository
 import com.gymslut.app.data.repository.SamsungHealthDomainSelection
 import com.gymslut.app.data.repository.SamsungHealthImportManager
 import com.gymslut.app.data.repository.SamsungHealthImportPreview
+import com.gymslut.app.data.repository.SamsungHealthImportResult
 import com.gymslut.app.data.repository.SessionRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -103,7 +109,7 @@ private data class HealthSourceData(
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
-class HealthViewModel @Inject constructor(
+class HealthViewModel internal constructor(
     healthMetricRepository: HealthMetricRepository,
     mealPlanRepository: MealPlanRepository,
     sessionRepository: SessionRepository,
@@ -115,8 +121,50 @@ class HealthViewModel @Inject constructor(
     private val usageTelemetry: UsageTelemetry = NoOpUsageTelemetry,
     private val hydrationEntryRepository: HydrationEntryRepository? = null,
     private val currentTimeProvider: CurrentTimeProvider? = null,
-    private val samsungHealthImportManager: SamsungHealthImportManager? = null
+    private val samsungHealthImportManager: SamsungHealthImportManager? = null,
+    private val appContext: Context? = null
 ) : ViewModel() {
+
+    @Inject
+    constructor(
+        @ApplicationContext appContext: Context,
+        healthMetricRepository: HealthMetricRepository,
+        mealPlanRepository: MealPlanRepository,
+        sessionRepository: SessionRepository,
+        bodyWeightRepository: BodyWeightRepository,
+        preferencesRepository: PreferencesRepository,
+        healthConnectGateway: HealthConnectGateway,
+        healthSyncManager: HealthSyncManager,
+        currentDateProvider: CurrentDateProvider,
+        usageTelemetry: UsageTelemetry = NoOpUsageTelemetry,
+        hydrationEntryRepository: HydrationEntryRepository? = null,
+        currentTimeProvider: CurrentTimeProvider? = null,
+        samsungHealthImportManager: SamsungHealthImportManager? = null
+    ) : this(
+        healthMetricRepository = healthMetricRepository,
+        mealPlanRepository = mealPlanRepository,
+        sessionRepository = sessionRepository,
+        bodyWeightRepository = bodyWeightRepository,
+        preferencesRepository = preferencesRepository,
+        healthConnectGateway = healthConnectGateway,
+        healthSyncManager = healthSyncManager,
+        currentDateProvider = currentDateProvider,
+        usageTelemetry = usageTelemetry,
+        hydrationEntryRepository = hydrationEntryRepository,
+        currentTimeProvider = currentTimeProvider,
+        samsungHealthImportManager = samsungHealthImportManager,
+        appContext = appContext as Context?
+    )
+
+    private fun localizedContext(): Context? = appContext?.let(AppLocaleHelper::localizedContext)
+
+    private fun activeLocale(): Locale =
+        if (appContext != null) AppLocaleHelper.activeLocale(appContext) else AppLocaleHelper.PT_BR
+
+    private fun string(@StringRes resId: Int, fallback: String, vararg args: Any): String {
+        val ctx = localizedContext()
+        return if (ctx != null) ctx.getString(resId, *args) else fallback
+    }
 
     private val zoneId: ZoneId = ZoneId.systemDefault()
     private val todayFlow = MutableStateFlow<LocalDate>(currentDateProvider.today())
@@ -270,7 +318,12 @@ class HealthViewModel @Inject constructor(
                 if (result is HealthSyncResult.Success || result is HealthSyncResult.PartialSuccess) {
                     usageTelemetry.record(UsageEventType.HEALTH_SYNC_COMPLETED)
                 }
-                feedbackFlow.value = HealthSyncFeedbackFormatter.format(result).first
+                val ctx = localizedContext()
+                feedbackFlow.value = if (ctx != null) {
+                    HealthSyncFeedbackFormatter.format(ctx, result).first
+                } else {
+                    HealthSyncFeedbackFormatter.format(result, activeLocale()).first
+                }
                 refreshStatus()
             } finally {
                 isSyncingFlow.value = false
@@ -289,14 +342,22 @@ class HealthViewModel @Inject constructor(
                 recordedAtEpochMs = nowMs,
                 createdAtEpochMs = nowMs
             )
-            feedbackFlow.value = "+${HealthFormatters.formatHydrationMl(volumeMl)} registrados."
+            val formatted = HealthFormatters.formatHydrationMl(volumeMl, activeLocale())
+            feedbackFlow.value = string(
+                R.string.health_hydration_added_plus,
+                "+$formatted registrados.",
+                formatted
+            )
         }
     }
 
     fun addCustomHydration(volumeMl: Int, timeText: String?) {
         val repo = hydrationEntryRepository ?: return
         if (volumeMl !in HydrationEntrySource.MIN_VOLUME_ML..HydrationEntrySource.MAX_VOLUME_ML) {
-            feedbackFlow.value = "Informe um volume entre 1 e 30.000 mL."
+            feedbackFlow.value = string(
+                R.string.health_hydration_volume_range_feedback,
+                "Informe um volume entre 1 e 30.000 mL."
+            )
             return
         }
         val today = currentDateProvider.today()
@@ -304,7 +365,10 @@ class HealthViewModel @Inject constructor(
         val recordedAtMs = timeText?.trim()?.takeIf { it.isNotEmpty() }?.let { raw ->
             val parsedTime = runCatching { LocalTime.parse(raw) }.getOrNull()
             if (parsedTime == null) {
-                feedbackFlow.value = "Horário inválido. Use o formato HH:mm."
+                feedbackFlow.value = string(
+                    R.string.health_hydration_invalid_time_feedback,
+                    "Horário inválido. Use o formato HH:mm." // i18n-ignore: JVM test fallback when appContext is null
+                )
                 return
             }
             today.atTime(parsedTime).atZone(zoneId).toInstant().toEpochMilli()
@@ -316,14 +380,22 @@ class HealthViewModel @Inject constructor(
                 recordedAtEpochMs = recordedAtMs,
                 createdAtEpochMs = nowMs
             )
-            feedbackFlow.value = "${HealthFormatters.formatHydrationMl(volumeMl)} registrados."
+            val formatted = HealthFormatters.formatHydrationMl(volumeMl, activeLocale())
+            feedbackFlow.value = string(
+                R.string.health_hydration_added,
+                "$formatted registrados.",
+                formatted
+            )
         }
     }
 
     fun setDailyTotalHydration(volumeMl: Int) {
         val repo = hydrationEntryRepository ?: return
         if (volumeMl !in HydrationEntrySource.MIN_VOLUME_ML..HydrationEntrySource.MAX_VOLUME_ML) {
-            feedbackFlow.value = "Informe um total entre 1 e 30.000 mL."
+            feedbackFlow.value = string(
+                R.string.health_hydration_total_range_feedback,
+                "Informe um total entre 1 e 30.000 mL."
+            )
             return
         }
         viewModelScope.launch {
@@ -334,7 +406,12 @@ class HealthViewModel @Inject constructor(
                 volumeMl = volumeMl,
                 createdAtEpochMs = nowMs
             )
-            feedbackFlow.value = "Total do dia fechado em ${HealthFormatters.formatHydrationMl(volumeMl)}."
+            val formatted = HealthFormatters.formatHydrationMl(volumeMl, activeLocale())
+            feedbackFlow.value = string(
+                R.string.health_hydration_total_saved,
+                "Total do dia fechado em $formatted.",
+                formatted
+            )
         }
     }
 
@@ -343,10 +420,13 @@ class HealthViewModel @Inject constructor(
         viewModelScope.launch {
             val nowMs = currentEpochMsFor(currentDateProvider.today())
             val removed = repo.deleteManualEntry(entryId, nowMs)
-            if (removed) {
-                feedbackFlow.value = "Registro de hidratação removido."
+            feedbackFlow.value = if (removed) {
+                string(R.string.health_hydration_deleted, "Registro de hidratação removido.") // i18n-ignore: JVM test fallback when appContext is null
             } else {
-                feedbackFlow.value = "Registros importados não podem ser excluídos manualmente."
+                string(
+                    R.string.health_hydration_delete_imported_error,
+                    "Registros importados não podem ser excluídos manualmente." // i18n-ignore: JVM test fallback when appContext is null
+                )
             }
         }
     }
@@ -358,7 +438,10 @@ class HealthViewModel @Inject constructor(
     fun openHealthConnect() {
         val opened = healthConnectGateway.openHealthConnectSettingsOrStore()
         if (!opened) {
-            feedbackFlow.value = "Não foi possível abrir o Health Connect neste aparelho."
+            feedbackFlow.value = string(
+                R.string.health_open_hc_error,
+                "Não foi possível abrir o Health Connect neste aparelho." // i18n-ignore: JVM test fallback when appContext is null
+            )
         }
     }
 
@@ -374,14 +457,20 @@ class HealthViewModel @Inject constructor(
             try {
                 val preview = importer.prepareFromDocumentUri(context, uri)
                 if (preview.parsedData.isEmpty) {
-                    feedbackFlow.value = "Nenhum dado compatível do Samsung Health foi encontrado neste arquivo."
+                    feedbackFlow.value = string(
+                        R.string.samsung_import_file_empty,
+                        "Nenhum dado compatível do Samsung Health foi encontrado neste arquivo." // i18n-ignore: JVM test fallback when appContext is null
+                    )
                 } else {
                     pendingSamsungImportFlow.value = preview
                 }
             } catch (ce: CancellationException) {
                 throw ce
             } catch (e: Exception) {
-                feedbackFlow.value = e.message ?: "Erro ao ler export do Samsung Health."
+                feedbackFlow.value = e.message ?: string(
+                    R.string.samsung_import_read_file_error,
+                    "Erro ao ler export do Samsung Health."
+                )
             } finally {
                 isImportingSamsungFlow.value = false
             }
@@ -397,11 +486,16 @@ class HealthViewModel @Inject constructor(
             try {
                 val result = importer.commitImport(preview, selection)
                 pendingSamsungImportFlow.value = null
-                feedbackFlow.value = result.formatSummaryPtBr()
+                feedbackFlow.value = formatSamsungHealthImportSummary(localizedContext(), result)
             } catch (ce: CancellationException) {
                 throw ce
             } catch (e: Exception) {
-                feedbackFlow.value = "Erro ao importar Samsung Health: ${e.message ?: "erro"}"
+                val err = e.message ?: string(R.string.settings_short_error, "erro")
+                feedbackFlow.value = string(
+                    R.string.samsung_import_commit_error,
+                    "Erro ao importar Samsung Health: $err",
+                    err
+                )
             } finally {
                 isImportingSamsungFlow.value = false
             }
@@ -410,5 +504,79 @@ class HealthViewModel @Inject constructor(
 
     fun dismissSamsungHealthImport() {
         pendingSamsungImportFlow.value = null
+    }
+}
+
+internal fun formatSamsungHealthImportSummary(
+    context: Context?,
+    result: SamsungHealthImportResult
+): String {
+    if (context == null) return result.formatSummaryPtBr()
+    val res = context.resources
+    val parts = buildList {
+        if (result.hydrationDaysImported > 0) {
+            add(
+                context.getString(
+                    R.string.samsung_import_summary_hydration,
+                    result.hydrationDaysImported,
+                    result.hydrationEntriesImported
+                )
+            )
+        }
+        if (result.sleepDaysImported > 0) {
+            add(context.getString(R.string.samsung_import_summary_sleep, result.sleepDaysImported))
+        }
+        if (result.sleepQualityDaysImported > 0) {
+            add(
+                context.getString(
+                    R.string.samsung_import_summary_sleep_quality,
+                    result.sleepQualityDaysImported
+                )
+            )
+        }
+        if (result.stepsDaysImported > 0) {
+            add(context.getString(R.string.samsung_import_summary_steps, result.stepsDaysImported))
+        }
+        if (result.activityDaysImported > 0) {
+            add(
+                context.getString(
+                    R.string.samsung_import_summary_activity,
+                    result.activityDaysImported
+                )
+            )
+        }
+        if (result.heartRateDaysImported > 0) {
+            add(
+                context.getString(
+                    R.string.samsung_import_summary_heart_rate,
+                    result.heartRateDaysImported
+                )
+            )
+        }
+    }
+    return buildString {
+        if (parts.isEmpty()) {
+            append(context.getString(R.string.samsung_import_summary_empty))
+        } else {
+            append(context.getString(R.string.samsung_import_summary_prefix, parts.joinToString(", ")))
+        }
+        if (result.manualHydrationDaysReplaced > 0) {
+            append(
+                res.getQuantityString(
+                    R.plurals.samsung_import_summary_replaced,
+                    result.manualHydrationDaysReplaced,
+                    result.manualHydrationDaysReplaced
+                )
+            )
+        }
+        if (result.skippedRows > 0) {
+            append(
+                res.getQuantityString(
+                    R.plurals.samsung_import_summary_skipped,
+                    result.skippedRows,
+                    result.skippedRows
+                )
+            )
+        }
     }
 }

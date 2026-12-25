@@ -1,7 +1,9 @@
 package com.gymslut.app.core.media
 
+import com.gymslut.app.core.locale.AppLocaleHelper
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
+import java.util.Locale
 
 /**
  * Tipo de item do catálogo elegível para reporte de asset embutido.
@@ -13,7 +15,13 @@ enum class AssetFeedbackItemType(
     val labelPtBr: String
 ) {
     EQUIPMENT(queryValue = "equipment", labelPtBr = "Aparelho"),
-    EXERCISE(queryValue = "exercise", labelPtBr = "Exercício")
+    EXERCISE(queryValue = "exercise", labelPtBr = "Exercício");
+
+    fun localizedLabel(locale: Locale = AppLocaleHelper.PT_BR): String =
+        if (!AppLocaleHelper.isEnglish(locale)) labelPtBr else when (this) {
+            EQUIPMENT -> "Equipment"
+            EXERCISE -> "Exercise"
+        }
 }
 
 /**
@@ -26,7 +34,16 @@ enum class AssetFeedbackReason(val optionLabel: String) {
     WEIRD_POSTURE("Postura/execução estranha"),
     AMBIGUOUS_ITEM("Ambíguo/parece outro item"),
     CROP_OR_LEGIBILITY("Corte/legibilidade"),
-    OTHER("Outro")
+    OTHER("Outro");
+
+    fun localizedLabel(locale: Locale = AppLocaleHelper.PT_BR): String =
+        if (!AppLocaleHelper.isEnglish(locale)) optionLabel else when (this) {
+            WEIRD_MECHANICS -> "Weird mechanics/equipment"
+            WEIRD_POSTURE -> "Weird posture/form"
+            AMBIGUOUS_ITEM -> "Ambiguous/looks like another item"
+            CROP_OR_LEGIBILITY -> "Cropping/legibility"
+            OTHER -> "Other"
+        }
 }
 
 /**

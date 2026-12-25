@@ -1,0 +1,534 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- ==================== BODY WEIGHT / MEASUREMENTS ==================== -->
+    <string name="bodyweight_tab_weight">Peso</string>
+    <string name="bodyweight_tab_waist">Cintura</string>
+    <string name="bodyweight_shortcut_title">Medidas corporais</string>
+    <string name="bodyweight_shortcut_empty_fallback">Registrar peso, cintura e acompanhar tendência de 7 dias</string>
+    <string name="bodyweight_subtitle_weight_and_waist">Peso: %1$s\nCintura: %2$s</string>
+    <string name="bodyweight_subtitle_weight_only">Peso: %1$s</string>
+    <string name="bodyweight_subtitle_waist_only">Cintura: %1$s</string>
+    <string name="bodyweight_summary_trend_suffix">" • Tendência 7d: %1$s"</string>
+
+    <string name="bodyweight_summary_eyebrow">RESUMO ATUAL</string>
+    <string name="bodyweight_no_records">Sem registros</string>
+    <string name="bodyweight_trend_7d_label">Tendência 7 dias</string>
+    <string name="bodyweight_trend_moving_avg_range">Média móvel [D-6..D]</string>
+    <string name="bodyweight_trend_unavailable_hint">Disponível com 2+ dias na janela</string>
+    <string name="bodyweight_series_delta">Variação acumulada na série: %1$s</string>
+
+    <string name="bodyweight_reminder_card_title">Lembrete</string>
+    <string name="bodyweight_reminder_next">Próximo: %1$s</string>
+    <string name="bodyweight_reminder_disabled">Desativado</string>
+    <string name="bodyweight_reminder_enabled">Ativo</string>
+    <string name="bodyweight_reminder_no_next">Sem próximas ocorrências</string>
+    <string name="bodyweight_reminder_configure">Configurar</string>
+    <string name="bodyweight_reminder_dialog_title_weight">Lembrete de peso</string>
+    <string name="bodyweight_reminder_dialog_title_waist">Lembrete de cintura</string>
+    <string name="bodyweight_reminder_enable_toggle">Ativar lembrete</string>
+    <string name="bodyweight_reminder_recurrence_title">Recorrência</string>
+    <string name="bodyweight_reminder_recurrence_once">Única</string>
+    <string name="bodyweight_reminder_recurrence_daily">Diária</string>
+    <string name="bodyweight_reminder_recurrence_weekly">Dias da semana</string>
+    <string name="bodyweight_reminder_recurrence_every_n">A cada N dias</string>
+    <string name="bodyweight_reminder_weekday_mon">S</string>
+    <string name="bodyweight_reminder_weekday_tue">T</string>
+    <string name="bodyweight_reminder_weekday_wed">Q</string>
+    <string name="bodyweight_reminder_weekday_thu">Q</string>
+    <string name="bodyweight_reminder_weekday_fri">S</string>
+    <string name="bodyweight_reminder_weekday_sat">S</string>
+    <string name="bodyweight_reminder_weekday_sun">D</string>
+    <string name="bodyweight_reminder_weekday_mon_cd">Segunda-feira</string>
+    <string name="bodyweight_reminder_weekday_tue_cd">Terça-feira</string>
+    <string name="bodyweight_reminder_weekday_wed_cd">Quarta-feira</string>
+    <string name="bodyweight_reminder_weekday_thu_cd">Quinta-feira</string>
+    <string name="bodyweight_reminder_weekday_fri_cd">Sexta-feira</string>
+    <string name="bodyweight_reminder_weekday_sat_cd">Sábado</string>
+    <string name="bodyweight_reminder_weekday_sun_cd">Domingo</string>
+    <string name="bodyweight_reminder_interval_label">Intervalo em dias (1–365)</string>
+    <string name="bodyweight_reminder_time_button">Horário: %1$s</string>
+    <string name="bodyweight_reminder_date_button">Data inicial: %1$s</string>
+    <string name="bodyweight_reminder_suppress_today">Não lembrar se já registrei hoje</string>
+    <string name="bodyweight_reminder_error_interval">O intervalo deve estar entre 1 e 365 dias.</string>
+    <string name="bodyweight_reminder_error_weekdays">Selecione pelo menos um dia da semana.</string>
+    <string name="bodyweight_reminder_time_picker_title">Horário do lembrete</string>
+    <string name="bodyweight_reminder_save_error">Não foi possível salvar o lembrete.</string>
+    <string name="bodyweight_reminder_permission_denied">Notificações desativadas. Ative a permissão nas configurações do app para receber lembretes; você ainda pode registrar medidas normalmente.</string>
+
+    <string name="bodyweight_chart_title">Evolução e tendência (7 dias)</string>
+    <string name="bodyweight_chart_trend_legend">Média móvel 7d</string>
+    <string name="bodyweight_chart_a11y_trend_suffix">, tendência atual %1$s %2$s</string>
+    <plurals name="bodyweight_chart_a11y_summary">
+        <item quantity="one">Gráfico de %1$s com %2$d dia registrado, entre %3$s e %4$s %5$s%6$s</item>
+        <item quantity="other">Gráfico de %1$s com %2$d dias registrados, entre %3$s e %4$s %5$s%6$s</item>
+    </plurals>
+
+    <string name="bodyweight_badge_first_of_day">1ª DO DIA</string>
+    <string name="bodyweight_badge_extra_of_day">EXTRA DO DIA</string>
+    <string name="bodyweight_month_expanded">Expandido</string>
+    <string name="bodyweight_month_collapsed">Recolhido</string>
+    <plurals name="bodyweight_entry_count">
+        <item quantity="one">%1$d registro</item>
+        <item quantity="other">%1$d registros</item>
+    </plurals>
+
+    <string name="bodyweight_weight_current_title">Peso do dia</string>
+    <string name="bodyweight_weight_primary_action">Registrar pesagem</string>
+    <string name="bodyweight_weight_daily_legend">1ª pesagem do dia</string>
+    <string name="bodyweight_weight_chart_empty">Registre sua primeira pesagem para visualizar a curva diária e a média móvel de 7 dias.</string>
+    <string name="bodyweight_weight_history_title">Histórico de pesagens</string>
+    <string name="bodyweight_weight_history_subtitle">Todas as medições ficam salvas aqui. Apenas a 1ª pesagem do dia representa o dia no gráfico.</string>
+    <string name="bodyweight_weight_empty_title">Nenhuma pesagem registrada</string>
+    <string name="bodyweight_weight_empty_subtitle">Toque em Registrar pesagem para lançar sua primeira medida pela manhã.</string>
+    <string name="bodyweight_weight_edit_cd">Editar pesagem</string>
+    <string name="bodyweight_weight_delete_cd">Excluir pesagem</string>
+    <string name="bodyweight_weight_dialog_create_title">Registrar pesagem</string>
+    <string name="bodyweight_weight_dialog_edit_title">Editar pesagem</string>
+    <string name="bodyweight_weight_dialog_guide">Pesagem padronizada: pese-se pela manhã, após ir ao banheiro, antes de comer, beber ou treinar, usando a mesma balança e roupas semelhantes.</string>
+    <string name="bodyweight_weight_field_label">Peso (kg)</string>
+    <string name="bodyweight_weight_field_placeholder">Ex.: 78,5</string>
+    <string name="bodyweight_weight_delete_dialog_title">Excluir pesagem</string>
+    <string name="bodyweight_weight_noun">Pesagem</string>
+    <string name="bodyweight_weight_deleted">Pesagem excluída.</string>
+
+    <string name="bodyweight_waist_current_title">Cintura do dia</string>
+    <string name="bodyweight_waist_primary_action">Registrar cintura</string>
+    <string name="bodyweight_waist_daily_legend">1ª medida do dia</string>
+    <string name="bodyweight_waist_chart_empty">Registre sua primeira medida da cintura para visualizar a curva diária e a média móvel de 7 dias.</string>
+    <string name="bodyweight_waist_history_title">Histórico de cintura</string>
+    <string name="bodyweight_waist_history_subtitle">Todas as medições ficam salvas aqui. Apenas a 1ª medida do dia representa o dia no gráfico.</string>
+    <string name="bodyweight_waist_empty_title">Nenhuma medida registrada</string>
+    <string name="bodyweight_waist_empty_subtitle">Toque em Registrar cintura para lançar sua primeira medição padronizada.</string>
+    <string name="bodyweight_waist_edit_cd">Editar medida</string>
+    <string name="bodyweight_waist_delete_cd">Excluir medida</string>
+    <string name="bodyweight_waist_dialog_create_title">Registrar cintura</string>
+    <string name="bodyweight_waist_dialog_edit_title">Editar cintura</string>
+    <string name="bodyweight_waist_dialog_guide">Medição padronizada: meça pela manhã em jejum, com o abdômen relaxado após expirar normalmente e a fita nivelada na altura do umbigo sem comprimir a pele.</string>
+    <string name="bodyweight_waist_field_label">Cintura (cm)</string>
+    <string name="bodyweight_waist_field_placeholder">Ex.: 93,5</string>
+    <string name="bodyweight_waist_delete_dialog_title">Excluir medida</string>
+    <string name="bodyweight_waist_noun">Medida de cintura</string>
+    <string name="bodyweight_waist_deleted">Medida de cintura excluída.</string>
+
+    <string name="bodyweight_delete_message">Deseja excluir o registro de %1$s em %2$s?</string>
+    <string name="bodyweight_form_date_label">Data</string>
+    <string name="bodyweight_form_time_label">Horário</string>
+    <string name="bodyweight_form_update_action">Atualizar</string>
+    <string name="bodyweight_time_picker_title">Selecionar horário</string>
+    <string name="bodyweight_saved_future">%1$s salva para %2$s (visível a partir dessa data).</string>
+    <string name="bodyweight_saved">%1$s registrada.</string>
+    <string name="bodyweight_updated_future">%1$s atualizada para %2$s (visível a partir dessa data).</string>
+    <string name="bodyweight_updated">%1$s atualizada.</string>
+    <string name="bodyweight_save_error">Não foi possível salvar a medição.</string>
+
+    <string name="bodyweight_error_weight_empty">Informe o peso em kg.</string>
+    <string name="bodyweight_error_weight_separator">Use apenas vírgula ou ponto como separador decimal (ex.: 78,5).</string>
+    <string name="bodyweight_error_weight_invalid">Informe um peso numérico válido (ex.: 78,5).</string>
+    <string name="bodyweight_error_weight_non_positive">O peso deve ser maior que zero.</string>
+    <string name="bodyweight_error_weight_range">Informe um peso entre 1 kg e 500 kg.</string>
+    <string name="bodyweight_error_waist_empty">Informe a medida da cintura em cm.</string>
+    <string name="bodyweight_error_waist_separator">Use apenas vírgula ou ponto como separador decimal (ex.: 93,5).</string>
+    <string name="bodyweight_error_waist_invalid">Informe uma medida numérica válida (ex.: 93,5).</string>
+    <string name="bodyweight_error_waist_non_positive">A medida da cintura deve ser maior que zero.</string>
+    <string name="bodyweight_error_waist_range">Informe uma medida entre 10 cm e 300 cm.</string>
+
+    <!-- ==================== HEALTH ==================== -->
+    <string name="health_empty_title">Nenhum dado de saúde ainda</string>
+    <string name="health_empty_description">Conecte o Android Health Connect para acompanhar Sono, Passos (NEAT) e Hidratação junto com sua dieta, treinos e peso — ou registre sua hidratação manualmente abaixo.</string>
+    <string name="health_syncing_ellipsis">Sincronizando...</string>
+    <string name="health_syncing">Sincronizando</string>
+    <string name="health_sync_now">Sincronizar agora</string>
+    <string name="health_sync_short">Sincronizar</string>
+    <string name="health_connect_in_settings">Conectar em Configurações</string>
+    <string name="health_install_hc">Instalar Health Connect</string>
+    <string name="health_import_samsung_button">Importar do Samsung Health (.zip / CSV)</string>
+    <string name="health_last_sync_label">ÚLTIMA SINCRONIZAÇÃO</string>
+    <string name="health_never_synced">Nunca sincronizado</string>
+    <string name="health_correlations_title">Cruzamentos com sua Rotina</string>
+
+    <string name="health_sleep_title">SONO</string>
+    <string name="health_sleep_last_night">Última noite registrada</string>
+    <string name="health_average_window_label">MÉDIA %1$dD</string>
+    <string name="health_sleep_no_stages">Sem estágios detalhados para a última noite.</string>
+    <string name="health_sleep_stage_deep">Profundo</string>
+    <string name="health_sleep_stage_rem">REM</string>
+    <string name="health_sleep_stage_light">Leve</string>
+    <string name="health_sleep_stage_awake">Acordado</string>
+    <string name="health_sleep_stages_a11y">Estágios de sono: profundo %1$dmin, REM %2$dmin, leve %3$dmin, acordado %4$dmin</string>
+    <string name="health_sleep_gte_7h">≥ 7H</string>
+    <string name="health_sleep_lt_6h">&lt; 6H</string>
+    <plurals name="health_nights_count">
+        <item quantity="one">%1$d noite</item>
+        <item quantity="other">%1$d noites</item>
+    </plurals>
+    <string name="health_sleep_avg_schedule">HORÁRIO MÉDIO</string>
+    <string name="health_sleep_score_night">SCORE (NOITE)</string>
+    <string name="health_sleep_score_avg">SCORE (MÉDIA %1$dD)</string>
+    <string name="health_sleep_efficiency">EFICIÊNCIA</string>
+    <string name="health_sleep_empty_hc">Sem registros de sono no Health Connect nesta janela.</string>
+    <string name="health_sleep_no_permission">Permissão de Sono não concedida no Health Connect.</string>
+    <string name="health_sleep_ref_7h">Ref. 7h</string>
+    <string name="health_sleep_chart_a11y">Gráfico de sono dos últimos %1$d dias com referência de 7 horas.</string>
+
+    <string name="health_steps_title">PASSOS (NEAT)</string>
+    <string name="health_today_upper">HOJE</string>
+    <string name="health_delta_7d_vs_prev">7D VS ANT.</string>
+    <string name="health_steps_empty_hc">Sem registros de passos no Health Connect nesta janela.</string>
+    <string name="health_steps_no_permission">Permissão de Passos não concedida no Health Connect.</string>
+    <string name="health_steps_chart_a11y">Gráfico de passos diários dos últimos %1$d dias.</string>
+
+    <string name="health_hydration_title">HIDRATAÇÃO</string>
+    <string name="health_hydration_source_label">Fonte: %1$s</string>
+    <string name="health_hydration_source_imported">Importado</string>
+    <string name="health_hydration_source_daily_total">Total do dia</string>
+    <string name="health_hydration_source_manual">Manual</string>
+    <string name="health_hydration_source_hc">Health Connect</string>
+    <string name="health_hydration_imported_priority_note">Registros importados têm prioridade sobre lançamentos manuais.</string>
+    <plurals name="health_hydration_stale_note">
+        <item quantity="one">Dados de hidratação defasados (último registro há %1$d dia).</item>
+        <item quantity="other">Dados de hidratação defasados (último registro há %1$d dias).</item>
+    </plurals>
+    <string name="health_hydration_target_met">META ATINGIDA</string>
+    <plurals name="health_days_count">
+        <item quantity="one">%1$d dia</item>
+        <item quantity="other">%1$d dias</item>
+    </plurals>
+    <string name="health_hydration_ref_weight">Ref. %1$s • 35 mL/kg</string>
+    <string name="health_hydration_ref">Ref. %1$s</string>
+    <string name="health_hydration_add_250">+250 mL</string>
+    <string name="health_hydration_add_500">+500 mL</string>
+    <string name="health_hydration_add_other">+ Outro</string>
+    <string name="health_hydration_add_250_cd">Registrar mais 250 mililitros de água</string>
+    <string name="health_hydration_add_500_cd">Registrar mais 500 mililitros de água</string>
+    <string name="health_hydration_add_250_today_cd">Registrar mais 250 mililitros de água hoje</string>
+    <string name="health_hydration_add_500_today_cd">Registrar mais 500 mililitros de água hoje</string>
+    <string name="health_hydration_close_daily_total">Fechar total do dia</string>
+    <string name="health_hydration_delete_entry_cd">Remover registro de %1$s</string>
+    <string name="health_hydration_empty_hc">Sem registros de hidratação no Health Connect nesta janela (depende de um app que grave água no HC).</string>
+    <string name="health_hydration_no_permission">Permissão de Hidratação não concedida no Health Connect.</string>
+    <string name="health_hydration_chart_a11y">Gráfico de hidratação dos últimos %1$d dias com referência de %2$s.</string>
+    <string name="health_hydration_dialog_custom_title">Registrar água</string>
+    <string name="health_hydration_dialog_volume_label">Volume (mL)</string>
+    <string name="health_hydration_dialog_volume_error">Use entre 1 e 30.000 mL</string>
+    <string name="health_hydration_dialog_time_label">Horário opcional (HH:mm)</string>
+    <string name="health_hydration_dialog_time_placeholder">Ex.: 14:30</string>
+    <string name="health_hydration_dialog_total_title">Fechar total do dia</string>
+    <string name="health_hydration_dialog_total_body">Salva o total completo do dia sem horários individuais. Uma importação futura do Samsung Health poderá sobrescrever este fechamento automaticamente.</string>
+    <string name="health_hydration_dialog_total_label">Total do dia (mL)</string>
+    <string name="health_hydration_dialog_total_save">Salvar total</string>
+    <string name="health_hydration_added_plus">+%1$s registrados.</string>
+    <string name="health_hydration_added">%1$s registrados.</string>
+    <string name="health_hydration_volume_range_feedback">Informe um volume entre 1 e 30.000 mL.</string>
+    <string name="health_hydration_total_range_feedback">Informe um total entre 1 e 30.000 mL.</string>
+    <string name="health_hydration_invalid_time_feedback">Horário inválido. Use o formato HH:mm.</string>
+    <string name="health_hydration_total_saved">Total do dia fechado em %1$s.</string>
+    <string name="health_hydration_deleted">Registro de hidratação removido.</string>
+    <string name="health_hydration_delete_imported_error">Registros importados não podem ser excluídos manualmente.</string>
+
+    <string name="health_activity_title">GASTO E ATIVIDADE (ESTIMADO)</string>
+    <string name="health_activity_active">ATIVO</string>
+    <string name="health_activity_basal">BASAL</string>
+    <string name="health_activity_total_est">TOTAL EST.</string>
+    <string name="health_activity_active_time">TEMPO ATIVO</string>
+    <string name="health_activity_exercise">EXERCÍCIO</string>
+    <string name="health_activity_empty">Sem registros de gasto ativo nesta janela.</string>
+    <string name="health_activity_chart_a11y">Gráfico de gasto calórico ativo estimado dos últimos %1$d dias.</string>
+    <string name="health_activity_disclaimer">Valores estimados pelo wearable — use como tendência educativa, não como prescrição calórica.</string>
+
+    <string name="health_hr_title">FREQUÊNCIA CARDÍACA</string>
+    <string name="health_hr_min_latest">FC MÍN. (ÚLT.)</string>
+    <string name="health_hr_min_avg">MÉDIA FC MÍN.</string>
+    <string name="health_hr_mean">FC MÉDIA</string>
+    <string name="health_hr_empty">Sem registros de frequência cardíaca nesta janela.</string>
+    <string name="health_hr_chart_a11y">Gráfico de frequência cardíaca mínima diária dos últimos %1$d dias.</string>
+
+    <string name="health_corr_sleep_diet_title">Sono × Dieta</string>
+    <string name="health_corr_sleep_diet_body">Aderência ≥ 7h: %1$s (%2$dd) • &lt; 6h: %3$s (%4$dd).</string>
+    <string name="health_corr_sleep_workouts_title">Sono × Treinos</string>
+    <string name="health_corr_sleep_workouts_body">Treinos após ≥ 7h: %1$s (%2$d/%3$d) • &lt; 6h: %4$s (%5$d/%6$d).</string>
+    <string name="health_corr_sleep_weight_title">Sono × Oscilação de Peso</string>
+    <string name="health_corr_sleep_weight_body">Variação média ≥ 7h: %1$s (%2$d pares) • &lt; 6h: %3$s (%4$d pares).</string>
+    <string name="health_corr_steps_weight_title">Passos (NEAT) × Peso</string>
+    <string name="health_corr_steps_weight_body">Últimos 7d: %1$s/dia vs %2$s/dia (%3$s)%4$s.</string>
+    <string name="health_corr_weight_weekly_suffix">" • peso %1$s/sem"</string>
+    <string name="health_corr_hydration_title">Hidratação × Rotina</string>
+    <string name="health_corr_hydration_body">Treinos (≥ %1$s): %2$s vs baixa: %3$s.%4$s%5$s</string>
+    <string name="health_corr_hydration_diet_part">" Dieta: %1$s vs %2$s."</string>
+    <plurals name="health_corr_hydration_stale_suffix">
+        <item quantity="one">" • Atenção: dados de hidratação defasados (último registro há %1$d dia)."</item>
+        <item quantity="other">" • Atenção: dados de hidratação defasados (último registro há %1$d dias)."</item>
+    </plurals>
+    <string name="health_corr_energy_weight_title">Gasto estimado × Tendência de peso</string>
+    <string name="health_corr_energy_weight_body">Últimos 7d: %1$s/dia vs %2$s/dia (%3$s)%4$s. Contexto educativo (gasto estimado).</string>
+
+    <string name="health_today_card_title">Saúde</string>
+    <string name="health_today_card_a11y">Saúde. Sono: %1$s. Passos: %2$s. Água: %3$s. Toque para abrir detalhes.</string>
+    <string name="health_today_sleep_label">SONO</string>
+    <string name="health_today_steps_label">PASSOS</string>
+    <string name="health_today_water_label">ÁGUA</string>
+
+    <string name="health_open_hc_error">Não foi possível abrir o Health Connect neste aparelho.</string>
+
+    <!-- Health Sync Feedback -->
+    <string name="health_domain_sleep">Sono</string>
+    <string name="health_domain_steps">Passos</string>
+    <string name="health_domain_hydration">Hidratação</string>
+    <string name="health_sync_empty">Health Connect consultado — nenhum registro encontrado nos últimos %1$d dias. Confira se o app de origem (ex.: Samsung Health) está sincronizado.</string>
+    <string name="health_sync_throttled">Aguarde alguns minutos antes de sincronizar novamente.</string>
+    <string name="health_sync_missing_permissions">Autorize ao menos uma permissão no Health Connect.</string>
+    <string name="health_sync_not_installed">Health Connect não está instalado neste dispositivo.</string>
+    <string name="health_sync_not_supported">Health Connect não está suportado neste dispositivo.</string>
+    <string name="health_sync_error">Erro ao sincronizar saúde: %1$s</string>
+    <string name="health_sync_success_full">Sincronizado (%1$d dias: %2$s).</string>
+    <string name="health_sync_success_partial_data">Sincronizado (%1$d dias: %2$s; sem registros de %3$s no Health Connect).</string>
+    <string name="health_sync_success_generic">Sincronizado (%1$d dias atualizados).</string>
+    <string name="health_sync_partial_data_prefix">"%1$d dias: %2$s; "</string>
+    <string name="health_sync_partial_days_prefix">"%1$d dias; "</string>
+    <string name="health_sync_partial_failure_domains">falha ao ler %1$s</string>
+    <string name="health_sync_partial_failure_generic">falha parcial</string>
+    <string name="health_sync_partial_wrapper">Sincronização parcial (%1$s%2$s).</string>
+    <string name="health_sync_no_failures">nenhuma</string>
+
+    <!-- Samsung Health Import Sheet & Feedback -->
+    <string name="samsung_import_title">Importar do Samsung Health</string>
+    <string name="samsung_import_range">Período encontrado: %1$s</string>
+    <string name="samsung_import_no_valid_records">Sem registros válidos</string>
+    <string name="samsung_import_default_note">Por padrão, apenas dados indisponíveis no Health Connect vêm marcados.</string>
+    <string name="samsung_import_domain_hydration">Hidratação</string>
+    <string name="samsung_import_domain_sleep_quality">Qualidade do sono (score e eficiência)</string>
+    <string name="samsung_import_domain_activity">Gasto e Atividade</string>
+    <string name="samsung_import_domain_heart_rate">Frequência Cardíaca (diária)</string>
+    <string name="samsung_import_domain_sleep">Sono (duração e estágios)</string>
+    <string name="samsung_import_domain_steps">Passos</string>
+    <string name="samsung_import_missing_in_file">Ausente neste arquivo</string>
+    <string name="samsung_import_hydration_counts">%1$d registros / %2$d dias</string>
+    <plurals name="samsung_import_manual_replace_warning">
+        <item quantity="one">Atenção: %1$d dia de Hidratação com lançamento manual será substituído pelos dados importados (dono da verdade).</item>
+        <item quantity="other">Atenção: %1$d dias de Hidratação com lançamento manual serão substituídos pelos dados importados (dono da verdade).</item>
+    </plurals>
+    <plurals name="samsung_import_skipped_rows_warning">
+        <item quantity="one">%1$d linha inválida será ignorada.</item>
+        <item quantity="other">%1$d linhas inválidas serão ignoradas.</item>
+    </plurals>
+    <string name="samsung_import_in_progress">Importando...</string>
+    <string name="samsung_import_file_empty">Nenhum dado compatível do Samsung Health foi encontrado neste arquivo.</string>
+    <string name="samsung_import_folder_empty">Nenhum CSV compatível do Samsung Health foi encontrado nesta pasta.</string>
+    <string name="samsung_import_read_file_error">Erro ao ler export do Samsung Health.</string>
+    <string name="samsung_import_read_folder_error">Erro ao ler pasta do Samsung Health.</string>
+    <string name="samsung_import_commit_error">Erro ao importar Samsung Health: %1$s</string>
+    <string name="samsung_import_summary_empty">Nenhum domínio novo importado.</string>
+    <string name="samsung_import_summary_prefix">Importado — %1$s.</string>
+    <string name="samsung_import_summary_hydration">Hidratação: %1$d dias (%2$d reg.)</string>
+    <string name="samsung_import_summary_sleep">Sono: %1$d dias</string>
+    <string name="samsung_import_summary_sleep_quality">Qualidade do sono: %1$d dias</string>
+    <string name="samsung_import_summary_steps">Passos: %1$d dias</string>
+    <string name="samsung_import_summary_activity">Gasto/Atividade: %1$d dias</string>
+    <string name="samsung_import_summary_heart_rate">FC diária: %1$d dias</string>
+    <plurals name="samsung_import_summary_replaced">
+        <item quantity="one">" %1$d dia manual substituído."</item>
+        <item quantity="other">" %1$d dias manuais substituídos."</item>
+    </plurals>
+    <plurals name="samsung_import_summary_skipped">
+        <item quantity="one">" %1$d linha ignorada."</item>
+        <item quantity="other">" %1$d linhas ignoradas."</item>
+    </plurals>
+
+    <!-- ==================== HISTORY ==================== -->
+    <string name="history_health_shortcut">Saúde (Sono, Passos e Água)</string>
+    <string name="history_summary_title">Resumo de treinos</string>
+    <string name="history_summary_this_week">Esta semana: %1$s · %2$s · %3$d min</string>
+    <plurals name="history_workouts_count">
+        <item quantity="one">%1$d treino</item>
+        <item quantity="other">%1$d treinos</item>
+    </plurals>
+    <plurals name="history_sets_count">
+        <item quantity="one">%1$d série</item>
+        <item quantity="other">%1$d séries</item>
+    </plurals>
+    <string name="history_summary_volume">Volume: %1$s (%2$s%3$s vs. semana anterior)</string>
+    <string name="history_summary_30d">Últimos 30 dias: %1$s · sequência: %2$d sem.</string>
+    <string name="history_muscle_7d">7 dias</string>
+    <string name="history_muscle_30d">30 dias</string>
+    <string name="history_muscle_title">Séries por grupo muscular</string>
+    <string name="history_muscle_empty">Sem séries concluídas neste período.</string>
+    <string name="history_muscle_other">Outros</string>
+    <string name="history_exercise_picker_button">Consultar cargas por exercício</string>
+    <string name="history_empty_title">Nenhum treino concluído</string>
+    <string name="history_empty_description">Finalize um treino na aba Hoje para acompanhar seu histórico e volume aqui.</string>
+    <string name="history_metric_sets">SÉRIES</string>
+    <string name="history_metric_volume">VOLUME</string>
+    <string name="history_metric_cardio">CARDIO</string>
+    <string name="history_metric_duration">DURAÇÃO</string>
+    <string name="history_metric_total_volume">VOLUME TOTAL</string>
+    <string name="history_exercise_picker_title">Histórico por exercício</string>
+    <string name="history_exercise_picker_placeholder">Buscar exercício...</string>
+    <string name="history_exercise_fallback">Exercício</string>
+    <string name="history_duration_less_than_min">&lt; 1 min</string>
+    <string name="history_session_summary_volume">Volume %1$s</string>
+    <string name="history_session_summary_total_reps">Total %1$d reps</string>
+    <string name="history_session_summary_total_duration">Total %1$s</string>
+
+    <string name="history_session_not_found">Sessão não encontrada.</string>
+    <string name="history_session_comparison">Vs. sessão anterior da ficha: %1$s%2$s · %3$s%4$d séries</string>
+    <plurals name="history_session_pr_count">
+        <item quantity="one">%1$d PR nesta sessão</item>
+        <item quantity="other">%1$d PRs nesta sessão</item>
+    </plurals>
+    <string name="history_session_pr_badge">PR nesta sessão</string>
+    <string name="history_session_set_incomplete">" (não concluída)"</string>
+    <string name="history_session_open_exercise_history">Ver evolução deste exercício →</string>
+    <string name="history_session_delete_button">Excluir sessão do histórico</string>
+    <string name="history_session_delete_dialog_title">Excluir sessão</string>
+    <string name="history_session_delete_dialog_message">Deseja remover esta sessão concluída do histórico?</string>
+
+    <string name="exercise_history_empty_title">Sem histórico registrado</string>
+    <string name="exercise_history_empty_description">Nenhuma sessão concluída registrada para este exercício.</string>
+    <string name="exercise_history_prs_title">Recordes pessoais</string>
+    <string name="exercise_history_prs_empty">Ainda não há séries elegíveis para calcular recordes.</string>
+    <string name="exercise_history_e1rm_hint">e1RM indisponível: registre séries entre 1 e 15 repetições.</string>
+    <string name="exercise_history_evolution_title">Evolução por sessão</string>
+    <string name="exercise_history_evolution_empty">Registre mais uma sessão concluída para comparar a evolução.</string>
+    <string name="exercise_history_pr_badge">PR</string>
+    <string name="exercise_history_pr_achieved">Alcançado em %1$s</string>
+    <string name="exercise_history_chart_a11y_prefix">"Gráfico de %1$s: "</string>
+
+    <!-- ==================== SETTINGS ==================== -->
+    <string name="settings_telemetry_title">Telemetria de uso</string>
+    <string name="settings_telemetry_subtitle">Registra apenas áreas abertas e ações concluídas, sem valores pessoais.</string>
+    <string name="settings_telemetry_collect_title">Coletar telemetria de uso</string>
+    <string name="settings_telemetry_collect_subtitle">Desativar interrompe novos registros e mantém o histórico existente</string>
+    <string name="settings_telemetry_backup_title">Incluir telemetria nos backups</string>
+    <string name="settings_telemetry_backup_subtitle">Desativar mantém eventos no aparelho e fora dos backups R2</string>
+    <string name="settings_telemetry_export_csv">Exportar telemetria (CSV)</string>
+    <string name="settings_telemetry_export_json">Exportar telemetria (JSON)</string>
+    <string name="settings_telemetry_export_success">Telemetria exportada em %1$s com sucesso.</string>
+    <string name="settings_telemetry_export_error_generic">Não foi possível salvar a exportação de telemetria.</string>
+    <string name="settings_telemetry_export_csv_error">Erro ao gravar CSV: %1$s</string>
+    <string name="settings_telemetry_export_json_error">Erro ao gravar JSON: %1$s</string>
+
+    <string name="settings_appearance_title">Aparência</string>
+    <string name="settings_theme_dark">Escuro</string>
+    <string name="settings_theme_light">Claro</string>
+    <string name="settings_theme_system">Sistema</string>
+
+    <string name="settings_workout_title">Treino e descanso</string>
+    <string name="settings_keep_screen_on_title">Manter tela ligada durante o treino</string>
+    <string name="settings_keep_screen_on_subtitle">Evita que o celular apague no meio da série</string>
+    <string name="settings_haptic_title">Feedback tátil nas séries</string>
+    <string name="settings_haptic_subtitle">Vibração leve ao marcar uma série como concluída</string>
+    <string name="settings_auto_rest_title">Iniciar descanso automaticamente</string>
+    <string name="settings_auto_rest_subtitle">Começa o timer ao marcar uma série como concluída</string>
+    <string name="settings_rest_vibration_title">Vibrar ao finalizar o descanso</string>
+    <string name="settings_rest_vibration_subtitle">Avisa com vibração quando o tempo zerar</string>
+    <string name="settings_notif_control_title">Controle na barra de notificações</string>
+    <string name="settings_notif_control_subtitle">Registrar séries, carga e repetições sem abrir o app</string>
+    <string name="settings_gamification_title">Gamificação (XP, níveis e streaks)</string>
+    <string name="settings_gamification_subtitle">Exibe progresso opcional na aba Hoje com base no seu histórico</string>
+
+    <string name="settings_backup_title">Backup de dados</string>
+    <string name="settings_backup_subtitle">Exporte um pacote .zip com seus aparelhos, exercícios, planos, histórico, fotos customizadas e preferências do app, ou restaure backups .zip e .json antigos.</string>
+    <string name="settings_backup_export">Exportar backup (.zip)</string>
+    <string name="settings_backup_restore">Restaurar backup (.zip ou .json)</string>
+    <string name="settings_backup_stream_out_error">Fluxo de saída indisponível.</string>
+    <string name="settings_backup_stream_in_error">Fluxo de entrada indisponível.</string>
+    <string name="settings_backup_write_error">Erro ao gravar arquivo: %1$s</string>
+    <string name="settings_backup_read_error">Não foi possível ler o arquivo selecionado.</string>
+    <string name="settings_backup_export_success">Backup ZIP exportado com sucesso.</string>
+    <string name="settings_backup_export_error_generic">Não foi possível salvar o arquivo de backup.</string>
+    <string name="settings_backup_invalid">Arquivo de backup inválido.</string>
+    <string name="settings_backup_prepare_error">Não foi possível ler o backup: %1$s</string>
+    <string name="settings_backup_restore_success">Backup restaurado com sucesso.</string>
+    <string name="settings_backup_restore_validation_error">Falha na validação do backup.</string>
+    <string name="settings_backup_restore_error">Erro ao restaurar backup: %1$s</string>
+    <string name="settings_unknown_error">erro desconhecido</string>
+    <string name="settings_short_error">erro</string>
+
+    <string name="settings_restore_dialog_title">Restaurar backup</string>
+    <string name="settings_restore_legacy_note">\n\nFormato JSON legado (sem fotos locais).</string>
+    <string name="settings_restore_preferences_note">\n• O tema, as preferências de treino e as políticas de backup na nuvem também serão restaurados.</string>
+    <string name="settings_restore_dialog_message">Esta ação substituirá todos os dados atuais por:\n• %1$d plano(s) de treino e %2$d sessão(ões)\n• %3$d aparelho(s) e %4$d exercício(s)\n• %5$d plano(s) alimentar(es) e %6$d alimento(s)\n• %7$d pesagem(ns) e %8$d medida(s) de cintura\n• %9$d foto(s) customizada(s)%10$s%11$s\n\nDeseja continuar?</string>
+
+    <string name="settings_body_reminders_title">Lembretes de medidas corporais</string>
+    <string name="settings_body_reminders_status">Peso: %1$s · Cintura: %2$s</string>
+    <string name="settings_body_reminders_action">Configurar medidas</string>
+
+    <string name="settings_about_title">Sobre</string>
+    <string name="settings_about_debug_suffix">" • Debug"</string>
+    <string name="settings_about_version">v%1$s (%2$d)%3$s</string>
+    <string name="settings_about_footer" formatted="false">100% offline • Licença MIT</string>
+
+    <string name="settings_debug_badge">DEBUG ONLY</string>
+    <string name="settings_debug_title">Ferramentas de Debug</string>
+    <string name="settings_debug_subtitle">Diagnóstico local do Room, vitrine do Design System e utilitários exclusivos desta variante de testes.</string>
+    <string name="settings_debug_open">Abrir ferramentas de Debug</string>
+
+    <!-- Cloud Backup (Cloudflare R2) -->
+    <string name="settings_cloud_title">Backup na Nuvem (Cloudflare R2)</string>
+    <string name="settings_cloud_badge_unconfigured">NÃO CONFIGURADO</string>
+    <string name="settings_cloud_badge_syncing">SINCRONIZANDO</string>
+    <string name="settings_cloud_badge_error">ERRO</string>
+    <string name="settings_cloud_badge_connected">CONECTADO</string>
+    <string name="settings_cloud_description" formatted="false">Envie seus backups .zip (dados e fotos) automaticamente para o seu próprio bucket Cloudflare R2, 100% sob seu controle.</string>
+    <string name="settings_cloud_configure">Configurar Cloudflare R2</string>
+    <string name="settings_cloud_last_backup">Último backup: %1$s%2$s</string>
+    <string name="settings_cloud_auto_title">Backup automático</string>
+    <string name="settings_cloud_auto_subtitle">Envia ao finalizar treinos e 1× por dia</string>
+    <string name="settings_cloud_wifi_title">Somente no Wi-Fi</string>
+    <string name="settings_cloud_wifi_subtitle">Evita consumo de dados móveis com fotos</string>
+    <string name="settings_cloud_retention_title">Manter últimos backups</string>
+    <string name="settings_cloud_backup_now">Fazer backup agora</string>
+    <string name="settings_cloud_restore">Restaurar da nuvem</string>
+    <string name="settings_cloud_manage">Configurar / Desconectar R2</string>
+
+    <string name="settings_cloud_config_intro">Informe as credenciais do seu bucket R2. As chaves ficam criptografadas apenas neste aparelho.</string>
+    <string name="settings_cloud_account_id_label">Account ID</string>
+    <string name="settings_cloud_account_id_placeholder">ex.: 8f2a1c3d4e5f...</string>
+    <string name="settings_cloud_bucket_label">Bucket</string>
+    <string name="settings_cloud_bucket_placeholder">ex.: gymslut-backups</string>
+    <string name="settings_cloud_access_key_label">Access Key ID</string>
+    <string name="settings_cloud_secret_key_label">Secret Access Key</string>
+    <string name="settings_cloud_secret_key_keep_hint">Manter chave atual (deixe em branco)</string>
+    <string name="settings_cloud_secret_hide_cd">Ocultar chave</string>
+    <string name="settings_cloud_secret_show_cd">Mostrar chave</string>
+    <string name="settings_cloud_prefix_label">Prefixo</string>
+    <string name="settings_cloud_prefix_placeholder">gymslut/</string>
+    <string name="settings_cloud_disconnect">Desconectar</string>
+    <string name="settings_cloud_test_and_save">Testar e salvar</string>
+    <string name="settings_cloud_disconnect_dialog_title">Desconectar Cloudflare R2</string>
+    <string name="settings_cloud_disconnect_dialog_message">As credenciais salvas neste aparelho serão removidas e o backup automático será desativado. Os arquivos já enviados para o bucket não serão apagados.</string>
+    <string name="settings_cloud_connected_feedback">Cloudflare R2 conectado com sucesso.</string>
+    <string name="settings_cloud_validate_error">Não foi possível validar a conexão.</string>
+    <string name="settings_cloud_disconnected_feedback">Cloudflare R2 desconectado.</string>
+    <string name="settings_cloud_uploaded_feedback">Backup enviado para o Cloudflare R2.</string>
+    <string name="settings_cloud_upload_error">Falha no backup em nuvem: %1$s</string>
+    <string name="settings_cloud_list_error">Não foi possível listar os backups.</string>
+    <string name="settings_cloud_download_error">Erro ao baixar backup: %1$s</string>
+
+    <string name="settings_cloud_restore_intro">Escolha um snapshot para baixar e validar antes de substituir os dados locais.</string>
+    <string name="settings_cloud_restore_downloading">Baixando e validando backup...</string>
+    <string name="settings_cloud_restore_loading">Carregando backups...</string>
+    <string name="settings_cloud_restore_error_title">Erro ao listar backups</string>
+    <string name="settings_cloud_restore_empty_title">Nenhum backup encontrado</string>
+    <string name="settings_cloud_restore_empty_description">Nenhum backup encontrado neste bucket/prefixo.</string>
+
+    <!-- Health Connect Card in Settings -->
+    <string name="settings_hc_title">Saúde (Health Connect)</string>
+    <string name="settings_hc_status_not_installed">Health Connect não instalado</string>
+    <string name="settings_hc_status_not_supported">Não suportado neste aparelho</string>
+    <string name="settings_hc_status_connected">Conectado</string>
+    <string name="settings_hc_status_partial">Permissões parciais</string>
+    <string name="settings_hc_status_pending">Permissões pendentes</string>
+    <string name="settings_hc_perm_history">Histórico &gt; 30d</string>
+    <string name="settings_hc_perm_none">Nenhuma permissão concedida</string>
+    <string name="settings_hc_active_permissions">Permissões ativas: %1$s</string>
+    <string name="settings_hc_last_sync">Última sync: %1$s</string>
+    <string name="settings_hc_samsung_tip">Para Galaxy Fit/Watch, ative Configurações → Health Connect dentro do app Samsung Health.</string>
+    <string name="settings_hc_manage_permissions">Gerenciar permissões</string>
+    <string name="settings_hc_connect">Conectar Health Connect</string>
+    <string name="settings_hc_reimport_history">Reimportar histórico</string>
+    <string name="settings_hc_not_supported_description">Este dispositivo não suporta a leitura do Android Health Connect.</string>
+    <string name="settings_hc_reading_export">Lendo export...</string>
+    <string name="settings_hc_import_samsung_file">Importar Samsung Health (.zip / CSV)</string>
+    <string name="settings_hc_import_samsung_folder">Importar pasta do Samsung Health</string>
+    <string name="settings_hc_open_health">Abrir Saúde</string>
+</resources>

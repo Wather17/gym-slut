@@ -1,0 +1,36 @@
+<resources>
+    <string name="loading_content_cd">Carregando conteúdo</string>
+    <string name="action_cancel">Cancelar</string>
+    <string name="action_close">Fechar</string>
+    <string name="action_save">Salvar</string>
+    <string name="action_delete">Excluir</string>
+    <string name="action_edit">Editar</string>
+    <string name="action_add">Adicionar</string>
+    <string name="action_confirm">Confirmar</string>
+    <string name="action_remove">Remover</string>
+    <string name="action_retry">Tentar novamente</string>
+    <string name="action_search">Buscar</string>
+    <string name="action_clear">Limpar</string>
+    <string name="action_ok">OK</string>
+    <string name="action_continue">Continuar</string>
+    <string name="action_finish">Concluir</string>
+    <string name="action_create">Criar</string>
+    <string name="action_import">Importar</string>
+    <string name="action_export">Exportar</string>
+    <string name="action_copy">Copiar</string>
+    <string name="action_apply">Aplicar</string>
+    <string name="action_restore">Restaurar</string>
+    <string name="action_open">Abrir</string>
+    <string name="action_view_all">Ver tudo</string>
+    <string name="action_more_options">Mais opções</string>
+    <string name="label_all">Todos</string>
+    <string name="label_optional">Opcional</string>
+    <string name="label_notes">Notas</string>
+    <string name="label_name">Nome</string>
+    <string name="label_category">Categoria</string>
+    <string name="label_total">Total</string>
+    <string name="label_today">Hoje</string>
+    <string name="label_yesterday">Ontem</string>
+    <string name="label_none">Nenhum</string>
+    <string name="label_error_unexpected">Ocorreu um erro inesperado.</string>
+</resources>

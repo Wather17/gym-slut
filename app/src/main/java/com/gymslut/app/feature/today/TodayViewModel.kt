@@ -2,6 +2,7 @@ package com.gymslut.app.feature.today
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gymslut.app.R
 import com.gymslut.app.core.academy.AcademyQueueBuilder
 import com.gymslut.app.core.academy.fsrs.AcademyCardState
 import com.gymslut.app.core.gamification.GamificationEngine
@@ -88,6 +89,7 @@ class TodayViewModel @Inject constructor(
     private val currentDate = MutableStateFlow(currentDateProvider.today())
     private val selectedDayOverride = MutableStateFlow<Int?>(null)
     private val errorMessage = MutableStateFlow<String?>(null)
+    private val errorMessageRes = MutableStateFlow<Int?>(null)
     private val academyRefreshTick = MutableStateFlow(0L)
     private val healthConnectedFlow = MutableStateFlow(false)
     private val selectedDayOfWeek = combine(currentDate, selectedDayOverride) { date, override ->
@@ -190,9 +192,11 @@ class TodayViewModel @Inject constructor(
         templateExerciseCountsFlow,
         bodyWeightRepository.observeWeights(),
         waistMeasurementRepository.observeMeasurements(),
-        combine(academyDueCountFlow, errorMessage) { dueCount, error -> dueCount to error }
+        combine(academyDueCountFlow, errorMessage, errorMessageRes) { dueCount, error, errRes ->
+            Triple(dueCount, error, errRes)
+        }
     ) { core, exerciseCounts, weights, waists, academyAndError ->
-        val (academyDueCount, error) = academyAndError
+        val (academyDueCount, error, errRes) = academyAndError
         val bundle = core.bundle
         val exercises = core.exercises
         val inProgress = core.inProgress
@@ -232,7 +236,8 @@ class TodayViewModel @Inject constructor(
             waistSummary = waistSummary,
             academyDueCount = academyDueCount,
             isLoading = false,
-            errorMessage = error
+            errorMessage = error,
+            errorMessageRes = errRes
         )
     }
 
@@ -350,6 +355,7 @@ class TodayViewModel @Inject constructor(
 
     fun clearError() {
         errorMessage.value = null
+        errorMessageRes.value = null
     }
 
     private var isStartingSession = false
@@ -361,9 +367,12 @@ class TodayViewModel @Inject constructor(
             try {
                 val sessionId = sessionRepository.startWorkoutSession(workoutTemplateId)
                 errorMessage.value = null
+                errorMessageRes.value = null
                 onSessionStarted(sessionId)
             } catch (e: IllegalArgumentException) {
-                errorMessage.value = e.message ?: "Não foi possível iniciar o treino."
+                val msg = e.message?.takeIf { it.isNotBlank() }
+                errorMessage.value = msg ?: "Não foi possível iniciar o treino." // i18n-ignore: JVM test fallback when appContext is null
+                errorMessageRes.value = if (msg == null) R.string.today_error_start_workout else null
             } finally {
                 isStartingSession = false
             }
@@ -385,9 +394,12 @@ class TodayViewModel @Inject constructor(
                 )
                 restTimerSessionManager?.onSessionClosed(existingSessionId)
                 errorMessage.value = null
+                errorMessageRes.value = null
                 onSessionStarted(sessionId)
             } catch (e: IllegalArgumentException) {
-                errorMessage.value = e.message ?: "Não foi possível iniciar o treino."
+                val msg = e.message?.takeIf { it.isNotBlank() }
+                errorMessage.value = msg ?: "Não foi possível iniciar o treino." // i18n-ignore: JVM test fallback when appContext is null
+                errorMessageRes.value = if (msg == null) R.string.today_error_start_workout else null
             } finally {
                 isStartingSession = false
             }

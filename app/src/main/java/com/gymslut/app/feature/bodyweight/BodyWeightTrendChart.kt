@@ -29,8 +29,12 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.gymslut.app.R
 import com.gymslut.app.core.designsystem.GymSlutTheme
+import com.gymslut.app.core.locale.rememberAppLocale
 
 data class TrendChartPoint(
     val label: String,
@@ -55,6 +59,7 @@ internal fun MeasurementTrendChart(
     val trendColor = GymSlutTheme.colors.secondary
     val gridColor = GymSlutTheme.colors.outlineVariant
     val surfaceColor = GymSlutTheme.colors.surface
+    val locale = rememberAppLocale()
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -123,7 +128,7 @@ internal fun MeasurementTrendChart(
             ) {
                 listOf(yMax, yMid, yMin).forEach { tick ->
                     Text(
-                        text = "${BodyWeightFormatters.formatAxisValue(tick, axisSpan)} $unitSuffix",
+                        text = "${BodyWeightFormatters.formatAxisValue(tick, axisSpan, locale)} $unitSuffix",
                         style = numeric.metricSmall,
                         color = GymSlutTheme.colors.onSurfaceVariant
                     )
@@ -131,11 +136,22 @@ internal fun MeasurementTrendChart(
             }
 
             val latestTrend = points.lastOrNull()?.movingAverage?.let {
-                ", tendência atual ${BodyWeightFormatters.formatAxisValue(it)} $unitSuffix"
+                stringResource(
+                    R.string.bodyweight_chart_a11y_trend_suffix,
+                    BodyWeightFormatters.formatAxisValue(it, locale = locale),
+                    unitSuffix
+                )
             }.orEmpty()
-            val chartDescription = "Gráfico de $title com ${points.size} dias registrados, " +
-                "entre ${BodyWeightFormatters.formatAxisValue(rawMin)} e " +
-                "${BodyWeightFormatters.formatAxisValue(rawMax)} $unitSuffix$latestTrend"
+            val chartDescription = pluralStringResource(
+                R.plurals.bodyweight_chart_a11y_summary,
+                points.size,
+                title,
+                points.size,
+                BodyWeightFormatters.formatAxisValue(rawMin, locale = locale),
+                BodyWeightFormatters.formatAxisValue(rawMax, locale = locale),
+                unitSuffix,
+                latestTrend
+            )
 
             Column(
                 modifier = Modifier.weight(1f),

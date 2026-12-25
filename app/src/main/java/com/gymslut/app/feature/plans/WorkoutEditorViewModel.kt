@@ -1,8 +1,12 @@
 package com.gymslut.app.feature.plans
 
+import android.content.Context
+import androidx.annotation.StringRes
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gymslut.app.R
+import com.gymslut.app.core.locale.AppLocaleHelper
 import com.gymslut.app.core.telemetry.NoOpUsageTelemetry
 import com.gymslut.app.core.telemetry.UsageEventType
 import com.gymslut.app.core.telemetry.UsageTelemetry
@@ -18,6 +22,7 @@ import com.gymslut.app.data.model.filterCatalog
 import com.gymslut.app.data.repository.CatalogRepository
 import com.gymslut.app.data.repository.PlanRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -40,13 +45,34 @@ data class WorkoutEditorUiState(
 )
 
 @HiltViewModel
-class WorkoutEditorViewModel @Inject constructor(
+class WorkoutEditorViewModel internal constructor(
     savedStateHandle: SavedStateHandle,
     private val planRepository: PlanRepository,
     catalogRepository: CatalogRepository,
     private val mediaStorage: CatalogMediaStorage = NoOpCatalogMediaStorage,
-    private val usageTelemetry: UsageTelemetry = NoOpUsageTelemetry
+    private val usageTelemetry: UsageTelemetry = NoOpUsageTelemetry,
+    private val appContext: Context? = null
 ) : ViewModel() {
+
+    @Inject
+    constructor(
+        @ApplicationContext appContext: Context,
+        savedStateHandle: SavedStateHandle,
+        planRepository: PlanRepository,
+        catalogRepository: CatalogRepository,
+        mediaStorage: CatalogMediaStorage,
+        usageTelemetry: UsageTelemetry
+    ) : this(
+        savedStateHandle = savedStateHandle,
+        planRepository = planRepository,
+        catalogRepository = catalogRepository,
+        mediaStorage = mediaStorage,
+        usageTelemetry = usageTelemetry,
+        appContext = appContext as Context?
+    )
+
+    private fun str(@StringRes resId: Int, vararg args: Any, fallback: String): String =
+        appContext?.let { AppLocaleHelper.localizedContext(it).getString(resId, *args) } ?: fallback
 
     fun resolveMediaFile(relativePath: String?): File? = mediaStorage.resolveFile(relativePath)
 
@@ -145,10 +171,16 @@ class WorkoutEditorViewModel @Inject constructor(
                 )
                 usageTelemetry.record(UsageEventType.WORKOUT_TEMPLATE_SAVED)
                 formError.value = null
-                feedbackMessage.value = "Exercício adicionado ao treino."
+                feedbackMessage.value = str(
+                    R.string.workout_editor_feedback_exercise_added,
+                    fallback = "Exercício adicionado ao treino." // i18n-ignore: JVM test fallback when appContext is null
+                )
                 onSuccess()
             } catch (e: Exception) {
-                formError.value = e.message ?: "Não foi possível adicionar o exercício."
+                formError.value = e.message ?: str(
+                    R.string.workout_editor_error_add_failed,
+                    fallback = "Não foi possível adicionar o exercício." // i18n-ignore: JVM test fallback when appContext is null
+                )
             } finally {
                 isSavingPrescription = false
             }
@@ -190,10 +222,16 @@ class WorkoutEditorViewModel @Inject constructor(
                 )
                 usageTelemetry.record(UsageEventType.WORKOUT_TEMPLATE_SAVED)
                 formError.value = null
-                feedbackMessage.value = "Prescrição atualizada."
+                feedbackMessage.value = str(
+                    R.string.workout_editor_feedback_prescription_updated,
+                    fallback = "Prescrição atualizada." // i18n-ignore: JVM test fallback when appContext is null
+                )
                 onSuccess()
             } catch (e: Exception) {
-                formError.value = e.message ?: "Não foi possível atualizar a prescrição."
+                formError.value = e.message ?: str(
+                    R.string.workout_editor_error_update_failed,
+                    fallback = "Não foi possível atualizar a prescrição." // i18n-ignore: JVM test fallback when appContext is null
+                )
             } finally {
                 isSavingPrescription = false
             }
@@ -204,7 +242,10 @@ class WorkoutEditorViewModel @Inject constructor(
         viewModelScope.launch {
             planRepository.removeWorkoutExercise(workoutExerciseId)
             usageTelemetry.record(UsageEventType.WORKOUT_TEMPLATE_SAVED)
-            feedbackMessage.value = "Exercício removido do treino."
+            feedbackMessage.value = str(
+                R.string.workout_editor_feedback_exercise_removed,
+                fallback = "Exercício removido do treino." // i18n-ignore: JVM test fallback when appContext is null
+            )
         }
     }
 
@@ -224,21 +265,36 @@ class WorkoutEditorViewModel @Inject constructor(
         targetDistanceKmRaw: String
     ): PrescriptionValues? {
         val sets = targetSetsRaw.trim().toIntOrNull()
-        if (sets == null || sets !in 1..com.gymslut.app.data.repository.PlanTransferManager.MAX_SETS) {
-            formError.value = "Informe um número de séries válido (1..${com.gymslut.app.data.repository.PlanTransferManager.MAX_SETS})."
+        val maxSets = com.gymslut.app.data.repository.PlanTransferManager.MAX_SETS
+        if (sets == null || sets !in 1..maxSets) {
+            formError.value = str(
+                R.string.workout_editor_error_invalid_sets,
+                maxSets,
+                fallback = "Informe um número de séries válido (1..$maxSets)." // i18n-ignore: JVM test fallback when appContext is null
+            )
             return null
         }
         val rest = restSecondsRaw.trim().toIntOrNull()
-        if (rest == null || rest !in 0..com.gymslut.app.data.repository.PlanTransferManager.MAX_REST_SECONDS) {
-            formError.value = "Informe um descanso válido em segundos (0..${com.gymslut.app.data.repository.PlanTransferManager.MAX_REST_SECONDS})."
+        val maxRest = com.gymslut.app.data.repository.PlanTransferManager.MAX_REST_SECONDS
+        if (rest == null || rest !in 0..maxRest) {
+            formError.value = str(
+                R.string.workout_editor_error_invalid_rest,
+                maxRest,
+                fallback = "Informe um descanso válido em segundos (0..$maxRest)." // i18n-ignore: JVM test fallback when appContext is null
+            )
             return null
         }
         return when (trackingType) {
             ExerciseTrackingType.WEIGHT_REPS,
             ExerciseTrackingType.BODYWEIGHT_REPS -> {
                 val reps = targetRepsRaw.trim().toIntOrNull()
-                if (reps == null || reps !in 1..com.gymslut.app.data.repository.PlanTransferManager.MAX_REPS) {
-                    formError.value = "Informe um número de repetições válido (1..${com.gymslut.app.data.repository.PlanTransferManager.MAX_REPS})."
+                val maxReps = com.gymslut.app.data.repository.PlanTransferManager.MAX_REPS
+                if (reps == null || reps !in 1..maxReps) {
+                    formError.value = str(
+                        R.string.workout_editor_error_invalid_reps,
+                        maxReps,
+                        fallback = "Informe um número de repetições válido (1..$maxReps)." // i18n-ignore: JVM test fallback when appContext is null
+                    )
                     return null
                 }
                 val repsMin = if (targetRepsMinRaw.isBlank()) {
@@ -246,7 +302,11 @@ class WorkoutEditorViewModel @Inject constructor(
                 } else {
                     targetRepsMinRaw.trim().toIntOrNull()?.takeIf { it in 1..reps }
                         ?: run {
-                            formError.value = "Informe o mínimo de repetições entre 1 e $reps."
+                            formError.value = str(
+                                R.string.workout_editor_error_invalid_reps_min,
+                                reps,
+                                fallback = "Informe o mínimo de repetições entre 1 e $reps." // i18n-ignore: JVM test fallback when appContext is null
+                            )
                             return null
                         }
                 }
@@ -255,8 +315,13 @@ class WorkoutEditorViewModel @Inject constructor(
 
             ExerciseTrackingType.DURATION -> {
                 val durationSeconds = targetDurationRaw.trim().toIntOrNull()
-                if (durationSeconds == null || durationSeconds !in 1..com.gymslut.app.data.repository.PlanTransferManager.MAX_DURATION_SECONDS) {
-                    formError.value = "Informe um tempo alvo válido em segundos (1..${com.gymslut.app.data.repository.PlanTransferManager.MAX_DURATION_SECONDS})."
+                val maxDurationSeconds = com.gymslut.app.data.repository.PlanTransferManager.MAX_DURATION_SECONDS
+                if (durationSeconds == null || durationSeconds !in 1..maxDurationSeconds) {
+                    formError.value = str(
+                        R.string.workout_editor_error_invalid_duration_seconds,
+                        maxDurationSeconds,
+                        fallback = "Informe um tempo alvo válido em segundos (1..$maxDurationSeconds)." // i18n-ignore: JVM test fallback when appContext is null
+                    )
                     return null
                 }
                 PrescriptionValues(
@@ -269,16 +334,27 @@ class WorkoutEditorViewModel @Inject constructor(
 
             ExerciseTrackingType.CARDIO_TIME_DISTANCE -> {
                 val durationSeconds = ExerciseMetricsFormatter.parseMinutesToSeconds(targetDurationRaw)
-                if (durationSeconds == null || durationSeconds !in 1..com.gymslut.app.data.repository.PlanTransferManager.MAX_DURATION_SECONDS) {
-                    formError.value = "Informe um tempo válido em minutos (1..${com.gymslut.app.data.repository.PlanTransferManager.MAX_DURATION_MINUTES})."
+                val maxDurationSeconds = com.gymslut.app.data.repository.PlanTransferManager.MAX_DURATION_SECONDS
+                val maxDurationMinutes = com.gymslut.app.data.repository.PlanTransferManager.MAX_DURATION_MINUTES
+                if (durationSeconds == null || durationSeconds !in 1..maxDurationSeconds) {
+                    formError.value = str(
+                        R.string.workout_editor_error_invalid_duration_minutes,
+                        maxDurationMinutes,
+                        fallback = "Informe um tempo válido em minutos (1..$maxDurationMinutes)." // i18n-ignore: JVM test fallback when appContext is null
+                    )
                     return null
                 }
                 val distanceKm = if (targetDistanceKmRaw.isBlank()) {
                     null
                 } else {
                     val parsed = ExerciseMetricsFormatter.parseDecimalInput(targetDistanceKmRaw)
-                    if (parsed == null || parsed < 0.0 || parsed > com.gymslut.app.data.repository.PlanTransferManager.MAX_DISTANCE_KM) {
-                        formError.value = "Informe uma distância válida em km (0..${com.gymslut.app.data.repository.PlanTransferManager.MAX_DISTANCE_KM.toInt()})."
+                    val maxDistanceKm = com.gymslut.app.data.repository.PlanTransferManager.MAX_DISTANCE_KM
+                    if (parsed == null || parsed < 0.0 || parsed > maxDistanceKm) {
+                        formError.value = str(
+                            R.string.workout_editor_error_invalid_distance_km,
+                            maxDistanceKm.toInt(),
+                            fallback = "Informe uma distância válida em km (0..${maxDistanceKm.toInt()})." // i18n-ignore: JVM test fallback when appContext is null
+                        )
                         return null
                     }
                     parsed

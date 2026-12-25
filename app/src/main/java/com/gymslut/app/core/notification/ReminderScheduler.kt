@@ -109,7 +109,7 @@ class ReminderManager @Inject constructor(
     suspend fun ensureBodyMeasurementDefaults(today: LocalDate) {
         if (repository.get(BODY_WEIGHT_ID) == null) {
             save(ReminderConfig(
-                id = BODY_WEIGHT_ID, title = "Hora de registrar o peso",
+                id = BODY_WEIGHT_ID, title = "Hora de registrar o peso", // i18n-ignore: canonical persisted seed default
                 message = "Registre sua pesagem de hoje.", domainKey = BODY_WEIGHT_ID,
                 route = "body_weight/WEIGHT", recurrence = ReminderRecurrence.EVERY_N_DAYS,
                 anchorDate = today, localTime = LocalTime.of(7, 30),
@@ -119,7 +119,7 @@ class ReminderManager @Inject constructor(
         }
         if (repository.get(WAIST_MEASUREMENT_ID) == null) {
             save(ReminderConfig(
-                id = WAIST_MEASUREMENT_ID, title = "Hora de registrar a cintura",
+                id = WAIST_MEASUREMENT_ID, title = "Hora de registrar a cintura", // i18n-ignore: canonical persisted seed default
                 message = "Registre sua medida de cintura de hoje.", domainKey = WAIST_MEASUREMENT_ID,
                 route = "body_weight/WAIST", recurrence = ReminderRecurrence.WEEKLY_DAYS,
                 anchorDate = today, localTime = LocalTime.of(7, 30),
@@ -186,8 +186,8 @@ class ReminderManager @Inject constructor(
             enabled: Boolean = false
         ): ReminderConfig = ReminderConfig(
             id = ACADEMY_REVIEW_ID,
-            title = "Hora de revisar na Gym Academy",
-            message = "Você tem cartões pendentes para estudar hoje.",
+            title = "Hora de revisar na Gym Academy", // i18n-ignore: canonical persisted seed default
+            message = "Você tem cartões pendentes para estudar hoje.", // i18n-ignore: canonical persisted seed default
             domainKey = ACADEMY_REVIEW_ID,
             route = AppDestination.Academy.route,
             recurrence = ReminderRecurrence.DAILY,

@@ -17,9 +17,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.gymslut.app.R
 import com.gymslut.app.core.designsystem.GymSlutTheme
 import com.gymslut.app.core.designsystem.components.GymSlutCard
 
@@ -35,10 +38,36 @@ internal fun GamificationTodayCard(
 ) {
     val spacing = GymSlutTheme.spacing
     val numeric = GymSlutTheme.numericTypography
-    val levelTitle = GamificationSummaryFormatter.formatLevelTitle(state.level, state.rankTierLabel)
-    val subtitle = GamificationSummaryFormatter.formatLevelXpSubtitle(state)
-    val a11yDescription =
-        "Progresso e conquistas. $levelTitle. $subtitle. Toque para abrir detalhes."
+    val rankLabel = state.rankTier?.let { stringResource(it.labelRes()) } ?: state.rankTierLabel
+    val levelTitle = if (rankLabel.isBlank()) {
+        stringResource(R.string.gamification_level_label, state.level)
+    } else {
+        stringResource(R.string.gamification_level_with_rank, state.level, rankLabel)
+    }
+    val streakLabel = if (state.currentStreakDays <= 0) {
+        stringResource(R.string.gamification_today_card_no_streak)
+    } else {
+        pluralStringResource(
+            R.plurals.gamification_today_card_streak_days,
+            state.currentStreakDays,
+            state.currentStreakDays
+        )
+    }
+    val subtitle = if (state.xpRequiredForNextLevel <= 0L) {
+        stringResource(R.string.gamification_today_card_subtitle_max, state.totalXp)
+    } else {
+        stringResource(
+            R.string.gamification_today_card_subtitle,
+            state.xpIntoLevel,
+            state.xpRequiredForNextLevel,
+            streakLabel
+        )
+    }
+    val a11yDescription = stringResource(
+        R.string.gamification_today_card_cd,
+        levelTitle,
+        subtitle
+    )
 
     GymSlutCard(
         onClick = onClick,
@@ -75,7 +104,7 @@ internal fun GamificationTodayCard(
                         color = GymSlutTheme.colors.onSurface
                     )
                     Text(
-                        text = "${state.totalXp} XP",
+                        text = stringResource(R.string.gamification_today_card_xp, state.totalXp),
                         style = numeric.metricSmall,
                         color = GymSlutTheme.colors.onSurfaceVariant
                     )

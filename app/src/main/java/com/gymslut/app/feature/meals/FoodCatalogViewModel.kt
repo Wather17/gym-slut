@@ -2,6 +2,7 @@ package com.gymslut.app.feature.meals
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gymslut.app.R
 import com.gymslut.app.data.local.entity.FoodCategory
 import com.gymslut.app.data.local.entity.FoodItemEntity
 import com.gymslut.app.data.local.entity.FoodPrepState
@@ -9,6 +10,7 @@ import com.gymslut.app.data.local.entity.FoodPriceEntity
 import com.gymslut.app.data.local.entity.FoodUnit
 import com.gymslut.app.data.model.DuplicateResourceException
 import com.gymslut.app.data.model.ResourceInUseException
+import com.gymslut.app.data.model.normalizePtBrSearch
 import com.gymslut.app.data.repository.FoodPriceRepository
 import com.gymslut.app.data.repository.FoodRepository
 import com.gymslut.app.core.meals.BrlCurrencyFormatter
@@ -55,12 +57,10 @@ class FoodCatalogViewModel @Inject constructor(
         editorError,
         bannerMessage
     ) { (foods, priceMap), query, category, err, banner ->
-        val cleanQuery = query.trim().lowercase()
+        val cleanQuery = query.trim().normalizePtBrSearch()
         val filtered = foods.filter { food ->
             val matchesCategory = category == null || food.category == category
-            val matchesQuery = cleanQuery.isEmpty() ||
-                food.name.lowercase().contains(cleanQuery) ||
-                food.variant.lowercase().contains(cleanQuery)
+            val matchesQuery = food.matchesSearchQuery(cleanQuery)
             matchesCategory && matchesQuery
         }
         FoodCatalogUiState(
@@ -124,16 +124,16 @@ class FoodCatalogViewModel @Inject constructor(
         val prepFactor = parseOptionalDecimal(rawPreparedPerRawFactor)
 
         val validationError = when {
-            name.trim().isBlank() -> "Informe o nome do alimento."
-            refQty == null || refQty <= 0.0 -> "A quantidade de referência deve ser maior que zero."
-            kcal == null || kcal < 0.0 -> "Calorias devem ser maiores ou iguais a zero."
-            protein == null || protein < 0.0 -> "Proteínas devem ser maiores ou iguais a zero."
-            carbs == null || carbs < 0.0 -> "Carboidratos devem ser maiores ou iguais a zero."
-            fat == null || fat < 0.0 -> "Gorduras devem ser maiores ou iguais a zero."
-            gramsPerUnit.isInvalidPositive(rawGramsPerUnit) -> "Gramas por unidade deve ser maior que zero."
-            gramsPerMl.isInvalidPositive(rawGramsPerMl) -> "Densidade (g/ml) deve ser maior que zero."
-            prepFactor.isInvalidPositive(rawPreparedPerRawFactor) -> "Rendimento deve ser maior que zero."
-            (purchaseUnit == null) != (purchasePrepState == null) -> "Informe unidade e estado da forma de compra."
+            name.trim().isBlank() -> encodeMealRes(R.string.meals_err_food_name_required)
+            refQty == null || refQty <= 0.0 -> encodeMealRes(R.string.meals_err_food_ref_qty_positive)
+            kcal == null || kcal < 0.0 -> encodeMealRes(R.string.meals_err_food_kcal_non_negative)
+            protein == null || protein < 0.0 -> encodeMealRes(R.string.meals_err_food_protein_non_negative)
+            carbs == null || carbs < 0.0 -> encodeMealRes(R.string.meals_err_food_carbs_non_negative)
+            fat == null || fat < 0.0 -> encodeMealRes(R.string.meals_err_food_fat_non_negative)
+            gramsPerUnit.isInvalidPositive(rawGramsPerUnit) -> encodeMealRes(R.string.meals_err_food_g_per_unit_positive)
+            gramsPerMl.isInvalidPositive(rawGramsPerMl) -> encodeMealRes(R.string.meals_err_food_g_per_ml_positive)
+            prepFactor.isInvalidPositive(rawPreparedPerRawFactor) -> encodeMealRes(R.string.meals_err_food_yield_positive)
+            (purchaseUnit == null) != (purchasePrepState == null) -> encodeMealRes(R.string.meals_err_food_purchase_incomplete)
             else -> null
         }
 
@@ -163,7 +163,7 @@ class FoodCatalogViewModel @Inject constructor(
                         purchaseUnit = purchaseUnit,
                         purchasePrepState = purchasePrepState
                     )
-                    bannerMessage.value = "Alimento adicionado ao catálogo."
+                    bannerMessage.value = encodeMealRes(R.string.meals_msg_food_added)
                 } else {
                     foodRepository.updateFood(
                         editingFood.copy(
@@ -185,15 +185,15 @@ class FoodCatalogViewModel @Inject constructor(
                             purchasePrepState = purchasePrepState
                         )
                     )
-                    bannerMessage.value = "Alimento atualizado."
+                    bannerMessage.value = encodeMealRes(R.string.meals_msg_food_updated)
                 }
                 usageTelemetry.record(UsageEventType.FOOD_SAVED)
                 editorError.value = null
                 onSaved()
             } catch (e: DuplicateResourceException) {
-                editorError.value = e.message ?: "Alimento duplicado."
+                editorError.value = e.message ?: encodeMealRes(R.string.meals_err_food_duplicate)
             } catch (e: IllegalArgumentException) {
-                editorError.value = e.message ?: "Dados inválidos."
+                editorError.value = e.message ?: encodeMealRes(R.string.meals_err_invalid_data)
             }
         }
     }
@@ -203,9 +203,12 @@ class FoodCatalogViewModel @Inject constructor(
             try {
                 foodRepository.deleteFood(food.id)
                 usageTelemetry.record(UsageEventType.FOOD_DELETED)
-                bannerMessage.value = "\"${food.name}\" removido do catálogo."
+                bannerMessage.value = encodeMealRes(
+                    R.string.meals_msg_food_deleted,
+                    encodeMealFoodNameArg(food)
+                )
             } catch (e: ResourceInUseException) {
-                bannerMessage.value = e.message ?: "Alimento em uso não pode ser excluído."
+                bannerMessage.value = e.message ?: encodeMealRes(R.string.meals_err_food_in_use)
             }
         }
     }
@@ -221,8 +224,8 @@ class FoodCatalogViewModel @Inject constructor(
         val cents = BrlCurrencyFormatter.parseBrlToCents(rawPriceBrl)
         val pkgQty = parseDecimal(rawPackageQuantity)
         val validationError = when {
-            cents == null || cents < 0L -> "Informe um preço válido em R$ (ex.: 24,00)."
-            pkgQty == null || pkgQty <= 0.0 -> "A quantidade comercial deve ser maior que zero."
+            cents == null || cents < 0L -> encodeMealRes(R.string.meals_err_price_invalid)
+            pkgQty == null || pkgQty <= 0.0 -> encodeMealRes(R.string.meals_err_price_qty_positive)
             else -> null
         }
         if (validationError != null) {
@@ -241,10 +244,10 @@ class FoodCatalogViewModel @Inject constructor(
             }.onSuccess {
                 usageTelemetry.record(UsageEventType.FOOD_PRICE_SAVED)
                 editorError.value = null
-                bannerMessage.value = "Preço de referência salvo."
+                bannerMessage.value = encodeMealRes(R.string.meals_msg_price_saved)
                 onSaved()
             }.onFailure { err ->
-                editorError.value = err.message ?: "Erro ao salvar preço."
+                editorError.value = err.message ?: encodeMealRes(R.string.meals_err_price_save_failed)
             }
         }
     }
@@ -253,7 +256,7 @@ class FoodCatalogViewModel @Inject constructor(
         viewModelScope.launch {
             foodPriceRepository.removePrice(foodItemId)
             usageTelemetry.record(UsageEventType.FOOD_PRICE_DELETED)
-            bannerMessage.value = "Preço de referência removido."
+            bannerMessage.value = encodeMealRes(R.string.meals_msg_price_removed)
         }
     }
 

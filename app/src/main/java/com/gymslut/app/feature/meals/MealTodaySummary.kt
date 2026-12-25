@@ -16,9 +16,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gymslut.app.R
 import com.gymslut.app.core.designsystem.GymSlutTheme
 import com.gymslut.app.core.designsystem.components.GymSlutCard
 import com.gymslut.app.core.designsystem.components.GymSlutDialog
@@ -279,12 +281,12 @@ fun MealTodaySummaryCard(
             Modifier.padding(spacing.md),
             verticalArrangement = Arrangement.spacedBy(spacing.xs)
         ) {
-            Text("Dieta de hoje", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            Text(state.plan?.name ?: "Nenhum plano alimentar ativo", style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(R.string.meals_today_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text(state.plan?.name ?: stringResource(R.string.meals_today_no_active_plan), style = MaterialTheme.typography.bodyMedium)
             when {
-                state.plan == null -> Text("Ative um plano na aba Dieta.", style = MaterialTheme.typography.bodySmall)
+                state.plan == null -> Text(stringResource(R.string.meals_today_activate_hint), style = MaterialTheme.typography.bodySmall)
                 state.entries.isEmpty() -> {
-                    Text("Nenhuma refeição definida para hoje.", style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.meals_today_no_meals), style = MaterialTheme.typography.bodySmall)
                     state.adherence?.let {
                         MealAdherenceSummary(it, showOpenDietHint = onCheckIn == null)
                     }
@@ -292,11 +294,13 @@ fun MealTodaySummaryCard(
                 else -> {
                     state.entries.forEach { entry ->
                         Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                            val performedSuffix = entry.followedOptionId
+                                ?.takeIf { it != entry.scheduledOption.id }
+                                ?.let { id -> entry.options.firstOrNull { it.id == id } }
+                                ?.let { stringResource(R.string.meals_today_performed_suffix, it.name) }
+                                ?: ""
                             Text(
-                                "${entry.slot.label}: ${entry.scheduledOption.name}" +
-                                    (entry.followedOptionId?.takeIf { it != entry.scheduledOption.id }
-                                        ?.let { id -> entry.options.firstOrNull { it.id == id }?.let { " • realizado: ${it.name}" } }
-                                        ?: ""),
+                                "${entry.slot.label}: ${entry.scheduledOption.name}$performedSuffix",
                                 style = MaterialTheme.typography.bodySmall
                             )
                             if (onCheckIn != null) {
@@ -304,7 +308,7 @@ fun MealTodaySummaryCard(
                                     GymSlutFilterChip(
                                         selected = entry.status == MealCheckInStatus.FOLLOWED_PLAN,
                                         onClick = { onCheckIn(entry, MealCheckInStatus.FOLLOWED_PLAN, null) },
-                                        label = "Segui"
+                                        label = stringResource(R.string.meals_checkin_followed)
                                     )
                                     GymSlutFilterChip(
                                         selected = entry.status == MealCheckInStatus.SWAPPED_OPTION,
@@ -315,17 +319,20 @@ fun MealTodaySummaryCard(
                                                 swappingEntry = entry
                                             }
                                         },
-                                        label = "Troquei"
+                                        label = stringResource(R.string.meals_checkin_swapped)
                                     )
                                     GymSlutFilterChip(
                                         selected = entry.status == MealCheckInStatus.OFF_PLAN,
                                         onClick = { onCheckIn(entry, MealCheckInStatus.OFF_PLAN, null) },
-                                        label = "Fora"
+                                        label = stringResource(R.string.meals_checkin_off_plan)
                                     )
                                 }
                             } else {
                                 Text(
-                                    "Registro: ${entry.status?.labelPtBr ?: "pendente"}",
+                                    stringResource(
+                                        R.string.meals_today_status_label,
+                                        entry.status?.localizedLabel() ?: stringResource(R.string.meals_today_status_pending)
+                                    ),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = GymSlutTheme.colors.onSurfaceVariant
                                 )
@@ -333,20 +340,26 @@ fun MealTodaySummaryCard(
                         }
                     }
                     if (state.actualNutrition != null) {
+                        val targetKcalSuffix = state.plan?.targetKcal
+                            ?.let { stringResource(R.string.meals_today_target_kcal_suffix, formatMealNumber(it)) }
+                            ?: ""
                         Text(
-                            "Realizado: ${formatNutrition(state.actualNutrition)} kcal" +
-                                (state.plan?.targetKcal?.let { " • meta ${formatMealNumber(it)} kcal" } ?: ""),
+                            stringResource(R.string.meals_today_actual_kcal, formatNutrition(state.actualNutrition)) + targetKcalSuffix,
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.SemiBold
                         )
+                        val partialSuffix = if (state.actualNutritionComplete) "" else stringResource(R.string.meals_today_macros_partial_suffix)
                         Text(
-                            "P ${formatMealNumber(state.actualNutrition.proteinGrams)} g" +
-                                targetSuffix(state.plan?.targetProteinGrams) + " • " +
-                                "C ${formatMealNumber(state.actualNutrition.carbsGrams)} g" +
-                                targetSuffix(state.plan?.targetCarbsGrams) + " • " +
-                                "G ${formatMealNumber(state.actualNutrition.fatGrams)} g" +
-                                targetSuffix(state.plan?.targetFatGrams) +
-                                if (state.actualNutritionComplete) "" else " • macros parciais",
+                            stringResource(
+                                R.string.meals_today_actual_macros,
+                                formatMealNumber(state.actualNutrition.proteinGrams),
+                                targetSuffix(state.plan?.targetProteinGrams),
+                                formatMealNumber(state.actualNutrition.carbsGrams),
+                                targetSuffix(state.plan?.targetCarbsGrams),
+                                formatMealNumber(state.actualNutrition.fatGrams),
+                                targetSuffix(state.plan?.targetFatGrams),
+                                partialSuffix
+                            ),
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
@@ -359,12 +372,12 @@ fun MealTodaySummaryCard(
         val alternatives = entry.options.filter { it.id != entry.scheduledOption.id }
         GymSlutDialog(
             onDismissRequest = { swappingEntry = null },
-            title = "Escolher outra combinação",
+            title = stringResource(R.string.meals_swap_dialog_title),
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
                     if (alternatives.isEmpty()) {
                         Text(
-                            text = "Cadastre outra combinação para esta refeição antes de trocar.",
+                            text = stringResource(R.string.meals_swap_dialog_empty),
                             style = MaterialTheme.typography.bodyMedium,
                             color = GymSlutTheme.colors.onSurfaceVariant
                         )
@@ -385,7 +398,7 @@ fun MealTodaySummaryCard(
             },
             confirmButton = {
                 GymSlutTextButton(onClick = { swappingEntry = null }) {
-                    Text("Fechar", color = GymSlutTheme.colors.onSurfaceVariant)
+                    Text(stringResource(R.string.action_close), color = GymSlutTheme.colors.onSurfaceVariant)
                 }
             }
         )
@@ -396,21 +409,28 @@ fun MealTodaySummaryCard(
 private fun MealAdherenceSummary(adherence: DietAdherenceAndReview, showOpenDietHint: Boolean) {
     Column(verticalArrangement = Arrangement.spacedBy(GymSlutTheme.spacing.xs)) {
         Text(
-            "Aderência & Reavaliação",
+            stringResource(R.string.meals_adherence_title),
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.SemiBold
         )
+        val pct7d = adherence.last7Days.adherencePercent
+            ?.let { stringResource(R.string.meals_adherence_7d_value, formatMealNumber(it)) }
+            ?: stringResource(R.string.meals_adherence_7d_empty)
+        val pct14d = adherence.last14Days.adherencePercent
+            ?.let { stringResource(R.string.meals_adherence_14d_value, formatMealNumber(it)) }
+            ?: stringResource(R.string.meals_adherence_14d_empty)
         Text(
-            "Aderência: ${adherence.last7Days.adherencePercent?.let { "${formatMealNumber(it)}% (7d)" } ?: "— (7d)"} • " +
-                "${adherence.last14Days.adherencePercent?.let { "${formatMealNumber(it)}% (14d)" } ?: "— (14d)"}",
+            stringResource(R.string.meals_adherence_summary, pct7d, pct14d),
             style = MaterialTheme.typography.bodySmall,
             fontWeight = FontWeight.SemiBold
         )
-        val weight = adherence.review.weightChangePercentPerWeek?.let { "peso ${formatSigned(it)}%/sem" }
-        val waist = adherence.review.waistChangeCmPerWeek?.let { "cintura ${formatSigned(it)} cm/sem" }
+        val weight = adherence.review.weightChangePercentPerWeek
+            ?.let { stringResource(R.string.meals_adherence_trend_weight, formatSigned(it)) }
+        val waist = adherence.review.waistChangeCmPerWeek
+            ?.let { stringResource(R.string.meals_adherence_trend_waist, formatSigned(it)) }
         if (weight != null || waist != null) {
             Text(
-                "Tendência: " + listOfNotNull(weight, waist).joinToString(" • "),
+                stringResource(R.string.meals_adherence_trend_label, listOfNotNull(weight, waist).joinToString(" • ")),
                 style = MaterialTheme.typography.bodySmall
             )
         }
@@ -425,15 +445,16 @@ private fun MealAdherenceSummary(adherence: DietAdherenceAndReview, showOpenDiet
             }
         }
         if (showOpenDietHint) {
-            Text("Toque para abrir Dieta e registrar refeições.", style = MaterialTheme.typography.labelSmall)
+            Text(stringResource(R.string.meals_adherence_open_diet_hint), style = MaterialTheme.typography.labelSmall)
         }
     }
 }
 
 private fun formatNutrition(value: NutritionSummary): String = formatMealNumber(value.kcal)
 
+@Composable
 private fun targetSuffix(target: Double?): String =
-    target?.let { " / ${formatMealNumber(it)} g meta" }.orEmpty()
+    target?.let { stringResource(R.string.meals_today_macro_target_suffix, formatMealNumber(it)) }.orEmpty()
 
 private fun formatMealNumber(value: Double): String =
     String.format(Locale.forLanguageTag("pt-BR"), "%.0f", value)

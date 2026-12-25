@@ -50,9 +50,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gymslut.app.R
 import com.gymslut.app.core.designsystem.GymSlutTheme
 import com.gymslut.app.core.designsystem.components.GymSlutCard
 import com.gymslut.app.core.designsystem.components.GymSlutConfirmDialog
@@ -62,6 +65,7 @@ import com.gymslut.app.core.designsystem.components.GymSlutSecondaryButton
 import com.gymslut.app.core.designsystem.components.GymSlutStatusBadge
 import com.gymslut.app.core.designsystem.components.GymSlutTextButton
 import com.gymslut.app.core.designsystem.components.GymSlutTextField
+import com.gymslut.app.core.locale.rememberAppLocale
 import com.gymslut.app.core.meals.BrlCurrencyFormatter
 import com.gymslut.app.core.meals.FoodNutritionResult
 import com.gymslut.app.core.meals.NutritionTargetCalculator
@@ -73,6 +77,9 @@ import com.gymslut.app.core.time.WeekdayLabels
 import com.gymslut.app.data.local.entity.MealOptionEntity
 import com.gymslut.app.data.local.entity.MealSlotEntity
 import com.gymslut.app.data.local.entity.MealType
+import com.gymslut.app.data.local.localization.FoodLocalization
+import com.gymslut.app.data.local.localization.localizedLabel
+import com.gymslut.app.data.local.localization.localizedSymbol
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -134,6 +141,7 @@ internal fun MealPlanDetailScreenContent(
 ) {
     val spacing = GymSlutTheme.spacing
     val numeric = GymSlutTheme.numericTypography
+    val locale = rememberAppLocale()
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -145,6 +153,9 @@ internal fun MealPlanDetailScreenContent(
     var showingMenu by remember { mutableStateOf(false) }
     var showTargetsDialog by remember { mutableStateOf(false) }
     var showExportDialog by remember { mutableStateOf(false) }
+    val exportContentUnavailableMsg = stringResource(R.string.meals_detail_export_content_unavailable)
+    val exportOpenFailedMsg = stringResource(R.string.meals_detail_export_open_failed)
+    val exportClipboardLabel = stringResource(R.string.meals_export_clipboard_label)
 
     val createDocumentLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json")
@@ -155,14 +166,14 @@ internal fun MealPlanDetailScreenContent(
             return@rememberLauncherForActivityResult
         }
         if (json == null) {
-            onNotifyJsonSaveFailed("Conteúdo de exportação indisponível.")
+            onNotifyJsonSaveFailed(exportContentUnavailableMsg)
             return@rememberLauncherForActivityResult
         }
         coroutineScope.launch {
             try {
                 withContext(Dispatchers.IO) {
                     val output = context.contentResolver.openOutputStream(uri)
-                        ?: throw IOException("Não foi possível abrir o arquivo de destino.")
+                        ?: throw IOException(exportOpenFailedMsg)
                     output.use { it.write(json.toByteArray(Charsets.UTF_8)) }
                 }
                 onNotifyJsonSaved()
@@ -172,8 +183,9 @@ internal fun MealPlanDetailScreenContent(
         }
     }
 
+    val resolvedBanner = state.bannerMessage?.let { resolveMealMessage(it) }
     LaunchedEffect(state.bannerMessage) {
-        state.bannerMessage?.let { msg ->
+        resolvedBanner?.let { msg ->
             snackbarHostState.showSnackbar(msg)
             onConsumeBanner()
         }
@@ -182,7 +194,7 @@ internal fun MealPlanDetailScreenContent(
     val plan = state.plan
     if (plan == null) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text("Carregando plano alimentar...", color = GymSlutTheme.colors.onSurfaceVariant)
+            Text(stringResource(R.string.meals_detail_loading), color = GymSlutTheme.colors.onSurfaceVariant)
         }
         return
     }
@@ -216,23 +228,38 @@ internal fun MealPlanDetailScreenContent(
                                 modifier = Modifier.weight(1f)
                             )
                             IconButton(onClick = { showExportDialog = true }) {
-                                Icon(Icons.Outlined.FileDownload, contentDescription = "Exportar JSON")
+                                Icon(Icons.Outlined.FileDownload, contentDescription = stringResource(R.string.meals_detail_export_json_cd))
                             }
                             if (plan.isActive) {
-                                GymSlutStatusBadge(text = "Ativo")
+                                GymSlutStatusBadge(text = stringResource(R.string.meals_badge_active))
                             }
                         }
                         state.planWeeklyAverage?.let { avg ->
-                            val suffix = if (avg.isComplete) "" else " (parcial)"
+                            val suffix = if (avg.isComplete) "" else stringResource(R.string.meals_detail_partial_suffix)
+                            val macros = stringResource(
+                                R.string.meals_macros_compact,
+                                formatMealNum(avg.dailyAverageSummary.kcal),
+                                formatMealNum(avg.dailyAverageSummary.proteinGrams),
+                                formatMealNum(avg.dailyAverageSummary.carbsGrams),
+                                formatMealNum(avg.dailyAverageSummary.fatGrams)
+                            )
                             Text(
-                                text = "Média diária planejada$suffix: ${formatMealNum(avg.dailyAverageSummary.kcal)} kcal • P ${formatMealNum(avg.dailyAverageSummary.proteinGrams)}g • C ${formatMealNum(avg.dailyAverageSummary.carbsGrams)}g • G ${formatMealNum(avg.dailyAverageSummary.fatGrams)}g",
+                                text = stringResource(R.string.meals_detail_weekly_avg, suffix, macros),
                                 style = numeric.metricSmall,
                                 color = if (avg.isComplete) GymSlutTheme.colors.primary else GymSlutTheme.colors.onSurfaceVariant
                             )
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
-                            GymSlutFilterChip(selected = showingMenu, onClick = { showingMenu = true }, label = "Cardápio")
-                            GymSlutFilterChip(selected = !showingMenu, onClick = { showingMenu = false }, label = "Refeições")
+                            GymSlutFilterChip(
+                                selected = showingMenu,
+                                onClick = { showingMenu = true },
+                                label = stringResource(R.string.meals_detail_view_menu)
+                            )
+                            GymSlutFilterChip(
+                                selected = !showingMenu,
+                                onClick = { showingMenu = false },
+                                label = stringResource(R.string.meals_detail_view_meals)
+                            )
                         }
                     }
                 }
@@ -257,25 +284,36 @@ internal fun MealPlanDetailScreenContent(
                                 GymSlutFilterChip(
                                     selected = day == state.selectedDay,
                                     onClick = { onSelectDay(day) },
-                                    label = WeekdayLabels.shortName(day)
+                                    label = WeekdayLabels.shortName(day, locale)
                                 )
                             }
                         }
                         state.dailyMenu?.let { menu ->
+                            val partialSuffix = if (menu.isComplete) "" else stringResource(R.string.meals_detail_partial_suffix)
+                            val macros = stringResource(
+                                R.string.meals_macros_compact,
+                                formatMealNum(menu.total.kcal),
+                                formatMealNum(menu.total.proteinGrams),
+                                formatMealNum(menu.total.carbsGrams),
+                                formatMealNum(menu.total.fatGrams)
+                            )
                             Text(
-                                text = "${WeekdayLabels.fullName(menu.dayOfWeek)} • ${formatMealNum(menu.total.kcal)} kcal • P ${formatMealNum(menu.total.proteinGrams)}g • C ${formatMealNum(menu.total.carbsGrams)}g • G ${formatMealNum(menu.total.fatGrams)}g${if (menu.isComplete) "" else " (parcial)"}",
+                                text = "${WeekdayLabels.fullName(menu.dayOfWeek, locale)} • $macros$partialSuffix",
                                 style = numeric.metricSmall
                             )
                             menu.entries.forEach { entry ->
                                 GymSlutCard(modifier = Modifier.fillMaxWidth()) {
                                     Column(Modifier.padding(spacing.md), verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
                                         Text(entry.slot.label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                                        Text(entry.option?.name ?: "Livre / Não definido", style = MaterialTheme.typography.bodyMedium)
+                                        Text(
+                                            entry.option?.name ?: stringResource(R.string.meals_detail_free_unassigned),
+                                            style = MaterialTheme.typography.bodyMedium
+                                        )
                                         FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
                                             GymSlutFilterChip(
                                                 selected = entry.option == null,
                                                 onClick = { onAssignOptionToDay(entry.slot.id, null) },
-                                                label = "Livre"
+                                                label = stringResource(R.string.meals_detail_free)
                                             )
                                             state.slots.firstOrNull { it.slot.id == entry.slot.id }?.options.orEmpty().forEach { option ->
                                                 GymSlutFilterChip(
@@ -290,12 +328,18 @@ internal fun MealPlanDetailScreenContent(
                                             options.any { it.option.occurrencesPerWeek > 0 }
                                         ) {
                                             GymSlutTextButton(onClick = { onDistributeWeek(entry.slot.id) }) {
-                                                Text("Distribuir na semana")
+                                                Text(stringResource(R.string.meals_detail_distribute_week))
                                             }
                                         }
                                         entry.nutrition?.let { nutrition ->
                                             Text(
-                                                text = "${formatMealNum(nutrition.totalSummary.kcal)} kcal • P ${formatMealNum(nutrition.totalSummary.proteinGrams)}g • C ${formatMealNum(nutrition.totalSummary.carbsGrams)}g • G ${formatMealNum(nutrition.totalSummary.fatGrams)}g",
+                                                text = stringResource(
+                                                    R.string.meals_macros_compact,
+                                                    formatMealNum(nutrition.totalSummary.kcal),
+                                                    formatMealNum(nutrition.totalSummary.proteinGrams),
+                                                    formatMealNum(nutrition.totalSummary.carbsGrams),
+                                                    formatMealNum(nutrition.totalSummary.fatGrams)
+                                                ),
                                                 style = numeric.metricSmall
                                             )
                                         }
@@ -324,24 +368,28 @@ internal fun MealPlanDetailScreenContent(
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 Text(
-                                    text = "${slotUi.slot.mealType.labelPtBr} • ${slotUi.weeklyAverage.totalWeeklyOccurrences}×/sem",
+                                    text = stringResource(
+                                        R.string.meals_detail_slot_meta,
+                                        slotUi.slot.mealType.localizedLabel(locale),
+                                        slotUi.weeklyAverage.totalWeeklyOccurrences
+                                    ),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = GymSlutTheme.colors.onSurfaceVariant
                                 )
                             }
                             IconButton(onClick = { onEditOption(slotUi.slot.id, null) }) {
-                                Icon(Icons.Outlined.Add, contentDescription = "Adicionar combinação")
+                                Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.meals_detail_add_option_cd))
                             }
                             if (state.slots.size > 1) {
                                 IconButton(onClick = { pendingDeleteSlot = slotUi.slot }) {
-                                    Icon(Icons.Outlined.Delete, contentDescription = "Remover refeição")
+                                    Icon(Icons.Outlined.Delete, contentDescription = stringResource(R.string.meals_detail_remove_slot_cd))
                                 }
                             }
                         }
 
                         if (slotUi.options.isEmpty()) {
                             Text(
-                                text = "Nenhuma combinação cadastrada.",
+                                text = stringResource(R.string.meals_detail_no_options),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = GymSlutTheme.colors.onSurfaceVariant
                             )
@@ -366,7 +414,7 @@ internal fun MealPlanDetailScreenContent(
                                             fontWeight = FontWeight.SemiBold,
                                             modifier = Modifier.weight(1f)
                                         )
-                                        GymSlutStatusBadge(text = "${opt.occurrencesPerWeek}×/sem")
+                                        GymSlutStatusBadge(text = stringResource(R.string.meals_detail_occurrences_badge, opt.occurrencesPerWeek))
                                     }
 
                                     FlowRow(
@@ -374,35 +422,51 @@ internal fun MealPlanDetailScreenContent(
                                         verticalArrangement = Arrangement.spacedBy(spacing.xs)
                                     ) {
                                         opt.prepTimeMinutes?.let { mins ->
-                                            GymSlutStatusBadge(text = "${mins} min")
+                                            GymSlutStatusBadge(text = stringResource(R.string.meals_detail_prep_time_badge, mins))
                                         }
                                         opt.practicalityLevel?.let { level ->
-                                            GymSlutStatusBadge(text = level.labelPtBr)
+                                            GymSlutStatusBadge(text = level.localizedLabel(locale))
                                         }
                                         opt.yieldServings?.let { yield ->
-                                            GymSlutStatusBadge(text = "Rende ${formatMealNum(yield)} porções")
+                                            GymSlutStatusBadge(
+                                                text = pluralStringResource(
+                                                    R.plurals.meals_option_yield_servings,
+                                                    kotlin.math.ceil(yield).toInt().coerceAtLeast(1),
+                                                    formatMealNum(yield)
+                                                )
+                                            )
                                         }
                                         if (!nut.isComplete) {
-                                            GymSlutStatusBadge(text = "Parcial / Indisponível")
+                                            GymSlutStatusBadge(text = stringResource(R.string.meals_detail_partial_unavailable))
                                         }
                                     }
 
                                     Text(
                                         text = if (nut.isComplete) {
-                                            "${formatMealNum(nut.totalSummary.kcal)} kcal • P ${formatMealNum(nut.totalSummary.proteinGrams)}g • C ${formatMealNum(nut.totalSummary.carbsGrams)}g • G ${formatMealNum(nut.totalSummary.fatGrams)}g"
+                                            stringResource(
+                                                R.string.meals_macros_compact,
+                                                formatMealNum(nut.totalSummary.kcal),
+                                                formatMealNum(nut.totalSummary.proteinGrams),
+                                                formatMealNum(nut.totalSummary.carbsGrams),
+                                                formatMealNum(nut.totalSummary.fatGrams)
+                                            )
                                         } else {
-                                            "Totais parciais (${formatMealNum(nut.totalSummary.kcal)} kcal) — sem conversão para: ${nut.unavailableItems.joinToString { it.food.name }}"
+                                            stringResource(
+                                                R.string.meals_detail_partial_totals,
+                                                formatMealNum(nut.totalSummary.kcal),
+                                                nut.unavailableItems.joinToString { FoodLocalization.localizedName(it.food, locale) }
+                                            )
                                         },
                                         style = numeric.metricSmall,
                                         color = if (nut.isComplete) GymSlutTheme.colors.onSurface else GymSlutTheme.colors.onSurfaceVariant
                                     )
 
                                     optionUi.budget?.let { budget ->
-                                        val costLabel = if (budget.isPartial) {
-                                            "Custo parcial: ${BrlCurrencyFormatter.formatBrl(budget.totalCostBrl)}"
-                                        } else {
-                                            "Custo estimado: ${BrlCurrencyFormatter.formatBrl(budget.totalCostBrl)}"
-                                        }
+                                        val costLabel = stringResource(
+                                            if (budget.isPartial) R.string.meals_detail_cost_partial
+                                            else R.string.meals_detail_cost_estimated,
+                                            BrlCurrencyFormatter.formatBrl(budget.totalCostBrl)
+                                        )
                                         Text(
                                             text = costLabel,
                                             style = numeric.metricSmall,
@@ -411,9 +475,20 @@ internal fun MealPlanDetailScreenContent(
                                     }
 
                                     nut.itemBreakdowns.forEach { entry ->
-                                        val warn = if (entry.result is FoodNutritionResult.Unavailable) " (indisponível)" else ""
+                                        val warn = if (entry.result is FoodNutritionResult.Unavailable) {
+                                            stringResource(R.string.meals_detail_item_unavailable_suffix)
+                                        } else {
+                                            ""
+                                        }
                                         Text(
-                                            text = "• ${entry.food.name}: ${formatMealNum(entry.item.quantity)} ${entry.item.unit.symbolPtBr} (${entry.item.prepState.labelPtBr})$warn",
+                                            text = stringResource(
+                                                R.string.meals_detail_item_line,
+                                                FoodLocalization.localizedName(entry.food, locale),
+                                                formatMealNum(entry.item.quantity),
+                                                entry.item.unit.localizedSymbol(locale),
+                                                entry.item.prepState.localizedLabel(locale),
+                                                warn
+                                            ),
                                             style = MaterialTheme.typography.bodySmall,
                                             color = if (warn.isEmpty()) GymSlutTheme.colors.onSurfaceVariant else GymSlutTheme.colors.onSurfaceVariant
                                         )
@@ -443,17 +518,17 @@ internal fun MealPlanDetailScreenContent(
                                         Row {
                                             if (opt.occurrencesPerWeek >= 1 && slotUi.options.size > 1) {
                                                 IconButton(onClick = { swapSource = slotUi to opt }) {
-                                                    Icon(Icons.Outlined.SwapHoriz, contentDescription = "Trocar ocorrência")
+                                                    Icon(Icons.Outlined.SwapHoriz, contentDescription = stringResource(R.string.meals_detail_swap_occurrence_cd))
                                                 }
                                             }
                                             IconButton(onClick = { duplicateSource = opt }) {
-                                                Icon(Icons.Outlined.ContentCopy, contentDescription = "Duplicar combinação")
+                                                Icon(Icons.Outlined.ContentCopy, contentDescription = stringResource(R.string.meals_detail_duplicate_option_cd))
                                             }
                                             IconButton(onClick = { onEditOption(slotUi.slot.id, opt.id) }) {
-                                                Icon(Icons.Outlined.Edit, contentDescription = "Editar combinação")
+                                                Icon(Icons.Outlined.Edit, contentDescription = stringResource(R.string.meals_detail_edit_option_cd))
                                             }
                                             IconButton(onClick = { pendingDeleteOption = opt }) {
-                                                Icon(Icons.Outlined.Delete, contentDescription = "Excluir combinação")
+                                                Icon(Icons.Outlined.Delete, contentDescription = stringResource(R.string.meals_detail_delete_option_cd))
                                             }
                                         }
                                     }
@@ -470,38 +545,40 @@ internal fun MealPlanDetailScreenContent(
                     onClick = { showAddSlotDialog = true },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("+ Adicionar refeição / lanche")
+                    Text(stringResource(R.string.meals_detail_add_slot_button))
                 }
             }
         }
     }
 
     if (showAddSlotDialog) {
+        val defaultSlotLabel = stringResource(R.string.meals_slot_default_label)
         var selectedType by remember { mutableStateOf(MealType.SNACK) }
-        var label by remember { mutableStateOf("Lanche de plantão") }
+        var label by remember { mutableStateOf(defaultSlotLabel) }
         GymSlutDialog(
             onDismissRequest = { showAddSlotDialog = false },
-            title = "Nova refeição",
+            title = stringResource(R.string.meals_detail_new_slot_title),
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
                         MealType.entries.forEach { type ->
+                            val typeLabel = type.localizedLabel(locale)
                             GymSlutFilterChip(
                                 selected = selectedType == type,
                                 onClick = {
                                     selectedType = type
-                                    if (label.isBlank() || MealType.entries.any { it.labelPtBr == label }) {
-                                        label = type.labelPtBr
+                                    if (label.isBlank() || MealType.entries.any { it.labelPtBr == label || it.localizedLabel(locale) == label }) {
+                                        label = typeLabel
                                     }
                                 },
-                                label = type.labelPtBr
+                                label = typeLabel
                             )
                         }
                     }
                     GymSlutTextField(
                         value = label,
                         onValueChange = { label = it },
-                        label = { Text("Nome da refeição") },
+                        label = { Text(stringResource(R.string.meals_detail_slot_name_label)) },
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -514,12 +591,12 @@ internal fun MealPlanDetailScreenContent(
                     },
                     enabled = label.trim().isNotEmpty()
                 ) {
-                    Text("Adicionar")
+                    Text(stringResource(R.string.action_add))
                 }
             },
             dismissButton = {
                 GymSlutTextButton(onClick = { showAddSlotDialog = false }) {
-                    Text("Cancelar", color = GymSlutTheme.colors.onSurfaceVariant)
+                    Text(stringResource(R.string.action_cancel), color = GymSlutTheme.colors.onSurfaceVariant)
                 }
             }
         )
@@ -529,11 +606,11 @@ internal fun MealPlanDetailScreenContent(
         val targets = slotUi.options.map { it.option }.filter { it.id != sourceOpt.id }
         GymSlutDialog(
             onDismissRequest = { swapSource = null },
-            title = "Trocar ocorrência",
+            title = stringResource(R.string.meals_detail_swap_title),
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
                     Text(
-                        text = "Transferir 1× de \"${sourceOpt.name}\" para:",
+                        text = stringResource(R.string.meals_detail_swap_message, sourceOpt.name),
                         style = MaterialTheme.typography.bodyMedium
                     )
                     targets.forEach { target ->
@@ -543,7 +620,13 @@ internal fun MealPlanDetailScreenContent(
                                 onSwapOccurrence(sourceOpt.id, target.id)
                             }
                         ) {
-                            Text("${target.name} (${target.occurrencesPerWeek}×/sem)")
+                            Text(
+                                stringResource(
+                                    R.string.meals_detail_swap_target,
+                                    target.name,
+                                    target.occurrencesPerWeek
+                                )
+                            )
                         }
                     }
                 }
@@ -551,7 +634,7 @@ internal fun MealPlanDetailScreenContent(
             confirmButton = {},
             dismissButton = {
                 GymSlutTextButton(onClick = { swapSource = null }) {
-                    Text("Cancelar")
+                    Text(stringResource(R.string.action_cancel))
                 }
             }
         )
@@ -560,11 +643,11 @@ internal fun MealPlanDetailScreenContent(
     duplicateSource?.let { sourceOpt ->
         GymSlutDialog(
             onDismissRequest = { duplicateSource = null },
-            title = "Duplicar combinação",
+            title = stringResource(R.string.meals_detail_duplicate_title),
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
                     Text(
-                        text = "Copiar \"${sourceOpt.name}\" (com 0×/sem) para:",
+                        text = stringResource(R.string.meals_detail_duplicate_message, sourceOpt.name),
                         style = MaterialTheme.typography.bodyMedium
                     )
                     state.slots.forEach { slotUi ->
@@ -582,7 +665,7 @@ internal fun MealPlanDetailScreenContent(
             confirmButton = {},
             dismissButton = {
                 GymSlutTextButton(onClick = { duplicateSource = null }) {
-                    Text("Cancelar")
+                    Text(stringResource(R.string.action_cancel))
                 }
             }
         )
@@ -591,9 +674,9 @@ internal fun MealPlanDetailScreenContent(
     pendingDeleteSlot?.let { slot ->
         GymSlutConfirmDialog(
             onDismissRequest = { pendingDeleteSlot = null },
-            title = "Remover refeição",
-            message = "Remover \"${slot.label}\" e suas combinações?",
-            confirmLabel = "Remover",
+            title = stringResource(R.string.meals_detail_remove_slot_title),
+            message = stringResource(R.string.meals_detail_remove_slot_message, slot.label),
+            confirmLabel = stringResource(R.string.action_remove),
             isDestructive = true,
             onConfirm = {
                 pendingDeleteSlot = null
@@ -605,9 +688,9 @@ internal fun MealPlanDetailScreenContent(
     pendingDeleteOption?.let { opt ->
         GymSlutConfirmDialog(
             onDismissRequest = { pendingDeleteOption = null },
-            title = "Excluir combinação",
-            message = "Remover \"${opt.name}\"?",
-            confirmLabel = "Excluir",
+            title = stringResource(R.string.meals_detail_delete_option_title),
+            message = stringResource(R.string.meals_detail_delete_option_message, opt.name),
+            confirmLabel = stringResource(R.string.action_delete),
             isDestructive = true,
             onConfirm = {
                 pendingDeleteOption = null
@@ -619,11 +702,11 @@ internal fun MealPlanDetailScreenContent(
     if (showExportDialog) {
         GymSlutDialog(
             onDismissRequest = { showExportDialog = false },
-            title = "Exportar plano alimentar em JSON",
+            title = stringResource(R.string.meals_export_dialog_title),
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
                     Text(
-                        "Copie o JSON ou salve um arquivo portátil com refeições, cardápio, metas e alimentos usados.",
+                        stringResource(R.string.meals_export_dialog_description),
                         style = MaterialTheme.typography.bodySmall,
                         color = GymSlutTheme.colors.onSurfaceVariant
                     )
@@ -632,7 +715,7 @@ internal fun MealPlanDetailScreenContent(
                             onRequestExportJson { json, _ ->
                                 val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                                 clipboard.setPrimaryClip(
-                                    ClipData.newPlainText("Plano alimentar Gym Slut JSON", json)
+                                    ClipData.newPlainText(exportClipboardLabel, json)
                                 )
                                 onNotifyJsonCopied()
                                 showExportDialog = false
@@ -640,7 +723,7 @@ internal fun MealPlanDetailScreenContent(
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("Copiar JSON")
+                        Text(stringResource(R.string.meals_export_copy_json))
                     }
                     GymSlutSecondaryButton(
                         onClick = {
@@ -651,14 +734,14 @@ internal fun MealPlanDetailScreenContent(
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("Salvar arquivo .json")
+                        Text(stringResource(R.string.meals_export_save_file))
                     }
                 }
             },
             confirmButton = {},
             dismissButton = {
                 GymSlutTextButton(onClick = { showExportDialog = false }) {
-                    Text("Fechar", color = GymSlutTheme.colors.onSurfaceVariant)
+                    Text(stringResource(R.string.action_close), color = GymSlutTheme.colors.onSurfaceVariant)
                 }
             }
         )
@@ -690,6 +773,7 @@ private fun MealPlanNutritionTargetsCard(
 ) {
     val spacing = GymSlutTheme.spacing
     val numeric = GymSlutTheme.numericTypography
+    val locale = rememberAppLocale()
     GymSlutCard(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(spacing.lg),
@@ -700,53 +784,69 @@ private fun MealPlanNutritionTargetsCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Metas diárias", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.meals_targets_card_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 GymSlutTextButton(onClick = onConfigure) {
-                    Text(if (plan.targetKcal == null && plan.targetProteinGrams == null &&
-                        plan.targetCarbsGrams == null && plan.targetFatGrams == null
-                    ) "Configurar metas" else "Editar metas")
+                    Text(
+                        stringResource(
+                            if (plan.targetKcal == null && plan.targetProteinGrams == null &&
+                                plan.targetCarbsGrams == null && plan.targetFatGrams == null
+                            ) R.string.meals_targets_configure else R.string.meals_targets_edit
+                        )
+                    )
                 }
             }
 
+            val energyLabel = stringResource(R.string.meals_targets_energy)
+            val proteinLabel = stringResource(R.string.meals_targets_protein)
+            val carbsLabel = stringResource(R.string.meals_targets_carbs)
+            val fatLabel = stringResource(R.string.meals_targets_fat)
             val targets = listOf(
-                Triple("Energia", plan.targetKcal, "kcal"),
-                Triple("Proteína", plan.targetProteinGrams, "g"),
-                Triple("Carboidratos", plan.targetCarbsGrams, "g"),
-                Triple("Gordura", plan.targetFatGrams, "g")
+                Triple(energyLabel, plan.targetKcal, "kcal" to summary?.kcal),
+                Triple(proteinLabel, plan.targetProteinGrams, "g" to summary?.proteinGrams),
+                Triple(carbsLabel, plan.targetCarbsGrams, "g" to summary?.carbsGrams),
+                Triple(fatLabel, plan.targetFatGrams, "g" to summary?.fatGrams)
             )
             val configuredTargets = targets.filter { it.second != null }
             if (configuredTargets.isEmpty()) {
                 Text(
-                    "Sem metas configuradas. Você pode preencher os valores manualmente ou estimá-los pelo perfil metabólico.",
+                    stringResource(R.string.meals_targets_empty),
                     style = MaterialTheme.typography.bodySmall,
                     color = GymSlutTheme.colors.onSurfaceVariant
                 )
             } else if (summary == null) {
                 Text(
-                    "As metas estão salvas. Monte combinações para comparar o planejado.",
+                    stringResource(R.string.meals_targets_no_options),
                     style = MaterialTheme.typography.bodySmall,
                     color = GymSlutTheme.colors.onSurfaceVariant
                 )
             } else {
+                val baseSubtitle = if (isDailyMenu) {
+                    stringResource(R.string.meals_targets_subtitle_menu, WeekdayLabels.fullName(selectedDay, locale))
+                } else {
+                    stringResource(R.string.meals_targets_subtitle_avg)
+                }
+                val partialDot = if (isComplete) "" else stringResource(R.string.meals_targets_partial_dot)
                 Text(
-                    text = (if (isDailyMenu) "Cardápio de ${WeekdayLabels.fullName(selectedDay)}" else "Média diária semanal") +
-                        if (isComplete) "" else " • parcial",
+                    text = baseSubtitle + partialDot,
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (isComplete) GymSlutTheme.colors.onSurfaceVariant else GymSlutTheme.colors.onSurfaceVariant
+                    color = GymSlutTheme.colors.onSurfaceVariant
                 )
-                configuredTargets.forEach { (label, target, unit) ->
-                    val actual = when (label) {
-                        "Energia" -> summary.kcal
-                        "Proteína" -> summary.proteinGrams
-                        "Carboidratos" -> summary.carbsGrams
-                        else -> summary.fatGrams
-                    }
+                configuredTargets.forEach { (label, target, unitAndActual) ->
+                    val (unit, rawActual) = unitAndActual
+                    val actual = rawActual ?: 0.0
                     val targetValue = checkNotNull(target)
                     val difference = actual - targetValue
                     val delta = (if (difference > 0.0) "+" else "") + formatMealNum(difference)
                     Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
                         Text(
-                            "$label: ${formatMealNum(actual)} / ${formatMealNum(targetValue)} $unit ($delta)",
+                            stringResource(
+                                R.string.meals_targets_progress_line,
+                                label,
+                                formatMealNum(actual),
+                                formatMealNum(targetValue),
+                                unit,
+                                delta
+                            ),
                             style = numeric.metricSmall
                         )
                         LinearProgressIndicator(
@@ -827,9 +927,14 @@ private fun MealPlanTargetsDialog(
     val parsedWeight = parseOptional(weightText)
     val targetsAreValid = listOf(kcalText, proteinText, carbsText, fatText).all(::isValidOptional)
 
+    val invalidProfileMsg = stringResource(R.string.meals_metabolic_invalid_profile)
+    val missingFieldsMsg = stringResource(R.string.meals_metabolic_missing_fields)
+    val calcErrorMsg = stringResource(R.string.meals_metabolic_calc_error)
+    val invalidTargetsMsg = stringResource(R.string.meals_targets_invalid_values)
+
     GymSlutDialog(
         onDismissRequest = onDismiss,
-        title = "Metas nutricionais • ${plan.name}",
+        title = stringResource(R.string.meals_targets_dialog_title, plan.name),
         text = {
             Column(
                 modifier = Modifier
@@ -839,14 +944,14 @@ private fun MealPlanTargetsDialog(
                 verticalArrangement = Arrangement.spacedBy(spacing.sm)
             ) {
                 Text(
-                    "Metas diárias do plano (deixe em branco para não comparar esse nutriente).",
+                    stringResource(R.string.meals_targets_dialog_hint),
                     style = MaterialTheme.typography.bodySmall
                 )
                 listOf(
-                    Triple("Energia (kcal)", kcalText) { value: String -> kcalText = value },
-                    Triple("Proteína (g)", proteinText) { value: String -> proteinText = value },
-                    Triple("Carboidratos (g)", carbsText) { value: String -> carbsText = value },
-                    Triple("Gordura (g)", fatText) { value: String -> fatText = value }
+                    Triple(stringResource(R.string.meals_targets_field_energy), kcalText) { value: String -> kcalText = value },
+                    Triple(stringResource(R.string.meals_targets_field_protein), proteinText) { value: String -> proteinText = value },
+                    Triple(stringResource(R.string.meals_targets_field_carbs), carbsText) { value: String -> carbsText = value },
+                    Triple(stringResource(R.string.meals_targets_field_fat), fatText) { value: String -> fatText = value }
                 ).forEach { (label, value, onChange) ->
                     GymSlutTextField(
                         value = value,
@@ -857,14 +962,16 @@ private fun MealPlanTargetsDialog(
                     )
                 }
 
-                Text("Perfil metabólico", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                Text("Sexo biológico usado na equação Mifflin-St Jeor", style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.meals_metabolic_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.meals_metabolic_sex_label), style = MaterialTheme.typography.bodySmall)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
                     BiologicalSex.entries.forEach { option ->
                         GymSlutFilterChip(
                             selected = sex == option,
                             onClick = { sex = option },
-                            label = if (option == BiologicalSex.MALE) "Masculino" else "Feminino"
+                            label = stringResource(
+                                if (option == BiologicalSex.MALE) R.string.meals_sex_male else R.string.meals_sex_female
+                            )
                         )
                     }
                 }
@@ -872,56 +979,57 @@ private fun MealPlanTargetsDialog(
                     GymSlutTextField(
                         value = ageText,
                         onValueChange = { ageText = it },
-                        label = { Text("Idade (14–100)") },
+                        label = { Text(stringResource(R.string.meals_metabolic_age)) },
                         modifier = Modifier.weight(1f),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                     )
                     GymSlutTextField(
                         value = heightText,
                         onValueChange = { heightText = it },
-                        label = { Text("Altura (cm)") },
+                        label = { Text(stringResource(R.string.meals_metabolic_height)) },
                         modifier = Modifier.weight(1f),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                     )
                 }
-                Text("Nível de atividade", style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.meals_metabolic_activity), style = MaterialTheme.typography.bodySmall)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
                     ActivityLevel.entries.forEach { option ->
                         GymSlutFilterChip(
                             selected = activity == option,
                             onClick = { activity = option },
-                            label = option.labelPtBr
+                            label = option.localizedLabel()
                         )
                     }
                 }
-                Text("Objetivo", style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.meals_metabolic_goal), style = MaterialTheme.typography.bodySmall)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
                     NutritionGoal.entries.forEach { option ->
                         GymSlutFilterChip(
                             selected = goal == option,
                             onClick = { goal = option },
-                            label = option.labelPtBr
+                            label = option.localizedLabel()
                         )
                     }
                 }
                 GymSlutTextField(
                     value = weightText,
                     onValueChange = { weightText = it },
-                    label = { Text("Peso de referência (kg)") },
+                    label = { Text(stringResource(R.string.meals_metabolic_weight)) },
                     modifier = Modifier.fillMaxWidth(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
                 )
                 Text(
-                    latestWeightKg?.let {
-                        "Pré-preenchido com sua pesagem mais recente. O cálculo não cria nem altera registros de peso."
-                    } ?: "Informe um peso ou registre uma pesagem para usá-la como sugestão. O cálculo não grava pesagens.",
+                    stringResource(
+                        if (latestWeightKg != null) R.string.meals_metabolic_weight_prefilled
+                        else R.string.meals_metabolic_weight_empty
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = GymSlutTheme.colors.onSurfaceVariant
                 )
                 GymSlutSecondaryButton(
                     onClick = {
                         if (!profileIsValid) {
-                            formError = "Informe idade entre 14 e 100 anos e altura entre 100 e 250 cm."
+                            formError = invalidProfileMsg
                         } else {
                             onSaveProfile(
                                 MetabolicProfileEntity(
@@ -938,15 +1046,16 @@ private fun MealPlanTargetsDialog(
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Salvar perfil metabólico")
+                    Text(stringResource(R.string.meals_metabolic_save_profile))
                 }
+                val previewTemplate = stringResource(R.string.meals_metabolic_preview, "__BMR__", "__TDEE__")
                 GymSlutSecondaryButton(
                     onClick = {
                         val age = profileAge
                         val height = profileHeight
                         val weight = parsedWeight
                         if (age == null || height == null || weight == null) {
-                            formError = "Preencha idade, altura e peso para calcular."
+                            formError = missingFieldsMsg
                         } else {
                             runCatching {
                                 NutritionTargetCalculator.calculate(
@@ -966,17 +1075,18 @@ private fun MealPlanTargetsDialog(
                                 carbsText = formatMealNum(result.carbsGrams)
                                 fatText = formatMealNum(result.fatGrams)
                                 calculatorWarnings = result.warnings
-                                calculationPreview =
-                                    "TMB ${formatMealNum(result.basalMetabolicRateKcal)} kcal • GET ${formatMealNum(result.maintenanceKcal)} kcal"
+                                calculationPreview = previewTemplate
+                                    .replace("__BMR__", formatMealNum(result.basalMetabolicRateKcal))
+                                    .replace("__TDEE__", formatMealNum(result.maintenanceKcal))
                                 formError = null
                             }.onFailure { error ->
-                                formError = error.message ?: "Não foi possível calcular as metas."
+                                formError = error.message ?: calcErrorMsg
                             }
                         }
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Calcular metas (Mifflin-St Jeor)")
+                    Text(stringResource(R.string.meals_metabolic_calculate))
                 }
                 calculationPreview?.let {
                     Text(it, style = MaterialTheme.typography.bodySmall)
@@ -1000,11 +1110,11 @@ private fun MealPlanTargetsDialog(
                             parseOptional(fatText)
                         )
                     } else {
-                        formError = "Use valores numéricos finitos e maiores ou iguais a zero."
+                        formError = invalidTargetsMsg
                     }
                 }
             ) {
-                Text("Salvar metas")
+                Text(stringResource(R.string.meals_targets_save))
             }
         },
         dismissButton = {
@@ -1013,11 +1123,11 @@ private fun MealPlanTargetsDialog(
                     plan.targetCarbsGrams != null || plan.targetFatGrams != null
                 ) {
                     GymSlutTextButton(onClick = { onSaveTargets(null, null, null, null) }) {
-                        Text("Remover metas")
+                        Text(stringResource(R.string.meals_targets_remove))
                     }
                 }
                 GymSlutTextButton(onClick = onDismiss) {
-                    Text("Cancelar", color = GymSlutTheme.colors.onSurfaceVariant)
+                    Text(stringResource(R.string.action_cancel), color = GymSlutTheme.colors.onSurfaceVariant)
                 }
             }
         }

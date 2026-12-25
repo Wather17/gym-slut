@@ -80,6 +80,9 @@ jobs:
         with:
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
 
+      - name: Run localization enforcement check
+        run: python3 -B -m unittest discover -s scripts -p test_verify_localization.py && python3 -B scripts/verify_localization.py
+
       - name: Run Android Lint and build Debug APK
         # APK packaging can exhaust the 2 GiB heap used for local builds.
         run: bash scripts/run-gradle-with-network-retry.sh ./gradlew lintDebug assembleDebug --stacktrace '-Dorg.gradle.jvmargs=-Xmx3584m -Dfile.encoding=UTF-8'

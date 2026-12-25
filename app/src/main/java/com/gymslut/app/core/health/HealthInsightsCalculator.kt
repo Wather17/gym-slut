@@ -206,7 +206,8 @@ object HealthInsightsCalculator {
         workoutSessions: List<WorkoutSessionEntity>,
         bodyWeights: List<BodyWeightEntity>,
         today: LocalDate,
-        zoneId: ZoneId = ZoneId.systemDefault()
+        zoneId: ZoneId = ZoneId.systemDefault(),
+        locale: Locale = PT_BR
     ): HealthInsightsSnapshot {
         val todayEpochDay = today.toEpochDay()
         val eligibleMetrics = metrics
@@ -227,7 +228,8 @@ object HealthInsightsCalculator {
             bodyWeights = bodyWeights,
             hydrationRef = hydrationRef,
             today = today,
-            zoneId = zoneId
+            zoneId = zoneId,
+            locale = locale
         )
 
         return HealthInsightsSnapshot(
@@ -298,18 +300,21 @@ object HealthInsightsCalculator {
     }
 
     /**
-     * Gera notas educativas PT-BR determinísticas para o `DietAdherenceAndReviewCalculator`.
+     * Gera notas educativas (PT-BR ou EN) determinísticas para o `DietAdherenceAndReviewCalculator`.
      * Nunca altera metas, porções ou cronograma alimentar.
      */
     fun buildDietContextNotes(
         metrics: List<DailyHealthMetricEntity>,
         bodyWeights: List<BodyWeightEntity>,
         today: LocalDate,
-        zoneId: ZoneId = ZoneId.systemDefault()
+        zoneId: ZoneId = ZoneId.systemDefault(),
+        locale: Locale = PT_BR
     ): List<String> {
         if (metrics.isEmpty()) return emptyList()
         val eligible = metrics.filter { it.dateEpochDay <= today.toEpochDay() }
         if (eligible.isEmpty()) return emptyList()
+        val en = locale.language.equals("en", ignoreCase = true)
+        val numLocale = if (en) Locale.US else PT_BR
 
         val hydrationRef = calculateHydrationReference(bodyWeights, today, zoneId)
         val window14 = summarizeWindow(eligible, today, 14, hydrationRef, zoneId)
@@ -319,14 +324,22 @@ object HealthInsightsCalculator {
             val neatDelta = window14.stepsWeeklyDeltaPercent
             if (neatDelta != null) {
                 if (neatDelta <= -NEAT_RELEVANT_DELTA_PERCENT) {
-                    val pct = String.format(PT_BR, "%.0f", kotlin.math.abs(neatDelta))
+                    val pct = String.format(numLocale, "%.0f", kotlin.math.abs(neatDelta))
                     add(
-                        "Queda de $pct% nos passos (NEAT) nos últimos 7 dias — avalie o gasto diário fora do treino antes de ajustar calorias."
+                        if (en) {
+                            "Steps (NEAT) dropped $pct% over the last 7 days — evaluate daily non-exercise activity before adjusting calories."
+                        } else {
+                            "Queda de $pct% nos passos (NEAT) nos últimos 7 dias — avalie o gasto diário fora do treino antes de ajustar calorias."
+                        }
                     )
                 } else if (neatDelta >= NEAT_RELEVANT_DELTA_PERCENT) {
-                    val pct = String.format(PT_BR, "%.0f", neatDelta)
+                    val pct = String.format(numLocale, "%.0f", neatDelta)
                     add(
-                        "Alta de $pct% nos passos (NEAT) nos últimos 7 dias — seu gasto diário aumentou, o que pode acelerar a variação de peso."
+                        if (en) {
+                            "Steps (NEAT) rose $pct% over the last 7 days — higher daily expenditure may accelerate weight changes."
+                        } else {
+                            "Alta de $pct% nos passos (NEAT) nos últimos 7 dias — seu gasto diário aumentou, o que pode acelerar a variação de peso."
+                        }
                     )
                 }
             }
@@ -337,8 +350,13 @@ object HealthInsightsCalculator {
                 avgSleep != null &&
                 avgSleep < SHORT_SLEEP_MAX_EXCLUSIVE_MINUTES
             ) {
+                val dur = formatDuration(avgSleep.roundToInt())
                 add(
-                    "Média de sono abaixo de 6h nos últimos 7 dias (${formatDuration(avgSleep.roundToInt())}) — noites curtas podem aumentar retenção hídrica e dificultar a aderência."
+                    if (en) {
+                        "Average sleep below 6h over the last 7 days ($dur) — short nights may increase water retention and make adherence harder."
+                    } else {
+                        "Média de sono abaixo de 6h nos últimos 7 dias ($dur) — noites curtas podem aumentar retenção hídrica e dificultar a aderência."
+                    }
                 )
             }
 
@@ -348,27 +366,41 @@ object HealthInsightsCalculator {
                 avgHydration != null &&
                 avgHydration < hydrationRef.lowThresholdMl
             ) {
-                val avgL = formatLiters(avgHydration)
-                val refL = formatLiters(hydrationRef.targetMl.toDouble())
+                val avgL = formatLiters(avgHydration, numLocale)
+                val refL = formatLiters(hydrationRef.targetMl.toDouble(), numLocale)
                 add(
-                    "Hidratação média baixa nos últimos 7 dias ($avgL vs ref. $refL) — beber pouca água pode afetar recuperação, desempenho, saciedade e flutuações de peso."
+                    if (en) {
+                        "Low average hydration over the last 7 days ($avgL vs ref. $refL) — low water intake can affect recovery, performance, satiety, and weight fluctuations."
+                    } else {
+                        "Hidratação média baixa nos últimos 7 dias ($avgL vs ref. $refL) — beber pouca água pode afetar recuperação, desempenho, saciedade e flutuações de peso."
+                    }
                 )
             }
 
             val freshness = calculateHydrationFreshness(eligible, today)
             if (freshness.isStale && freshness.daysSinceLastRecord != null) {
+                val days = freshness.daysSinceLastRecord
                 add(
-                    "Dados de hidratação defasados (último registro há ${freshness.daysSinceLastRecord} dias) — registre água ou importe o histórico antes de interpretar esta métrica."
+                    if (en) {
+                        "Hydration data is outdated (last entry $days days ago) — log water or import history before interpreting this metric."
+                    } else {
+                        "Dados de hidratação defasados (último registro há $days dias) — registre água ou importe o histórico antes de interpretar esta métrica."
+                    }
                 )
             }
 
             // Nota educativa opcional de gasto ativo estimado quando não há nota de NEAT conflitante.
             val activeDelta = window14.activeCaloriesWeeklyDeltaPercent
             if (neatDelta == null && activeDelta != null && kotlin.math.abs(activeDelta) >= ACTIVE_ENERGY_RELEVANT_DELTA_PERCENT) {
-                val pct = String.format(PT_BR, "%.0f", kotlin.math.abs(activeDelta))
-                val direction = if (activeDelta > 0) "Alta" else "Queda"
+                val pct = String.format(numLocale, "%.0f", kotlin.math.abs(activeDelta))
                 add(
-                    "$direction de $pct% no gasto ativo estimado nos últimos 7 dias — contexto educativo para avaliar oscilações de peso."
+                    if (en) {
+                        val direction = if (activeDelta > 0) "Increase" else "Drop"
+                        "$direction of $pct% in estimated active expenditure over the last 7 days — educational context for evaluating weight swings."
+                    } else {
+                        val direction = if (activeDelta > 0) "Alta" else "Queda"
+                        "$direction de $pct% no gasto ativo estimado nos últimos 7 dias — contexto educativo para avaliar oscilações de peso."
+                    }
                 )
             }
         }
@@ -567,8 +599,10 @@ object HealthInsightsCalculator {
         bodyWeights: List<BodyWeightEntity>,
         hydrationRef: HydrationReference,
         today: LocalDate,
-        zoneId: ZoneId
+        zoneId: ZoneId,
+        locale: Locale = PT_BR
     ): HealthRoutineCorrelations {
+        val en = locale.language.equals("en", ignoreCase = true)
         val start28 = today.minusDays(27).toEpochDay()
         val endDay = today.toEpochDay()
 
@@ -615,7 +649,11 @@ object HealthInsightsCalculator {
                     primaryCount = adequateWithDiet.size,
                     secondaryCount = shortWithDiet.size,
                     requiredPerBucket = MIN_SAMPLES_PER_CORRELATION_BUCKET,
-                    message = "Precisa de pelo menos $MIN_SAMPLES_PER_CORRELATION_BUCKET dias com sono e check-in de dieta em cada faixa (≥ 7h: ${adequateWithDiet.size}, < 6h: ${shortWithDiet.size})."
+                    message = if (en) {
+                        "Needs at least $MIN_SAMPLES_PER_CORRELATION_BUCKET days with sleep and nutrition check-in in each range (≥ 7h: ${adequateWithDiet.size}, < 6h: ${shortWithDiet.size})."
+                    } else {
+                        "Precisa de pelo menos $MIN_SAMPLES_PER_CORRELATION_BUCKET dias com sono e check-in de dieta em cada faixa (≥ 7h: ${adequateWithDiet.size}, < 6h: ${shortWithDiet.size})."
+                    }
                 )
             }
 
@@ -642,7 +680,11 @@ object HealthInsightsCalculator {
                     primaryCount = adequateSleepDays.size,
                     secondaryCount = shortSleepDays.size,
                     requiredPerBucket = MIN_SAMPLES_PER_CORRELATION_BUCKET,
-                    message = "Precisa de pelo menos $MIN_SAMPLES_PER_CORRELATION_BUCKET noites em cada faixa (≥ 7h: ${adequateSleepDays.size}, < 6h: ${shortSleepDays.size})."
+                    message = if (en) {
+                        "Needs at least $MIN_SAMPLES_PER_CORRELATION_BUCKET nights in each range (≥ 7h: ${adequateSleepDays.size}, < 6h: ${shortSleepDays.size})."
+                    } else {
+                        "Precisa de pelo menos $MIN_SAMPLES_PER_CORRELATION_BUCKET noites em cada faixa (≥ 7h: ${adequateSleepDays.size}, < 6h: ${shortSleepDays.size})."
+                    }
                 )
             }
 
@@ -690,7 +732,11 @@ object HealthInsightsCalculator {
                     primaryCount = adequateWeightDeltas.size,
                     secondaryCount = shortWeightDeltas.size,
                     requiredPerBucket = MIN_SAMPLES_PER_CORRELATION_BUCKET,
-                    message = "Precisa de pelo menos $MIN_SAMPLES_PER_CORRELATION_BUCKET pares sono + pesagem em cada faixa (≥ 7h: ${adequateWeightDeltas.size}, < 6h: ${shortWeightDeltas.size})."
+                    message = if (en) {
+                        "Needs at least $MIN_SAMPLES_PER_CORRELATION_BUCKET sleep + weigh-in pairs in each range (≥ 7h: ${adequateWeightDeltas.size}, < 6h: ${shortWeightDeltas.size})."
+                    } else {
+                        "Precisa de pelo menos $MIN_SAMPLES_PER_CORRELATION_BUCKET pares sono + pesagem em cada faixa (≥ 7h: ${adequateWeightDeltas.size}, < 6h: ${shortWeightDeltas.size})."
+                    }
                 )
             }
 
@@ -734,7 +780,11 @@ object HealthInsightsCalculator {
                     primaryCount = window14.recentWeekStepsDaysCount,
                     secondaryCount = window14.previousWeekStepsDaysCount,
                     requiredPerBucket = MIN_DAYS_FOR_NEAT_WEEKLY_COMPARISON,
-                    message = "Precisa de pelo menos $MIN_DAYS_FOR_NEAT_WEEKLY_COMPARISON dias de passos em cada semana (últimos 7d: ${window14.recentWeekStepsDaysCount}, 7d anteriores: ${window14.previousWeekStepsDaysCount})."
+                    message = if (en) {
+                        "Needs at least $MIN_DAYS_FOR_NEAT_WEEKLY_COMPARISON step days in each week (last 7d: ${window14.recentWeekStepsDaysCount}, prior 7d: ${window14.previousWeekStepsDaysCount})."
+                    } else {
+                        "Precisa de pelo menos $MIN_DAYS_FOR_NEAT_WEEKLY_COMPARISON dias de passos em cada semana (últimos 7d: ${window14.recentWeekStepsDaysCount}, 7d anteriores: ${window14.previousWeekStepsDaysCount})."
+                    }
                 )
             }
 
@@ -771,7 +821,11 @@ object HealthInsightsCalculator {
                     primaryCount = wellHydratedDays.size,
                     secondaryCount = lowHydrationDays.size,
                     requiredPerBucket = MIN_SAMPLES_PER_CORRELATION_BUCKET,
-                    message = "Precisa de pelo menos $MIN_SAMPLES_PER_CORRELATION_BUCKET dias bem hidratados e $MIN_SAMPLES_PER_CORRELATION_BUCKET com baixa hidratação (meta: ${wellHydratedDays.size}, baixa: ${lowHydrationDays.size})."
+                    message = if (en) {
+                        "Needs at least $MIN_SAMPLES_PER_CORRELATION_BUCKET well-hydrated days and $MIN_SAMPLES_PER_CORRELATION_BUCKET low-hydration days (target: ${wellHydratedDays.size}, low: ${lowHydrationDays.size})."
+                    } else {
+                        "Precisa de pelo menos $MIN_SAMPLES_PER_CORRELATION_BUCKET dias bem hidratados e $MIN_SAMPLES_PER_CORRELATION_BUCKET com baixa hidratação (meta: ${wellHydratedDays.size}, baixa: ${lowHydrationDays.size})."
+                    }
                 )
             }
 
@@ -798,7 +852,11 @@ object HealthInsightsCalculator {
                     primaryCount = window14.recentWeekEnergyDaysCount,
                     secondaryCount = window14.previousWeekEnergyDaysCount,
                     requiredPerBucket = MIN_DAYS_FOR_NEAT_WEEKLY_COMPARISON,
-                    message = "Precisa de pelo menos $MIN_DAYS_FOR_NEAT_WEEKLY_COMPARISON dias com gasto total estimado em cada semana (últimos 7d: ${window14.recentWeekEnergyDaysCount}, 7d anteriores: ${window14.previousWeekEnergyDaysCount})."
+                    message = if (en) {
+                        "Needs at least $MIN_DAYS_FOR_NEAT_WEEKLY_COMPARISON days with estimated total expenditure in each week (last 7d: ${window14.recentWeekEnergyDaysCount}, prior 7d: ${window14.previousWeekEnergyDaysCount})."
+                    } else {
+                        "Precisa de pelo menos $MIN_DAYS_FOR_NEAT_WEEKLY_COMPARISON dias com gasto total estimado em cada semana (últimos 7d: ${window14.recentWeekEnergyDaysCount}, 7d anteriores: ${window14.previousWeekEnergyDaysCount})."
+                    }
                 )
             }
 
@@ -843,6 +901,6 @@ object HealthInsightsCalculator {
         return if (hours > 0) "${hours}h ${minutes}min" else "${minutes}min"
     }
 
-    private fun formatLiters(ml: Double): String =
-        String.format(PT_BR, "%.1f L", ml / 1000.0)
+    private fun formatLiters(ml: Double, locale: Locale = PT_BR): String =
+        String.format(locale, "%.1f L", ml / 1000.0)
 }

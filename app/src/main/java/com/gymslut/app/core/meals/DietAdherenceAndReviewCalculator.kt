@@ -13,6 +13,7 @@ import com.gymslut.app.feature.bodyweight.MeasurementTrendCalculator
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.util.Locale
 
 data class DietAdherenceWindow(
     val days: Int,
@@ -51,8 +52,10 @@ object DietAdherenceAndReviewCalculator {
         profile: MetabolicProfileEntity?,
         today: LocalDate,
         zoneId: ZoneId = ZoneId.systemDefault(),
-        healthMetrics: List<DailyHealthMetricEntity> = emptyList()
+        healthMetrics: List<DailyHealthMetricEntity> = emptyList(),
+        locale: Locale = Locale.forLanguageTag("pt-BR")
     ): DietAdherenceAndReview {
+        val en = locale.language.equals("en", ignoreCase = true)
         val adherence = windows.associateWith { days ->
             adherenceFor(checkIns, today, days)
         }
@@ -84,42 +87,63 @@ object DietAdherenceAndReviewCalculator {
         )
         val missing = buildList {
             if (activeDays < MIN_ACTIVE_DAYS_FOR_REVIEW) {
-                add("check-ins em pelo menos $MIN_ACTIVE_DAYS_FOR_REVIEW dias nos últimos 14 dias")
+                add(
+                    if (en) "check-ins on at least $MIN_ACTIVE_DAYS_FOR_REVIEW days in the last 14 days"
+                    else "check-ins em pelo menos $MIN_ACTIVE_DAYS_FOR_REVIEW dias nos últimos 14 dias"
+                )
             }
             if (previousWeightDays < MIN_WEIGHT_DAYS_PER_WEEK || recentWeightDays < MIN_WEIGHT_DAYS_PER_WEEK) {
-                add("pelo menos $MIN_WEIGHT_DAYS_PER_WEEK pesagens válidas em cada uma das duas últimas janelas semanais")
+                add(
+                    if (en) "at least $MIN_WEIGHT_DAYS_PER_WEEK valid weigh-ins in each of the last two weekly windows"
+                    else "pelo menos $MIN_WEIGHT_DAYS_PER_WEEK pesagens válidas em cada uma das duas últimas janelas semanais"
+                )
             }
         }
         val currentAdherencePercent = adherence.getValue(14).adherencePercent
         val review = when {
             missing.isNotEmpty() -> DietReview(
-                message = "Coletando dados para leitura confiável.",
+                message = if (en) "Gathering data for a reliable readout." else "Coletando dados para leitura confiável.",
                 weightChangePercentPerWeek = weightChange,
                 waistChangeCmPerWeek = waistChange,
                 missingData = missing
             )
             profile == null -> DietReview(
-                message = "Configure seu objetivo nutricional para receber uma leitura educativa.",
+                message = if (en) {
+                    "Set your nutrition goal to receive an educational review."
+                } else {
+                    "Configure seu objetivo nutricional para receber uma leitura educativa."
+                },
                 weightChangePercentPerWeek = weightChange,
                 waistChangeCmPerWeek = waistChange
             )
             currentAdherencePercent != null && currentAdherencePercent < ADHERENCE_THRESHOLD_PERCENT -> DietReview(
-                message = "Aderência atual em ${formatPercent(currentAdherencePercent)}% — priorize seguir mais refeições do plano antes de ajustar calorias.",
+                message = if (en) {
+                    "Current adherence is ${formatPercent(currentAdherencePercent, locale)}% — focus on following more planned meals before adjusting calories."
+                } else {
+                    "Aderência atual em ${formatPercent(currentAdherencePercent, locale)}% — priorize seguir mais refeições do plano antes de ajustar calorias."
+                },
                 weightChangePercentPerWeek = weightChange,
                 waistChangeCmPerWeek = waistChange
             )
             weightChange == null -> DietReview(
-                message = "Coletando dados para leitura confiável da tendência de peso.",
-                missingData = listOf("duas médias móveis de peso de 7 dias"),
+                message = if (en) {
+                    "Gathering data for a reliable weight trend readout."
+                } else {
+                    "Coletando dados para leitura confiável da tendência de peso."
+                },
+                missingData = listOf(
+                    if (en) "two 7-day weight moving averages" else "duas médias móveis de peso de 7 dias"
+                ),
                 waistChangeCmPerWeek = waistChange
             )
-            else -> recommendation(profile.goal, weightChange, waistChange)
+            else -> recommendation(profile.goal, weightChange, waistChange, en)
         }
         val healthNotes = HealthInsightsCalculator.buildDietContextNotes(
             metrics = healthMetrics,
             bodyWeights = bodyWeights,
             today = today,
-            zoneId = zoneId
+            zoneId = zoneId,
+            locale = locale
         )
         return DietAdherenceAndReview(
             last7Days = adherence.getValue(7),
@@ -153,28 +177,42 @@ object DietAdherenceAndReviewCalculator {
     private fun recommendation(
         goal: NutritionGoal,
         weightChangePercent: Double,
-        waistChangeCm: Double?
+        waistChangeCm: Double?,
+        en: Boolean = false
     ): DietReview {
         val message = when (goal) {
             NutritionGoal.CUTTING -> when {
                 weightChangePercent < -1.2 ->
-                    "Queda acelerada — avalie manter ou subir ~150 kcal para preservar massa magra."
+                    if (en) "Fast drop — consider holding steady or adding ~150 kcal to preserve lean mass."
+                    else "Queda acelerada — avalie manter ou subir ~150 kcal para preservar massa magra."
                 weightChangePercent in -1.0..-0.25 || (waistChangeCm != null && waistChangeCm < 0.0) ->
-                    "Ritmo alinhado ao objetivo — mantenha o plano atual."
-                else -> "Boa aderência com tendência estável — considere revisar -150 a -250 kcal na meta."
+                    if (en) "Pace matches your goal — stay on your current plan."
+                    else "Ritmo alinhado ao objetivo — mantenha o plano atual."
+                else ->
+                    if (en) "Good adherence with a flat trend — consider adjusting your target by -150 to -250 kcal."
+                    else "Boa aderência com tendência estável — considere revisar -150 a -250 kcal na meta."
             }
             NutritionGoal.BULKING -> when {
                 weightChangePercent > 0.7 ->
-                    "Ganho acelerado — avalie moderar o superávit para evitar acúmulo de gordura."
+                    if (en) "Fast gain — consider easing the surplus to limit fat gain."
+                    else "Ganho acelerado — avalie moderar o superávit para evitar acúmulo de gordura."
                 weightChangePercent in 0.1..0.5 ->
-                    "Evolução controlada — mantenha o plano."
-                else -> "Tendência estável com boa aderência — considere revisar +150 a +250 kcal."
+                    if (en) "Controlled progress — keep your current plan."
+                    else "Evolução controlada — mantenha o plano."
+                else ->
+                    if (en) "Flat trend with good adherence — consider adjusting by +150 to +250 kcal."
+                    else "Tendência estável com boa aderência — considere revisar +150 a +250 kcal."
             }
             NutritionGoal.MAINTENANCE -> if (kotlin.math.abs(weightChangePercent) <= 0.5) {
-                "Peso estável na manutenção."
+                if (en) "Weight is steady at maintenance." else "Peso estável na manutenção."
             } else {
-                val direction = if (weightChangePercent > 0.0) "reduzir" else "aumentar"
-                "Tendência fora da faixa de manutenção — considere revisar ${direction} ~150 kcal."
+                if (en) {
+                    val direction = if (weightChangePercent > 0.0) "reducing" else "increasing"
+                    "Trend outside maintenance range — consider $direction by ~150 kcal."
+                } else {
+                    val direction = if (weightChangePercent > 0.0) "reduzir" else "aumentar"
+                    "Tendência fora da faixa de manutenção — considere revisar ${direction} ~150 kcal."
+                }
             }
         }
         return DietReview(
@@ -212,8 +250,8 @@ object DietAdherenceAndReviewCalculator {
         }.distinct().size
     }
 
-    private fun formatPercent(value: Double): String =
-        String.format(java.util.Locale.forLanguageTag("pt-BR"), "%.0f", value)
+    private fun formatPercent(value: Double, locale: Locale = Locale.forLanguageTag("pt-BR")): String =
+        String.format(if (locale.language.equals("en", ignoreCase = true)) Locale.US else locale, "%.0f", value)
 
     private const val MIN_ACTIVE_DAYS_FOR_REVIEW = 7
     private const val MIN_WEIGHT_DAYS_PER_WEEK = 2

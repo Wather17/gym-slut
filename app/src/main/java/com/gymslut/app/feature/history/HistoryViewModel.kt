@@ -5,7 +5,10 @@ import androidx.lifecycle.viewModelScope
 import com.gymslut.app.core.workout.WorkoutAnalyticsCalculator
 import com.gymslut.app.core.workout.WorkoutAnalyticsSummary
 import com.gymslut.app.core.time.CurrentDateProvider
+import com.gymslut.app.data.local.entity.BodyWeightEntity
+import com.gymslut.app.data.local.entity.WaistMeasurementEntity
 import com.gymslut.app.data.model.ExerciseWithEquipment
+import java.time.LocalDate
 import com.gymslut.app.data.repository.BodyWeightRepository
 import com.gymslut.app.data.repository.CatalogRepository
 import com.gymslut.app.data.repository.SessionRepository
@@ -38,6 +41,9 @@ data class HistoryUiState(
     val catalogExercises: List<ExerciseWithEquipment> = emptyList(),
     val bodyWeightSummary: String? = null,
     val waistSummary: String? = null,
+    val bodyWeights: List<BodyWeightEntity> = emptyList(),
+    val waistMeasurements: List<WaistMeasurementEntity> = emptyList(),
+    val effectiveToday: LocalDate? = null,
     val analytics: WorkoutAnalyticsSummary? = null,
     val muscleDistribution7d: Map<com.gymslut.app.data.local.entity.MuscleGroup?, Int> = emptyMap(),
     val muscleDistribution30d: Map<com.gymslut.app.data.local.entity.MuscleGroup?, Int> = emptyMap()
@@ -92,6 +98,9 @@ class HistoryViewModel @Inject constructor(
             catalogExercises = catalog,
             bodyWeightSummary = weightSummary,
             waistSummary = waistSummary,
+            bodyWeights = weights,
+            waistMeasurements = waists,
+            effectiveToday = today,
             analytics = WorkoutAnalyticsCalculator.calculate(sessionsWithSets, muscles, today, zone),
             muscleDistribution7d = WorkoutAnalyticsCalculator.muscleDistribution(
                 sessionsWithSets, muscles, today, zone, 7

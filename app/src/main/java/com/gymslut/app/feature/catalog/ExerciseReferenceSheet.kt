@@ -29,17 +29,24 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.annotation.StringRes
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import com.gymslut.app.R
 import com.gymslut.app.core.designsystem.GymSlutTheme
 import com.gymslut.app.core.designsystem.components.GymSlutFilterChip
 import com.gymslut.app.core.designsystem.components.GymSlutPrimaryButton
 import com.gymslut.app.core.designsystem.components.GymSlutSecondaryButton
 import com.gymslut.app.core.designsystem.components.GymSlutStatusBadge
+import com.gymslut.app.core.locale.AppLocaleHelper
+import com.gymslut.app.core.locale.rememberAppLocale
 import com.gymslut.app.core.media.CatalogImageResolver
 import com.gymslut.app.core.media.YouTubeLinkHelper
 import com.gymslut.app.data.local.entity.EquipmentCategory
 import com.gymslut.app.data.local.entity.MuscleGroup
+import com.gymslut.app.data.local.localization.CatalogLocalization
+import com.gymslut.app.data.local.localization.localizedLabel
 import com.gymslut.app.data.model.ExerciseWithEquipment
 import java.io.File
 
@@ -59,7 +66,9 @@ data class ExerciseReferenceUiData(
     val customImagePath: String? = null,
     val defaultImageKey: String? = null,
     val equipmentCustomImagePath: String? = null,
-    val equipmentDefaultImageKey: String? = null
+    val equipmentDefaultImageKey: String? = null,
+    val exerciseIsCustom: Boolean = false,
+    val equipmentIsCustom: Boolean = false
 )
 
 fun ExerciseWithEquipment.toReferenceUiData(): ExerciseReferenceUiData = ExerciseReferenceUiData(
@@ -75,7 +84,9 @@ fun ExerciseWithEquipment.toReferenceUiData(): ExerciseReferenceUiData = Exercis
     customImagePath = exercise.customImagePath,
     defaultImageKey = exercise.defaultImageKey,
     equipmentCustomImagePath = equipmentCustomImagePath,
-    equipmentDefaultImageKey = equipmentDefaultImageKey
+    equipmentDefaultImageKey = equipmentDefaultImageKey,
+    exerciseIsCustom = exercise.isCustom,
+    equipmentIsCustom = equipmentIsCustom
 )
 
 fun snapshotReferenceUiData(
@@ -86,9 +97,9 @@ fun snapshotReferenceUiData(
     equipmentName = equipmentName
 )
 
-private enum class ReferenceMediaTarget(val label: String) {
-    EXERCISE("Exercício"),
-    EQUIPMENT("Aparelho")
+private enum class ReferenceMediaTarget(@StringRes val labelRes: Int) {
+    EXERCISE(R.string.exercise_reference_target_exercise),
+    EQUIPMENT(R.string.exercise_reference_target_equipment)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -127,9 +138,50 @@ internal fun ExerciseReferenceSheetContent(
     onEditExercise: (() -> Unit)? = null
 ) {
     val spacing = GymSlutTheme.spacing
+    val locale = rememberAppLocale()
+    val displayExerciseName = CatalogLocalization.localizeExerciseSnapshotName(
+        name = data.exerciseName,
+        isCustom = data.exerciseIsCustom,
+        defaultImageKey = data.defaultImageKey,
+        locale = locale
+    )
+    val displayEquipmentName = CatalogLocalization.localizeEquipmentSnapshotName(
+        name = data.equipmentName,
+        isCustom = data.equipmentIsCustom,
+        defaultImageKey = data.equipmentDefaultImageKey,
+        locale = locale
+    )
+    val displayExerciseNotes = if (AppLocaleHelper.isEnglish(locale)) {
+        val entry = CatalogLocalization.findExerciseEntry(
+            name = data.exerciseName,
+            isCustom = data.exerciseIsCustom,
+            defaultImageKey = data.defaultImageKey
+        )
+        if (entry != null && entry.ptNotes.isNotEmpty() && data.exerciseNotes.trim() == entry.ptNotes) {
+            entry.enNotes
+        } else {
+            data.exerciseNotes
+        }
+    } else {
+        data.exerciseNotes
+    }
+    val displayEquipmentNotes = if (AppLocaleHelper.isEnglish(locale)) {
+        val entry = CatalogLocalization.findEquipmentEntry(
+            name = data.equipmentName,
+            isCustom = data.equipmentIsCustom,
+            defaultImageKey = data.equipmentDefaultImageKey
+        )
+        if (entry != null && entry.ptNotes.isNotEmpty() && data.equipmentNotes.trim() == entry.ptNotes) {
+            entry.enNotes
+        } else {
+            data.equipmentNotes
+        }
+    } else {
+        data.equipmentNotes
+    }
     val hasSavedVideo = !data.youtubeUrl.isNullOrBlank()
     val targetYouTubeUrl = data.youtubeUrl?.takeIf { it.isNotBlank() }
-        ?: YouTubeLinkHelper.buildSearchUrl(data.exerciseName)
+        ?: YouTubeLinkHelper.buildSearchUrl(displayExerciseName)
 
     val exerciseOwnImage = remember(data, fileResolver) {
         CatalogImageResolver.resolveExerciseOwnOrNull(
@@ -173,9 +225,14 @@ internal fun ExerciseReferenceSheetContent(
         Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
             CatalogMediaHero(
                 resolvedImage = displayedImage,
-                contentDescription = data.exerciseName,
-                subtitle = data.equipmentCategory?.labelPtBr ?: "Guia rápido de execução",
-                badgeText = if (displayedImage.isInheritedFromEquipment) "Foto do aparelho" else null,
+                contentDescription = displayExerciseName,
+                subtitle = data.equipmentCategory?.localizedLabel(locale)
+                    ?: stringResource(R.string.exercise_reference_quick_guide),
+                badgeText = if (displayedImage.isInheritedFromEquipment) {
+                    stringResource(R.string.exercise_reference_inherited_photo_badge)
+                } else {
+                    null
+                },
                 onClickExpand = if (displayedImage.isRealOrEmbedded) {
                     { showFullScreen = true }
                 } else {
@@ -191,7 +248,7 @@ internal fun ExerciseReferenceSheetContent(
                         GymSlutFilterChip(
                             selected = mediaTarget == option,
                             onClick = { mediaTarget = option },
-                            label = option.label
+                            label = stringResource(option.labelRes)
                         )
                     }
                 }
@@ -200,7 +257,7 @@ internal fun ExerciseReferenceSheetContent(
 
         Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
             Text(
-                text = data.exerciseName,
+                text = displayExerciseName,
                 style = MaterialTheme.typography.headlineSmall,
                 color = GymSlutTheme.colors.onSurface
             )
@@ -211,11 +268,19 @@ internal fun ExerciseReferenceSheetContent(
                     verticalArrangement = Arrangement.spacedBy(spacing.xs)
                 ) {
                     data.primaryMuscle?.let { primary ->
-                        GymSlutStatusBadge(text = "Principal: ${primary.labelPtBr}")
+                        GymSlutStatusBadge(
+                            text = stringResource(
+                                R.string.exercise_reference_primary_muscle,
+                                primary.localizedLabel(locale)
+                            )
+                        )
                     }
                     data.secondaryMuscle?.let { secondary ->
                         GymSlutStatusBadge(
-                            text = "Secundário: ${secondary.labelPtBr}",
+                            text = stringResource(
+                                R.string.exercise_reference_secondary_muscle,
+                                secondary.localizedLabel(locale)
+                            ),
                             containerColor = GymSlutTheme.colors.surfaceContainerHigh,
                             contentColor = GymSlutTheme.colors.onSurface,
                             borderColor = GymSlutTheme.colors.outlineVariant
@@ -236,7 +301,7 @@ internal fun ExerciseReferenceSheetContent(
                 verticalArrangement = Arrangement.spacedBy(spacing.xs)
             ) {
                 Text(
-                    text = "Aparelho",
+                    text = stringResource(R.string.exercise_reference_target_equipment),
                     style = MaterialTheme.typography.labelMedium,
                     color = GymSlutTheme.colors.onSurfaceVariant
                 )
@@ -245,23 +310,23 @@ internal fun ExerciseReferenceSheetContent(
                     horizontalArrangement = Arrangement.spacedBy(spacing.xs)
                 ) {
                     Text(
-                        text = data.equipmentName,
+                        text = displayEquipmentName,
                         style = MaterialTheme.typography.titleMedium,
                         color = GymSlutTheme.colors.onSurface,
                         modifier = Modifier.weight(1f, fill = false)
                     )
                     data.equipmentCategory?.let { category ->
                         GymSlutStatusBadge(
-                            text = category.labelPtBr,
+                            text = category.localizedLabel(locale),
                             containerColor = GymSlutTheme.colors.surfaceContainerHigh,
                             contentColor = GymSlutTheme.colors.onSurfaceVariant,
                             borderColor = GymSlutTheme.colors.outlineVariant
                         )
                     }
                 }
-                if (data.equipmentNotes.isNotBlank()) {
+                if (displayEquipmentNotes.isNotBlank()) {
                     Text(
-                        text = data.equipmentNotes,
+                        text = displayEquipmentNotes,
                         style = MaterialTheme.typography.bodySmall,
                         color = GymSlutTheme.colors.onSurfaceVariant
                     )
@@ -269,7 +334,7 @@ internal fun ExerciseReferenceSheetContent(
             }
         }
 
-        if (data.exerciseNotes.isNotBlank()) {
+        if (displayExerciseNotes.isNotBlank()) {
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = MaterialTheme.shapes.small,
@@ -281,12 +346,12 @@ internal fun ExerciseReferenceSheetContent(
                     verticalArrangement = Arrangement.spacedBy(spacing.xs)
                 ) {
                     Text(
-                        text = "Observações técnicas",
+                        text = stringResource(R.string.exercise_reference_technical_notes_title),
                         style = MaterialTheme.typography.labelMedium,
                         color = GymSlutTheme.colors.onSurfaceVariant
                     )
                     Text(
-                        text = data.exerciseNotes,
+                        text = displayExerciseNotes,
                         style = MaterialTheme.typography.bodyMedium,
                         color = GymSlutTheme.colors.onSurface
                     )
@@ -304,7 +369,7 @@ internal fun ExerciseReferenceSheetContent(
             }
             if (hasSavedVideo) {
                 Text(
-                    text = "Vídeo salvo",
+                    text = stringResource(R.string.exercise_reference_saved_video_badge),
                     style = MaterialTheme.typography.labelSmall,
                     color = GymSlutTheme.colors.primary
                 )
@@ -323,11 +388,13 @@ internal fun ExerciseReferenceSheetContent(
                 )
                 Spacer(modifier = Modifier.width(spacing.xs))
                 Text(
-                    text = if (hasSavedVideo) {
-                        "Assistir execução no YouTube"
-                    } else {
-                        "Buscar execução no YouTube"
-                    }
+                    text = stringResource(
+                        if (hasSavedVideo) {
+                            R.string.exercise_reference_watch_youtube
+                        } else {
+                            R.string.exercise_reference_search_youtube
+                        }
+                    )
                 )
             }
 
@@ -341,7 +408,7 @@ internal fun ExerciseReferenceSheetContent(
                         contentDescription = null
                     )
                     Spacer(modifier = Modifier.width(spacing.xs))
-                    Text("Editar exercício")
+                    Text(stringResource(R.string.catalog_edit_exercise_cd))
                 }
             }
         }
@@ -350,7 +417,7 @@ internal fun ExerciseReferenceSheetContent(
     if (showFullScreen) {
         FullScreenMediaDialog(
             resolvedImage = displayedImage,
-            title = data.exerciseName,
+            title = displayExerciseName,
             onDismiss = { showFullScreen = false }
         )
     }

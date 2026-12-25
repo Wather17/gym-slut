@@ -1,5 +1,6 @@
 package com.gymslut.app.feature.today
 
+import androidx.annotation.StringRes
 import com.gymslut.app.data.local.entity.TrainingPlanEntity
 import com.gymslut.app.data.local.entity.WorkoutSessionEntity
 import com.gymslut.app.data.local.entity.WorkoutTemplateEntity
@@ -32,7 +33,8 @@ data class TodayUiState(
     val gamificationCardState: GamificationTodayCardState? = null,
     val healthCardState: HealthTodayCardState? = null,
     val isLoading: Boolean = true,
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
+    @StringRes val errorMessageRes: Int? = null
 ) {
     val isPreviewingOtherDay: Boolean
         get() = selectedDayOfWeek != todayDayOfWeek

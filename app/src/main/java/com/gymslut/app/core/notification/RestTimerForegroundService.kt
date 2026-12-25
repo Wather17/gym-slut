@@ -16,6 +16,8 @@ import androidx.core.app.RemoteInput
 import androidx.core.app.ServiceCompat
 import com.gymslut.app.MainActivity
 import com.gymslut.app.R
+import com.gymslut.app.core.locale.AppLocaleHelper
+import com.gymslut.app.data.local.localization.CatalogLocalization
 import com.gymslut.app.feature.workout.RestTimerSessionManager
 import com.gymslut.app.feature.workout.RestTimerState
 import dagger.hilt.android.AndroidEntryPoint
@@ -48,22 +50,23 @@ object RestTimerOngoingNotificationBuilder {
     const val ACTION_NOTIFICATION_DELETED = "com.gymslut.app.action.WORKOUT_NOTIFICATION_DELETED"
 
     fun ensureChannel(context: Context) {
+        val lContext = AppLocaleHelper.localizedContext(context)
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
-        if (manager.getNotificationChannel(ONGOING_CHANNEL_ID) == null) {
-            val channel = NotificationChannel(
-                ONGOING_CHANNEL_ID,
-                context.getString(R.string.workout_ongoing_channel_name),
-                NotificationManager.IMPORTANCE_LOW
-            ).apply {
-                setShowBadge(false)
-                lockscreenVisibility = Notification.VISIBILITY_PUBLIC
-            }
-            manager.createNotificationChannel(channel)
+        val channel = NotificationChannel(
+            ONGOING_CHANNEL_ID,
+            lContext.getString(R.string.workout_ongoing_channel_name),
+            NotificationManager.IMPORTANCE_LOW
+        ).apply {
+            setShowBadge(false)
+            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         }
+        manager.createNotificationChannel(channel)
     }
 
     fun build(context: Context, state: WorkoutNotificationRenderState): Notification {
-        ensureChannel(context)
+        val lContext = AppLocaleHelper.localizedContext(context)
+        val locale = AppLocaleHelper.activeLocale(lContext)
+        ensureChannel(lContext)
         val sessionId = when (state) {
             is WorkoutNotificationRenderState.PendingSet -> state.sessionId
             is WorkoutNotificationRenderState.AllSetsCompleted -> state.sessionId
@@ -104,18 +107,39 @@ object RestTimerOngoingNotificationBuilder {
 
         when (state) {
             WorkoutNotificationRenderState.Inactive -> builder
-                .setContentTitle(context.getString(R.string.app_name))
+                .setContentTitle(lContext.getString(R.string.app_name))
                 .setContentText("")
 
             is WorkoutNotificationRenderState.RestTimer -> {
-                val prefix = if (state.timer.isPaused) "Descanso pausado" else "Descanso"
+                val prefix = lContext.getString(
+                    if (state.timer.isPaused) R.string.workout_notif_rest_paused else R.string.workout_notif_rest
+                )
+                val exerciseDisplay = CatalogLocalization.localizeExerciseSnapshotName(
+                    state.timer.exerciseName,
+                    locale = locale
+                )
                 val body = buildString {
-                    append(state.timer.exerciseName)
+                    append(exerciseDisplay)
                     if (state.nextSetSummary != null && state.nextSetNumber != null && state.exerciseSetCount != null) {
-                        append(" • Próx: Série ${state.nextSetNumber}/${state.exerciseSetCount} (${state.nextSetSummary})")
+                        append(
+                            lContext.getString(
+                                R.string.workout_notif_next_set_suffix,
+                                state.nextSetNumber,
+                                state.exerciseSetCount,
+                                state.nextSetSummary
+                            )
+                        )
                     }
                     if (state.completedSetsCount != null && state.totalSetsCount != null) {
-                        append(" • ${state.completedSetsCount}/${state.totalSetsCount} séries")
+                        append(" • ")
+                        append(
+                            lContext.resources.getQuantityString(
+                                R.plurals.workout_notif_sets_progress,
+                                state.totalSetsCount,
+                                state.completedSetsCount,
+                                state.totalSetsCount
+                            )
+                        )
                     }
                 }
                 builder.setContentTitle("$prefix • ${formatCountdown(state.timer.remainingSeconds)}")
@@ -124,7 +148,7 @@ object RestTimerOngoingNotificationBuilder {
                     .addAction(
                         action(
                             context = context,
-                            title = "+15s",
+                            title = lContext.getString(R.string.workout_notif_action_add_15s),
                             action = ACTION_ADD_15S,
                             requestCode = ONGOING_NOTIFICATION_ID + 1,
                             sessionId = state.sessionId
@@ -133,7 +157,7 @@ object RestTimerOngoingNotificationBuilder {
                     .addAction(
                         action(
                             context = context,
-                            title = "Pular",
+                            title = lContext.getString(R.string.workout_notif_action_skip),
                             action = ACTION_SKIP,
                             requestCode = ONGOING_NOTIFICATION_ID + 2,
                             sessionId = state.sessionId
@@ -142,31 +166,45 @@ object RestTimerOngoingNotificationBuilder {
             }
 
             is WorkoutNotificationRenderState.PendingSet -> {
-                val progress = "${state.completedSetsCount}/${state.totalSetsCount} séries"
+                val progress = lContext.resources.getQuantityString(
+                    R.plurals.workout_notif_sets_progress,
+                    state.totalSetsCount,
+                    state.completedSetsCount,
+                    state.totalSetsCount
+                )
                 val body = "${state.metricsSummary} • $progress"
                 val expandedBody = state.lastInputError?.let { "$body\n$it" } ?: body
+                val exerciseDisplay = CatalogLocalization.localizeExerciseSnapshotName(
+                    state.set.exerciseNameSnapshot,
+                    locale = locale
+                )
                 builder.setContentTitle(
-                    "${state.set.exerciseNameSnapshot} • Série ${state.set.setNumber}/${state.exerciseSetCount}"
+                    lContext.getString(
+                        R.string.workout_notif_pending_title,
+                        exerciseDisplay,
+                        state.set.setNumber,
+                        state.exerciseSetCount
+                    )
                 )
                     .setContentText(expandedBody)
                     .setStyle(NotificationCompat.BigTextStyle().bigText(expandedBody))
                     .addAction(
                         action(
                             context = context,
-                            title = "Concluir",
+                            title = lContext.getString(R.string.workout_notif_action_complete),
                             action = ACTION_COMPLETE_SET,
                             requestCode = ONGOING_NOTIFICATION_ID + 3,
                             sessionId = state.sessionId,
                             setId = state.set.id
                         )
                     )
-                    .addAction(quickReplyAction(context, state))
+                    .addAction(quickReplyAction(context, lContext, state))
 
                 if (state.pendingExerciseOrderIndexes.size > 1) {
                     builder.addAction(
                         action(
                             context = context,
-                            title = "Próx. exerc.",
+                            title = lContext.getString(R.string.workout_notif_action_next_exercise),
                             action = ACTION_NEXT_EXERCISE,
                             requestCode = ONGOING_NOTIFICATION_ID + 5,
                             sessionId = state.sessionId
@@ -176,8 +214,14 @@ object RestTimerOngoingNotificationBuilder {
             }
 
             is WorkoutNotificationRenderState.AllSetsCompleted -> {
-                val body = "Todas as ${state.totalSetsCount} séries concluídas. Toque para revisar e finalizar."
-                builder.setContentTitle("${state.workoutName} • Concluído")
+                val body = lContext.resources.getQuantityString(
+                    R.plurals.workout_notif_completed_body,
+                    state.totalSetsCount,
+                    state.totalSetsCount
+                )
+                builder.setContentTitle(
+                    lContext.getString(R.string.workout_notif_completed_title, state.workoutName)
+                )
                     .setContentText(body)
                     .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             }
@@ -224,13 +268,18 @@ object RestTimerOngoingNotificationBuilder {
 
     private fun quickReplyAction(
         context: Context,
+        lContext: Context,
         state: WorkoutNotificationRenderState.PendingSet
     ): NotificationCompat.Action {
         val label = when (state.set.trackingTypeSnapshot) {
-            com.gymslut.app.data.local.entity.ExerciseTrackingType.WEIGHT_REPS -> "Carga x reps (ex: 80x10 ou 12)"
-            com.gymslut.app.data.local.entity.ExerciseTrackingType.BODYWEIGHT_REPS -> "Repetições (ex: 12)"
-            com.gymslut.app.data.local.entity.ExerciseTrackingType.DURATION -> "Duração (ex: 45s ou 1m30s)"
-            com.gymslut.app.data.local.entity.ExerciseTrackingType.CARDIO_TIME_DISTANCE -> "Min e km (ex: 20 ou 20 3,5)"
+            com.gymslut.app.data.local.entity.ExerciseTrackingType.WEIGHT_REPS ->
+                lContext.getString(R.string.workout_notif_reply_weight_reps)
+            com.gymslut.app.data.local.entity.ExerciseTrackingType.BODYWEIGHT_REPS ->
+                lContext.getString(R.string.workout_notif_reply_bodyweight_reps)
+            com.gymslut.app.data.local.entity.ExerciseTrackingType.DURATION ->
+                lContext.getString(R.string.workout_notif_reply_duration)
+            com.gymslut.app.data.local.entity.ExerciseTrackingType.CARDIO_TIME_DISTANCE ->
+                lContext.getString(R.string.workout_notif_reply_cardio)
         }
         val remoteInput = RemoteInput.Builder(WorkoutNotificationIntentContract.EXTRA_QUICK_REPLY)
             .setLabel(label)
@@ -246,7 +295,11 @@ object RestTimerOngoingNotificationBuilder {
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
         )
-        return NotificationCompat.Action.Builder(0, "Editar", pendingIntent)
+        return NotificationCompat.Action.Builder(
+            0,
+            lContext.getString(R.string.workout_notif_action_edit),
+            pendingIntent
+        )
             .addRemoteInput(remoteInput)
             .setAllowGeneratedReplies(false)
             .setAuthenticationRequired(false)
@@ -326,11 +379,12 @@ class RestTimerForegroundService : Service() {
     }
 
     private fun syncingNotification(): Notification {
-        RestTimerOngoingNotificationBuilder.ensureChannel(this)
+        val lContext = AppLocaleHelper.localizedContext(this)
+        RestTimerOngoingNotificationBuilder.ensureChannel(lContext)
         return NotificationCompat.Builder(this, RestTimerOngoingNotificationBuilder.ONGOING_CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-            .setContentTitle("Treino ativo")
-            .setContentText("Sincronizando treino ativo...")
+            .setContentTitle(lContext.getString(R.string.workout_notif_syncing_title))
+            .setContentText(lContext.getString(R.string.workout_notif_syncing_body))
             .setCategory(NotificationCompat.CATEGORY_WORKOUT)
             .setOngoing(true)
             .setSilent(true)
@@ -356,7 +410,12 @@ class RestTimerForegroundService : Service() {
                     ?.toString()
                 serviceScope.launch {
                     if (sessionId >= 0L && setId >= 0L) {
-                        notificationController.submitQuickReply(sessionId, setId, reply)
+                        notificationController.submitQuickReply(
+                            sessionId = sessionId,
+                            setId = setId,
+                            reply = reply,
+                            locale = AppLocaleHelper.activeLocale(AppLocaleHelper.localizedContext(this@RestTimerForegroundService))
+                        )
                     }
                 }
             }

@@ -12,13 +12,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.gymslut.app.R
 import com.gymslut.app.core.designsystem.GymSlutTheme
 import com.gymslut.app.core.designsystem.components.GymSlutCard
 import com.gymslut.app.core.designsystem.components.GymSlutPrimaryButton
 import com.gymslut.app.core.designsystem.components.GymSlutSecondaryButton
 import com.gymslut.app.core.designsystem.components.GymSlutTextButton
+import com.gymslut.app.core.locale.rememberAppLocale
+import com.gymslut.app.data.local.localization.CatalogLocalization
 import java.util.Locale
 
 @Composable
@@ -34,6 +38,11 @@ fun RestTimerBar(
 
     val spacing = GymSlutTheme.spacing
     val numeric = GymSlutTheme.numericTypography
+    val locale = rememberAppLocale()
+    val displayExerciseName = CatalogLocalization.localizeExerciseSnapshotName(
+        name = state.exerciseName,
+        locale = locale
+    )
 
     GymSlutCard(
         modifier = modifier
@@ -59,12 +68,18 @@ fun RestTimerBar(
                         .padding(end = spacing.sm)
                 ) {
                     Text(
-                        text = if (state.isPaused) "DESCANSO PAUSADO" else "DESCANSO",
+                        text = stringResource(
+                            if (state.isPaused) {
+                                R.string.rest_timer_status_paused
+                            } else {
+                                R.string.rest_timer_status_active
+                            }
+                        ),
                         style = MaterialTheme.typography.labelSmall,
                         color = GymSlutTheme.colors.primary
                     )
                     Text(
-                        text = state.exerciseName,
+                        text = displayExerciseName,
                         style = MaterialTheme.typography.titleMedium,
                         color = GymSlutTheme.colors.onSurface,
                         maxLines = 1,
@@ -92,7 +107,13 @@ fun RestTimerBar(
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
                         ) {
                             Text(
-                                text = if (state.isPaused) "Retomar" else "Pausar",
+                                text = stringResource(
+                                    if (state.isPaused) {
+                                        R.string.rest_timer_action_resume
+                                    } else {
+                                        R.string.rest_timer_action_pause
+                                    }
+                                ),
                                 maxLines = 1
                             )
                         }
@@ -101,7 +122,7 @@ fun RestTimerBar(
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
                         ) {
                             Text(
-                                text = "Pular",
+                                text = stringResource(R.string.rest_timer_action_skip),
                                 color = GymSlutTheme.colors.onSurfaceVariant,
                                 maxLines = 1
                             )
@@ -116,14 +137,22 @@ fun RestTimerBar(
                             modifier = Modifier.weight(1f),
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp)
                         ) {
-                            Text(text = "-15s", style = numeric.metricSmall, maxLines = 1)
+                            Text(
+                                text = stringResource(R.string.rest_timer_subtract_15s),
+                                style = numeric.metricSmall,
+                                maxLines = 1
+                            )
                         }
                         GymSlutSecondaryButton(
                             onClick = onAdd15s,
                             modifier = Modifier.weight(1f),
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp)
                         ) {
-                            Text(text = "+15s", style = numeric.metricSmall, maxLines = 1)
+                            Text(
+                                text = stringResource(R.string.rest_timer_add_15s),
+                                style = numeric.metricSmall,
+                                maxLines = 1
+                            )
                         }
                     }
                 }
@@ -138,7 +167,7 @@ fun RestTimerBar(
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp)
                     ) {
                         Text(
-                            text = "-15s",
+                            text = stringResource(R.string.rest_timer_subtract_15s),
                             style = numeric.metricSmall,
                             maxLines = 1
                         )
@@ -148,7 +177,7 @@ fun RestTimerBar(
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp)
                     ) {
                         Text(
-                            text = "+15s",
+                            text = stringResource(R.string.rest_timer_add_15s),
                             style = numeric.metricSmall,
                             maxLines = 1
                         )
@@ -159,7 +188,13 @@ fun RestTimerBar(
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
                     ) {
                         Text(
-                            text = if (state.isPaused) "Retomar" else "Pausar",
+                            text = stringResource(
+                                if (state.isPaused) {
+                                    R.string.rest_timer_action_resume
+                                } else {
+                                    R.string.rest_timer_action_pause
+                                }
+                            ),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -169,7 +204,7 @@ fun RestTimerBar(
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp)
                     ) {
                         Text(
-                            text = "Pular",
+                            text = stringResource(R.string.rest_timer_action_skip),
                             color = GymSlutTheme.colors.onSurfaceVariant,
                             maxLines = 1
                         )

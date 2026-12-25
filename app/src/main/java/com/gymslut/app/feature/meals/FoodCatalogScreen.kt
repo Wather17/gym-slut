@@ -39,10 +39,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gymslut.app.R
 import com.gymslut.app.core.designsystem.GymSlutTheme
 import com.gymslut.app.core.designsystem.components.GymSlutCard
 import com.gymslut.app.core.designsystem.components.GymSlutConfirmDialog
@@ -52,6 +54,7 @@ import com.gymslut.app.core.designsystem.components.GymSlutFilterChip
 import com.gymslut.app.core.designsystem.components.GymSlutStatusBadge
 import com.gymslut.app.core.designsystem.components.GymSlutTextButton
 import com.gymslut.app.core.designsystem.components.GymSlutTextField
+import com.gymslut.app.core.locale.rememberAppLocale
 import com.gymslut.app.core.meals.BrlCurrencyFormatter
 import com.gymslut.app.core.meals.FoodNutritionCalculator
 import com.gymslut.app.core.meals.FoodNutritionResult
@@ -62,6 +65,9 @@ import com.gymslut.app.data.local.entity.FoodItemEntity
 import com.gymslut.app.data.local.entity.FoodPrepState
 import com.gymslut.app.data.local.entity.FoodPriceEntity
 import com.gymslut.app.data.local.entity.FoodUnit
+import com.gymslut.app.data.local.localization.FoodLocalization
+import com.gymslut.app.data.local.localization.localizedLabel
+import com.gymslut.app.data.local.localization.localizedSymbol
 import java.math.BigDecimal
 
 @Composable
@@ -128,6 +134,7 @@ internal fun FoodCatalogScreenContent(
     onInitialFoodOpened: () -> Unit = {}
 ) {
     val spacing = GymSlutTheme.spacing
+    val locale = rememberAppLocale()
     val snackbarHostState = remember { SnackbarHostState() }
     var inspectingFood by remember { mutableStateOf<FoodItemEntity?>(null) }
     var editingFood by remember { mutableStateOf<FoodItemEntity?>(null) }
@@ -135,8 +142,9 @@ internal fun FoodCatalogScreenContent(
     var pendingDeleteFood by remember { mutableStateOf<FoodItemEntity?>(null) }
     var editingPriceFood by remember { mutableStateOf<FoodItemEntity?>(null) }
 
+    val resolvedBanner = state.bannerMessage?.let { resolveMealMessage(it) }
     LaunchedEffect(state.bannerMessage) {
-        state.bannerMessage?.let { msg ->
+        resolvedBanner?.let { msg ->
             snackbarHostState.showSnackbar(msg)
             onConsumeBanner()
         }
@@ -160,7 +168,7 @@ internal fun FoodCatalogScreenContent(
                     showEditor = true
                 }
             ) {
-                Icon(Icons.Outlined.Add, contentDescription = "Adicionar alimento")
+                Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.meals_food_fab_add_cd))
             }
         }
     ) { innerPadding ->
@@ -175,7 +183,7 @@ internal fun FoodCatalogScreenContent(
             GymSlutTextField(
                 value = state.searchQuery,
                 onValueChange = onSearchChange,
-                placeholder = { Text("Buscar alimento ou variante...") },
+                placeholder = { Text(stringResource(R.string.meals_food_search_placeholder)) },
                 leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
                 modifier = Modifier.fillMaxWidth()
             )
@@ -190,7 +198,7 @@ internal fun FoodCatalogScreenContent(
                     GymSlutFilterChip(
                         selected = state.selectedCategory == null,
                         onClick = { onSelectCategory(null) },
-                        label = "Todas"
+                        label = stringResource(R.string.meals_filter_all_categories)
                     )
                 }
                 items(FoodCategory.entries) { category ->
@@ -199,7 +207,7 @@ internal fun FoodCatalogScreenContent(
                         onClick = {
                             onSelectCategory(if (state.selectedCategory == category) null else category)
                         },
-                        label = category.labelPtBr
+                        label = category.localizedLabel(locale)
                     )
                 }
             }
@@ -221,11 +229,10 @@ internal fun FoodCatalogScreenContent(
                             tint = GymSlutTheme.colors.onSurfaceVariant
                         )
                         Text(
-                            text = if (state.allFoods.isEmpty()) {
-                                "Nenhum alimento cadastrado."
-                            } else {
-                                "Nenhum alimento encontrado para esse filtro."
-                            },
+                            text = stringResource(
+                                if (state.allFoods.isEmpty()) R.string.meals_food_empty_catalog
+                                else R.string.meals_food_empty_filter
+                            ),
                             style = MaterialTheme.typography.bodyMedium,
                             color = GymSlutTheme.colors.onSurfaceVariant
                         )
@@ -327,12 +334,12 @@ internal fun FoodCatalogScreenContent(
     }
 
     pendingDeleteFood?.let { food ->
-        val label = if (food.variant.isBlank()) food.name else "${food.name} (${food.variant})"
+        val label = FoodLocalization.localizedDisplayLabel(food, locale)
         GymSlutConfirmDialog(
             onDismissRequest = { pendingDeleteFood = null },
-            title = "Excluir alimento",
-            message = "Remover \"$label\" do seu catálogo pessoal?",
-            confirmLabel = "Excluir",
+            title = stringResource(R.string.meals_food_delete_title),
+            message = stringResource(R.string.meals_food_delete_message, label),
+            confirmLabel = stringResource(R.string.action_delete),
             isDestructive = true,
             onConfirm = {
                 pendingDeleteFood = null
@@ -351,7 +358,8 @@ private fun FoodItemCard(
 ) {
     val spacing = GymSlutTheme.spacing
     val numeric = GymSlutTheme.numericTypography
-    val title = if (food.variant.isBlank()) food.name else "${food.name} — ${food.variant}"
+    val locale = rememberAppLocale()
+    val title = localizedFoodTitleDash(food, locale)
 
     GymSlutCard(
         modifier = Modifier
@@ -373,17 +381,28 @@ private fun FoodItemCard(
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f)
                 )
-                GymSlutStatusBadge(text = food.category.labelPtBr)
+                GymSlutStatusBadge(text = food.category.localizedLabel(locale))
             }
 
             Text(
-                text = "Base: ${formatNumber(food.referenceQuantity)} ${food.referenceUnit.symbolPtBr} • ${food.referencePrepState.labelPtBr}",
+                text = stringResource(
+                    R.string.meals_food_base_info,
+                    formatNumber(food.referenceQuantity),
+                    food.referenceUnit.localizedSymbol(locale),
+                    food.referencePrepState.localizedLabel(locale)
+                ),
                 style = MaterialTheme.typography.bodySmall,
                 color = GymSlutTheme.colors.onSurfaceVariant
             )
 
             Text(
-                text = "${formatNumber(food.kcal)} kcal  |  P ${formatNumber(food.proteinGrams)}g  •  C ${formatNumber(food.carbsGrams)}g  •  G ${formatNumber(food.fatGrams)}g",
+                text = stringResource(
+                    R.string.meals_macros_line,
+                    formatNumber(food.kcal),
+                    formatNumber(food.proteinGrams),
+                    formatNumber(food.carbsGrams),
+                    formatNumber(food.fatGrams)
+                ),
                 style = numeric.metricMedium,
                 color = GymSlutTheme.colors.onSurface
             )
@@ -393,20 +412,28 @@ private fun FoodItemCard(
                 verticalArrangement = Arrangement.spacedBy(spacing.xs)
             ) {
                 food.gramsPerUnit?.let { gUnit ->
-                    GymSlutStatusBadge(text = "${formatNumber(gUnit)} g/un")
+                    GymSlutStatusBadge(text = stringResource(R.string.meals_food_badge_g_per_unit, formatNumber(gUnit)))
                 }
                 food.gramsPerMl?.let { gMl ->
-                    GymSlutStatusBadge(text = "${formatNumber(gMl)} g/ml")
+                    GymSlutStatusBadge(text = stringResource(R.string.meals_food_badge_g_per_ml, formatNumber(gMl)))
                 }
                 food.preparedPerRawFactor?.let { factor ->
-                    GymSlutStatusBadge(text = "Rendimento ×${formatNumber(factor)}")
+                    GymSlutStatusBadge(text = stringResource(R.string.meals_food_badge_yield, formatNumber(factor)))
                 }
             }
 
             if (price != null) {
                 val unitCost = FoodUnitCostCalculator.unitCostBrl(price)
+                val pkgUnitSymbol = price.packageUnit.localizedSymbol(locale)
                 Text(
-                    text = "${BrlCurrencyFormatter.formatCents(price.priceCents)} / ${formatNumber(price.packageQuantity)} ${price.packageUnit.symbolPtBr} • ${BrlCurrencyFormatter.formatBrl(unitCost)}/${price.packageUnit.symbolPtBr}",
+                    text = stringResource(
+                        R.string.meals_food_price_line,
+                        BrlCurrencyFormatter.formatCents(price.priceCents),
+                        formatNumber(price.packageQuantity),
+                        pkgUnitSymbol,
+                        BrlCurrencyFormatter.formatBrl(unitCost),
+                        pkgUnitSymbol
+                    ),
                     style = numeric.metricSmall,
                     color = GymSlutTheme.colors.primary
                 )
@@ -427,6 +454,7 @@ private fun FoodDetailDialog(
 ) {
     val spacing = GymSlutTheme.spacing
     val numeric = GymSlutTheme.numericTypography
+    val locale = rememberAppLocale()
     var simQuantity by remember(food.id) { mutableStateOf(formatNumber(food.referenceQuantity)) }
     var simUnit by remember(food.id) { mutableStateOf(food.referenceUnit) }
     var simPrepState by remember(food.id) { mutableStateOf(food.referencePrepState) }
@@ -438,34 +466,41 @@ private fun FoodDetailDialog(
 
     GymSlutDialog(
         onDismissRequest = onDismiss,
-        title = if (food.variant.isBlank()) food.name else "${food.name} (${food.variant})",
+        title = FoodLocalization.localizedDisplayLabel(food, locale),
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(spacing.sm)
             ) {
                 Text(
-                    text = "${food.category.labelPtBr} • Base: ${formatNumber(food.referenceQuantity)} ${food.referenceUnit.symbolPtBr} (${food.referencePrepState.labelPtBr})",
+                    text = stringResource(
+                        R.string.meals_food_detail_meta,
+                        food.category.localizedLabel(locale),
+                        formatNumber(food.referenceQuantity),
+                        food.referenceUnit.localizedSymbol(locale),
+                        food.referencePrepState.localizedLabel(locale)
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = GymSlutTheme.colors.onSurfaceVariant
                 )
-                if (food.notes.isNotBlank()) {
+                val localizedNotes = FoodLocalization.localizedNotes(food, locale)
+                if (localizedNotes.isNotBlank()) {
                     Text(
-                        text = food.notes,
+                        text = localizedNotes,
                         style = MaterialTheme.typography.bodySmall,
                         color = GymSlutTheme.colors.onSurfaceVariant
                     )
                 }
 
                 Text(
-                    text = "Simular porção",
+                    text = stringResource(R.string.meals_food_simulate_portion),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold
                 )
                 GymSlutTextField(
                     value = simQuantity,
                     onValueChange = { simQuantity = it },
-                    label = { Text("Quantidade") },
+                    label = { Text(stringResource(R.string.meals_field_quantity)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -474,33 +509,42 @@ private fun FoodDetailDialog(
                         GymSlutFilterChip(
                             selected = simUnit == unit,
                             onClick = { simUnit = unit },
-                            label = unit.symbolPtBr
+                            label = unit.localizedSymbol(locale)
                         )
                     }
                     FoodPrepState.entries.forEach { prep ->
                         GymSlutFilterChip(
                             selected = simPrepState == prep,
                             onClick = { simPrepState = prep },
-                            label = prep.labelPtBr
+                            label = prep.localizedLabel(locale)
                         )
                     }
                 }
 
                 when (nutritionResult) {
                     null -> Text(
-                        text = "Informe uma quantidade válida (>= 0).",
+                        text = stringResource(R.string.meals_food_invalid_qty),
                         style = MaterialTheme.typography.bodySmall,
                         color = GymSlutTheme.colors.error
                     )
-                    is FoodNutritionResult.Unavailable -> Text(
-                        text = "Conversão indisponível: falta ${nutritionResult.missingFactors.joinToString(", ") { it.labelPtBr }}.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = GymSlutTheme.colors.error
-                    )
+                    is FoodNutritionResult.Unavailable -> {
+                        val missing = nutritionResult.missingFactors.map { it.localizedLabel() }.joinToString(", ")
+                        Text(
+                            text = stringResource(R.string.meals_conversion_unavailable_missing_dot, missing),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = GymSlutTheme.colors.error
+                        )
+                    }
                     is FoodNutritionResult.Success -> {
                         val s = nutritionResult.summary
                         Text(
-                            text = "${formatNumber(s.kcal)} kcal • P ${formatNumber(s.proteinGrams)}g • C ${formatNumber(s.carbsGrams)}g • G ${formatNumber(s.fatGrams)}g",
+                            text = stringResource(
+                                R.string.meals_macros_compact,
+                                formatNumber(s.kcal),
+                                formatNumber(s.proteinGrams),
+                                formatNumber(s.carbsGrams),
+                                formatNumber(s.fatGrams)
+                            ),
                             style = numeric.metricMedium,
                             color = GymSlutTheme.colors.primary
                         )
@@ -512,25 +556,33 @@ private fun FoodDetailDialog(
                 }
                 when (portionCost) {
                     is PortionCostResult.Calculated -> Text(
-                        text = "Custo estimado da porção: ${BrlCurrencyFormatter.formatBrl(portionCost.costBrl)}",
+                        text = stringResource(R.string.meals_food_portion_cost, BrlCurrencyFormatter.formatBrl(portionCost.costBrl)),
                         style = numeric.metricSmall,
                         color = GymSlutTheme.colors.primary
                     )
                     PortionCostResult.MissingPrice -> Text(
-                        text = "Sem preço de referência cadastrado.",
+                        text = stringResource(R.string.meals_food_missing_price),
                         style = MaterialTheme.typography.bodySmall,
                         color = GymSlutTheme.colors.onSurfaceVariant
                     )
-                    is PortionCostResult.ConversionUnavailable -> Text(
-                        text = "Custo indisponível: falta ${portionCost.missingFactors.joinToString { it.labelPtBr }}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = GymSlutTheme.colors.error
-                    )
+                    is PortionCostResult.ConversionUnavailable -> {
+                        val missing = portionCost.missingFactors.map { it.localizedLabel() }.joinToString()
+                        Text(
+                            text = stringResource(R.string.meals_food_cost_unavailable, missing),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = GymSlutTheme.colors.error
+                        )
+                    }
                     null -> Unit
                 }
 
                 GymSlutTextButton(onClick = onEditPrice) {
-                    Text(if (price == null) "Cadastrar preço (R$)" else "Atualizar preço (R$)")
+                    Text(
+                        stringResource(
+                            if (price == null) R.string.meals_food_price_add
+                            else R.string.meals_food_price_update
+                        )
+                    )
                 }
 
                 Row(
@@ -539,18 +591,18 @@ private fun FoodDetailDialog(
                 ) {
                     GymSlutTextButton(onClick = onEdit) {
                         Icon(Icons.Outlined.Edit, contentDescription = null)
-                        Text(" Editar")
+                        Text(" " + stringResource(R.string.action_edit))
                     }
                     GymSlutTextButton(onClick = onRequestDelete, destructive = true) {
                         Icon(Icons.Outlined.Delete, contentDescription = null)
-                        Text(" Excluir")
+                        Text(" " + stringResource(R.string.action_delete))
                     }
                 }
             }
         },
         confirmButton = {
             GymSlutTextButton(onClick = onDismiss) {
-                Text("Fechar")
+                Text(stringResource(R.string.action_close))
             }
         }
     )
@@ -568,6 +620,7 @@ private fun FoodPriceEditorDialog(
 ) {
     val spacing = GymSlutTheme.spacing
     val numeric = GymSlutTheme.numericTypography
+    val locale = rememberAppLocale()
     var rawPrice by remember(food.id, initialPrice) {
         mutableStateOf(
             initialPrice?.let {
@@ -601,15 +654,16 @@ private fun FoodPriceEditorDialog(
 
     GymSlutDialog(
         onDismissRequest = onDismiss,
-        title = "Preço de referência (R$) — ${food.name}",
+        title = stringResource(R.string.meals_food_price_dialog_title, FoodLocalization.localizedName(food, locale)),
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(spacing.xs)
             ) {
-                if (!errorMessage.isNullOrBlank()) {
+                val resolvedError = errorMessage?.takeIf { it.isNotBlank() }?.let { resolveMealMessage(it) }
+                if (!resolvedError.isNullOrBlank()) {
                     Text(
-                        text = errorMessage,
+                        text = resolvedError,
                         style = MaterialTheme.typography.bodySmall,
                         color = GymSlutTheme.colors.error
                     )
@@ -617,47 +671,55 @@ private fun FoodPriceEditorDialog(
                 GymSlutTextField(
                     value = rawPrice,
                     onValueChange = { rawPrice = it },
-                    label = { Text("Preço pago (R$, ex.: 24,00)") },
+                    label = { Text(stringResource(R.string.meals_food_price_paid_label)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth()
                 )
                 GymSlutTextField(
                     value = rawQty,
                     onValueChange = { rawQty = it },
-                    label = { Text("Quantidade da embalagem") },
+                    label = { Text(stringResource(R.string.meals_food_price_package_qty_label)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth()
                 )
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
                     FoodUnit.entries.forEach { u ->
-                        GymSlutFilterChip(selected = unit == u, onClick = { unit = u }, label = u.symbolPtBr)
+                        GymSlutFilterChip(selected = unit == u, onClick = { unit = u }, label = u.localizedSymbol(locale))
                     }
                     FoodPrepState.entries.forEach { p ->
-                        GymSlutFilterChip(selected = prepState == p, onClick = { prepState = p }, label = p.labelPtBr)
+                        GymSlutFilterChip(selected = prepState == p, onClick = { prepState = p }, label = p.localizedLabel(locale))
                     }
                 }
                 if (previewUnitCost != null && previewCents != null && previewQty != null) {
+                    val unitSymbol = unit.localizedSymbol(locale)
                     Text(
-                        text = "${BrlCurrencyFormatter.formatCents(previewCents)} por ${formatNumber(previewQty)} ${unit.symbolPtBr} • ${BrlCurrencyFormatter.formatBrl(previewUnitCost)}/${unit.symbolPtBr}",
+                        text = stringResource(
+                            R.string.meals_food_price_preview,
+                            BrlCurrencyFormatter.formatCents(previewCents),
+                            formatNumber(previewQty),
+                            unitSymbol,
+                            BrlCurrencyFormatter.formatBrl(previewUnitCost),
+                            unitSymbol
+                        ),
                         style = numeric.metricSmall,
                         color = GymSlutTheme.colors.primary
                     )
                 }
                 if (initialPrice != null) {
                     GymSlutTextButton(onClick = onRemove, destructive = true) {
-                        Text("Remover preço")
+                        Text(stringResource(R.string.meals_food_price_remove))
                     }
                 }
             }
         },
         confirmButton = {
             GymSlutTextButton(onClick = { onSave(rawPrice, rawQty, unit, prepState) }) {
-                Text("Salvar")
+                Text(stringResource(R.string.action_save))
             }
         },
         dismissButton = {
             GymSlutTextButton(onClick = onDismiss) {
-                Text("Cancelar", color = GymSlutTheme.colors.onSurfaceVariant)
+                Text(stringResource(R.string.action_cancel), color = GymSlutTheme.colors.onSurfaceVariant)
             }
         }
     )
@@ -689,6 +751,7 @@ private fun FoodEditorDialog(
     ) -> Unit
 ) {
     val spacing = GymSlutTheme.spacing
+    val locale = rememberAppLocale()
     var name by remember(initialFood) { mutableStateOf(initialFood?.name ?: "") }
     var variant by remember(initialFood) { mutableStateOf(initialFood?.variant ?: "") }
     var category by remember(initialFood) { mutableStateOf(initialFood?.category ?: FoodCategory.PROTEIN) }
@@ -721,15 +784,18 @@ private fun FoodEditorDialog(
 
     GymSlutDialog(
         onDismissRequest = onDismiss,
-        title = if (initialFood == null) "Novo alimento" else "Editar alimento",
+        title = stringResource(
+            if (initialFood == null) R.string.meals_food_new_title else R.string.meals_food_edit_title
+        ),
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(spacing.xs)
             ) {
-                if (!errorMessage.isNullOrBlank()) {
+                val resolvedError = errorMessage?.takeIf { it.isNotBlank() }?.let { resolveMealMessage(it) }
+                if (!resolvedError.isNullOrBlank()) {
                     Text(
-                        text = errorMessage,
+                        text = resolvedError,
                         style = MaterialTheme.typography.bodySmall,
                         color = GymSlutTheme.colors.error
                     )
@@ -737,29 +803,29 @@ private fun FoodEditorDialog(
                 GymSlutTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("Nome") },
+                    label = { Text(stringResource(R.string.label_name)) },
                     modifier = Modifier.fillMaxWidth()
                 )
                 GymSlutTextField(
                     value = variant,
                     onValueChange = { variant = it },
-                    label = { Text("Variante / marca (opcional)") },
+                    label = { Text(stringResource(R.string.meals_food_field_variant)) },
                     modifier = Modifier.fillMaxWidth()
                 )
-                Text("Categoria", style = MaterialTheme.typography.labelMedium)
+                Text(stringResource(R.string.label_category), style = MaterialTheme.typography.labelMedium)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
                     FoodCategory.entries.forEach { cat ->
                         GymSlutFilterChip(
                             selected = category == cat,
                             onClick = { category = cat },
-                            label = cat.labelPtBr
+                            label = cat.localizedLabel(locale)
                         )
                     }
                 }
                 GymSlutTextField(
                     value = refQty,
                     onValueChange = { refQty = it },
-                    label = { Text("Quantidade base") },
+                    label = { Text(stringResource(R.string.meals_food_field_base_qty)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -768,77 +834,77 @@ private fun FoodEditorDialog(
                         GymSlutFilterChip(
                             selected = refUnit == unit,
                             onClick = { refUnit = unit },
-                            label = unit.symbolPtBr
+                            label = unit.localizedSymbol(locale)
                         )
                     }
                     FoodPrepState.entries.forEach { prep ->
                         GymSlutFilterChip(
                             selected = refPrep == prep,
                             onClick = { refPrep = prep },
-                            label = prep.labelPtBr
+                            label = prep.localizedLabel(locale)
                         )
                     }
                 }
                 GymSlutTextField(
                     value = kcal,
                     onValueChange = { kcal = it },
-                    label = { Text("Calorias (kcal)") },
+                    label = { Text(stringResource(R.string.meals_food_field_kcal)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth()
                 )
                 GymSlutTextField(
                     value = protein,
                     onValueChange = { protein = it },
-                    label = { Text("Proteínas (g)") },
+                    label = { Text(stringResource(R.string.meals_food_field_protein)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth()
                 )
                 GymSlutTextField(
                     value = carbs,
                     onValueChange = { carbs = it },
-                    label = { Text("Carboidratos (g)") },
+                    label = { Text(stringResource(R.string.meals_food_field_carbs)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth()
                 )
                 GymSlutTextField(
                     value = fat,
                     onValueChange = { fat = it },
-                    label = { Text("Gorduras (g)") },
+                    label = { Text(stringResource(R.string.meals_food_field_fat)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth()
                 )
                 GymSlutTextField(
                     value = gramsPerUnit,
                     onValueChange = { gramsPerUnit = it },
-                    label = { Text("Gramas por unidade (opcional)") },
+                    label = { Text(stringResource(R.string.meals_food_field_g_per_unit)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth()
                 )
                 GymSlutTextField(
                     value = gramsPerMl,
                     onValueChange = { gramsPerMl = it },
-                    label = { Text("Densidade g/ml (opcional)") },
+                    label = { Text(stringResource(R.string.meals_food_field_g_per_ml)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth()
                 )
                 GymSlutTextField(
                     value = prepFactor,
                     onValueChange = { prepFactor = it },
-                    label = { Text("Rendimento cru → preparado (opcional)") },
+                    label = { Text(stringResource(R.string.meals_food_field_yield)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth()
                 )
-                Text("Forma de compra (opcional)", style = MaterialTheme.typography.labelMedium)
+                Text(stringResource(R.string.meals_food_purchase_form_label), style = MaterialTheme.typography.labelMedium)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
                     GymSlutFilterChip(
                         selected = !hasCustomPurchaseForm,
                         onClick = { hasCustomPurchaseForm = false },
-                        label = "Usar padrão aplicável"
+                        label = stringResource(R.string.meals_food_purchase_default)
                     )
                     GymSlutFilterChip(
                         selected = hasCustomPurchaseForm,
                         onClick = { hasCustomPurchaseForm = true },
-                        label = "Configurar"
+                        label = stringResource(R.string.meals_food_purchase_custom)
                     )
                 }
                 if (hasCustomPurchaseForm) {
@@ -847,14 +913,14 @@ private fun FoodEditorDialog(
                             GymSlutFilterChip(
                                 selected = purchaseUnit == unit,
                                 onClick = { purchaseUnit = unit },
-                                label = unit.symbolPtBr
+                                label = unit.localizedSymbol(locale)
                             )
                         }
                         FoodPrepState.entries.forEach { prep ->
                             GymSlutFilterChip(
                                 selected = purchasePrep == prep,
                                 onClick = { purchasePrep = prep },
-                                label = prep.labelPtBr
+                                label = prep.localizedLabel(locale)
                             )
                         }
                     }
@@ -862,7 +928,7 @@ private fun FoodEditorDialog(
                 GymSlutTextField(
                     value = notes,
                     onValueChange = { notes = it },
-                    label = { Text("Observações (opcional)") },
+                    label = { Text(stringResource(R.string.meals_field_notes_optional)) },
                     singleLine = false,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -891,12 +957,12 @@ private fun FoodEditorDialog(
                     )
                 }
             ) {
-                Text("Salvar")
+                Text(stringResource(R.string.action_save))
             }
         },
         dismissButton = {
             GymSlutTextButton(onClick = onDismiss) {
-                Text("Cancelar", color = GymSlutTheme.colors.onSurfaceVariant)
+                Text(stringResource(R.string.action_cancel), color = GymSlutTheme.colors.onSurfaceVariant)
             }
         }
     )

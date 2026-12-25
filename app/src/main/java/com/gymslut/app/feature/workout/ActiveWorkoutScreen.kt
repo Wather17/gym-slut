@@ -69,6 +69,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
@@ -77,6 +79,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gymslut.app.R
 import com.gymslut.app.core.designsystem.GymSlutTheme
 import com.gymslut.app.core.designsystem.components.GymSlutCard
 import com.gymslut.app.core.designsystem.components.GymSlutConfirmDialog
@@ -86,12 +89,15 @@ import com.gymslut.app.core.designsystem.components.GymSlutPrimaryButton
 import com.gymslut.app.core.designsystem.components.GymSlutSecondaryButton
 import com.gymslut.app.core.designsystem.components.GymSlutTextButton
 import com.gymslut.app.core.designsystem.components.GymSlutTextField
+import com.gymslut.app.core.locale.rememberAppLocale
 import com.gymslut.app.core.media.YouTubeLinkHelper
 import com.gymslut.app.core.workout.ExerciseMetricsFormatter
 import com.gymslut.app.core.workout.ProgressionSuggestionEngine
 import com.gymslut.app.data.local.entity.ExerciseTrackingType
 import com.gymslut.app.data.local.entity.MuscleGroup
 import com.gymslut.app.data.local.entity.SessionSetEntity
+import com.gymslut.app.data.local.localization.CatalogLocalization
+import com.gymslut.app.data.local.localization.localizedLabel
 import com.gymslut.app.data.model.ExerciseWithEquipment
 import com.gymslut.app.data.repository.WorkoutPrescriptionSanitizer
 import com.gymslut.app.feature.catalog.ExerciseCatalogPickerDialog
@@ -189,10 +195,10 @@ fun ActiveWorkoutScreen(
     if (showLeaveDialog) {
         GymSlutConfirmDialog(
             onDismissRequest = { showLeaveDialog = false },
-            title = "Sair da tela de treino?",
-            message = "Sua sessão continua salva em andamento na aba Hoje para retomar quando quiser.",
-            confirmLabel = "Sair por agora",
-            dismissLabel = "Continuar treino",
+            title = stringResource(R.string.active_workout_leave_title),
+            message = stringResource(R.string.active_workout_leave_message),
+            confirmLabel = stringResource(R.string.active_workout_leave_confirm),
+            dismissLabel = stringResource(R.string.active_workout_continue_action),
             onConfirm = {
                 showLeaveDialog = false
                 onNavigateBack()
@@ -232,9 +238,11 @@ internal fun ActiveWorkoutScreenContent(
 ) {
     val spacing = GymSlutTheme.spacing
     val numeric = GymSlutTheme.numericTypography
+    val locale = rememberAppLocale()
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
     val context = LocalContext.current
+    val noVideoAppMessage = stringResource(R.string.catalog_error_no_video_app)
     var showFinishDialog by remember { mutableStateOf(false) }
     var showDiscardDialog by remember { mutableStateOf(false) }
     var replacingGroup by remember { mutableStateOf<ActiveExerciseGroup?>(null) }
@@ -253,7 +261,7 @@ internal fun ActiveWorkoutScreenContent(
             contentAlignment = Alignment.Center
         ) {
             Text(
-                text = "Carregando treino...",
+                text = stringResource(R.string.active_workout_loading),
                 style = MaterialTheme.typography.bodyLarge,
                 color = GymSlutTheme.colors.onSurfaceVariant
             )
@@ -305,7 +313,12 @@ internal fun ActiveWorkoutScreenContent(
                                 .padding(end = spacing.sm)
                         )
                         Text(
-                            text = "${state.completedSetsCount}/${state.totalSetsCount} séries",
+                            text = pluralStringResource(
+                                R.plurals.active_workout_sets_progress,
+                                state.totalSetsCount,
+                                state.completedSetsCount,
+                                state.totalSetsCount
+                            ),
                             style = numeric.metricSmall,
                             color = GymSlutTheme.colors.primary
                         )
@@ -354,7 +367,7 @@ internal fun ActiveWorkoutScreenContent(
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("+ Adicionar exercício")
+                    Text(stringResource(R.string.active_workout_add_exercise_button))
                 }
             }
 
@@ -368,13 +381,13 @@ internal fun ActiveWorkoutScreenContent(
                         onClick = { showDiscardDialog = true },
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text("Descartar")
+                        Text(stringResource(R.string.active_workout_action_discard))
                     }
                     GymSlutPrimaryButton(
                         onClick = { showFinishDialog = true },
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text("Finalizar treino")
+                        Text(stringResource(R.string.active_workout_action_finish_workout))
                     }
                 }
             }
@@ -384,16 +397,16 @@ internal fun ActiveWorkoutScreenContent(
     if (showFinishDialog) {
         val pendingCount = state.totalSetsCount - state.completedSetsCount
         val message = if (pendingCount > 0) {
-            "Ainda há $pendingCount série(s) não marcada(s) como concluída(s). Deseja finalizar o treino mesmo assim?"
+            pluralStringResource(R.plurals.active_workout_finish_pending_message, pendingCount, pendingCount)
         } else {
-            "Concluir e salvar este treino no histórico?"
+            stringResource(R.string.active_workout_finish_message)
         }
         GymSlutConfirmDialog(
             onDismissRequest = { showFinishDialog = false },
-            title = "Finalizar treino",
+            title = stringResource(R.string.active_workout_action_finish_workout),
             message = message,
-            confirmLabel = "Finalizar",
-            dismissLabel = "Continuar treino",
+            confirmLabel = stringResource(R.string.active_workout_action_finish),
+            dismissLabel = stringResource(R.string.active_workout_continue_action),
             onConfirm = {
                 showFinishDialog = false
                 onConfirmFinish()
@@ -404,9 +417,9 @@ internal fun ActiveWorkoutScreenContent(
     if (showDiscardDialog) {
         GymSlutConfirmDialog(
             onDismissRequest = { showDiscardDialog = false },
-            title = "Descartar treino",
-            message = "Tem certeza que deseja descartar esta sessão? Os dados registrados nela serão perdidos.",
-            confirmLabel = "Descartar",
+            title = stringResource(R.string.active_workout_discard_title),
+            message = stringResource(R.string.active_workout_discard_message),
+            confirmLabel = stringResource(R.string.active_workout_action_discard),
             isDestructive = true,
             onConfirm = {
                 showDiscardDialog = false
@@ -417,7 +430,7 @@ internal fun ActiveWorkoutScreenContent(
 
     if (showAddExercisePicker) {
         ExerciseCatalogPickerDialog(
-            title = "Adicionar exercício",
+            title = stringResource(R.string.active_workout_add_exercise_title),
             exercises = state.catalogExercises,
             searchQuery = state.pickerSearchQuery,
             selectedMuscle = state.pickerMuscleFilter,
@@ -445,8 +458,14 @@ internal fun ActiveWorkoutScreenContent(
     }
 
     replacingGroup?.let { group ->
+        val groupDisplayName = CatalogLocalization.localizeExerciseSnapshotName(
+            name = group.exerciseName,
+            isCustom = group.referenceData.exerciseIsCustom,
+            defaultImageKey = group.referenceData.defaultImageKey,
+            locale = locale
+        )
         ExerciseCatalogPickerDialog(
-            title = "Substituir ${group.exerciseName}",
+            title = stringResource(R.string.active_workout_replace_picker_title, groupDisplayName),
             exercises = state.catalogExercises,
             searchQuery = state.pickerSearchQuery,
             selectedMuscle = state.pickerMuscleFilter,
@@ -471,7 +490,7 @@ internal fun ActiveWorkoutScreenContent(
                     ?: YouTubeLinkHelper.openExternalUrl(context, url)
                 if (!opened) {
                     coroutineScope.launch {
-                        snackbarHostState.showSnackbar("Nenhum aplicativo encontrado para abrir o vídeo.")
+                        snackbarHostState.showSnackbar(noVideoAppMessage)
                     }
                 }
             }
@@ -479,12 +498,19 @@ internal fun ActiveWorkoutScreenContent(
     }
 
     pendingReplace?.let { (group, newExercise) ->
+        val groupDisplayName = CatalogLocalization.localizeExerciseSnapshotName(
+            name = group.exerciseName,
+            isCustom = group.referenceData.exerciseIsCustom,
+            defaultImageKey = group.referenceData.defaultImageKey,
+            locale = locale
+        )
+        val newDisplayName = CatalogLocalization.localizeExerciseName(newExercise.exercise, locale)
         ExerciseActionConfirmDialog(
-            title = "Substituir exercício",
-            message = "Substituir \"${group.exerciseName}\" por \"${newExercise.exercise.name}\"?",
+            title = stringResource(R.string.active_workout_replace_title),
+            message = stringResource(R.string.active_workout_replace_message, groupDisplayName, newDisplayName),
             completedSetsCount = group.completedSetsCount,
             showUpdateTemplateOption = group.existsInTemplate,
-            confirmLabel = "Substituir",
+            confirmLabel = stringResource(R.string.active_workout_replace_action),
             isDestructive = group.hasCompletedSets,
             onDismiss = { pendingReplace = null },
             onConfirm = { alsoUpdateTemplate ->
@@ -495,12 +521,18 @@ internal fun ActiveWorkoutScreenContent(
     }
 
     pendingDeleteGroup?.let { group ->
+        val groupDisplayName = CatalogLocalization.localizeExerciseSnapshotName(
+            name = group.exerciseName,
+            isCustom = group.referenceData.exerciseIsCustom,
+            defaultImageKey = group.referenceData.defaultImageKey,
+            locale = locale
+        )
         ExerciseActionConfirmDialog(
-            title = "Excluir exercício",
-            message = "Remover \"${group.exerciseName}\" deste treino?",
+            title = stringResource(R.string.active_workout_delete_exercise_title),
+            message = stringResource(R.string.active_workout_delete_exercise_message, groupDisplayName),
             completedSetsCount = group.completedSetsCount,
             showUpdateTemplateOption = group.existsInTemplate,
-            confirmLabel = "Excluir",
+            confirmLabel = stringResource(R.string.action_delete),
             isDestructive = true,
             onDismiss = { pendingDeleteGroup = null },
             onConfirm = { alsoUpdateTemplate ->
@@ -537,7 +569,11 @@ private fun ExerciseActionConfirmDialog(
                 )
                 if (completedSetsCount > 0) {
                     Text(
-                        text = "$completedSetsCount série(s) já concluída(s) deste exercício nesta sessão serão descartadas.",
+                        text = pluralStringResource(
+                            R.plurals.active_workout_completed_sets_discard_warning,
+                            completedSetsCount,
+                            completedSetsCount
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = GymSlutTheme.colors.error
                     )
@@ -556,7 +592,7 @@ private fun ExerciseActionConfirmDialog(
                             onCheckedChange = { alsoUpdateTemplate = it }
                         )
                         Text(
-                            text = "Também atualizar a ficha original",
+                            text = stringResource(R.string.active_workout_also_update_template),
                             style = MaterialTheme.typography.bodyMedium,
                             color = GymSlutTheme.colors.onSurface
                         )
@@ -574,7 +610,7 @@ private fun ExerciseActionConfirmDialog(
         },
         dismissButton = {
             GymSlutTextButton(onClick = onDismiss) {
-                Text("Cancelar", color = GymSlutTheme.colors.onSurfaceVariant)
+                Text(stringResource(R.string.action_cancel), color = GymSlutTheme.colors.onSurfaceVariant)
             }
         }
     )
@@ -588,7 +624,15 @@ private fun AddSessionExerciseConfirmDialog(
     onConfirm: (targetSets: Int, restSeconds: Int, alsoUpdateTemplate: Boolean) -> Unit
 ) {
     val spacing = GymSlutTheme.spacing
+    val locale = rememberAppLocale()
     val exercise = exerciseWithEquipment.exercise
+    val exerciseDisplayName = CatalogLocalization.localizeExerciseName(exercise, locale)
+    val equipmentDisplayName = CatalogLocalization.localizeEquipmentSnapshotName(
+        name = exerciseWithEquipment.equipmentName,
+        isCustom = exerciseWithEquipment.equipmentIsCustom,
+        defaultImageKey = exerciseWithEquipment.equipmentDefaultImageKey,
+        locale = locale
+    )
     val defaultSets = when (exercise.trackingType) {
         ExerciseTrackingType.CARDIO_TIME_DISTANCE -> 1
         ExerciseTrackingType.WEIGHT_REPS,
@@ -608,29 +652,29 @@ private fun AddSessionExerciseConfirmDialog(
 
     val parsedSets = setsText.trim().toIntOrNull()?.takeIf { it in 1..20 }
     val parsedRestSeconds = restSecondsText.trim().toIntOrNull()?.takeIf { it in 0..600 }
-    val setsError = if (parsedSets == null) "Informe de 1 a 20 séries." else null
-    val restError = if (parsedRestSeconds == null) "Informe de 0 a 600 segundos." else null
+    val setsError = if (parsedSets == null) stringResource(R.string.active_workout_error_sets_range) else null
+    val restError = if (parsedRestSeconds == null) stringResource(R.string.active_workout_error_rest_range) else null
     val isValid = parsedSets != null && parsedRestSeconds != null
 
     GymSlutDialog(
         onDismissRequest = onDismiss,
-        title = "Adicionar exercício",
+        title = stringResource(R.string.active_workout_add_exercise_title),
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
                 Text(
-                    text = exercise.name,
+                    text = exerciseDisplayName,
                     style = MaterialTheme.typography.titleMedium,
                     color = GymSlutTheme.colors.onSurface
                 )
                 Text(
-                    text = "${exerciseWithEquipment.equipmentName} • ${exercise.trackingType.labelPtBr}",
+                    text = "$equipmentDisplayName • ${exercise.trackingType.localizedLabel(locale)}",
                     style = MaterialTheme.typography.bodySmall,
                     color = GymSlutTheme.colors.onSurfaceVariant
                 )
                 GymSlutTextField(
                     value = setsText,
                     onValueChange = { setsText = it },
-                    label = { Text("Séries") },
+                    label = { Text(stringResource(R.string.workout_editor_sets_label)) },
                     errorText = setsError,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth()
@@ -638,7 +682,7 @@ private fun AddSessionExerciseConfirmDialog(
                 GymSlutTextField(
                     value = restSecondsText,
                     onValueChange = { restSecondsText = it },
-                    label = { Text("Descanso (s)") },
+                    label = { Text(stringResource(R.string.active_workout_rest_short_label)) },
                     errorText = restError,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth()
@@ -657,7 +701,7 @@ private fun AddSessionExerciseConfirmDialog(
                             onCheckedChange = { alsoUpdateTemplate = it }
                         )
                         Text(
-                            text = "Também atualizar a ficha original",
+                            text = stringResource(R.string.active_workout_also_update_template),
                             style = MaterialTheme.typography.bodyMedium,
                             color = GymSlutTheme.colors.onSurface
                         )
@@ -674,12 +718,12 @@ private fun AddSessionExerciseConfirmDialog(
                 },
                 enabled = isValid
             ) {
-                Text("Adicionar")
+                Text(stringResource(R.string.action_add))
             }
         },
         dismissButton = {
             GymSlutTextButton(onClick = onDismiss) {
-                Text("Cancelar", color = GymSlutTheme.colors.onSurfaceVariant)
+                Text(stringResource(R.string.action_cancel), color = GymSlutTheme.colors.onSurfaceVariant)
             }
         }
     )
@@ -706,6 +750,19 @@ private fun ActiveExerciseCard(
 ) {
     val spacing = GymSlutTheme.spacing
     val numeric = GymSlutTheme.numericTypography
+    val locale = rememberAppLocale()
+    val displayExerciseName = CatalogLocalization.localizeExerciseSnapshotName(
+        name = group.exerciseName,
+        isCustom = group.referenceData.exerciseIsCustom,
+        defaultImageKey = group.referenceData.defaultImageKey,
+        locale = locale
+    )
+    val displayEquipmentName = CatalogLocalization.localizeEquipmentSnapshotName(
+        name = group.equipmentName,
+        isCustom = group.referenceData.equipmentIsCustom,
+        defaultImageKey = group.referenceData.equipmentDefaultImageKey,
+        locale = locale
+    )
     val canRemove = group.sets.size > 1
     var menuExpanded by remember { mutableStateOf(false) }
 
@@ -726,7 +783,7 @@ private fun ActiveExerciseCard(
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     Text(
-                        text = group.exerciseName,
+                        text = displayExerciseName,
                         style = MaterialTheme.typography.titleMedium,
                         color = GymSlutTheme.colors.onSurface
                     )
@@ -735,12 +792,12 @@ private fun ActiveExerciseCard(
                         itemVerticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "${group.equipmentName} •",
+                            text = "$displayEquipmentName •",
                             style = MaterialTheme.typography.bodySmall,
                             color = GymSlutTheme.colors.onSurfaceVariant
                         )
                         Text(
-                            text = "Descanso ${group.restSeconds}s",
+                            text = stringResource(R.string.active_workout_rest_badge, group.restSeconds),
                             style = numeric.metricSmall,
                             color = GymSlutTheme.colors.onSurfaceVariant,
                             maxLines = 1
@@ -753,7 +810,10 @@ private fun ActiveExerciseCard(
                         IconButton(onClick = { onOpenExerciseHistory(group.exerciseId) }) {
                             Icon(
                                 imageVector = Icons.Outlined.History,
-                                contentDescription = "Histórico de ${group.exerciseName}",
+                                contentDescription = stringResource(
+                                    R.string.active_workout_history_cd,
+                                    displayExerciseName
+                                ),
                                 tint = GymSlutTheme.colors.onSurfaceVariant
                             )
                         }
@@ -761,7 +821,7 @@ private fun ActiveExerciseCard(
                     IconButton(onClick = onInspectReference) {
                         Icon(
                             imageVector = Icons.Outlined.PlayCircleOutline,
-                            contentDescription = "Ver guia de execução",
+                            contentDescription = stringResource(R.string.exercise_picker_view_guide_cd),
                             tint = GymSlutTheme.colors.onSurfaceVariant
                         )
                     }
@@ -769,7 +829,10 @@ private fun ActiveExerciseCard(
                         IconButton(onClick = { menuExpanded = true }) {
                             Icon(
                                 imageVector = Icons.Outlined.MoreVert,
-                                contentDescription = "Ações de ${group.exerciseName}",
+                                contentDescription = stringResource(
+                                    R.string.active_workout_actions_cd,
+                                    displayExerciseName
+                                ),
                                 tint = GymSlutTheme.colors.onSurfaceVariant
                             )
                         }
@@ -778,7 +841,7 @@ private fun ActiveExerciseCard(
                         onDismissRequest = { menuExpanded = false }
                     ) {
                         DropdownMenuItem(
-                            text = { Text("Substituir exercício") },
+                            text = { Text(stringResource(R.string.active_workout_replace_title)) },
                             leadingIcon = {
                                 Icon(Icons.Outlined.SwapHoriz, contentDescription = null)
                             },
@@ -790,10 +853,10 @@ private fun ActiveExerciseCard(
                         DropdownMenuItem(
                             text = {
                                 Column {
-                                    Text("Excluir exercício")
+                                    Text(stringResource(R.string.active_workout_delete_exercise_title))
                                     if (!canDeleteExercise) {
                                         Text(
-                                            text = "Use Descartar para cancelar o treino",
+                                            text = stringResource(R.string.active_workout_cannot_delete_hint),
                                             style = MaterialTheme.typography.bodySmall,
                                             color = GymSlutTheme.colors.onSurfaceVariant
                                         )
@@ -821,23 +884,55 @@ private fun ActiveExerciseCard(
                     ?: suggestion.suggestedReps?.toString().orEmpty()
                 val message = when (suggestion.guidance) {
                     ProgressionSuggestionEngine.Suggestion.Guidance.INCREASE_LOAD ->
-                        "Meta ${ExerciseMetricsFormatter.formatPrescription(group.trackingType, group.targetSets, group.targetReps, group.restSeconds, group.targetDurationSeconds, null, includeRest = false, targetRepsMin = group.targetRepsMin)} batida • Sugestão: ${suggestion.suggestedWeightKg?.let(ExerciseMetricsFormatter::formatWeightKg)} kg ($suggestedRepRange reps)"
+                        stringResource(
+                            R.string.active_workout_suggestion_increase_load,
+                            ExerciseMetricsFormatter.formatPrescription(
+                                group.trackingType,
+                                group.targetSets,
+                                group.targetReps,
+                                group.restSeconds,
+                                group.targetDurationSeconds,
+                                null,
+                                includeRest = false,
+                                targetRepsMin = group.targetRepsMin
+                            ),
+                            suggestion.suggestedWeightKg?.let(ExerciseMetricsFormatter::formatWeightKg).orEmpty(),
+                            suggestedRepRange
+                        )
                     ProgressionSuggestionEngine.Suggestion.Guidance.INCREASE_REPS ->
-                        "Meta de ${group.targetReps} reps batida • Sugestão: ${suggestion.suggestedReps} reps"
+                        stringResource(
+                            R.string.active_workout_suggestion_increase_reps,
+                            group.targetReps,
+                            suggestion.suggestedReps ?: group.targetReps
+                        )
                     ProgressionSuggestionEngine.Suggestion.Guidance.INCREASE_DURATION ->
-                        "Meta de ${group.targetDurationSeconds?.let(ExerciseMetricsFormatter::formatIsometricDuration)} batida • Sugestão: ${suggestion.suggestedDurationSeconds?.let(ExerciseMetricsFormatter::formatIsometricDuration)}"
+                        stringResource(
+                            R.string.active_workout_suggestion_increase_duration,
+                            group.targetDurationSeconds?.let(ExerciseMetricsFormatter::formatIsometricDuration).orEmpty(),
+                            suggestion.suggestedDurationSeconds?.let(ExerciseMetricsFormatter::formatIsometricDuration).orEmpty()
+                        )
                     ProgressionSuggestionEngine.Suggestion.Guidance.KEEP_WORKING -> when (group.trackingType) {
                         ExerciseTrackingType.WEIGHT_REPS ->
-                            "Mantenha ${suggestion.suggestedWeightKg?.let(ExerciseMetricsFormatter::formatWeightKg)} kg e busque ${group.targetReps} reps em todas as séries antes de subir."
+                            stringResource(
+                                R.string.active_workout_suggestion_keep_weight,
+                                suggestion.suggestedWeightKg?.let(ExerciseMetricsFormatter::formatWeightKg).orEmpty(),
+                                group.targetReps
+                            )
                         ExerciseTrackingType.BODYWEIGHT_REPS ->
-                            "Continue buscando ${group.targetReps} reps em todas as séries antes de avançar."
+                            stringResource(
+                                R.string.active_workout_suggestion_keep_bodyweight,
+                                group.targetReps
+                            )
                         ExerciseTrackingType.DURATION ->
-                            "Mantenha ${group.targetDurationSeconds?.let(ExerciseMetricsFormatter::formatIsometricDuration)} em todas as séries antes de avançar."
+                            stringResource(
+                                R.string.active_workout_suggestion_keep_duration,
+                                group.targetDurationSeconds?.let(ExerciseMetricsFormatter::formatIsometricDuration).orEmpty()
+                            )
                         ExerciseTrackingType.CARDIO_TIME_DISTANCE ->
-                            "Resumo da última sessão disponível."
+                            stringResource(R.string.active_workout_suggestion_previous_only)
                     }
                     ProgressionSuggestionEngine.Suggestion.Guidance.PREVIOUS_SESSION_ONLY ->
-                        "Resumo da última sessão disponível."
+                        stringResource(R.string.active_workout_suggestion_previous_only)
                 }
                 Column(
                     modifier = Modifier
@@ -858,7 +953,7 @@ private fun ActiveExerciseCard(
                         )
                     ) {
                         GymSlutTextButton(onClick = onKeepPreviousProgression) {
-                            Text("Manter anterior")
+                            Text(stringResource(R.string.active_workout_keep_previous_action))
                         }
                     }
                 }
@@ -886,7 +981,7 @@ private fun ActiveExerciseCard(
                 when (group.trackingType) {
                     ExerciseTrackingType.WEIGHT_REPS -> {
                         Text(
-                            text = "KG",
+                            text = stringResource(R.string.active_workout_col_kg),
                             style = MaterialTheme.typography.labelSmall,
                             color = GymSlutTheme.colors.onSurfaceVariant,
                             modifier = Modifier.weight(1.3f),
@@ -894,7 +989,7 @@ private fun ActiveExerciseCard(
                             maxLines = 1
                         )
                         Text(
-                            text = "REPS",
+                            text = stringResource(R.string.active_workout_col_reps),
                             style = MaterialTheme.typography.labelSmall,
                             color = GymSlutTheme.colors.onSurfaceVariant,
                             modifier = Modifier.weight(0.85f),
@@ -905,7 +1000,7 @@ private fun ActiveExerciseCard(
 
                     ExerciseTrackingType.BODYWEIGHT_REPS -> {
                         Text(
-                            text = "REPS",
+                            text = stringResource(R.string.active_workout_col_reps),
                             style = MaterialTheme.typography.labelSmall,
                             color = GymSlutTheme.colors.onSurfaceVariant,
                             modifier = Modifier.weight(1f),
@@ -916,7 +1011,7 @@ private fun ActiveExerciseCard(
 
                     ExerciseTrackingType.DURATION -> {
                         Text(
-                            text = "TEMPO (s)",
+                            text = stringResource(R.string.active_workout_col_duration),
                             style = MaterialTheme.typography.labelSmall,
                             color = GymSlutTheme.colors.onSurfaceVariant,
                             modifier = Modifier.weight(1f),
@@ -927,7 +1022,7 @@ private fun ActiveExerciseCard(
 
                     ExerciseTrackingType.CARDIO_TIME_DISTANCE -> {
                         Text(
-                            text = "MIN",
+                            text = stringResource(R.string.active_workout_col_min),
                             style = MaterialTheme.typography.labelSmall,
                             color = GymSlutTheme.colors.onSurfaceVariant,
                             modifier = Modifier.weight(1f),
@@ -935,7 +1030,7 @@ private fun ActiveExerciseCard(
                             maxLines = 1
                         )
                         Text(
-                            text = "KM",
+                            text = stringResource(R.string.active_workout_col_km),
                             style = MaterialTheme.typography.labelSmall,
                             color = GymSlutTheme.colors.onSurfaceVariant,
                             modifier = Modifier.weight(1f),
@@ -945,7 +1040,7 @@ private fun ActiveExerciseCard(
                     }
                 }
                 Text(
-                    text = "OK",
+                    text = stringResource(R.string.active_workout_col_ok),
                     style = MaterialTheme.typography.labelSmall,
                     color = GymSlutTheme.colors.onSurfaceVariant,
                     modifier = Modifier.width(48.dp),
@@ -981,7 +1076,7 @@ private fun ActiveExerciseCard(
             ) {
                 Icon(Icons.Outlined.Add, contentDescription = null)
                 Spacer(modifier = Modifier.width(spacing.xs))
-                Text("Adicionar série")
+                Text(stringResource(R.string.active_workout_add_set_button))
             }
         }
     }
@@ -1034,7 +1129,7 @@ private fun ActiveSetRow(
           horizontalArrangement = Arrangement.spacedBy(spacing.xs)
       ) {
         Text(
-            text = "S${set.setNumber}",
+            text = stringResource(R.string.active_workout_set_short_prefix, set.setNumber),
             style = numeric.metricSmall,
             color = if (set.completed) {
                 GymSlutTheme.colors.primary
@@ -1060,7 +1155,7 @@ private fun ActiveSetRow(
                         }
                     },
                     placeholder = "0",
-                    contentDescriptionText = "Carga em kg da série ${set.setNumber}",
+                    contentDescriptionText = stringResource(R.string.active_workout_set_weight_cd, set.setNumber),
                     keyboardType = KeyboardType.Decimal,
                     modifier = Modifier.weight(1.3f)
                 )
@@ -1078,7 +1173,7 @@ private fun ActiveSetRow(
                         }
                     },
                     placeholder = "0",
-                    contentDescriptionText = "Repetições da série ${set.setNumber}",
+                    contentDescriptionText = stringResource(R.string.active_workout_set_reps_cd, set.setNumber),
                     keyboardType = KeyboardType.Number,
                     modifier = Modifier.weight(0.85f)
                 )
@@ -1098,7 +1193,7 @@ private fun ActiveSetRow(
                         }
                     },
                     placeholder = "0",
-                    contentDescriptionText = "Repetições da série ${set.setNumber}",
+                    contentDescriptionText = stringResource(R.string.active_workout_set_reps_cd, set.setNumber),
                     keyboardType = KeyboardType.Number,
                     modifier = Modifier.weight(1f)
                 )
@@ -1118,7 +1213,7 @@ private fun ActiveSetRow(
                         }
                     },
                     placeholder = "45",
-                    contentDescriptionText = "Tempo em segundos da série ${set.setNumber}",
+                    contentDescriptionText = stringResource(R.string.active_workout_set_duration_cd, set.setNumber),
                     keyboardType = KeyboardType.Number,
                     modifier = Modifier.weight(1f)
                 )
@@ -1141,7 +1236,7 @@ private fun ActiveSetRow(
                         }
                     },
                     placeholder = "20",
-                    contentDescriptionText = "Minutos da série ${set.setNumber}",
+                    contentDescriptionText = stringResource(R.string.active_workout_set_minutes_cd, set.setNumber),
                     keyboardType = KeyboardType.Decimal,
                     modifier = Modifier.weight(1f)
                 )
@@ -1163,7 +1258,7 @@ private fun ActiveSetRow(
                         }
                     },
                     placeholder = "—",
-                    contentDescriptionText = "Distância em km da série ${set.setNumber}",
+                    contentDescriptionText = stringResource(R.string.active_workout_set_distance_cd, set.setNumber),
                     keyboardType = KeyboardType.Decimal,
                     modifier = Modifier.weight(1f)
                 )
@@ -1189,7 +1284,7 @@ private fun ActiveSetRow(
             IconButton(onClick = onRemove) {
                 Icon(
                     imageVector = Icons.Outlined.Delete,
-                    contentDescription = "Remover série",
+                    contentDescription = stringResource(R.string.active_workout_remove_set_cd),
                     tint = GymSlutTheme.colors.onSurfaceVariant
                 )
             }
@@ -1204,7 +1299,10 @@ private fun ActiveSetRow(
           verticalAlignment = Alignment.CenterVertically
       ) {
           Text(
-              text = "Ant: ${progression?.previousSummary ?: "—"}",
+              text = stringResource(
+                  R.string.active_workout_previous_set_label,
+                  progression?.previousSummary ?: "—"
+              ),
               style = MaterialTheme.typography.labelSmall,
               color = GymSlutTheme.colors.onSurfaceVariant
           )
@@ -1216,12 +1314,15 @@ private fun ActiveSetRow(
               )
           }
           if (progression?.isPr == true) {
+              val prCd = progression.prReasonLabel?.let {
+                  stringResource(R.string.active_workout_pr_with_reason_cd, it)
+              } ?: stringResource(R.string.active_workout_pr_cd)
               Text(
                   text = "PR${progression.prReasonLabel?.let { " • $it" }.orEmpty()}",
                   style = MaterialTheme.typography.labelSmall,
                   color = GymSlutTheme.colors.secondary,
                   modifier = Modifier.semantics {
-                      contentDescription = "Novo recorde pessoal${progression.prReasonLabel?.let { ": $it" }.orEmpty()}"
+                      contentDescription = prCd
                   }
               )
           }

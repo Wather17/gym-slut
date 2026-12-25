@@ -1,7 +1,9 @@
 package com.gymslut.app.feature.academy
 
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gymslut.app.R
 import com.gymslut.app.core.notification.ReminderConfig
 import com.gymslut.app.core.notification.ReminderManager
 import com.gymslut.app.core.notification.ReminderScheduleCalculator
@@ -37,7 +39,10 @@ data class AcademySettingsUiState(
     val reminderTime: LocalTime = ReminderManager.DEFAULT_ACADEMY_REMINDER_TIME,
     val reminderNextOccurrenceLabel: String? = null,
     val feedbackMessage: String? = null,
-    val errorMessage: String? = null
+    @StringRes val feedbackMessageRes: Int? = null,
+    val feedbackMessageArg: String? = null,
+    val errorMessage: String? = null,
+    @StringRes val errorMessageRes: Int? = null
 ) {
     val desiredRetention: Double
         get() = desiredRetentionPercent / 100.0
@@ -66,8 +71,14 @@ class AcademySettingsViewModel internal constructor(
         zoneIdProvider = { ZoneId.systemDefault() }
     )
 
-    private val feedbackMessage = MutableStateFlow<String?>(null)
-    private val errorMessage = MutableStateFlow<String?>(null)
+    private data class MessageState(
+        val text: String? = null,
+        @StringRes val resId: Int? = null,
+        val arg: String? = null
+    )
+
+    private val feedbackState = MutableStateFlow(MessageState())
+    private val errorState = MutableStateFlow(MessageState())
 
     private val academyReminderFlow: Flow<ReminderConfig?> =
         reminderManager?.observeAll()?.map { reminders ->
@@ -77,8 +88,8 @@ class AcademySettingsViewModel internal constructor(
     val uiState: StateFlow<AcademySettingsUiState> = combine(
         preferencesRepository.academyPreferences,
         academyReminderFlow,
-        feedbackMessage,
-        errorMessage
+        feedbackState,
+        errorState
     ) { prefs, reminder, feedback, error ->
         val reminderEnabled = reminder?.enabled == true
         val reminderTime = reminder?.localTime ?: ReminderManager.DEFAULT_ACADEMY_REMINDER_TIME
@@ -90,8 +101,11 @@ class AcademySettingsViewModel internal constructor(
             reminderEnabled = reminderEnabled,
             reminderTime = reminderTime,
             reminderNextOccurrenceLabel = nextOccurrenceLabel,
-            feedbackMessage = feedback,
-            errorMessage = error
+            feedbackMessage = feedback.text,
+            feedbackMessageRes = feedback.resId,
+            feedbackMessageArg = feedback.arg,
+            errorMessage = error.text,
+            errorMessageRes = error.resId
         )
     }.stateIn(
         scope = viewModelScope,
@@ -107,11 +121,19 @@ class AcademySettingsViewModel internal constructor(
         viewModelScope.launch {
             try {
                 preferencesRepository.setAcademyDailyNewLimit(clamped)
-                errorMessage.value = null
+                errorState.value = MessageState()
             } catch (ce: CancellationException) {
                 throw ce
             } catch (t: Throwable) {
-                errorMessage.value = t.message ?: "Não foi possível salvar o limite diário."
+                val msg = t.message?.takeIf { it.isNotBlank() }
+                errorState.value = if (msg != null) {
+                    MessageState(text = msg)
+                } else {
+                    MessageState(
+                        text = "Não foi possível salvar o limite diário.", // i18n-ignore: JVM test fallback when appContext is null
+                        resId = R.string.academy_settings_error_save_daily_limit
+                    )
+                }
             }
         }
     }
@@ -125,11 +147,19 @@ class AcademySettingsViewModel internal constructor(
         viewModelScope.launch {
             try {
                 preferencesRepository.setAcademyDesiredRetention(clamped / 100.0)
-                errorMessage.value = null
+                errorState.value = MessageState()
             } catch (ce: CancellationException) {
                 throw ce
             } catch (t: Throwable) {
-                errorMessage.value = t.message ?: "Não foi possível salvar a retenção desejada."
+                val msg = t.message?.takeIf { it.isNotBlank() }
+                errorState.value = if (msg != null) {
+                    MessageState(text = msg)
+                } else {
+                    MessageState(
+                        text = "Não foi possível salvar a retenção desejada.", // i18n-ignore: JVM test fallback when appContext is null
+                        resId = R.string.academy_settings_error_save_retention
+                    )
+                }
             }
         }
     }
@@ -158,17 +188,32 @@ class AcademySettingsViewModel internal constructor(
                     )
                 }
                 manager.save(updated)
-                errorMessage.value = null
-                feedbackMessage.value = if (enabled) {
-                    "Lembrete da Gym Academy ativado para %02d:%02d."
-                        .format(updated.localTime.hour, updated.localTime.minute)
+                errorState.value = MessageState()
+                val formattedTime = "%02d:%02d".format(updated.localTime.hour, updated.localTime.minute)
+                feedbackState.value = if (enabled) {
+                    MessageState(
+                        text = "Lembrete da Gym Academy ativado para $formattedTime.",
+                        resId = R.string.academy_settings_feedback_reminder_enabled,
+                        arg = formattedTime
+                    )
                 } else {
-                    "Lembrete da Gym Academy desativado."
+                    MessageState(
+                        text = "Lembrete da Gym Academy desativado.",
+                        resId = R.string.academy_settings_feedback_reminder_disabled
+                    )
                 }
             } catch (ce: CancellationException) {
                 throw ce
             } catch (t: Throwable) {
-                errorMessage.value = t.message ?: "Não foi possível atualizar o lembrete da Gym Academy."
+                val msg = t.message?.takeIf { it.isNotBlank() }
+                errorState.value = if (msg != null) {
+                    MessageState(text = msg)
+                } else {
+                    MessageState(
+                        text = "Não foi possível atualizar o lembrete da Gym Academy.", // i18n-ignore: JVM test fallback when appContext is null
+                        resId = R.string.academy_settings_error_update_reminder
+                    )
+                }
             }
         }
     }
@@ -193,13 +238,25 @@ class AcademySettingsViewModel internal constructor(
                     )
                 }
                 manager.save(updated)
-                errorMessage.value = null
-                feedbackMessage.value = "Horário do lembrete atualizado para %02d:%02d."
-                    .format(normalized.hour, normalized.minute)
+                errorState.value = MessageState()
+                val formattedTime = "%02d:%02d".format(normalized.hour, normalized.minute)
+                feedbackState.value = MessageState(
+                    text = "Horário do lembrete atualizado para $formattedTime.", // i18n-ignore: JVM test fallback when appContext is null
+                    resId = R.string.academy_settings_feedback_reminder_time_updated,
+                    arg = formattedTime
+                )
             } catch (ce: CancellationException) {
                 throw ce
             } catch (t: Throwable) {
-                errorMessage.value = t.message ?: "Não foi possível atualizar o horário do lembrete."
+                val msg = t.message?.takeIf { it.isNotBlank() }
+                errorState.value = if (msg != null) {
+                    MessageState(text = msg)
+                } else {
+                    MessageState(
+                        text = "Não foi possível atualizar o horário do lembrete.", // i18n-ignore: JVM test fallback when appContext is null
+                        resId = R.string.academy_settings_error_update_reminder_time
+                    )
+                }
             }
         }
     }
@@ -215,8 +272,11 @@ class AcademySettingsViewModel internal constructor(
                     }
                 }
             }
-            errorMessage.value = null
-            feedbackMessage.value = "Permissão de notificação negada. Você continua podendo estudar normalmente na Gym Academy."
+            errorState.value = MessageState()
+            feedbackState.value = MessageState(
+                text = "Permissão de notificação negada. Você continua podendo estudar normalmente na Gym Academy.", // i18n-ignore: JVM test fallback when appContext is null
+                resId = R.string.academy_settings_feedback_permission_denied
+            )
         }
     }
 
@@ -225,22 +285,33 @@ class AcademySettingsViewModel internal constructor(
             try {
                 preferencesRepository.setAcademyDailyNewLimit(AcademyPreferences.DEFAULT_DAILY_NEW_LIMIT)
                 preferencesRepository.setAcademyDesiredRetention(AcademyPreferences.DEFAULT_DESIRED_RETENTION)
-                errorMessage.value = null
-                feedbackMessage.value = "Padrões da Gym Academy restaurados."
+                errorState.value = MessageState()
+                feedbackState.value = MessageState(
+                    text = "Padrões da Gym Academy restaurados.", // i18n-ignore: JVM test fallback when appContext is null
+                    resId = R.string.academy_settings_feedback_defaults_restored
+                )
             } catch (ce: CancellationException) {
                 throw ce
             } catch (t: Throwable) {
-                errorMessage.value = t.message ?: "Não foi possível restaurar os padrões."
+                val msg = t.message?.takeIf { it.isNotBlank() }
+                errorState.value = if (msg != null) {
+                    MessageState(text = msg)
+                } else {
+                    MessageState(
+                        text = "Não foi possível restaurar os padrões.", // i18n-ignore: JVM test fallback when appContext is null
+                        resId = R.string.academy_settings_error_reset_defaults
+                    )
+                }
             }
         }
     }
 
     fun clearFeedback() {
-        feedbackMessage.value = null
+        feedbackState.value = MessageState()
     }
 
     fun clearError() {
-        errorMessage.value = null
+        errorState.value = MessageState()
     }
 
     private fun formatNextOccurrence(reminder: ReminderConfig): String? {

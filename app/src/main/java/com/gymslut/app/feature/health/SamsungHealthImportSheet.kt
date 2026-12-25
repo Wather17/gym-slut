@@ -16,17 +16,27 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import com.gymslut.app.R
 import com.gymslut.app.core.designsystem.GymSlutTheme
 import com.gymslut.app.core.designsystem.components.GymSlutDialog
 import com.gymslut.app.core.designsystem.components.GymSlutPrimaryButton
 import com.gymslut.app.core.designsystem.components.GymSlutTextButton
+import com.gymslut.app.core.locale.AppLocaleHelper
+import com.gymslut.app.core.locale.rememberAppLocale
 import com.gymslut.app.data.repository.SamsungHealthDomainSelection
 import com.gymslut.app.data.repository.SamsungHealthImportPreview
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val PREVIEW_DATE_FORMAT = DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.forLanguageTag("pt-BR"))
+private fun previewDateFormatter(locale: Locale): DateTimeFormatter =
+    if (AppLocaleHelper.isEnglish(locale)) {
+        DateTimeFormatter.ofPattern("MM/dd/yyyy", AppLocaleHelper.EN)
+    } else {
+        DateTimeFormatter.ofPattern("dd/MM/yyyy", AppLocaleHelper.PT_BR)
+    }
 
 @Composable
 internal fun SamsungHealthImportSheet(
@@ -36,6 +46,8 @@ internal fun SamsungHealthImportSheet(
     onConfirm: (SamsungHealthDomainSelection) -> Unit
 ) {
     val spacing = GymSlutTheme.spacing
+    val locale = rememberAppLocale()
+    val dateFormat = remember(locale) { previewDateFormatter(locale) }
     val data = preview.parsedData
     var importHydration by remember(preview) { mutableStateOf(preview.defaultSelection.importHydration) }
     var importSleep by remember(preview) { mutableStateOf(preview.defaultSelection.importSleep) }
@@ -54,34 +66,39 @@ internal fun SamsungHealthImportSheet(
     )
 
     val rangeLabel = if (data.minEpochDay != null && data.maxEpochDay != null) {
-        "${LocalDate.ofEpochDay(data.minEpochDay!!).format(PREVIEW_DATE_FORMAT)} – " +
-            LocalDate.ofEpochDay(data.maxEpochDay!!).format(PREVIEW_DATE_FORMAT)
+        "${LocalDate.ofEpochDay(data.minEpochDay!!).format(dateFormat)} – " +
+            LocalDate.ofEpochDay(data.maxEpochDay!!).format(dateFormat)
     } else {
-        "Sem registros válidos"
+        stringResource(R.string.samsung_import_no_valid_records)
     }
+    val missingLabel = stringResource(R.string.samsung_import_missing_in_file)
 
     GymSlutDialog(
         onDismissRequest = onDismiss,
-        title = "Importar do Samsung Health",
+        title = stringResource(R.string.samsung_import_title),
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
                 Text(
-                    text = "Período encontrado: $rangeLabel",
+                    text = stringResource(R.string.samsung_import_range, rangeLabel),
                     style = MaterialTheme.typography.bodySmall,
                     color = GymSlutTheme.colors.onSurfaceVariant
                 )
                 Text(
-                    text = "Por padrão, apenas dados indisponíveis no Health Connect vêm marcados.",
+                    text = stringResource(R.string.samsung_import_default_note),
                     style = MaterialTheme.typography.bodySmall,
                     color = GymSlutTheme.colors.onSurfaceVariant
                 )
 
                 ImportDomainCheckboxRow(
-                    title = "Hidratação",
+                    title = stringResource(R.string.samsung_import_domain_hydration),
                     subtitle = if (data.hydrationEntries.isNotEmpty()) {
-                        "${data.hydrationEntries.size} registros / ${data.hydrationDaysCount} dias"
+                        stringResource(
+                            R.string.samsung_import_hydration_counts,
+                            data.hydrationEntries.size,
+                            data.hydrationDaysCount
+                        )
                     } else {
-                        "Ausente neste arquivo"
+                        missingLabel
                     },
                     checked = importHydration,
                     enabled = data.hydrationEntries.isNotEmpty() && !isImporting,
@@ -89,11 +106,15 @@ internal fun SamsungHealthImportSheet(
                 )
 
                 ImportDomainCheckboxRow(
-                    title = "Qualidade do sono (score e eficiência)",
+                    title = stringResource(R.string.samsung_import_domain_sleep_quality),
                     subtitle = if (data.sleepQualityByDay.isNotEmpty()) {
-                        "${data.sleepQualityDaysCount} dias"
+                        pluralStringResource(
+                            R.plurals.health_days_count,
+                            data.sleepQualityDaysCount,
+                            data.sleepQualityDaysCount
+                        )
                     } else {
-                        "Ausente neste arquivo"
+                        missingLabel
                     },
                     checked = importSleepQuality,
                     enabled = data.sleepQualityByDay.isNotEmpty() && !isImporting,
@@ -101,11 +122,15 @@ internal fun SamsungHealthImportSheet(
                 )
 
                 ImportDomainCheckboxRow(
-                    title = "Gasto e Atividade",
+                    title = stringResource(R.string.samsung_import_domain_activity),
                     subtitle = if (data.activityByDay.isNotEmpty()) {
-                        "${data.activityDaysCount} dias"
+                        pluralStringResource(
+                            R.plurals.health_days_count,
+                            data.activityDaysCount,
+                            data.activityDaysCount
+                        )
                     } else {
-                        "Ausente neste arquivo"
+                        missingLabel
                     },
                     checked = importActivity,
                     enabled = data.activityByDay.isNotEmpty() && !isImporting,
@@ -113,11 +138,15 @@ internal fun SamsungHealthImportSheet(
                 )
 
                 ImportDomainCheckboxRow(
-                    title = "Frequência Cardíaca (diária)",
+                    title = stringResource(R.string.samsung_import_domain_heart_rate),
                     subtitle = if (data.heartRateByDay.isNotEmpty()) {
-                        "${data.heartRateDaysCount} dias"
+                        pluralStringResource(
+                            R.plurals.health_days_count,
+                            data.heartRateDaysCount,
+                            data.heartRateDaysCount
+                        )
                     } else {
-                        "Ausente neste arquivo"
+                        missingLabel
                     },
                     checked = importHeartRate,
                     enabled = data.heartRateByDay.isNotEmpty() && !isImporting,
@@ -125,11 +154,15 @@ internal fun SamsungHealthImportSheet(
                 )
 
                 ImportDomainCheckboxRow(
-                    title = "Sono (duração e estágios)",
+                    title = stringResource(R.string.samsung_import_domain_sleep),
                     subtitle = if (data.sleepDays.isNotEmpty()) {
-                        "${data.sleepDaysCount} dias"
+                        pluralStringResource(
+                            R.plurals.health_days_count,
+                            data.sleepDaysCount,
+                            data.sleepDaysCount
+                        )
                     } else {
-                        "Ausente neste arquivo"
+                        missingLabel
                     },
                     checked = importSleep,
                     enabled = data.sleepDays.isNotEmpty() && !isImporting,
@@ -137,11 +170,15 @@ internal fun SamsungHealthImportSheet(
                 )
 
                 ImportDomainCheckboxRow(
-                    title = "Passos",
+                    title = stringResource(R.string.samsung_import_domain_steps),
                     subtitle = if (data.stepsByDay.isNotEmpty()) {
-                        "${data.stepsDaysCount} dias"
+                        pluralStringResource(
+                            R.plurals.health_days_count,
+                            data.stepsDaysCount,
+                            data.stepsDaysCount
+                        )
                     } else {
-                        "Ausente neste arquivo"
+                        missingLabel
                     },
                     checked = importSteps,
                     enabled = data.stepsByDay.isNotEmpty() && !isImporting,
@@ -150,7 +187,11 @@ internal fun SamsungHealthImportSheet(
 
                 if (importHydration && preview.manualHydrationDaysToReplace > 0) {
                     Text(
-                        text = "Atenção: ${preview.manualHydrationDaysToReplace} dia(s) de Hidratação com lançamento manual serão substituídos pelos dados importados (dono da verdade).",
+                        text = pluralStringResource(
+                            R.plurals.samsung_import_manual_replace_warning,
+                            preview.manualHydrationDaysToReplace,
+                            preview.manualHydrationDaysToReplace
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = GymSlutTheme.colors.onSurfaceVariant
                     )
@@ -158,7 +199,11 @@ internal fun SamsungHealthImportSheet(
 
                 if (data.skippedRows > 0) {
                     Text(
-                        text = "${data.skippedRows} linha(s) inválida(s) serão ignoradas.",
+                        text = pluralStringResource(
+                            R.plurals.samsung_import_skipped_rows_warning,
+                            data.skippedRows,
+                            data.skippedRows
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = GymSlutTheme.colors.onSurfaceVariant
                     )
@@ -170,12 +215,16 @@ internal fun SamsungHealthImportSheet(
                 onClick = { onConfirm(selection) },
                 enabled = selection.hasAnySelected && !isImporting
             ) {
-                Text(if (isImporting) "Importando..." else "Importar")
+                Text(
+                    stringResource(
+                        if (isImporting) R.string.samsung_import_in_progress else R.string.action_import
+                    )
+                )
             }
         },
         dismissButton = {
             GymSlutTextButton(onClick = onDismiss, enabled = !isImporting) {
-                Text("Cancelar")
+                Text(stringResource(R.string.action_cancel))
             }
         }
     )

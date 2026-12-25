@@ -1,7 +1,7 @@
 package com.gymslut.app.feature.health
 
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import androidx.appcompat.app.AppCompatActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Arrangement
@@ -29,7 +29,7 @@ import com.gymslut.app.core.designsystem.components.GymSlutPrimaryButton
  * Tela de justificativa e privacidade exigida pelo Android Health Connect
  * (Android 13 via `ACTION_SHOW_PERMISSIONS_RATIONALE` e Android 14+ via `VIEW_PERMISSION_USAGE`).
  */
-class HealthConnectPrivacyRationaleActivity : ComponentActivity() {
+class HealthConnectPrivacyRationaleActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
