@@ -1,6 +1,6 @@
 ---
 name: gym-slut-invariants
-description: Checklist orientado a gatilhos com os invariantes arquiteturais, contratos implícitos e armadilhas recorrentes do gym-slut. Use ao planejar, refinar issues ou implementar mudanças envolvendo bugs, dados do usuário, backup/R2, Room, seeds, enums/R8, DataStore, coroutines, lembretes, tempo/data, UI/a11y/snapshots ou Debug Tools.
+description: Checklist orientado a gatilhos com os invariantes arquiteturais, contratos implícitos e armadilhas recorrentes do gym-slut. Use ao planejar, refinar issues ou implementar mudanças envolvendo bugs, dados do usuário, backup/R2, Room, seeds, enums/R8, DataStore, coroutines, lembretes, tempo/data, UI/a11y/snapshots, i18n/localização (PT-BR & EN) ou Debug Tools.
 ---
 
 # Skill: Invariantes de Desenvolvimento do `gym-slut`
@@ -90,3 +90,12 @@ Consulte apenas os gatilhos aplicáveis à tarefa atual. Quando um item **não**
   - **`Progresso`** (*"Estou evoluindo?"*): histórico de sessões, PRs, medidas corporais, saúde e gamificação.
   - **`Configurações`** (`TopBar`): tema, preferências, lembretes, backup/R2, privacidade e acesso Debug.
 - Antes de implementar uma feature nova, defina explicitamente na issue/PR: **(1)** em qual seção lógica ela mora, **(2)** como o usuário chega até ela a partir do fluxo principal, e **(3)** qual é a saída/retorno esperado (evitando acúmulo de funcionalidades desconexas).
+
+### 13. Localização (PT-BR & EN) & Proibição de Strings Hardcoded
+- O app **não usa strings visíveis hardcoded** em Compose ou notificações: sempre adicione/atualize chaves simultaneamente em `app/src/main/res/values/` (PT-BR, padrão) e `app/src/main/res/values-en/` (EN), seguindo `docs/LOCALIZATION.md`.
+- Em Compose use `stringResource(R.string.*)` / `pluralStringResource(R.plurals.*)`; em Services, BroadcastReceivers, Workers e Notificações (compatibilidade API 26–32) use `AppLocaleHelper.localizedContext(context).getString(...)`.
+- Mantenha placeholders posicionais (`%1$s`, `%2$d`) idênticos nos dois idiomas, use `<plurals>` para quantidades (`one`/`other` em `values-en/`) e **não** concatene fragmentos traduzidos.
+- Ao remover um texto da UI, remova as chaves órfãs em **ambos** os arquivos (`values/` e `values-en/`).
+- Novos itens de seed/catálogo/enums exibidos ao usuário devem manter cobertura nos helpers de localização (`CatalogLocalization`, `FoodLocalization`, `AcademyLocalization`, `EnumLocalization`) e busca bilíngue sem alterar dados persistidos no Room.
+- Exceções genuinamente não traduzíveis usam `// i18n-ignore: <motivo curto>` apenas na linha específica (nunca desabilitar lint globalmente).
+- Valide localmente com `./gradlew verifyLocalization` (ou `python3 -B scripts/verify_localization.py`) e `LocalizationCompletenessTest` — ambos fazem parte do gate de CI (`lintDebug` também barra `MissingTranslation`, `ExtraTranslation`, `StringFormatInvalid`, `StringFormatMatches`, `ImpliedQuantity` e `HardcodedText`).
