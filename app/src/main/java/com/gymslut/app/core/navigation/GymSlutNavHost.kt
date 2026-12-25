@@ -480,16 +480,6 @@ fun GymSlutAppShell(
                         navController.navigate(AppDestination.ExerciseHistory.createRoute(exerciseId)) {
                             launchSingleTop = true
                         }
-                    },
-                    onOpenBodyWeight = {
-                        navController.navigate(AppDestination.BodyWeight.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onOpenHealth = {
-                        navController.navigate(AppDestination.Health.route) {
-                            launchSingleTop = true
-                        }
                     }
                 )
             }

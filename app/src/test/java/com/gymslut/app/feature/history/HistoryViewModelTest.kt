@@ -72,6 +72,13 @@ class HistoryViewModelTest {
 
         assertEquals("80 kg", HistoryFormatters.formatKg(80.0))
         assertEquals("82,5 kg", HistoryFormatters.formatKg(82.5))
+        assertEquals("3.365 kg", HistoryFormatters.formatKg(3365.0, java.util.Locale.forLanguageTag("pt-BR")))
+        assertEquals("3,365 kg", HistoryFormatters.formatKg(3365.0, java.util.Locale.US))
+        assertEquals("-9.595 kg", HistoryFormatters.formatKg(-9595.0, java.util.Locale.forLanguageTag("pt-BR")))
+        assertEquals("-9,595 kg", HistoryFormatters.formatKg(-9595.0, java.util.Locale.US))
+        assertEquals("4,820.5 kg", HistoryFormatters.formatKg(4820.5, java.util.Locale.US))
+        assertEquals("4.820,5 kg", HistoryFormatters.formatKg(4820.5, java.util.Locale.forLanguageTag("pt-BR")))
+        assertEquals("0 kg", HistoryFormatters.formatKg(-0.0, java.util.Locale.US))
         assertEquals("01/01/1970 • 00:00", HistoryFormatters.formatEpochMs(0L, ZoneOffset.UTC))
 
         val sets = listOf(

@@ -334,21 +334,19 @@
     </plurals>
 
     <!-- ==================== HISTORY ==================== -->
-    <string name="history_health_shortcut">Health (Sleep, Steps &amp; Water)</string>
-    <string name="history_summary_title">Workout summary</string>
-    <string name="history_summary_this_week">This week: %1$s · %2$s · %3$d min</string>
+    <string name="history_summary_this_week_header">THIS WEEK</string>
+    <string name="history_summary_streak">Streak: %1$d wk</string>
+    <string name="history_summary_workouts_label">WORKOUTS</string>
     <plurals name="history_workouts_count">
         <item quantity="one">%1$d workout</item>
         <item quantity="other">%1$d workouts</item>
     </plurals>
-    <plurals name="history_sets_count">
-        <item quantity="one">%1$d set</item>
-        <item quantity="other">%1$d sets</item>
-    </plurals>
-    <string name="history_summary_volume">Volume: %1$s (%2$s%3$s vs. last week)</string>
-    <string name="history_summary_30d">Last 30 days: %1$s · streak: %2$d wk</string>
-    <string name="history_muscle_7d">7 days</string>
-    <string name="history_muscle_30d">30 days</string>
+    <string name="history_summary_delta_30d">%1$s%2$s vs. last wk · 30d: %3$s</string>
+    <string name="history_muscle_7d_short">7d</string>
+    <string name="history_muscle_30d_short">30d</string>
+    <string name="history_muscle_expand">Expand</string>
+    <string name="history_muscle_collapse">Collapse</string>
+    <string name="history_recent_workouts_header">RECENT WORKOUTS</string>
     <string name="history_muscle_title">Sets by muscle group</string>
     <string name="history_muscle_empty">No completed sets in this period.</string>
     <string name="history_muscle_other">Other</string>

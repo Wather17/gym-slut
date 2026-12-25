@@ -24,11 +24,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -38,21 +41,21 @@ import com.gymslut.app.core.designsystem.GymSlutTheme
 import com.gymslut.app.core.designsystem.components.GymSlutCard
 import com.gymslut.app.core.designsystem.components.GymSlutDialog
 import com.gymslut.app.core.designsystem.components.GymSlutEmptyState
+import com.gymslut.app.core.designsystem.components.GymSlutFilterChip
 import com.gymslut.app.core.designsystem.components.GymSlutSecondaryButton
 import com.gymslut.app.core.designsystem.components.GymSlutTextButton
 import com.gymslut.app.core.designsystem.components.GymSlutTextField
 import com.gymslut.app.core.locale.rememberAppLocale
+import com.gymslut.app.data.local.entity.MuscleGroup
 import com.gymslut.app.data.local.localization.CatalogLocalization
 import com.gymslut.app.data.local.localization.localizedLabel
-import com.gymslut.app.feature.bodyweight.BodyWeightFormatters
-import com.gymslut.app.feature.bodyweight.BodyWeightShortcutCard
+import com.gymslut.app.core.workout.WorkoutAnalyticsSummary
+import java.util.Locale
 
 @Composable
 fun HistoryScreen(
     onOpenSessionDetail: (Long) -> Unit,
     onOpenExerciseHistory: (Long) -> Unit,
-    onOpenBodyWeight: () -> Unit = {},
-    onOpenHealth: () -> Unit = {},
     viewModel: HistoryViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -65,9 +68,7 @@ fun HistoryScreen(
     HistoryScreenContent(
         state = state,
         onOpenSessionDetail = onOpenSessionDetail,
-        onOpenExerciseHistory = onOpenExerciseHistory,
-        onOpenBodyWeight = onOpenBodyWeight,
-        onOpenHealth = onOpenHealth
+        onOpenExerciseHistory = onOpenExerciseHistory
     )
 }
 
@@ -76,136 +77,31 @@ fun HistoryScreen(
 internal fun HistoryScreenContent(
     state: HistoryUiState,
     onOpenSessionDetail: (Long) -> Unit,
-    onOpenExerciseHistory: (Long) -> Unit,
-    onOpenBodyWeight: () -> Unit = {},
-    onOpenHealth: () -> Unit = {}
+    onOpenExerciseHistory: (Long) -> Unit
 ) {
     val spacing = GymSlutTheme.spacing
     val numeric = GymSlutTheme.numericTypography
     val locale = rememberAppLocale()
     var showExercisePicker by remember { mutableStateOf(false) }
-    var muscleDays by remember { mutableStateOf(7L) }
+    var muscleDays by rememberSaveable { mutableStateOf(7L) }
+    var muscleExpanded by rememberSaveable { mutableStateOf(false) }
 
-    val localizedWeightSummary = state.effectiveToday?.let { today ->
-        BodyWeightFormatters.formatCompactSummary(state.bodyWeights, today, locale = locale)
-    } ?: state.bodyWeightSummary
-    val localizedWaistSummary = state.effectiveToday?.let { today ->
-        BodyWeightFormatters.formatCompactWaistSummary(state.waistMeasurements, today, locale = locale)
-    } ?: state.waistSummary
-
-    Column(
+    LazyColumn(
         modifier = Modifier
             .fillMaxSize()
             .background(GymSlutTheme.colors.background)
+            .testTag("history_list"),
+        contentPadding = PaddingValues(spacing.lg, spacing.md, spacing.lg, spacing.xl),
+        verticalArrangement = Arrangement.spacedBy(spacing.sm)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = spacing.lg, vertical = spacing.md),
-            verticalArrangement = Arrangement.spacedBy(spacing.sm)
-        ) {
-            BodyWeightShortcutCard(
-                subtitle = BodyWeightFormatters.formatBodyMeasurementsSubtitle(
-                    weightSummary = localizedWeightSummary,
-                    waistSummary = localizedWaistSummary,
-                    emptyFallback = stringResource(R.string.bodyweight_shortcut_empty_fallback),
-                    locale = locale
-                ),
-                onClick = onOpenBodyWeight
-            )
-            GymSlutSecondaryButton(
-                onClick = onOpenHealth,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(stringResource(R.string.history_health_shortcut))
+        state.analytics?.let { analytics ->
+            item(key = "workout_summary") {
+                WorkoutSummaryCard(analytics = analytics, locale = locale)
             }
-            state.analytics?.let { analytics ->
-                GymSlutCard(modifier = Modifier.fillMaxWidth()) {
-                    Column(
-                        Modifier.fillMaxWidth().padding(spacing.md),
-                        verticalArrangement = Arrangement.spacedBy(spacing.xs)
-                    ) {
-                        Text(
-                            stringResource(R.string.history_summary_title),
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                        Text(
-                            stringResource(
-                                R.string.history_summary_this_week,
-                                pluralStringResource(
-                                    R.plurals.history_workouts_count,
-                                    analytics.currentWeek.sessions,
-                                    analytics.currentWeek.sessions
-                                ),
-                                pluralStringResource(
-                                    R.plurals.history_sets_count,
-                                    analytics.currentWeek.completedSets,
-                                    analytics.currentWeek.completedSets
-                                ),
-                                analytics.currentWeek.durationSeconds / 60
-                            )
-                        )
-                        val delta = analytics.currentWeek.volumeKg - analytics.previousWeek.volumeKg
-                        Text(
-                            stringResource(
-                                R.string.history_summary_volume,
-                                HistoryFormatters.formatKg(analytics.currentWeek.volumeKg, locale),
-                                if (delta >= 0) "+" else "",
-                                HistoryFormatters.formatKg(delta, locale)
-                            )
-                        )
-                        Text(
-                            stringResource(
-                                R.string.history_summary_30d,
-                                pluralStringResource(
-                                    R.plurals.history_workouts_count,
-                                    analytics.last30DaysSessions,
-                                    analytics.last30DaysSessions
-                                ),
-                                analytics.activeWeekStreak
-                            )
-                        )
-                    }
-                }
-            }
-            GymSlutCard(modifier = Modifier.fillMaxWidth()) {
-                Column(
-                    Modifier.fillMaxWidth().padding(spacing.md),
-                    verticalArrangement = Arrangement.spacedBy(spacing.xs)
-                ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(spacing.md)) {
-                        GymSlutTextButton(onClick = { muscleDays = 7 }) {
-                            Text(stringResource(R.string.history_muscle_7d))
-                        }
-                        GymSlutTextButton(onClick = { muscleDays = 30 }) {
-                            Text(stringResource(R.string.history_muscle_30d))
-                        }
-                    }
-                    Text(
-                        stringResource(R.string.history_muscle_title),
-                        style = MaterialTheme.typography.titleSmall
-                    )
-                    val distribution = if (muscleDays == 7L) state.muscleDistribution7d else state.muscleDistribution30d
-                    if (distribution.isEmpty()) {
-                        Text(
-                            stringResource(R.string.history_muscle_empty),
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    } else {
-                        val max = distribution.values.maxOrNull()?.coerceAtLeast(1) ?: 1
-                        val otherLabel = stringResource(R.string.history_muscle_other)
-                        distribution.entries.sortedByDescending { it.value }.forEach { (muscle, count) ->
-                            Text("${muscle?.localizedLabel(locale) ?: otherLabel} · $count")
-                            LinearProgressIndicator(
-                                progress = { count.toFloat() / max },
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
-                    }
-                }
-            }
+        }
 
-            if (state.catalogExercises.isNotEmpty()) {
+        if (state.catalogExercises.isNotEmpty()) {
+            item(key = "exercise_picker") {
                 GymSlutSecondaryButton(
                     onClick = { showExercisePicker = true },
                     modifier = Modifier.fillMaxWidth()
@@ -215,80 +111,100 @@ internal fun HistoryScreenContent(
             }
         }
 
-        if (state.sessions.isEmpty()) {
-            GymSlutEmptyState(
-                title = stringResource(R.string.history_empty_title),
-                description = stringResource(R.string.history_empty_description)
+        item(key = "muscle_distribution") {
+            MuscleDistributionCard(
+                distribution = if (muscleDays == 7L) {
+                    state.muscleDistribution7d
+                } else {
+                    state.muscleDistribution30d
+                },
+                selectedDays = muscleDays,
+                onSelectDays = { muscleDays = it },
+                expanded = muscleExpanded,
+                onToggleExpanded = { muscleExpanded = !muscleExpanded },
+                locale = locale
             )
+        }
+
+        if (state.sessions.isEmpty()) {
+            item(key = "empty_state") {
+                GymSlutEmptyState(
+                    title = stringResource(R.string.history_empty_title),
+                    description = stringResource(R.string.history_empty_description)
+                )
+            }
         } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(spacing.lg, spacing.xs, spacing.lg, spacing.xl),
-                verticalArrangement = Arrangement.spacedBy(spacing.sm)
-            ) {
-                items(state.sessions, key = { it.sessionId }) { session ->
-                    GymSlutCard(
-                        onClick = { onOpenSessionDetail(session.sessionId) },
-                        modifier = Modifier.fillMaxWidth()
+            item(key = "recent_workouts_header") {
+                Text(
+                    text = stringResource(R.string.history_recent_workouts_header),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = GymSlutTheme.colors.onSurfaceVariant,
+                    modifier = Modifier.padding(top = spacing.xs)
+                )
+            }
+
+            items(state.sessions, key = { it.sessionId }) { session ->
+                GymSlutCard(
+                    onClick = { onOpenSessionDetail(session.sessionId) },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(spacing.lg),
+                        verticalArrangement = Arrangement.spacedBy(spacing.sm)
                     ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(spacing.lg),
-                            verticalArrangement = Arrangement.spacedBy(spacing.sm)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = session.workoutName,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = GymSlutTheme.colors.onSurface,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Text(
-                                    text = session.formattedDuration,
-                                    style = numeric.metricSmall,
-                                    color = GymSlutTheme.colors.onSurfaceVariant
-                                )
-                            }
                             Text(
-                                text = HistoryFormatters.formatEpochMs(
-                                    session.startedAtEpochMs,
-                                    locale = locale
-                                ),
-                                style = MaterialTheme.typography.bodySmall,
+                                text = session.workoutName,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = GymSlutTheme.colors.onSurface,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                text = session.formattedDuration,
+                                style = numeric.metricSmall,
                                 color = GymSlutTheme.colors.onSurfaceVariant
                             )
-                            HorizontalDivider(
-                                thickness = spacing.hairline,
-                                color = GymSlutTheme.colors.outlineVariant
+                        }
+                        Text(
+                            text = HistoryFormatters.formatEpochMs(
+                                session.startedAtEpochMs,
+                                locale = locale
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = GymSlutTheme.colors.onSurfaceVariant
+                        )
+                        HorizontalDivider(
+                            thickness = spacing.hairline,
+                            color = GymSlutTheme.colors.outlineVariant
+                        )
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalArrangement = Arrangement.spacedBy(spacing.sm)
+                        ) {
+                            MetricCell(
+                                label = stringResource(R.string.history_metric_sets),
+                                value = session.completedSetsCount.toString()
                             )
-                            FlowRow(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalArrangement = Arrangement.spacedBy(spacing.sm)
-                            ) {
+                            if (session.hasWeightedVolume) {
                                 MetricCell(
-                                    label = stringResource(R.string.history_metric_sets),
-                                    value = session.completedSetsCount.toString()
+                                    label = stringResource(R.string.history_metric_volume),
+                                    value = HistoryFormatters.formatKg(session.totalVolumeKg, locale),
+                                    accent = true
                                 )
-                                if (session.hasWeightedVolume) {
-                                    MetricCell(
-                                        label = stringResource(R.string.history_metric_volume),
-                                        value = HistoryFormatters.formatKg(session.totalVolumeKg, locale),
-                                        accent = true
-                                    )
-                                }
-                                session.cardioSummary?.let { cardio ->
-                                    MetricCell(
-                                        label = stringResource(R.string.history_metric_cardio),
-                                        value = cardio,
-                                        accent = !session.hasWeightedVolume
-                                    )
-                                }
+                            }
+                            session.cardioSummary?.let { cardio ->
+                                MetricCell(
+                                    label = stringResource(R.string.history_metric_cardio),
+                                    value = cardio,
+                                    accent = !session.hasWeightedVolume
+                                )
                             }
                         }
                     }
@@ -398,3 +314,212 @@ internal fun MetricCell(
         )
     }
 }
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun WorkoutSummaryCard(
+    analytics: WorkoutAnalyticsSummary,
+    locale: Locale
+) {
+    val spacing = GymSlutTheme.spacing
+    val numeric = GymSlutTheme.numericTypography
+    GymSlutCard(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(spacing.md),
+            verticalArrangement = Arrangement.spacedBy(spacing.sm)
+        ) {
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(spacing.xs)
+            ) {
+                Text(
+                    text = stringResource(R.string.history_summary_this_week_header),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = GymSlutTheme.colors.onSurface
+                )
+                Text(
+                    text = stringResource(
+                        R.string.history_summary_streak,
+                        analytics.activeWeekStreak
+                    ),
+                    style = numeric.metricSmall,
+                    color = GymSlutTheme.colors.onSurfaceVariant
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(spacing.sm)
+            ) {
+                MetricCell(
+                    label = stringResource(R.string.history_summary_workouts_label),
+                    value = analytics.currentWeek.sessions.toString(),
+                    modifier = Modifier.weight(1f)
+                )
+                MetricCell(
+                    label = stringResource(R.string.history_metric_sets),
+                    value = analytics.currentWeek.completedSets.toString(),
+                    modifier = Modifier.weight(1f)
+                )
+                MetricCell(
+                    label = stringResource(R.string.history_metric_volume),
+                    value = HistoryFormatters.formatKg(analytics.currentWeek.volumeKg, locale),
+                    modifier = Modifier.weight(1.4f),
+                    accent = true
+                )
+            }
+
+            HorizontalDivider(
+                thickness = spacing.hairline,
+                color = GymSlutTheme.colors.outlineVariant
+            )
+
+            val delta = analytics.currentWeek.volumeKg - analytics.previousWeek.volumeKg
+            Text(
+                text = stringResource(
+                    R.string.history_summary_delta_30d,
+                    if (delta >= 0) "+" else "",
+                    HistoryFormatters.formatKg(delta, locale),
+                    pluralStringResource(
+                        R.plurals.history_workouts_count,
+                        analytics.last30DaysSessions,
+                        analytics.last30DaysSessions
+                    )
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = GymSlutTheme.colors.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun MuscleDistributionCard(
+    distribution: Map<MuscleGroup?, Int>,
+    selectedDays: Long,
+    onSelectDays: (Long) -> Unit,
+    expanded: Boolean,
+    onToggleExpanded: () -> Unit,
+    locale: Locale
+) {
+    val spacing = GymSlutTheme.spacing
+    val numeric = GymSlutTheme.numericTypography
+    GymSlutCard(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(spacing.md),
+            verticalArrangement = Arrangement.spacedBy(spacing.xs)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = stringResource(R.string.history_muscle_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = GymSlutTheme.colors.onSurface,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                GymSlutFilterChip(
+                    selected = selectedDays == 7L,
+                    onClick = { onSelectDays(7L) },
+                    label = stringResource(R.string.history_muscle_7d_short)
+                )
+                GymSlutFilterChip(
+                    selected = selectedDays == 30L,
+                    onClick = { onSelectDays(30L) },
+                    label = stringResource(R.string.history_muscle_30d_short)
+                )
+            }
+
+            if (distribution.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.history_muscle_empty),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = GymSlutTheme.colors.onSurfaceVariant
+                )
+            } else {
+                val sorted = distribution.entries.sortedByDescending { it.value }
+                val otherLabel = stringResource(R.string.history_muscle_other)
+                if (!expanded) {
+                    sorted.take(3).forEach { (muscle, count) ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = muscle?.localizedLabel(locale) ?: otherLabel,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = GymSlutTheme.colors.onSurface,
+                                modifier = Modifier.weight(1f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = count.toString(),
+                                style = numeric.metricSmall,
+                                color = GymSlutTheme.colors.onSurfaceVariant
+                            )
+                        }
+                    }
+                } else {
+                    val max = distribution.values.maxOrNull()?.coerceAtLeast(1) ?: 1
+                    sorted.forEach { (muscle, count) ->
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = muscle?.localizedLabel(locale) ?: otherLabel,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = GymSlutTheme.colors.onSurface,
+                                    modifier = Modifier.weight(1f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = count.toString(),
+                                    style = numeric.metricSmall,
+                                    color = GymSlutTheme.colors.onSurfaceVariant
+                                )
+                            }
+                            LinearProgressIndicator(
+                                progress = { count.toFloat() / max },
+                                modifier = Modifier.fillMaxWidth(),
+                                gapSize = 0.dp,
+                                drawStopIndicator = {}
+                            )
+                        }
+                    }
+                }
+                GymSlutTextButton(
+                    onClick = onToggleExpanded,
+                    modifier = Modifier
+                        .align(Alignment.End)
+                        .heightIn(min = spacing.minTouchTarget)
+                ) {
+                    Text(
+                        text = stringResource(
+                            if (expanded) {
+                                R.string.history_muscle_collapse
+                            } else {
+                                R.string.history_muscle_expand
+                            }
+                        )
+                    )
+                }
+            }
+        }
+    }
+}
+
