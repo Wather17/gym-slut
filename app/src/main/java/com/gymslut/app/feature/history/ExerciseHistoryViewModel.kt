@@ -21,6 +21,7 @@ import javax.inject.Inject
 data class ExerciseSessionHistoryCard(
     val sessionId: Long,
     val workoutName: String,
+    val startedAtEpochMs: Long = 0L,
     val formattedDate: String,
     val sets: List<ExerciseHistoryRow>,
     val isPersonalRecord: Boolean = false,
@@ -64,6 +65,7 @@ class ExerciseHistoryViewModel @Inject constructor(
                     ExerciseSessionHistoryCard(
                         sessionId = head.sessionId,
                         workoutName = head.workoutNameSnapshot,
+                        startedAtEpochMs = head.startedAtEpochMs,
                         formattedDate = HistoryFormatters.formatEpochMs(head.startedAtEpochMs),
                         sets = sessionRows,
                         isPersonalRecord = head.sessionId in analysis.personalRecordSessionIds,
@@ -71,7 +73,7 @@ class ExerciseHistoryViewModel @Inject constructor(
                     )
                 }
             ExerciseHistoryUiState(
-                exerciseName = first?.exerciseNameSnapshot ?: "Exercício",
+                exerciseName = first?.exerciseNameSnapshot ?: "",
                 equipmentName = first?.equipmentNameSnapshot ?: "",
                 entries = grouped,
                 trackingType = analysis.trackingType,

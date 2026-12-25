@@ -1,7 +1,9 @@
 package com.gymslut.app.core.workout
 
+import com.gymslut.app.core.locale.AppLocaleHelper
 import com.gymslut.app.data.local.entity.ExerciseTrackingType
 import com.gymslut.app.data.model.ExerciseHistoryRow
+import java.util.Locale
 
 enum class ExerciseHistoryMetric(
     val label: String,
@@ -19,7 +21,22 @@ enum class ExerciseHistoryMetric(
     TOTAL_DURATION("Duração total", "seconds", isChartMetric = true),
     MAX_DISTANCE("Distância máx.", "km"),
     SESSION_DISTANCE("Distância", "km", isChartMetric = true),
-    FASTEST_PACE("Melhor ritmo", "min/km", higherIsBetter = false)
+    FASTEST_PACE("Melhor ritmo", "min/km", higherIsBetter = false);
+
+    fun localizedLabel(locale: Locale = AppLocaleHelper.PT_BR): String =
+        if (!AppLocaleHelper.isEnglish(locale)) label else when (this) {
+            MAX_LOAD -> "Max weight"
+            ESTIMATED_ONE_REP_MAX -> "e1RM"
+            MAX_SET_VOLUME -> "Highest set volume"
+            SESSION_VOLUME -> "Session volume"
+            MAX_REPS -> "Max reps"
+            TOTAL_REPS -> "Total reps"
+            MAX_DURATION -> "Max duration"
+            TOTAL_DURATION -> "Total duration"
+            MAX_DISTANCE -> "Max distance"
+            SESSION_DISTANCE -> "Distance"
+            FASTEST_PACE -> "Best pace"
+        }
 }
 
 data class ExercisePrRecord(

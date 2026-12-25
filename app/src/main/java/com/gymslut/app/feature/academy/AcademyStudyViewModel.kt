@@ -1,8 +1,10 @@
 package com.gymslut.app.feature.academy
 
+import androidx.annotation.StringRes
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gymslut.app.R
 import com.gymslut.app.core.academy.AcademyCardContent
 import com.gymslut.app.core.academy.AcademyFallbackPromptBuilder
 import com.gymslut.app.core.academy.AcademyIntervalFormatter
@@ -19,7 +21,14 @@ import com.gymslut.app.core.time.CurrentTimeProvider
 import com.gymslut.app.core.telemetry.NoOpUsageTelemetry
 import com.gymslut.app.core.telemetry.UsageEventType
 import com.gymslut.app.core.telemetry.UsageTelemetry
+import com.gymslut.app.data.local.AcademyAccessoryGuide
+import com.gymslut.app.data.local.AcademyAccessoryGuideSeedData
+import com.gymslut.app.data.local.AcademyAnatomyEntry
+import com.gymslut.app.data.local.AcademyAnatomySeedData
+import com.gymslut.app.data.local.AcademyTerminologyEntry
+import com.gymslut.app.data.local.AcademyTerminologySeedData
 import com.gymslut.app.data.local.entity.AcademyCardCategory
+import com.gymslut.app.data.local.entity.AcademyCardEntity
 import com.gymslut.app.data.local.entity.EquipmentEntity
 import com.gymslut.app.data.model.ExerciseWithEquipment
 import com.gymslut.app.data.model.SessionWithSets
@@ -40,10 +49,41 @@ import java.time.ZoneId
 import java.util.UUID
 import javax.inject.Inject
 
+sealed interface AcademyCardRawSource {
+    data class Equipment(
+        val equipment: EquipmentEntity,
+        val linkedExercises: List<ExerciseWithEquipment>
+    ) : AcademyCardRawSource
+
+    data class Exercise(
+        val item: ExerciseWithEquipment
+    ) : AcademyCardRawSource
+
+    data class MuscleGroup(
+        val item: ExerciseWithEquipment
+    ) : AcademyCardRawSource
+
+    data class Accessory(
+        val equipment: EquipmentEntity,
+        val guide: AcademyAccessoryGuide,
+        val linkedExercises: List<ExerciseWithEquipment>
+    ) : AcademyCardRawSource
+
+    data class Anatomy(
+        val entry: AcademyAnatomyEntry,
+        val catalogExercisesForMuscle: List<ExerciseWithEquipment>
+    ) : AcademyCardRawSource
+
+    data class Terminology(
+        val entry: AcademyTerminologyEntry
+    ) : AcademyCardRawSource
+}
+
 data class AcademyRatingOptionUi(
     val rating: AcademyRating,
     val labelPtBr: String,
-    val predictedIntervalLabel: String
+    val predictedIntervalLabel: String,
+    val predictedDurationMs: Long? = null
 )
 
 data class AcademyStudyCardUi(
@@ -53,7 +93,8 @@ data class AcademyStudyCardUi(
     val requestKey: String,
     val content: AcademyCardContent,
     val ratingOptions: List<AcademyRatingOptionUi>,
-    val defaultImageKey: String? = null
+    val defaultImageKey: String? = null,
+    val rawSource: AcademyCardRawSource? = null
 )
 
 data class AcademyStudyUiState(
@@ -66,7 +107,9 @@ data class AcademyStudyUiState(
     val reviewedInSessionCount: Int = 0,
     val isSessionCompleted: Boolean = false,
     val nextUpcomingIntervalLabel: String? = null,
-    val errorMessage: String? = null
+    val nextUpcomingDurationMs: Long? = null,
+    val errorMessage: String? = null,
+    @StringRes val errorMessageRes: Int? = null
 ) {
     val totalRemainingCount: Int
         get() = remainingDueCount + remainingNewCount
@@ -170,11 +213,12 @@ class AcademyStudyViewModel internal constructor(
             } catch (ce: CancellationException) {
                 throw ce
             } catch (t: Throwable) {
+                val msg = t.message?.takeIf { it.isNotBlank() }
                 _uiState.update {
                     it.copy(
                         isSubmitting = false,
-                        errorMessage = t.message?.takeIf { msg -> msg.isNotBlank() }
-                            ?: "Não foi possível registrar a revisão. Tente novamente."
+                        errorMessage = msg ?: "Não foi possível registrar a revisão. Tente novamente.", // i18n-ignore: JVM test fallback when appContext is null
+                        errorMessageRes = if (msg == null) R.string.academy_study_error_record_review else null
                     )
                 }
             } finally {
@@ -189,23 +233,30 @@ class AcademyStudyViewModel internal constructor(
     }
 
     fun clearError() {
-        _uiState.update { it.copy(errorMessage = null) }
+        _uiState.update { it.copy(errorMessage = null, errorMessageRes = null) }
     }
 
     private fun loadQueue(syncCatalog: Boolean) {
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = it.currentCard == null, errorMessage = null) }
+            _uiState.update {
+                it.copy(
+                    isLoading = it.currentCard == null,
+                    errorMessage = null,
+                    errorMessageRes = null
+                )
+            }
             try {
                 loadQueueInternal(syncCatalog = syncCatalog)
             } catch (ce: CancellationException) {
                 throw ce
             } catch (t: Throwable) {
+                val msg = t.message?.takeIf { it.isNotBlank() }
                 _uiState.update {
                     it.copy(
                         isLoading = false,
                         isSubmitting = false,
-                        errorMessage = t.message?.takeIf { msg -> msg.isNotBlank() }
-                            ?: "Não foi possível carregar a fila de estudos."
+                        errorMessage = msg ?: "Não foi possível carregar a fila de estudos.", // i18n-ignore: JVM test fallback when appContext is null
+                        errorMessageRes = if (msg == null) R.string.academy_study_error_load_queue else null
                     )
                 }
             }
@@ -269,9 +320,11 @@ class AcademyStudyViewModel internal constructor(
 
         if (nextEntity == null) {
             clearPresentationState()
-            val upcomingLabel = queue.nextUpcomingDueEpochMs?.let { nextDue ->
-                val remainingMs = (nextDue - nowEpochMs).coerceAtLeast(0L)
-                "Próxima revisão em ${AcademyIntervalFormatter.formatDurationMillis(remainingMs)}"
+            val upcomingDurationMs = queue.nextUpcomingDueEpochMs?.let { nextDue ->
+                (nextDue - nowEpochMs).coerceAtLeast(0L)
+            }
+            val upcomingLabel = upcomingDurationMs?.let { remainingMs ->
+                "Próxima revisão em ${AcademyIntervalFormatter.formatDurationMillis(remainingMs)}" // i18n-ignore: JVM test fallback when appContext is null
             }
             _uiState.value = AcademyStudyUiState(
                 isLoading = false,
@@ -283,7 +336,9 @@ class AcademyStudyViewModel internal constructor(
                 reviewedInSessionCount = reviewedInSession,
                 isSessionCompleted = true,
                 nextUpcomingIntervalLabel = upcomingLabel,
-                errorMessage = null
+                nextUpcomingDurationMs = upcomingDurationMs,
+                errorMessage = null,
+                errorMessageRes = null
             )
             return
         }
@@ -307,10 +362,18 @@ class AcademyStudyViewModel internal constructor(
                 remainingNewCount = 0,
                 reviewedInSessionCount = reviewedInSession,
                 isSessionCompleted = true,
-                errorMessage = null
+                errorMessage = null,
+                errorMessageRes = null
             )
             return
         }
+
+        val rawSource = resolveCardRawSource(
+            card = nextEntity,
+            equipmentById = equipmentById,
+            exercisesById = exercisesById,
+            exercisesByEquipmentId = exercisesByEquipmentId
+        )
 
         val isResumingSameCard = savedCardId == nextEntity.id && !savedRequestKey.isNullOrBlank()
         val requestKey = if (isResumingSameCard) {
@@ -332,15 +395,16 @@ class AcademyStudyViewModel internal constructor(
 
         val ratingOptions = listOf(
             AcademyRating.AGAIN to "Errei",
-            AcademyRating.HARD to "Difícil",
+            AcademyRating.HARD to "Difícil", // i18n-ignore: JVM test fallback when appContext is null
             AcademyRating.GOOD to "Bom",
-            AcademyRating.EASY to "Fácil"
+            AcademyRating.EASY to "Fácil" // i18n-ignore: JVM test fallback when appContext is null
         ).map { (rating, label) ->
             val prediction = predictions.getValue(rating)
             AcademyRatingOptionUi(
                 rating = rating,
                 labelPtBr = label,
-                predictedIntervalLabel = AcademyIntervalFormatter.formatPrediction(prediction)
+                predictedIntervalLabel = AcademyIntervalFormatter.formatPrediction(prediction),
+                predictedDurationMs = prediction.scheduledMillis
             )
         }
 
@@ -361,7 +425,8 @@ class AcademyStudyViewModel internal constructor(
                 requestKey = requestKey,
                 content = content,
                 ratingOptions = ratingOptions,
-                defaultImageKey = embeddedImageKey
+                defaultImageKey = embeddedImageKey,
+                rawSource = rawSource
             ),
             isAnswerRevealed = isRevealed,
             isSubmitting = false,
@@ -370,7 +435,9 @@ class AcademyStudyViewModel internal constructor(
             reviewedInSessionCount = reviewedInSession,
             isSessionCompleted = false,
             nextUpcomingIntervalLabel = null,
-            errorMessage = null
+            nextUpcomingDurationMs = null,
+            errorMessage = null,
+            errorMessageRes = null
         )
     }
 
@@ -385,6 +452,56 @@ class AcademyStudyViewModel internal constructor(
         const val KEY_CURRENT_REQUEST_KEY = "academy_study_current_request_key"
         const val KEY_IS_ANSWER_REVEALED = "academy_study_is_answer_revealed"
         const val KEY_REVIEWED_IN_SESSION = "academy_study_reviewed_in_session"
+    }
+}
+
+internal fun resolveCardRawSource(
+    card: AcademyCardEntity,
+    equipmentById: Map<Long, EquipmentEntity>,
+    exercisesById: Map<Long, ExerciseWithEquipment>,
+    exercisesByEquipmentId: Map<Long, List<ExerciseWithEquipment>>
+): AcademyCardRawSource? = when (card.category) {
+    AcademyCardCategory.EQUIPMENT -> {
+        val equipment = card.sourceId?.let { equipmentById[it] } ?: return null
+        AcademyCardRawSource.Equipment(
+            equipment = equipment,
+            linkedExercises = exercisesByEquipmentId[equipment.id].orEmpty()
+        )
+    }
+
+    AcademyCardCategory.EXERCISE -> {
+        val exercise = card.sourceId?.let { exercisesById[it] } ?: return null
+        AcademyCardRawSource.Exercise(item = exercise)
+    }
+
+    AcademyCardCategory.MUSCLE_GROUP -> {
+        val exercise = card.sourceId?.let { exercisesById[it] } ?: return null
+        AcademyCardRawSource.MuscleGroup(item = exercise)
+    }
+
+    AcademyCardCategory.ACCESSORY -> {
+        val equipment = card.sourceId?.let { equipmentById[it] } ?: return null
+        val guide = AcademyAccessoryGuideSeedData.findByStableKey(card.stableKey) ?: return null
+        AcademyCardRawSource.Accessory(
+            equipment = equipment,
+            guide = guide,
+            linkedExercises = exercisesByEquipmentId[equipment.id].orEmpty()
+        )
+    }
+
+    AcademyCardCategory.ANATOMY -> {
+        val entry = AcademyAnatomySeedData.findByStableKey(card.stableKey) ?: return null
+        val catalogExercisesForMuscle = exercisesById.values
+            .filter { it.exercise.primaryMuscle == entry.muscleGroup }
+        AcademyCardRawSource.Anatomy(
+            entry = entry,
+            catalogExercisesForMuscle = catalogExercisesForMuscle
+        )
+    }
+
+    AcademyCardCategory.TERMINOLOGY -> {
+        val entry = AcademyTerminologySeedData.findByStableKey(card.stableKey) ?: return null
+        AcademyCardRawSource.Terminology(entry = entry)
     }
 }
 

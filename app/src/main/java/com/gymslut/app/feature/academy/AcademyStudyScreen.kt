@@ -56,6 +56,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -68,6 +69,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gymslut.app.BuildConfig
 import com.gymslut.app.R
 import com.gymslut.app.core.academy.AcademyCardContent
+import com.gymslut.app.core.academy.AcademyFallbackPromptBuilder
 import com.gymslut.app.core.academy.fsrs.AcademyCardState
 import com.gymslut.app.core.academy.fsrs.AcademyRating
 import com.gymslut.app.core.designsystem.GymSlutTheme
@@ -81,14 +83,20 @@ import com.gymslut.app.core.designsystem.components.GymSlutSecondaryButton
 import com.gymslut.app.core.designsystem.components.GymSlutStatusBadge
 import com.gymslut.app.core.designsystem.components.GymSlutTextButton
 import com.gymslut.app.core.designsystem.components.GymSlutTextField
+import com.gymslut.app.core.locale.rememberAppLocale
 import com.gymslut.app.core.media.AssetFeedbackItemType
 import com.gymslut.app.core.media.AssetFeedbackReason
 import com.gymslut.app.core.media.AssetFeedbackReport
 import com.gymslut.app.core.media.AssetFeedbackUrlBuilder
 import com.gymslut.app.core.media.ResolvedCatalogImage
 import com.gymslut.app.data.local.entity.AcademyCardCategory
+import com.gymslut.app.data.local.localization.AcademyLocalization
+import com.gymslut.app.data.local.localization.CatalogLocalization
+import com.gymslut.app.data.local.localization.localizedLabel
 import com.gymslut.app.feature.catalog.rememberLocalFileBitmap
 import kotlinx.coroutines.launch
+import java.util.Locale
+import kotlin.math.roundToInt
 
 @Composable
 fun AcademyStudyScreen(
@@ -122,10 +130,12 @@ internal fun AcademyStudyScreenContent(
     onCopyToClipboard: ((String) -> Unit)? = null
 ) {
     val spacing = GymSlutTheme.spacing
+    val locale = rememberAppLocale()
     val snackbarHostState = remember { SnackbarHostState() }
+    val resolvedError = state.errorMessageRes?.let { stringResource(it) } ?: state.errorMessage
 
-    LaunchedEffect(state.errorMessage) {
-        val message = state.errorMessage ?: return@LaunchedEffect
+    LaunchedEffect(resolvedError) {
+        val message = resolvedError ?: return@LaunchedEffect
         snackbarHostState.showSnackbar(message)
         onClearError()
     }
@@ -139,7 +149,7 @@ internal fun AcademyStudyScreenContent(
         ) {
             GymSlutLoadingState(
                 rows = 2,
-                contentDescription = "Carregando fila de estudo"
+                contentDescription = stringResource(R.string.academy_study_loading_cd)
             )
         }
         return
@@ -147,25 +157,32 @@ internal fun AcademyStudyScreenContent(
 
     if (state.currentCard == null) {
         val title = if (state.reviewedInSessionCount > 0) {
-            "Sessão concluída por agora"
+            stringResource(R.string.academy_study_done_title)
         } else {
-            "Nenhum cartão pendente agora"
+            stringResource(R.string.academy_study_empty_title)
+        }
+        val mainDescription = if (state.reviewedInSessionCount > 0) {
+            pluralStringResource(
+                R.plurals.academy_study_reviewed_in_session,
+                state.reviewedInSessionCount,
+                state.reviewedInSessionCount
+            )
+        } else {
+            stringResource(R.string.academy_study_all_up_to_date)
+        }
+        val upcomingLine = when {
+            state.nextUpcomingDurationMs != null -> stringResource(
+                R.string.academy_study_next_review_in,
+                formatAcademyInterval(state.nextUpcomingDurationMs, locale)
+            )
+            !state.nextUpcomingIntervalLabel.isNullOrBlank() -> state.nextUpcomingIntervalLabel
+            else -> null
         }
         val description = buildString {
-            if (state.reviewedInSessionCount > 0) {
-                append(
-                    if (state.reviewedInSessionCount == 1) {
-                        "Você revisou 1 cartão nesta sessão."
-                    } else {
-                        "Você revisou ${state.reviewedInSessionCount} cartões nesta sessão."
-                    }
-                )
-            } else {
-                append("Todos os cartões devidos e novos de hoje já estão em dia.")
-            }
-            if (!state.nextUpcomingIntervalLabel.isNullOrBlank()) {
+            append(mainDescription)
+            if (!upcomingLine.isNullOrBlank()) {
                 append("\n")
-                append(state.nextUpcomingIntervalLabel)
+                append(upcomingLine)
             }
         }
         GymSlutEmptyState(
@@ -178,13 +195,13 @@ internal fun AcademyStudyScreenContent(
                     verticalArrangement = Arrangement.spacedBy(spacing.sm)
                 ) {
                     GymSlutPrimaryButton(onClick = onNavigateBack) {
-                        Text("Voltar ao painel")
+                        Text(stringResource(R.string.academy_study_back_to_dashboard))
                     }
                     GymSlutSecondaryButton(onClick = onReloadQueue) {
-                        Text("Verificar fila novamente")
+                        Text(stringResource(R.string.academy_study_check_queue_again))
                     }
                     GymSlutTextButton(onClick = onOpenSettings) {
-                        Text("Ajustar limite diário")
+                        Text(stringResource(R.string.academy_study_adjust_daily_limit))
                     }
                 }
             }
@@ -193,16 +210,22 @@ internal fun AcademyStudyScreenContent(
     }
 
     val card = state.currentCard
-    val content = card.content
+    val content = card.rawSource?.let { source ->
+        buildLocalizedCardContent(
+            source = source,
+            mediaImage = card.content.mediaImage,
+            locale = locale
+        )
+    } ?: card.content
     val cardScrollState = rememberScrollState()
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val feedbackTarget = remember(
         card.cardId,
         card.defaultImageKey,
-        content.mediaImage,
-        content.category,
-        content.answerTitle
+        card.content.mediaImage,
+        card.content.category,
+        card.content.answerTitle
     ) {
         card.resolveAssetFeedbackTarget()
     }
@@ -237,7 +260,11 @@ internal fun AcademyStudyScreenContent(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Devidos: ${state.remainingDueCount} • Novos: ${state.remainingNewCount}",
+                    text = stringResource(
+                        R.string.academy_study_queue_counts,
+                        state.remainingDueCount,
+                        state.remainingNewCount
+                    ),
                     style = MaterialTheme.typography.labelMedium,
                     color = GymSlutTheme.colors.onSurfaceVariant
                 )
@@ -245,7 +272,7 @@ internal fun AcademyStudyScreenContent(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(spacing.xs)
                 ) {
-                    GymSlutStatusBadge(text = cardStateBadgePtBr(card.state))
+                    GymSlutStatusBadge(text = localizedCardStateBadge(card.state))
                     if (feedbackTarget != null) {
                         var menuExpanded by remember(card.cardId) { mutableStateOf(false) }
                         Box {
@@ -297,12 +324,13 @@ internal fun AcademyStudyScreenContent(
                     onClick = onRevealAnswer,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Mostrar resposta")
+                    Text(stringResource(R.string.academy_study_show_answer))
                 }
             } else {
                 AcademyRatingButtonsGrid(
                     options = card.ratingOptions,
                     enabled = !state.isSubmitting,
+                    locale = locale,
                     onSelectRating = onSubmitRating
                 )
             }
@@ -366,7 +394,7 @@ private fun StudyFlashcardSurface(
                 )
                 if (content.isTextFallbackMode) {
                     GymSlutStatusBadge(
-                        text = "Modo textual • sem foto",
+                        text = stringResource(R.string.academy_study_text_mode_badge),
                         containerColor = GymSlutTheme.colors.surfaceContainerLow,
                         contentColor = GymSlutTheme.colors.onSurfaceVariant,
                         borderColor = GymSlutTheme.colors.outlineVariant
@@ -384,7 +412,7 @@ private fun StudyFlashcardSurface(
             if (media != null && media.isRealOrEmbedded) {
                 StudyCardMediaImage(
                     resolvedImage = media,
-                    contentDescription = "Imagem da pergunta da Gym Academy"
+                    contentDescription = stringResource(R.string.academy_study_question_image_cd)
                 )
             }
 
@@ -422,7 +450,7 @@ private fun StudyFlashcardSurface(
 
             if (!isAnswerRevealed) {
                 Text(
-                    text = "Toque no cartão ou em \"Mostrar resposta\" para conferir.",
+                    text = stringResource(R.string.academy_study_reveal_hint),
                     style = MaterialTheme.typography.bodySmall,
                     color = GymSlutTheme.colors.onSurfaceVariant
                 )
@@ -433,7 +461,7 @@ private fun StudyFlashcardSurface(
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
                     Text(
-                        text = "RESPOSTA",
+                        text = stringResource(R.string.academy_study_answer_label),
                         style = MaterialTheme.typography.labelMedium,
                         color = GymSlutTheme.colors.primary
                     )
@@ -502,7 +530,7 @@ private fun StudyCardMediaImage(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "Não foi possível carregar a foto local.",
+                            text = stringResource(R.string.academy_study_local_photo_error),
                             style = MaterialTheme.typography.bodySmall,
                             color = GymSlutTheme.colors.onSurfaceVariant
                         )
@@ -529,6 +557,7 @@ private fun StudyCardMediaImage(
 private fun AcademyRatingButtonsGrid(
     options: List<AcademyRatingOptionUi>,
     enabled: Boolean,
+    locale: Locale,
     onSelectRating: (AcademyRating) -> Unit
 ) {
     val spacing = GymSlutTheme.spacing
@@ -544,6 +573,7 @@ private fun AcademyRatingButtonsGrid(
                 AcademyRatingButton(
                     option = option,
                     enabled = enabled,
+                    locale = locale,
                     onClick = { onSelectRating(option.rating) },
                     modifier = Modifier.weight(1f)
                 )
@@ -558,6 +588,7 @@ private fun AcademyRatingButtonsGrid(
                     AcademyRatingButton(
                         option = option,
                         enabled = enabled,
+                        locale = locale,
                         onClick = { onSelectRating(option.rating) },
                         modifier = Modifier.weight(1f)
                     )
@@ -571,11 +602,15 @@ private fun AcademyRatingButtonsGrid(
 private fun AcademyRatingButton(
     option: AcademyRatingOptionUi,
     enabled: Boolean,
+    locale: Locale,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val numeric = GymSlutTheme.numericTypography
-    val semanticLabel = "${option.labelPtBr}, próxima revisão em ${option.predictedIntervalLabel}"
+    val label = localizedRatingLabel(option.rating)
+    val interval = option.predictedDurationMs?.let { formatAcademyInterval(it, locale) }
+        ?: option.predictedIntervalLabel
+    val semanticLabel = stringResource(R.string.academy_study_rating_cd, label, interval)
 
     when (option.rating) {
         AcademyRating.GOOD -> {
@@ -588,8 +623,8 @@ private fun AcademyRatingButton(
                     .semantics { contentDescription = semanticLabel }
             ) {
                 RatingButtonLabels(
-                    label = option.labelPtBr,
-                    interval = option.predictedIntervalLabel,
+                    label = label,
+                    interval = interval,
                     intervalStyle = numeric.metricSmall
                 )
             }
@@ -605,8 +640,8 @@ private fun AcademyRatingButton(
                     .semantics { contentDescription = semanticLabel }
             ) {
                 RatingButtonLabels(
-                    label = option.labelPtBr,
-                    interval = option.predictedIntervalLabel,
+                    label = label,
+                    interval = interval,
                     intervalStyle = numeric.metricSmall
                 )
             }
@@ -623,8 +658,8 @@ private fun AcademyRatingButton(
                     .semantics { contentDescription = semanticLabel }
             ) {
                 RatingButtonLabels(
-                    label = option.labelPtBr,
-                    interval = option.predictedIntervalLabel,
+                    label = label,
+                    interval = interval,
                     intervalStyle = numeric.metricSmall
                 )
             }
@@ -659,8 +694,443 @@ private fun RatingButtonLabels(
 internal fun cardStateBadgePtBr(state: AcademyCardState): String = when (state) {
     AcademyCardState.NEW -> "NOVO"
     AcademyCardState.LEARNING -> "APRENDENDO"
-    AcademyCardState.REVIEW -> "REVISÃO"
+    AcademyCardState.REVIEW -> "REVISÃO" // i18n-ignore: legacy non-Context helper
     AcademyCardState.RELEARNING -> "REAPRENDENDO"
+}
+
+@Composable
+private fun localizedCardStateBadge(state: AcademyCardState): String = when (state) {
+    AcademyCardState.NEW -> stringResource(R.string.academy_state_new)
+    AcademyCardState.LEARNING -> stringResource(R.string.academy_state_learning)
+    AcademyCardState.REVIEW -> stringResource(R.string.academy_state_review)
+    AcademyCardState.RELEARNING -> stringResource(R.string.academy_state_relearning)
+}
+
+@Composable
+private fun localizedRatingLabel(rating: AcademyRating): String = when (rating) {
+    AcademyRating.AGAIN -> stringResource(R.string.academy_rating_again)
+    AcademyRating.HARD -> stringResource(R.string.academy_rating_hard)
+    AcademyRating.GOOD -> stringResource(R.string.academy_rating_good)
+    AcademyRating.EASY -> stringResource(R.string.academy_rating_easy)
+}
+
+@Composable
+private fun formatAcademyInterval(durationMillis: Long, locale: Locale): String {
+    val millisPerMinute = 60_000L
+    val millisPerHour = 3_600_000L
+    val millisPerDay = 86_400_000L
+    val safeMs = durationMillis.coerceAtLeast(0L)
+    return when {
+        safeMs < millisPerMinute -> stringResource(R.string.academy_interval_less_than_min)
+        safeMs < millisPerHour -> {
+            val minutes = (safeMs.toDouble() / millisPerMinute).roundToInt().coerceAtLeast(1)
+            if (minutes >= 60) {
+                stringResource(R.string.academy_interval_hours, 1)
+            } else {
+                stringResource(R.string.academy_interval_minutes, minutes)
+            }
+        }
+        safeMs < millisPerDay -> {
+            val hours = (safeMs.toDouble() / millisPerHour).roundToInt().coerceAtLeast(1)
+            if (hours >= 24) {
+                pluralStringResource(R.plurals.academy_interval_days, 1, 1)
+            } else {
+                stringResource(R.string.academy_interval_hours, hours)
+            }
+        }
+        else -> {
+            val days = (safeMs.toDouble() / millisPerDay).roundToInt().coerceAtLeast(1)
+            when {
+                days < 30 -> pluralStringResource(R.plurals.academy_interval_days, days, days)
+                days < 365 -> {
+                    val months = (days / 30.0).roundToInt().coerceAtLeast(1)
+                    if (months >= 12) {
+                        pluralStringResource(R.plurals.academy_interval_years, 1, 1)
+                    } else {
+                        pluralStringResource(R.plurals.academy_interval_months, months, months)
+                    }
+                }
+                else -> {
+                    val years = days / 365.0
+                    val roundedTenths = (years * 10.0).roundToInt() / 10.0
+                    if (roundedTenths == roundedTenths.toInt().toDouble()) {
+                        val wholeYears = roundedTenths.toInt()
+                        pluralStringResource(R.plurals.academy_interval_years, wholeYears, wholeYears)
+                    } else {
+                        stringResource(
+                            R.string.academy_interval_years_decimal,
+                            String.format(locale, "%.1f", roundedTenths)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun buildLocalizedCardContent(
+    source: AcademyCardRawSource,
+    mediaImage: ResolvedCatalogImage?,
+    locale: Locale
+): AcademyCardContent = when (source) {
+    is AcademyCardRawSource.Equipment -> {
+        val equipment = source.equipment
+        val localizedEquipmentName = CatalogLocalization.localizeEquipmentName(equipment, locale)
+        val localizedEquipmentNotes = CatalogLocalization.localizeEquipmentNotes(equipment, locale)
+        val localizedCategoryLabel = equipment.category.localizedLabel(locale)
+        val visualImage = mediaImage?.takeIf { it.isRealOrEmbedded }
+
+        val muscles = source.linkedExercises
+            .flatMap { listOfNotNull(it.exercise.primaryMuscle, it.exercise.secondaryMuscle) }
+            .distinct()
+            .take(4)
+        val detailCategory = stringResource(R.string.academy_card_detail_category, localizedCategoryLabel)
+        val detailNotes = localizedEquipmentNotes.trim().takeIf { it.isNotEmpty() }?.let {
+            stringResource(R.string.academy_card_detail_notes, it)
+        }
+        val detailMuscles = muscles.takeIf { it.isNotEmpty() }?.let { list ->
+            stringResource(
+                R.string.academy_card_detail_muscles_served,
+                list.joinToString(", ") { it.localizedLabel(locale) }
+            )
+        }
+        val answerDetails = listOfNotNull(detailCategory, detailNotes, detailMuscles)
+
+        if (visualImage != null) {
+            AcademyCardContent(
+                category = AcademyCardCategory.EQUIPMENT,
+                categoryLabelPtBr = AcademyCardCategory.EQUIPMENT.localizedLabel(locale),
+                questionTitle = stringResource(R.string.academy_card_question_equipment_photo),
+                mediaImage = visualImage,
+                isTextFallbackMode = false,
+                fallbackClues = emptyList(),
+                answerTitle = localizedEquipmentName,
+                answerDetails = answerDetails
+            )
+        } else {
+            val clueCategory = if (!AcademyFallbackPromptBuilder.leaksAnswerName(localizedCategoryLabel, localizedEquipmentName)) {
+                detailCategory
+            } else {
+                stringResource(R.string.academy_card_clue_type_free_weight)
+            }
+            val clueTip = AcademyFallbackPromptBuilder.sanitizeHintText(
+                rawText = localizedEquipmentNotes,
+                forbiddenAnswer = localizedEquipmentName
+            )?.let { stringResource(R.string.academy_card_clue_usage_tip, it) }
+            val primaryMuscles = source.linkedExercises
+                .map { it.exercise.primaryMuscle }
+                .distinct()
+                .take(3)
+            val clueMuscleFocus = primaryMuscles.takeIf { it.isNotEmpty() }?.let { list ->
+                stringResource(
+                    R.string.academy_card_clue_muscle_focus,
+                    list.joinToString(", ") { it.localizedLabel(locale) }
+                )
+            }
+            val safeExerciseNames = source.linkedExercises
+                .asSequence()
+                .map { CatalogLocalization.localizeExerciseName(it.exercise, locale) }
+                .sorted()
+                .filter { !AcademyFallbackPromptBuilder.leaksAnswerName(it, localizedEquipmentName) }
+                .take(2)
+                .toList()
+            val clueExamples = safeExerciseNames.takeIf { it.isNotEmpty() }?.let {
+                stringResource(R.string.academy_card_clue_usage_examples, it.joinToString(" • "))
+            }
+            val rawClues = listOfNotNull(clueCategory, clueTip, clueMuscleFocus, clueExamples)
+            val clues = if (rawClues.size == 1) {
+                rawClues + stringResource(R.string.academy_card_clue_no_photo)
+            } else {
+                rawClues
+            }
+            AcademyCardContent(
+                category = AcademyCardCategory.EQUIPMENT,
+                categoryLabelPtBr = AcademyCardCategory.EQUIPMENT.localizedLabel(locale),
+                questionTitle = stringResource(R.string.academy_card_question_equipment_text),
+                mediaImage = null,
+                isTextFallbackMode = true,
+                fallbackClues = clues,
+                answerTitle = localizedEquipmentName,
+                answerDetails = answerDetails
+            )
+        }
+    }
+
+    is AcademyCardRawSource.Exercise -> {
+        val item = source.item
+        val exercise = item.exercise
+        val localizedExerciseName = CatalogLocalization.localizeExerciseName(exercise, locale)
+        val localizedExerciseNotes = CatalogLocalization.localizeExerciseNotes(exercise, locale)
+        val localizedEquipmentName = CatalogLocalization.localizeEquipmentSnapshotName(
+            name = item.equipmentName,
+            isCustom = item.equipmentIsCustom,
+            defaultImageKey = item.equipmentDefaultImageKey,
+            locale = locale
+        )
+        val localizedPrimaryMuscle = exercise.primaryMuscle.localizedLabel(locale)
+        val localizedSecondaryMuscle = exercise.secondaryMuscle?.localizedLabel(locale)
+        val localizedTracking = exercise.trackingType.localizedLabel(locale)
+        val visualImage = mediaImage?.takeIf { it.isRealOrEmbedded && !it.isInheritedFromEquipment }
+
+        val detailPrimary = stringResource(R.string.academy_card_detail_primary_muscle, localizedPrimaryMuscle)
+        val detailSecondary = localizedSecondaryMuscle?.let {
+            stringResource(R.string.academy_card_detail_secondary_muscle, it)
+        }
+        val detailEquipment = stringResource(R.string.academy_card_detail_equipment, localizedEquipmentName)
+        val detailTracking = stringResource(R.string.academy_card_detail_tracking, localizedTracking)
+        val detailNotes = localizedExerciseNotes.trim().takeIf { it.isNotEmpty() }?.let {
+            stringResource(R.string.academy_card_detail_notes, it)
+        }
+        val answerDetails = listOfNotNull(detailPrimary, detailSecondary, detailEquipment, detailTracking, detailNotes)
+
+        if (visualImage != null) {
+            AcademyCardContent(
+                category = AcademyCardCategory.EXERCISE,
+                categoryLabelPtBr = AcademyCardCategory.EXERCISE.localizedLabel(locale),
+                questionTitle = stringResource(R.string.academy_card_question_exercise_photo),
+                mediaImage = visualImage,
+                isTextFallbackMode = false,
+                fallbackClues = emptyList(),
+                answerTitle = localizedExerciseName,
+                answerDetails = answerDetails
+            )
+        } else {
+            val clueEquipment = if (AcademyFallbackPromptBuilder.leaksAnswerName(localizedEquipmentName, localizedExerciseName)) {
+                stringResource(
+                    R.string.academy_card_detail_equipment,
+                    item.equipmentCategory.localizedLabel(locale)
+                )
+            } else {
+                detailEquipment
+            }
+            val localizedEquipNotes = if (
+                com.gymslut.app.core.locale.AppLocaleHelper.isEnglish(locale)
+            ) {
+                CatalogLocalization.findEquipmentEntry(
+                    name = item.equipmentName,
+                    isCustom = item.equipmentIsCustom,
+                    defaultImageKey = item.equipmentDefaultImageKey
+                )?.takeIf { it.ptNotes.isNotEmpty() && item.equipmentNotes.trim() == it.ptNotes }
+                    ?.enNotes ?: item.equipmentNotes
+            } else {
+                item.equipmentNotes
+            }
+            val clueTip = AcademyFallbackPromptBuilder.sanitizeHintText(
+                rawText = localizedExerciseNotes,
+                forbiddenAnswer = localizedExerciseName
+            )?.let { stringResource(R.string.academy_card_clue_tip, it) }
+                ?: AcademyFallbackPromptBuilder.sanitizeHintText(
+                    rawText = localizedEquipNotes,
+                    forbiddenAnswer = localizedExerciseName
+                )?.let { stringResource(R.string.academy_card_clue_equipment_tip, it) }
+            val clues = listOfNotNull(detailPrimary, detailSecondary, clueEquipment, detailTracking, clueTip)
+            AcademyCardContent(
+                category = AcademyCardCategory.EXERCISE,
+                categoryLabelPtBr = AcademyCardCategory.EXERCISE.localizedLabel(locale),
+                questionTitle = stringResource(R.string.academy_card_question_exercise_text),
+                mediaImage = null,
+                isTextFallbackMode = true,
+                fallbackClues = clues,
+                answerTitle = localizedExerciseName,
+                answerDetails = answerDetails
+            )
+        }
+    }
+
+    is AcademyCardRawSource.MuscleGroup -> {
+        val item = source.item
+        val exercise = item.exercise
+        val localizedExerciseName = CatalogLocalization.localizeExerciseName(exercise, locale)
+        val localizedEquipmentName = CatalogLocalization.localizeEquipmentSnapshotName(
+            name = item.equipmentName,
+            isCustom = item.equipmentIsCustom,
+            defaultImageKey = item.equipmentDefaultImageKey,
+            locale = locale
+        )
+        val localizedPrimaryMuscle = exercise.primaryMuscle.localizedLabel(locale)
+        val localizedSecondaryMuscle = exercise.secondaryMuscle?.localizedLabel(locale)
+        val answerDetails = listOfNotNull(
+            stringResource(R.string.academy_card_detail_primary_muscle, localizedPrimaryMuscle),
+            localizedSecondaryMuscle?.let {
+                stringResource(R.string.academy_card_detail_secondary_muscle, it)
+            },
+            stringResource(R.string.academy_card_detail_equipment, localizedEquipmentName)
+        )
+        AcademyCardContent(
+            category = AcademyCardCategory.MUSCLE_GROUP,
+            categoryLabelPtBr = AcademyCardCategory.MUSCLE_GROUP.localizedLabel(locale),
+            questionTitle = stringResource(R.string.academy_card_question_muscle_group),
+            promptHeadline = localizedExerciseName,
+            mediaImage = null,
+            isTextFallbackMode = false,
+            fallbackClues = emptyList(),
+            answerTitle = localizedPrimaryMuscle,
+            answerDetails = answerDetails
+        )
+    }
+
+    is AcademyCardRawSource.Accessory -> {
+        val equipment = source.equipment
+        val localizedGuide = AcademyLocalization.localize(source.guide, locale)
+        val localizedEquipmentName = CatalogLocalization.localizeEquipmentName(equipment, locale)
+        val localizedEquipmentNotes = CatalogLocalization.localizeEquipmentNotes(equipment, locale)
+        val localizedCategoryLabel = equipment.category.localizedLabel(locale)
+        val visualImage = mediaImage?.takeIf { it.isRealOrEmbedded }
+
+        val exampleExercises = source.linkedExercises
+            .asSequence()
+            .map { CatalogLocalization.localizeExerciseName(it.exercise, locale) }
+            .distinct()
+            .sorted()
+            .take(3)
+            .toList()
+        val answerDetails = listOfNotNull(
+            stringResource(R.string.academy_card_detail_purpose, localizedGuide.purpose),
+            stringResource(R.string.academy_card_detail_safety, localizedGuide.safetyNote),
+            stringResource(R.string.academy_card_detail_category, localizedCategoryLabel),
+            localizedEquipmentNotes.trim().takeIf { it.isNotEmpty() }?.let {
+                stringResource(R.string.academy_card_detail_notes, it)
+            },
+            exampleExercises.takeIf { it.isNotEmpty() }?.let {
+                stringResource(R.string.academy_card_detail_catalog_examples, it.joinToString(" • "))
+            }
+        )
+
+        if (visualImage != null) {
+            AcademyCardContent(
+                category = AcademyCardCategory.ACCESSORY,
+                categoryLabelPtBr = AcademyCardCategory.ACCESSORY.localizedLabel(locale),
+                questionTitle = stringResource(R.string.academy_card_question_accessory_photo),
+                mediaImage = visualImage,
+                isTextFallbackMode = false,
+                fallbackClues = emptyList(),
+                answerTitle = localizedEquipmentName,
+                answerDetails = answerDetails
+            )
+        } else {
+            val safeCue = if (AcademyFallbackPromptBuilder.leaksAnswerName(localizedGuide.frontCue, localizedEquipmentName)) {
+                AcademyFallbackPromptBuilder.sanitizeHintText(localizedGuide.frontCue, localizedEquipmentName)
+            } else {
+                localizedGuide.frontCue.trim().takeIf { it.isNotEmpty() }
+            }
+            val clueCategory = if (!AcademyFallbackPromptBuilder.leaksAnswerName(localizedCategoryLabel, localizedEquipmentName)) {
+                stringResource(R.string.academy_card_detail_category, localizedCategoryLabel)
+            } else {
+                stringResource(R.string.academy_card_clue_type_no_external_load)
+            }
+            val primaryMuscles = source.linkedExercises
+                .map { it.exercise.primaryMuscle }
+                .distinct()
+                .take(3)
+            val clueMuscleFocus = primaryMuscles.takeIf { it.isNotEmpty() }?.let { list ->
+                stringResource(
+                    R.string.academy_card_clue_muscle_focus,
+                    list.joinToString(", ") { it.localizedLabel(locale) }
+                )
+            }
+            val safeExerciseNames = source.linkedExercises
+                .asSequence()
+                .map { CatalogLocalization.localizeExerciseName(it.exercise, locale) }
+                .distinct()
+                .sorted()
+                .filter { !AcademyFallbackPromptBuilder.leaksAnswerName(it, localizedEquipmentName) }
+                .take(2)
+                .toList()
+            val clueExamples = safeExerciseNames.takeIf { it.isNotEmpty() }?.let {
+                stringResource(R.string.academy_card_clue_usage_examples, it.joinToString(" • "))
+            }
+            val clues = listOfNotNull(
+                safeCue?.let { stringResource(R.string.academy_card_clue_description, it) },
+                clueCategory,
+                clueMuscleFocus,
+                clueExamples
+            )
+            AcademyCardContent(
+                category = AcademyCardCategory.ACCESSORY,
+                categoryLabelPtBr = AcademyCardCategory.ACCESSORY.localizedLabel(locale),
+                questionTitle = stringResource(R.string.academy_card_question_accessory_text),
+                mediaImage = null,
+                isTextFallbackMode = true,
+                fallbackClues = clues,
+                answerTitle = localizedEquipmentName,
+                answerDetails = answerDetails
+            )
+        }
+    }
+
+    is AcademyCardRawSource.Anatomy -> {
+        val rawEntry = source.entry
+        val localizedEntry = AcademyLocalization.localize(rawEntry, locale)
+        val catalogByNormalizedPtName = source.catalogExercisesForMuscle.associateBy {
+            AcademyFallbackPromptBuilder.normalizeForComparison(it.exercise.name)
+        }
+        val preferredFromCatalog = rawEntry.catalogExampleExercises.mapNotNull { exampleName ->
+            catalogByNormalizedPtName[AcademyFallbackPromptBuilder.normalizeForComparison(exampleName)]?.let {
+                CatalogLocalization.localizeExerciseName(it.exercise, locale)
+            }
+        }
+        val extraFromCatalog = source.catalogExercisesForMuscle
+            .map { CatalogLocalization.localizeExerciseName(it.exercise, locale) }
+            .distinct()
+            .sorted()
+            .filter { it !in preferredFromCatalog }
+        val resolvedExamples = (preferredFromCatalog + extraFromCatalog)
+            .distinct()
+            .take(3)
+            .ifEmpty { localizedEntry.catalogExampleExercises.take(3) }
+
+        val answerDetails = listOfNotNull(
+            stringResource(R.string.academy_card_detail_key_muscles, localizedEntry.keyMuscles),
+            stringResource(R.string.academy_card_detail_primary_function, localizedEntry.primaryFunction),
+            resolvedExamples.takeIf { it.isNotEmpty() }?.let {
+                stringResource(R.string.academy_card_detail_example_exercises, it.joinToString(" • "))
+            }
+        )
+        AcademyCardContent(
+            category = AcademyCardCategory.ANATOMY,
+            categoryLabelPtBr = AcademyCardCategory.ANATOMY.localizedLabel(locale),
+            questionTitle = stringResource(R.string.academy_card_question_anatomy),
+            mediaImage = mediaImage?.takeIf { it.isRealOrEmbedded },
+            isTextFallbackMode = false,
+            fallbackClues = listOf(
+                stringResource(R.string.academy_card_clue_location, localizedEntry.locationSummary),
+                stringResource(R.string.academy_card_detail_primary_function, localizedEntry.primaryFunction)
+            ),
+            answerTitle = rawEntry.muscleGroup.localizedLabel(locale),
+            answerDetails = answerDetails
+        )
+    }
+
+    is AcademyCardRawSource.Terminology -> {
+        val localizedEntry = AcademyLocalization.localize(source.entry, locale)
+        val answerDetails = listOfNotNull(
+            localizedEntry.definition,
+            localizedEntry.practicalExample?.trim()?.takeIf { it.isNotEmpty() }?.let { example ->
+                stringResource(R.string.academy_card_detail_practical_example, example)
+            }
+        )
+        AcademyCardContent(
+            category = AcademyCardCategory.TERMINOLOGY,
+            categoryLabelPtBr = AcademyCardCategory.TERMINOLOGY.localizedLabel(locale),
+            questionTitle = stringResource(R.string.academy_card_question_terminology),
+            promptHeadline = localizedEntry.question,
+            mediaImage = null,
+            isTextFallbackMode = false,
+            fallbackClues = emptyList(),
+            answerTitle = localizedEntry.term,
+            answerDetails = answerDetails
+        )
+    }
+}
+
+@Composable
+private fun localizedAssetFeedbackReasonLabel(reason: AssetFeedbackReason): String = when (reason) {
+    AssetFeedbackReason.WEIRD_MECHANICS -> stringResource(R.string.asset_feedback_reason_weird_mechanics)
+    AssetFeedbackReason.WEIRD_POSTURE -> stringResource(R.string.asset_feedback_reason_weird_posture)
+    AssetFeedbackReason.AMBIGUOUS_ITEM -> stringResource(R.string.asset_feedback_reason_ambiguous_item)
+    AssetFeedbackReason.CROP_OR_LEGIBILITY -> stringResource(R.string.asset_feedback_reason_crop_or_legibility)
+    AssetFeedbackReason.OTHER -> stringResource(R.string.asset_feedback_reason_other)
 }
 
 internal data class AssetFeedbackTarget(
@@ -780,7 +1250,7 @@ private fun AssetFeedbackDialog(
                                 onClick = null
                             )
                             Text(
-                                text = reason.optionLabel,
+                                text = localizedAssetFeedbackReasonLabel(reason),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = GymSlutTheme.colors.onSurface
                             )

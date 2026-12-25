@@ -69,7 +69,12 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.core.content.ContextCompat
+import com.gymslut.app.R
+import com.gymslut.app.core.locale.rememberAppLocale
 import com.gymslut.app.core.notification.ReminderConfig
 import com.gymslut.app.core.notification.ReminderManager
 import com.gymslut.app.core.notification.ReminderRecurrence
@@ -128,25 +133,50 @@ private fun ReminderSettingsDialog(
     val datePickerState = rememberDatePickerState(
         initialSelectedDateMillis = anchorDate.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
     )
+    val locale = rememberAppLocale()
     val recurrenceOptions = listOf(
-        ReminderRecurrence.ONCE to "Única",
-        ReminderRecurrence.DAILY to "Diária",
-        ReminderRecurrence.WEEKLY_DAYS to "Dias da semana",
-        ReminderRecurrence.EVERY_N_DAYS to "A cada N dias"
+        ReminderRecurrence.ONCE to stringResource(R.string.bodyweight_reminder_recurrence_once),
+        ReminderRecurrence.DAILY to stringResource(R.string.bodyweight_reminder_recurrence_daily),
+        ReminderRecurrence.WEEKLY_DAYS to stringResource(R.string.bodyweight_reminder_recurrence_weekly),
+        ReminderRecurrence.EVERY_N_DAYS to stringResource(R.string.bodyweight_reminder_recurrence_every_n)
+    )
+    val weekdayLabels = listOf(
+        R.string.bodyweight_reminder_weekday_mon to R.string.bodyweight_reminder_weekday_mon_cd,
+        R.string.bodyweight_reminder_weekday_tue to R.string.bodyweight_reminder_weekday_tue_cd,
+        R.string.bodyweight_reminder_weekday_wed to R.string.bodyweight_reminder_weekday_wed_cd,
+        R.string.bodyweight_reminder_weekday_thu to R.string.bodyweight_reminder_weekday_thu_cd,
+        R.string.bodyweight_reminder_weekday_fri to R.string.bodyweight_reminder_weekday_fri_cd,
+        R.string.bodyweight_reminder_weekday_sat to R.string.bodyweight_reminder_weekday_sat_cd,
+        R.string.bodyweight_reminder_weekday_sun to R.string.bodyweight_reminder_weekday_sun_cd
+    )
+    val intervalErrorText = stringResource(R.string.bodyweight_reminder_error_interval)
+    val weekdaysErrorText = stringResource(R.string.bodyweight_reminder_error_weekdays)
+    val dialogTitle = stringResource(
+        if (reminder.id == ReminderManager.BODY_WEIGHT_ID) {
+            R.string.bodyweight_reminder_dialog_title_weight
+        } else {
+            R.string.bodyweight_reminder_dialog_title_waist
+        }
     )
     GymSlutDialog(
         onDismissRequest = onDismiss,
-        title = "Lembrete de ${if (reminder.id == ReminderManager.BODY_WEIGHT_ID) "peso" else "cintura"}",
+        title = dialogTitle,
         text = {
             Column(
                 Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Ativar lembrete", modifier = Modifier.weight(1f))
+                    Text(
+                        stringResource(R.string.bodyweight_reminder_enable_toggle),
+                        modifier = Modifier.weight(1f)
+                    )
                     Switch(checked = enabled, onCheckedChange = { enabled = it })
                 }
-                Text("Recorrência", style = MaterialTheme.typography.titleSmall)
+                Text(
+                    stringResource(R.string.bodyweight_reminder_recurrence_title),
+                    style = MaterialTheme.typography.titleSmall
+                )
                 recurrenceOptions.forEach { (option, label) ->
                     GymSlutFilterChip(
                         selected = recurrence == option,
@@ -156,14 +186,16 @@ private fun ReminderSettingsDialog(
                 }
                 if (recurrence == ReminderRecurrence.WEEKLY_DAYS) {
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        listOf("S", "T", "Q", "Q", "S", "S", "D").forEachIndexed { index, label ->
+                        weekdayLabels.forEachIndexed { index, (labelRes, cdRes) ->
+                            val cd = stringResource(cdRes)
                             GymSlutFilterChip(
                                 selected = index + 1 in weekdays,
                                 onClick = {
                                     weekdays = if (index + 1 in weekdays) weekdays - (index + 1)
                                     else weekdays + (index + 1)
                                 },
-                                label = label
+                                label = stringResource(labelRes),
+                                modifier = Modifier.semantics { contentDescription = cd }
                             )
                         }
                     }
@@ -172,20 +204,30 @@ private fun ReminderSettingsDialog(
                     GymSlutTextField(
                         value = interval,
                         onValueChange = { interval = it.filter(Char::isDigit).take(3) },
-                        label = { Text("Intervalo em dias (1–365)") },
+                        label = { Text(stringResource(R.string.bodyweight_reminder_interval_label)) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true
                     )
                 }
                 GymSlutSecondaryButton(onClick = { showTimePicker = true }) {
-                    Text("Horário: %02d:%02d".format(localTime.hour, localTime.minute))
+                    Text(
+                        stringResource(
+                            R.string.bodyweight_reminder_time_button,
+                            BodyWeightFormatters.formatTime(localTime)
+                        )
+                    )
                 }
                 GymSlutSecondaryButton(onClick = { showDatePicker = true }) {
-                    Text("Data inicial: $anchorDate")
+                    Text(
+                        stringResource(
+                            R.string.bodyweight_reminder_date_button,
+                            BodyWeightFormatters.formatDate(anchorDate, locale)
+                        )
+                    )
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = suppress, onCheckedChange = { suppress = it })
-                    Text("Não lembrar se já registrei hoje")
+                    Text(stringResource(R.string.bodyweight_reminder_suppress_today))
                 }
                 error?.let { Text(it, color = GymSlutTheme.colors.error) }
             }
@@ -195,9 +237,9 @@ private fun ReminderSettingsDialog(
                 val days = interval.toIntOrNull()
                 error = when {
                     recurrence == ReminderRecurrence.EVERY_N_DAYS && (days == null || days !in 1..365) ->
-                        "O intervalo deve estar entre 1 e 365 dias."
+                        intervalErrorText
                     recurrence == ReminderRecurrence.WEEKLY_DAYS && weekdays.isEmpty() ->
-                        "Selecione pelo menos um dia da semana."
+                        weekdaysErrorText
                     else -> null
                 }
                 if (error == null) onSave(
@@ -211,20 +253,24 @@ private fun ReminderSettingsDialog(
                         suppressIfSatisfiedToday = suppress
                     )
                 )
-            }) { Text("Salvar") }
+            }) { Text(stringResource(R.string.action_save)) }
         },
-        dismissButton = { GymSlutTextButton(onClick = onDismiss) { Text("Cancelar") } }
+        dismissButton = {
+            GymSlutTextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_cancel))
+            }
+        }
     )
     if (showTimePicker) {
         GymSlutDialog(
             onDismissRequest = { showTimePicker = false },
-            title = "Horário do lembrete",
+            title = stringResource(R.string.bodyweight_reminder_time_picker_title),
             text = { TimePicker(state = timePickerState) },
             confirmButton = {
                 GymSlutPrimaryButton(onClick = {
                     localTime = LocalTime.of(timePickerState.hour, timePickerState.minute)
                     showTimePicker = false
-                }) { Text("OK") }
+                }) { Text(stringResource(R.string.action_ok)) }
             }
         )
     }
@@ -237,9 +283,13 @@ private fun ReminderSettingsDialog(
                         anchorDate = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()
                     }
                     showDatePicker = false
-                }) { Text("OK") }
+                }) { Text(stringResource(R.string.action_ok)) }
             },
-            dismissButton = { GymSlutTextButton(onClick = { showDatePicker = false }) { Text("Cancelar") } }
+            dismissButton = {
+                GymSlutTextButton(onClick = { showDatePicker = false }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            }
         ) { DatePicker(state = datePickerState) }
     }
 }
@@ -333,12 +383,14 @@ internal fun BodyWeightScreenContent(
     onClearFormError: () -> Unit,
     onClearFeedbackMessage: () -> Unit,
     onSaveReminder: (ReminderConfig) -> Unit = {},
-    nextOccurrenceLabel: (ReminderConfig) -> String = { if (it.enabled) "Ativo" else "Desativado" },
+    nextOccurrenceLabel: (ReminderConfig) -> String = { "" },
     onToggleHistoryMonth: (BodyMeasurementTab, YearMonth) -> Unit = { _, _ -> }
 ) {
     val spacing = GymSlutTheme.spacing
     val numeric = GymSlutTheme.numericTypography
     val snackbarHostState = remember { SnackbarHostState() }
+    val context = LocalContext.current
+    val locale = rememberAppLocale()
 
     var showFormDialog by remember(state.selectedTab) { mutableStateOf(false) }
     var editingEntry by remember(state.selectedTab) { mutableStateOf<MeasurementEntryRowModel?>(null) }
@@ -348,7 +400,7 @@ internal fun BodyWeightScreenContent(
     else ReminderManager.WAIST_MEASUREMENT_ID
     val currentReminder = state.reminders.firstOrNull { it.id == reminderId }
 
-    val activeRenderModel = remember(state) { state.toActiveRenderModel() }
+    val activeRenderModel = remember(state, locale) { state.toActiveRenderModel(context, locale) }
     val groupedHistoryEntries = remember(activeRenderModel.entries) {
         activeRenderModel.entries.groupBy { YearMonth.from(it.date) }
     }
@@ -389,7 +441,7 @@ internal fun BodyWeightScreenContent(
                         colors = gymSlutSegmentedButtonColors()
                     ) {
                         Text(
-                            text = tab.label,
+                            text = stringResource(tab.labelRes),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -419,7 +471,7 @@ internal fun BodyWeightScreenContent(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "RESUMO ATUAL",
+                                text = stringResource(R.string.bodyweight_summary_eyebrow),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = GymSlutTheme.colors.primary
                             )
@@ -446,7 +498,8 @@ internal fun BodyWeightScreenContent(
                                     color = GymSlutTheme.colors.onSurface
                                 )
                                 Text(
-                                    text = activeRenderModel.latestDateLabel ?: "Sem registros",
+                                    text = activeRenderModel.latestDateLabel
+                                        ?: stringResource(R.string.bodyweight_no_records),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = GymSlutTheme.colors.onSurfaceVariant
                                 )
@@ -456,7 +509,7 @@ internal fun BodyWeightScreenContent(
                                 verticalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
                                 Text(
-                                    text = "Tendência 7 dias",
+                                    text = stringResource(R.string.bodyweight_trend_7d_label),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = GymSlutTheme.colors.onSurfaceVariant
                                 )
@@ -471,9 +524,9 @@ internal fun BodyWeightScreenContent(
                                 )
                                 Text(
                                     text = if (activeRenderModel.latestTrendLabel != null) {
-                                        "Média móvel [D-6..D]"
+                                        stringResource(R.string.bodyweight_trend_moving_avg_range)
                                     } else {
-                                        "Disponível com 2+ dias na janela"
+                                        stringResource(R.string.bodyweight_trend_unavailable_hint)
                                     },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = GymSlutTheme.colors.onSurfaceVariant
@@ -482,7 +535,10 @@ internal fun BodyWeightScreenContent(
                         }
                         if (activeRenderModel.seriesDeltaLabel != null && activeRenderModel.validDaysCount >= 2) {
                             Text(
-                                text = "Variação acumulada na série: ${activeRenderModel.seriesDeltaLabel}",
+                                text = stringResource(
+                                    R.string.bodyweight_series_delta,
+                                    activeRenderModel.seriesDeltaLabel
+                                ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = GymSlutTheme.colors.onSurfaceVariant
                             )
@@ -510,15 +566,25 @@ internal fun BodyWeightScreenContent(
                             horizontalArrangement = Arrangement.spacedBy(spacing.md)
                         ) {
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
-                                Text("Lembrete", style = MaterialTheme.typography.titleSmall)
                                 Text(
-                                    text = if (reminder.enabled) "Próximo: ${nextOccurrenceLabel(reminder)}" else "Desativado",
+                                    stringResource(R.string.bodyweight_reminder_card_title),
+                                    style = MaterialTheme.typography.titleSmall
+                                )
+                                Text(
+                                    text = if (reminder.enabled) {
+                                        val label = nextOccurrenceLabel(reminder).ifBlank {
+                                            stringResource(R.string.bodyweight_reminder_enabled)
+                                        }
+                                        stringResource(R.string.bodyweight_reminder_next, label)
+                                    } else {
+                                        stringResource(R.string.bodyweight_reminder_disabled)
+                                    },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = GymSlutTheme.colors.onSurfaceVariant
                                 )
                             }
                             GymSlutSecondaryButton(onClick = { showReminderDialog = true }) {
-                                Text("Configurar")
+                                Text(stringResource(R.string.bodyweight_reminder_configure))
                             }
                         }
                     }
@@ -528,10 +594,10 @@ internal fun BodyWeightScreenContent(
             item {
                 GymSlutCard(modifier = Modifier.fillMaxWidth()) {
                     MeasurementTrendChart(
-                        title = "Evolução e tendência (7 dias)",
+                        title = stringResource(R.string.bodyweight_chart_title),
                         points = activeRenderModel.chartPoints,
                         dailyLegendLabel = activeRenderModel.dailyLegendLabel,
-                        trendLegendLabel = "Média móvel 7d",
+                        trendLegendLabel = stringResource(R.string.bodyweight_chart_trend_legend),
                         emptyStateText = activeRenderModel.chartEmptyStateText,
                         unitSuffix = activeRenderModel.unitSuffix,
                         modifier = Modifier.padding(spacing.lg)
@@ -604,7 +670,13 @@ internal fun BodyWeightScreenContent(
                                             )
                                             if (entry.hasMultipleOnSameDay) {
                                                 GymSlutStatusBadge(
-                                                    text = if (entry.isDayRepresentative) "1ª DO DIA" else "EXTRA DO DIA",
+                                                    text = stringResource(
+                                                        if (entry.isDayRepresentative) {
+                                                            R.string.bodyweight_badge_first_of_day
+                                                        } else {
+                                                            R.string.bodyweight_badge_extra_of_day
+                                                        }
+                                                    ),
                                                     containerColor = if (entry.isDayRepresentative) {
                                                         GymSlutTheme.colors.primaryContainer
                                                     } else {
@@ -704,8 +776,12 @@ internal fun BodyWeightScreenContent(
         GymSlutConfirmDialog(
             onDismissRequest = { deletingEntry = null },
             title = activeRenderModel.deleteDialogTitle,
-            message = "Deseja excluir o registro de ${entry.formattedValue} em ${entry.formattedDateTime}?",
-            confirmLabel = "Excluir",
+            message = stringResource(
+                R.string.bodyweight_delete_message,
+                entry.formattedValue,
+                entry.formattedDateTime
+            ),
+            confirmLabel = stringResource(R.string.action_delete),
             isDestructive = true,
             onConfirm = {
                 deletingEntry = null
@@ -726,8 +802,12 @@ private fun HistoryMonthHeader(
     onClick: () -> Unit
 ) {
     val spacing = GymSlutTheme.spacing
-    val monthLabel = BodyWeightFormatters.formatMonthYear(yearMonth)
-    val countLabel = BodyWeightFormatters.formatEntryCount(entryCount)
+    val locale = rememberAppLocale()
+    val monthLabel = BodyWeightFormatters.formatMonthYear(yearMonth, locale)
+    val countLabel = pluralStringResource(R.plurals.bodyweight_entry_count, entryCount, entryCount)
+    val expandedStateText = stringResource(
+        if (isExpanded) R.string.bodyweight_month_expanded else R.string.bodyweight_month_collapsed
+    )
     Surface(
         modifier = Modifier
             .fillMaxWidth()
@@ -735,7 +815,7 @@ private fun HistoryMonthHeader(
             .clickable(onClick = onClick)
             .semantics(mergeDescendants = true) {
                 role = Role.Button
-                stateDescription = if (isExpanded) "Expandido" else "Recolhido"
+                stateDescription = expandedStateText
             },
         shape = MaterialTheme.shapes.medium,
         color = GymSlutTheme.colors.surfaceContainerLow,
@@ -785,54 +865,72 @@ private fun HistoryMonthHeader(
     }
 }
 
-private fun BodyWeightUiState.toActiveRenderModel(): MeasurementTabRenderModel = when (selectedTab) {
+private fun BodyWeightUiState.toActiveRenderModel(
+    context: android.content.Context,
+    locale: java.util.Locale
+): MeasurementTabRenderModel = when (selectedTab) {
     BodyMeasurementTab.WEIGHT -> {
         val rowModels = entries.map {
             MeasurementEntryRowModel(
                 id = it.id,
                 rawValue = it.weightKg,
-                formattedValue = it.formattedWeight,
+                formattedValue = BodyWeightFormatters.formatWeightKg(it.weightKg, locale),
                 date = it.date,
                 time = it.time,
-                formattedDateTime = it.formattedDateTime,
+                formattedDateTime = BodyWeightFormatters.formatEpochDateTime(
+                    it.measuredAtEpochMs,
+                    locale = locale
+                ),
                 isDayRepresentative = it.isDayRepresentative,
                 hasMultipleOnSameDay = it.hasMultipleOnSameDay
             )
         }
+        val latestPoint = dailyPoints.lastOrNull()
+        val prevPoint = if (dailyPoints.size >= 2) dailyPoints[dailyPoints.lastIndex - 1] else null
         val resolvedExpanded = expandedWeightMonths ?: resolveExpandedHistoryMonths(
             months = rowModels.mapTo(linkedSetOf()) { YearMonth.from(it.date) }
         )
         MeasurementTabRenderModel(
-            currentValueTitle = "Peso do dia",
-            latestValueLabel = latestWeightLabel,
-            latestDateLabel = latestDateLabel,
-            latestTrendLabel = latestTrendLabel,
-            deltaLabel = deltaLabel,
+            currentValueTitle = context.getString(R.string.bodyweight_weight_current_title),
+            latestValueLabel = latestPoint?.let {
+                BodyWeightFormatters.formatWeightKg(it.weightKg, locale)
+            } ?: latestWeightLabel,
+            latestDateLabel = latestPoint?.let {
+                BodyWeightFormatters.formatDate(it.date, locale)
+            } ?: latestDateLabel,
+            latestTrendLabel = latestPoint?.movingAverageKg?.let {
+                BodyWeightFormatters.formatTrendKg(it, locale)
+            } ?: latestTrendLabel,
+            deltaLabel = if (latestPoint != null && prevPoint != null) {
+                BodyWeightFormatters.formatDeltaKg(latestPoint.weightKg - prevPoint.weightKg, locale)
+            } else {
+                deltaLabel
+            },
             seriesDeltaLabel = null,
             validDaysCount = validDaysCount,
-            primaryButtonLabel = "Registrar pesagem",
+            primaryButtonLabel = context.getString(R.string.bodyweight_weight_primary_action),
             chartPoints = dailyPoints.map { point ->
                 TrendChartPoint(
-                    label = BodyWeightFormatters.formatShortDate(point.date),
+                    label = BodyWeightFormatters.formatShortDate(point.date, locale),
                     dailyValue = point.weightKg,
                     movingAverage = point.movingAverageKg
                 )
             },
-            dailyLegendLabel = "1ª pesagem do dia",
-            chartEmptyStateText = "Registre sua primeira pesagem para visualizar a curva diária e a média móvel de 7 dias.",
+            dailyLegendLabel = context.getString(R.string.bodyweight_weight_daily_legend),
+            chartEmptyStateText = context.getString(R.string.bodyweight_weight_chart_empty),
             unitSuffix = "kg",
-            historySectionTitle = "Histórico de pesagens",
-            historySectionSubtitle = "Todas as medições ficam salvas aqui. Apenas a 1ª pesagem do dia representa o dia no gráfico.",
-            emptyHistoryTitle = "Nenhuma pesagem registrada",
-            emptyHistorySubtitle = "Toque em Registrar pesagem para lançar sua primeira medida pela manhã.",
-            editContentDescription = "Editar pesagem",
-            deleteContentDescription = "Excluir pesagem",
-            dialogCreateTitle = "Registrar pesagem",
-            dialogEditTitle = "Editar pesagem",
-            dialogGuideText = "Pesagem padronizada: pese-se pela manhã, após ir ao banheiro, antes de comer, beber ou treinar, usando a mesma balança e roupas semelhantes.",
-            fieldLabel = "Peso (kg)",
-            fieldPlaceholder = "Ex.: 78,5",
-            deleteDialogTitle = "Excluir pesagem",
+            historySectionTitle = context.getString(R.string.bodyweight_weight_history_title),
+            historySectionSubtitle = context.getString(R.string.bodyweight_weight_history_subtitle),
+            emptyHistoryTitle = context.getString(R.string.bodyweight_weight_empty_title),
+            emptyHistorySubtitle = context.getString(R.string.bodyweight_weight_empty_subtitle),
+            editContentDescription = context.getString(R.string.bodyweight_weight_edit_cd),
+            deleteContentDescription = context.getString(R.string.bodyweight_weight_delete_cd),
+            dialogCreateTitle = context.getString(R.string.bodyweight_weight_dialog_create_title),
+            dialogEditTitle = context.getString(R.string.bodyweight_weight_dialog_edit_title),
+            dialogGuideText = context.getString(R.string.bodyweight_weight_dialog_guide),
+            fieldLabel = context.getString(R.string.bodyweight_weight_field_label),
+            fieldPlaceholder = context.getString(R.string.bodyweight_weight_field_placeholder),
+            deleteDialogTitle = context.getString(R.string.bodyweight_weight_delete_dialog_title),
             entries = rowModels,
             expandedMonths = resolvedExpanded
         )
@@ -843,48 +941,68 @@ private fun BodyWeightUiState.toActiveRenderModel(): MeasurementTabRenderModel =
             MeasurementEntryRowModel(
                 id = it.id,
                 rawValue = it.circumferenceCm,
-                formattedValue = it.formattedWaist,
+                formattedValue = BodyWeightFormatters.formatWaistCm(it.circumferenceCm, locale),
                 date = it.date,
                 time = it.time,
-                formattedDateTime = it.formattedDateTime,
+                formattedDateTime = BodyWeightFormatters.formatEpochDateTime(
+                    it.measuredAtEpochMs,
+                    locale = locale
+                ),
                 isDayRepresentative = it.isDayRepresentative,
                 hasMultipleOnSameDay = it.hasMultipleOnSameDay
             )
         }
+        val latestPoint = waistDailyPoints.lastOrNull()
+        val prevPoint = if (waistDailyPoints.size >= 2) waistDailyPoints[waistDailyPoints.lastIndex - 1] else null
+        val firstPoint = if (waistDailyPoints.size >= 2) waistDailyPoints.first() else null
         val resolvedExpanded = expandedWaistMonths ?: resolveExpandedHistoryMonths(
             months = rowModels.mapTo(linkedSetOf()) { YearMonth.from(it.date) }
         )
         MeasurementTabRenderModel(
-            currentValueTitle = "Cintura do dia",
-            latestValueLabel = latestWaistLabel,
-            latestDateLabel = latestWaistDateLabel,
-            latestTrendLabel = latestWaistTrendLabel,
-            deltaLabel = waistDeltaLabel,
-            seriesDeltaLabel = waistSeriesDeltaLabel,
+            currentValueTitle = context.getString(R.string.bodyweight_waist_current_title),
+            latestValueLabel = latestPoint?.let {
+                BodyWeightFormatters.formatWaistCm(it.value, locale)
+            } ?: latestWaistLabel,
+            latestDateLabel = latestPoint?.let {
+                BodyWeightFormatters.formatDate(it.date, locale)
+            } ?: latestWaistDateLabel,
+            latestTrendLabel = latestPoint?.movingAverage?.let {
+                BodyWeightFormatters.formatTrendCm(it, locale)
+            } ?: latestWaistTrendLabel,
+            deltaLabel = if (latestPoint != null && prevPoint != null) {
+                BodyWeightFormatters.formatDeltaCm(latestPoint.value - prevPoint.value, locale)
+            } else {
+                waistDeltaLabel
+            },
+            seriesDeltaLabel = if (latestPoint != null && firstPoint != null) {
+                BodyWeightFormatters.formatDeltaCm(latestPoint.value - firstPoint.value, locale)
+            } else {
+                waistSeriesDeltaLabel
+            },
             validDaysCount = waistValidDaysCount,
-            primaryButtonLabel = "Registrar cintura",
+            primaryButtonLabel = context.getString(R.string.bodyweight_waist_primary_action),
             chartPoints = waistDailyPoints.map { point ->
                 TrendChartPoint(
-                    label = BodyWeightFormatters.formatShortDate(point.date),
+                    label = BodyWeightFormatters.formatShortDate(point.date, locale),
                     dailyValue = point.value,
                     movingAverage = point.movingAverage
                 )
             },
-            dailyLegendLabel = "1ª medida do dia",
-            chartEmptyStateText = "Registre sua primeira medida da cintura para visualizar a curva diária e a média móvel de 7 dias.",
+            dailyLegendLabel = context.getString(R.string.bodyweight_waist_daily_legend),
+            chartEmptyStateText = context.getString(R.string.bodyweight_waist_chart_empty),
             unitSuffix = "cm",
-            historySectionTitle = "Histórico de cintura",
-            historySectionSubtitle = "Todas as medições ficam salvas aqui. Apenas a 1ª medida do dia representa o dia no gráfico.",
-            emptyHistoryTitle = "Nenhuma medida registrada",
-            emptyHistorySubtitle = "Toque em Registrar cintura para lançar sua primeira medição padronizada.",
-            editContentDescription = "Editar medida",
-            deleteContentDescription = "Excluir medida",
-            dialogCreateTitle = "Registrar cintura",
-            dialogEditTitle = "Editar cintura",
-            dialogGuideText = "Medição padronizada: meça pela manhã em jejum, com o abdômen relaxado após expirar normalmente e a fita nivelada na altura do umbigo sem comprimir a pele.",
-            fieldLabel = "Cintura (cm)",
-            fieldPlaceholder = "Ex.: 93,5",
-            deleteDialogTitle = "Excluir medida",
+            historySectionTitle = context.getString(R.string.bodyweight_waist_history_title),
+            historySectionSubtitle = context.getString(R.string.bodyweight_waist_history_subtitle),
+            emptyHistoryTitle = context.getString(R.string.bodyweight_waist_empty_title),
+            emptyHistorySubtitle = context.getString(R.string.bodyweight_waist_empty_subtitle),
+            editContentDescription = context.getString(R.string.bodyweight_waist_edit_cd),
+            deleteContentDescription = context.getString(R.string.bodyweight_waist_delete_cd),
+            dialogCreateTitle = context.getString(R.string.bodyweight_waist_dialog_create_title),
+            dialogEditTitle = context.getString(R.string.bodyweight_waist_dialog_edit_title),
+            dialogGuideText = context.getString(R.string.bodyweight_waist_dialog_guide),
+            fieldLabel = context.getString(R.string.bodyweight_waist_field_label),
+            fieldPlaceholder = context.getString(R.string.bodyweight_waist_field_placeholder),
+            deleteDialogTitle = context.getString(R.string.bodyweight_waist_delete_dialog_title),
             entries = rowModels,
             expandedMonths = resolvedExpanded
         )
@@ -908,9 +1026,10 @@ private fun MeasurementFormDialog(
     onConfirm: (valueInput: String, date: LocalDate, time: LocalTime) -> Unit
 ) {
     val spacing = GymSlutTheme.spacing
+    val locale = rememberAppLocale()
     var valueInput by remember(editingEntry?.id, createTitle) {
         mutableStateOf(
-            editingEntry?.let { BodyWeightFormatters.formatInputWeight(it.rawValue) }.orEmpty()
+            editingEntry?.let { BodyWeightFormatters.formatInputWeight(it.rawValue, locale) }.orEmpty()
         )
     }
     var selectedDate by remember(editingEntry?.id, createTitle) { mutableStateOf(defaultDate) }
@@ -977,10 +1096,10 @@ private fun MeasurementFormDialog(
                                 horizontalArrangement = Arrangement.spacedBy(spacing.xs)
                             ) {
                                 Icon(Icons.Outlined.CalendarToday, contentDescription = null)
-                                Text("Data")
+                                Text(stringResource(R.string.bodyweight_form_date_label))
                             }
                             Text(
-                                text = BodyWeightFormatters.formatDate(selectedDate),
+                                text = BodyWeightFormatters.formatDate(selectedDate, locale),
                                 style = GymSlutTheme.numericTypography.metricSmall
                             )
                         }
@@ -999,7 +1118,7 @@ private fun MeasurementFormDialog(
                                 horizontalArrangement = Arrangement.spacedBy(spacing.xs)
                             ) {
                                 Icon(Icons.Outlined.Schedule, contentDescription = null)
-                                Text("Horário")
+                                Text(stringResource(R.string.bodyweight_form_time_label))
                             }
                             Text(
                                 text = BodyWeightFormatters.formatTime(selectedTime),
@@ -1014,12 +1133,19 @@ private fun MeasurementFormDialog(
             GymSlutTextButton(
                 onClick = { onConfirm(valueInput, selectedDate, selectedTime) }
             ) {
-                Text(if (editingEntry == null) "Salvar" else "Atualizar")
+                Text(
+                    stringResource(
+                        if (editingEntry == null) R.string.action_save else R.string.bodyweight_form_update_action
+                    )
+                )
             }
         },
         dismissButton = {
             GymSlutTextButton(onClick = onDismiss) {
-                Text("Cancelar", color = GymSlutTheme.colors.onSurfaceVariant)
+                Text(
+                    stringResource(R.string.action_cancel),
+                    color = GymSlutTheme.colors.onSurfaceVariant
+                )
             }
         }
     )
@@ -1049,12 +1175,15 @@ private fun MeasurementFormDialog(
                         showDatePicker = false
                     }
                 ) {
-                    Text("Confirmar")
+                    Text(stringResource(R.string.action_confirm))
                 }
             },
             dismissButton = {
                 GymSlutTextButton(onClick = { showDatePicker = false }) {
-                    Text("Cancelar", color = GymSlutTheme.colors.onSurfaceVariant)
+                    Text(
+                        stringResource(R.string.action_cancel),
+                        color = GymSlutTheme.colors.onSurfaceVariant
+                    )
                 }
             }
         ) {
@@ -1070,7 +1199,7 @@ private fun MeasurementFormDialog(
         )
         GymSlutDialog(
             onDismissRequest = { showTimePicker = false },
-            title = "Selecionar horário",
+            title = stringResource(R.string.bodyweight_time_picker_title),
             text = {
                 Column(
                     modifier = Modifier
@@ -1089,12 +1218,15 @@ private fun MeasurementFormDialog(
                         showTimePicker = false
                     }
                 ) {
-                    Text("Confirmar")
+                    Text(stringResource(R.string.action_confirm))
                 }
             },
             dismissButton = {
                 GymSlutTextButton(onClick = { showTimePicker = false }) {
-                    Text("Cancelar", color = GymSlutTheme.colors.onSurfaceVariant)
+                    Text(
+                        stringResource(R.string.action_cancel),
+                        color = GymSlutTheme.colors.onSurfaceVariant
+                    )
                 }
             }
         )

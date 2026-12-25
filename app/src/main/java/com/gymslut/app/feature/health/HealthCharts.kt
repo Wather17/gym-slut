@@ -23,9 +23,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.gymslut.app.R
 import com.gymslut.app.core.designsystem.GymSlutTheme
 
 data class HealthBarPoint(
@@ -53,10 +55,17 @@ internal fun SleepStagesBar(
     val awakeColor = GymSlutTheme.colors.outline
 
     val segments = listOf(
-        Triple("Profundo", deepMinutes, deepColor),
-        Triple("REM", remMinutes, remColor),
-        Triple("Leve", lightMinutes, lightColor),
-        Triple("Acordado", awakeMinutes, awakeColor)
+        Triple(stringResource(R.string.health_sleep_stage_deep), deepMinutes, deepColor),
+        Triple(stringResource(R.string.health_sleep_stage_rem), remMinutes, remColor),
+        Triple(stringResource(R.string.health_sleep_stage_light), lightMinutes, lightColor),
+        Triple(stringResource(R.string.health_sleep_stage_awake), awakeMinutes, awakeColor)
+    )
+    val stagesA11y = stringResource(
+        R.string.health_sleep_stages_a11y,
+        deepMinutes,
+        remMinutes,
+        lightMinutes,
+        awakeMinutes
     )
 
     Column(
@@ -69,8 +78,7 @@ internal fun SleepStagesBar(
                 .height(12.dp)
                 .clip(MaterialTheme.shapes.small)
                 .semantics {
-                    contentDescription =
-                        "Estágios de sono: profundo ${deepMinutes}min, REM ${remMinutes}min, leve ${lightMinutes}min, acordado ${awakeMinutes}min"
+                    contentDescription = stagesA11y
                 }
         ) {
             var x = 0f

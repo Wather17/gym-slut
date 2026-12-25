@@ -1,0 +1,368 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Academy Dashboard -->
+    <string name="academy_dashboard_error_title">Could not load Gym Academy</string>
+    <string name="academy_dashboard_open_settings">Open settings</string>
+    <string name="academy_dashboard_empty_title">No cards available</string>
+    <string name="academy_dashboard_empty_description">Add equipment or exercises in the Catalog to automatically generate study cards.</string>
+    <string name="academy_dashboard_retry_sync">Try syncing again</string>
+    <string name="academy_dashboard_sync_error">Could not sync Gym Academy cards.</string>
+    <string name="academy_dashboard_badge_due">REVIEWS DUE</string>
+    <string name="academy_dashboard_badge_new">NEW AVAILABLE</string>
+    <string name="academy_dashboard_badge_up_to_date">ALL CAUGHT UP</string>
+    <string name="academy_dashboard_metric_due">Due</string>
+    <string name="academy_dashboard_metric_new_today">New today</string>
+    <string name="academy_dashboard_metric_learned">Learned</string>
+    <string name="academy_dashboard_next_workout_hint">Prioritizing upcoming items from: %1$s</string>
+    <string name="academy_dashboard_study_now">Study now (%1$d)</string>
+    <string name="academy_dashboard_all_done_today">No overdue reviews or new cards left for today.</string>
+    <string name="academy_dashboard_retention_section_title">Retention &amp; performance</string>
+    <string name="academy_dashboard_retention_section_subtitle">The FSRS target controls spacing; observed accuracy reflects your real answers.</string>
+    <string name="academy_dashboard_desired_retention_title">Desired retention (FSRS target)</string>
+    <string name="academy_dashboard_desired_retention_subtitle">Configured scheduler parameter</string>
+    <string name="academy_dashboard_accuracy_title">Observed accuracy</string>
+    <string name="academy_dashboard_accuracy_empty">No reviews recorded yet</string>
+    <plurals name="academy_dashboard_accuracy_summary">
+        <item quantity="one">%1$d of %2$d review passed</item>
+        <item quantity="other">%1$d of %2$d reviews passed</item>
+    </plurals>
+    <string name="academy_dashboard_category_section_title">Progress by category</string>
+    <string name="academy_dashboard_category_section_subtitle">Cards consolidated in review out of total active cards.</string>
+    <string name="academy_dashboard_category_cd">%1$s: %2$d of %3$d learned, %4$d due</string>
+    <string name="academy_dashboard_category_breakdown">%1$d due • %2$d learning • %3$d new</string>
+    <string name="academy_dashboard_library_summary_title">Deck summary</string>
+    <string name="academy_dashboard_library_summary_body">%1$d active cards • %2$d in review • %3$d learning • %4$d new</string>
+    <string name="academy_dashboard_new_studied_today">New studied today: %1$d of %2$d</string>
+
+    <!-- Academy Settings -->
+    <string name="academy_settings_pace_title">Study pace</string>
+    <string name="academy_settings_pace_subtitle">Adjust how many new cards are introduced each day and the FSRS-6 target retention.</string>
+    <string name="academy_settings_daily_new_title">New cards per day</string>
+    <string name="academy_settings_daily_new_subtitle">Allowed range: 1 to 100. Due reviews do not count toward this limit.</string>
+    <string name="academy_settings_daily_new_decrease_cd">Decrease new cards per day</string>
+    <string name="academy_settings_daily_new_increase_cd">Increase new cards per day</string>
+    <string name="academy_settings_daily_new_slider_cd">Daily new card limit: %1$d</string>
+    <string name="academy_settings_daily_new_preset">%1$d/day</string>
+    <string name="academy_settings_retention_title">Desired retention (FSRS-6)</string>
+    <string name="academy_settings_retention_subtitle" formatted="false">Allowed range: 70% to 97%. Higher values increase review frequency.</string>
+    <string name="academy_settings_retention_decrease_cd">Decrease desired retention</string>
+    <string name="academy_settings_retention_increase_cd">Increase desired retention</string>
+    <string name="academy_settings_retention_slider_cd">Desired retention: %1$d%%</string>
+    <string name="academy_settings_reset_defaults">Restore defaults (5 new/day • 90%)</string>
+    <string name="academy_settings_error_save_daily_limit">Could not save the daily limit.</string>
+    <string name="academy_settings_error_save_retention">Could not save the desired retention.</string>
+    <string name="academy_settings_error_update_reminder">Could not update the Gym Academy reminder.</string>
+    <string name="academy_settings_error_update_reminder_time">Could not update the reminder time.</string>
+    <string name="academy_settings_error_reset_defaults">Could not restore defaults.</string>
+    <string name="academy_settings_feedback_reminder_enabled">Gym Academy reminder enabled for %1$s.</string>
+    <string name="academy_settings_feedback_reminder_disabled">Gym Academy reminder turned off.</string>
+    <string name="academy_settings_feedback_reminder_time_updated">Reminder time updated to %1$s.</string>
+    <string name="academy_settings_feedback_permission_denied">Notification permission denied. You can still study normally in Gym Academy.</string>
+    <string name="academy_settings_feedback_defaults_restored">Gym Academy defaults restored.</string>
+
+    <!-- Academy Shortcuts -->
+    <string name="academy_shortcut_subtitle_none">Review equipment, exercises, and muscles</string>
+    <plurals name="academy_shortcut_subtitle_due">
+        <item quantity="one">%1$d card due for review</item>
+        <item quantity="other">%1$d cards due for review</item>
+    </plurals>
+    <plurals name="academy_today_due_subtitle">
+        <item quantity="one">%1$d review ready for today</item>
+        <item quantity="other">%1$d reviews ready for today</item>
+    </plurals>
+    <string name="academy_today_due_badge">Review</string>
+
+    <!-- Academy Study -->
+    <string name="academy_study_loading_cd">Loading study queue</string>
+    <string name="academy_study_done_title">Session complete for now</string>
+    <string name="academy_study_empty_title">No cards due right now</string>
+    <plurals name="academy_study_reviewed_in_session">
+        <item quantity="one">You reviewed %1$d card in this session.</item>
+        <item quantity="other">You reviewed %1$d cards in this session.</item>
+    </plurals>
+    <string name="academy_study_all_up_to_date">All due and new cards for today are caught up.</string>
+    <string name="academy_study_next_review_in">Next review in %1$s</string>
+    <string name="academy_study_back_to_dashboard">Back to dashboard</string>
+    <string name="academy_study_check_queue_again">Check queue again</string>
+    <string name="academy_study_adjust_daily_limit">Adjust daily limit</string>
+    <string name="academy_study_queue_counts">Due: %1$d • New: %2$d</string>
+    <string name="academy_study_show_answer">Show answer</string>
+    <string name="academy_study_text_mode_badge">Text mode • no photo</string>
+    <string name="academy_study_question_image_cd">Gym Academy question image</string>
+    <string name="academy_study_reveal_hint">Tap the card or \"Show answer\" to check.</string>
+    <string name="academy_study_answer_label">ANSWER</string>
+    <string name="academy_study_local_photo_error">Could not load local photo.</string>
+    <string name="academy_study_rating_cd">%1$s, next review in %2$s</string>
+    <string name="academy_study_error_record_review">Could not save your review. Please try again.</string>
+    <string name="academy_study_error_load_queue">Could not load the study queue.</string>
+
+    <!-- Academy Card States & Ratings -->
+    <string name="academy_state_new">NEW</string>
+    <string name="academy_state_learning">LEARNING</string>
+    <string name="academy_state_review">REVIEW</string>
+    <string name="academy_state_relearning">RELEARNING</string>
+    <string name="academy_rating_again">Again</string>
+    <string name="academy_rating_hard">Hard</string>
+    <string name="academy_rating_good">Good</string>
+    <string name="academy_rating_easy">Easy</string>
+
+    <!-- Academy Card Intervals -->
+    <string name="academy_interval_less_than_min">&lt; 1 min</string>
+    <string name="academy_interval_minutes">%1$d min</string>
+    <string name="academy_interval_hours">%1$d hr</string>
+    <plurals name="academy_interval_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
+    <plurals name="academy_interval_months">
+        <item quantity="one">%1$d month</item>
+        <item quantity="other">%1$d months</item>
+    </plurals>
+    <plurals name="academy_interval_years">
+        <item quantity="one">%1$d year</item>
+        <item quantity="other">%1$d years</item>
+    </plurals>
+    <string name="academy_interval_years_decimal">%1$s years</string>
+
+    <!-- Academy Card Content Templates -->
+    <string name="academy_card_question_equipment_photo">What is this piece of equipment?</string>
+    <string name="academy_card_question_equipment_text">Identify the equipment</string>
+    <string name="academy_card_question_exercise_photo">What is this exercise?</string>
+    <string name="academy_card_question_exercise_text">Identify the exercise</string>
+    <string name="academy_card_question_muscle_group">Which muscle group does this exercise target?</string>
+    <string name="academy_card_question_accessory_photo">What is this accessory and what is it for?</string>
+    <string name="academy_card_question_accessory_text">Identify the accessory</string>
+    <string name="academy_card_question_anatomy">Which muscle group matches this description?</string>
+    <string name="academy_card_question_terminology">Answer the concept</string>
+    <string name="academy_card_detail_category">Category: %1$s</string>
+    <string name="academy_card_detail_notes">Notes: %1$s</string>
+    <string name="academy_card_detail_muscles_served">Target muscles: %1$s</string>
+    <string name="academy_card_detail_primary_muscle">Primary muscle: %1$s</string>
+    <string name="academy_card_detail_secondary_muscle">Secondary muscle: %1$s</string>
+    <string name="academy_card_detail_equipment">Equipment: %1$s</string>
+    <string name="academy_card_detail_tracking">Tracking: %1$s</string>
+    <string name="academy_card_detail_purpose">Purpose: %1$s</string>
+    <string name="academy_card_detail_safety">Safe use: %1$s</string>
+    <string name="academy_card_detail_catalog_examples">Examples in catalog: %1$s</string>
+    <string name="academy_card_detail_key_muscles">Key muscles: %1$s</string>
+    <string name="academy_card_detail_primary_function">Primary function: %1$s</string>
+    <string name="academy_card_detail_example_exercises">Example exercises: %1$s</string>
+    <string name="academy_card_detail_practical_example">Practical example: %1$s</string>
+    <string name="academy_card_clue_type_free_weight">Type: Free-weight training without a dedicated machine</string>
+    <string name="academy_card_clue_type_no_external_load">Type: Training with no external load</string>
+    <string name="academy_card_clue_usage_tip">Usage tip: %1$s</string>
+    <string name="academy_card_clue_tip">Tip: %1$s</string>
+    <string name="academy_card_clue_equipment_tip">Equipment tip: %1$s</string>
+    <string name="academy_card_clue_muscle_focus">Muscle focus: %1$s</string>
+    <string name="academy_card_clue_usage_examples">Usage examples: %1$s</string>
+    <string name="academy_card_clue_no_photo">No photo saved — identify by category or add a photo/tip in the Catalog.</string>
+    <string name="academy_card_clue_description">Description: %1$s</string>
+    <string name="academy_card_clue_location">Location: %1$s</string>
+
+    <!-- Asset Feedback Reasons (UI display only; report payload stays canonical) -->
+    <string name="asset_feedback_reason_weird_mechanics">Weird mechanics/equipment</string>
+    <string name="asset_feedback_reason_weird_posture">Weird posture/form</string>
+    <string name="asset_feedback_reason_ambiguous_item">Ambiguous/looks like another item</string>
+    <string name="asset_feedback_reason_crop_or_legibility">Crop/legibility</string>
+    <string name="asset_feedback_reason_other">Other</string>
+
+    <!-- Gamification -->
+    <string name="gamification_disabled_title">Gamification is turned off</string>
+    <string name="gamification_disabled_description">You can turn XP, levels, and streaks back on anytime in Settings.</string>
+    <string name="gamification_open_settings">Open Settings</string>
+    <string name="gamification_next_milestones_title">Next milestones</string>
+    <string name="gamification_next_milestones_subtitle">Closest to unlocking</string>
+    <string name="gamification_achievements_title">Achievements</string>
+    <plurals name="gamification_achievements_unlocked_subtitle">
+        <item quantity="one">%1$d of %2$d unlocked</item>
+        <item quantity="other">%1$d of %2$d unlocked</item>
+    </plurals>
+    <string name="gamification_filter_status_all">All</string>
+    <string name="gamification_filter_status_in_progress">In progress</string>
+    <string name="gamification_filter_status_unlocked">Unlocked</string>
+    <string name="gamification_filter_category_all">All</string>
+    <string name="gamification_filter_empty_title">No achievements in this filter</string>
+    <string name="gamification_filter_empty_description">Adjust the status or category to view other achievements.</string>
+    <string name="gamification_level_label">Level %1$d</string>
+    <string name="gamification_level_with_rank">Level %1$d • %2$s</string>
+    <string name="gamification_xp_today_badge">%1$d/%2$d XP today</string>
+    <string name="gamification_xp_total">%1$d total XP</string>
+    <string name="gamification_level_max">Max level</string>
+    <string name="gamification_xp_to_next_level">%1$d/%2$d XP to level %3$d</string>
+    <string name="gamification_streak_section_title">Streak &amp; Consistency</string>
+    <string name="gamification_streak_current">Current</string>
+    <string name="gamification_streak_best">Best</string>
+    <string name="gamification_streak_active_days">Active days</string>
+    <string name="gamification_streak_days_short">%1$d d</string>
+    <string name="gamification_streak_explanation">Rest days in your active plan preserve your streak. Consistency counts Workouts, Nutrition, and Gym Academy; measurements grant XP without requiring daily weigh-ins.</string>
+    <string name="gamification_consistent_weeks_title">Consistent weeks (Mon–Sun)</string>
+    <string name="gamification_firm_weeks_label">Solid weeks (≥ 3 workouts)</string>
+    <string name="gamification_active_weeks_label">Active weeks (≥ 5 days)</string>
+    <string name="gamification_week_streak_summary">Current %1$d • Best %2$d • Total %3$d</string>
+    <string name="gamification_days_by_domain_title">Days by domain</string>
+    <string name="gamification_diet_days_summary">%1$d logged • %2$d on plan</string>
+    <string name="gamification_complete_days_label">Complete days</string>
+    <string name="gamification_xp_by_domain_title">XP by domain (today vs daily cap)</string>
+    <string name="gamification_domain_xp_summary">%1$d/%2$d XP today • %3$d total XP</string>
+    <string name="gamification_today_card_xp">%1$d XP</string>
+    <string name="gamification_today_card_no_streak">No streak</string>
+    <plurals name="gamification_today_card_streak_days">
+        <item quantity="one">%1$d day streak</item>
+        <item quantity="other">%1$d day streak</item>
+    </plurals>
+    <string name="gamification_today_card_subtitle_max">%1$d XP • max level</string>
+    <string name="gamification_today_card_subtitle">%1$d/%2$d XP • %3$s</string>
+    <string name="gamification_today_card_cd">Progress and achievements. %1$s. %2$s. Tap to open details.</string>
+
+    <!-- Gamification Domains -->
+    <string name="gamification_domain_workout">Workouts</string>
+    <string name="gamification_domain_diet">Nutrition</string>
+    <string name="gamification_domain_body_measurement">Measurements</string>
+    <string name="gamification_domain_academy">Gym Academy</string>
+
+    <!-- Gamification Rank Tiers -->
+    <string name="gamification_rank_beginner">Beginner</string>
+    <string name="gamification_rank_consistent">Consistent</string>
+    <string name="gamification_rank_disciplined">Disciplined</string>
+    <string name="gamification_rank_veteran">Veteran</string>
+    <string name="gamification_rank_reference">Standout</string>
+    <string name="gamification_rank_legend">Legend</string>
+
+    <!-- Gamification Achievement Categories -->
+    <string name="gamification_category_consistency">Consistency</string>
+    <string name="gamification_category_workout">Workouts</string>
+    <string name="gamification_category_diet">Nutrition</string>
+    <string name="gamification_category_body_measurement">Measurements</string>
+    <string name="gamification_category_academy">Gym Academy</string>
+    <string name="gamification_category_multi_domain">Complete Day</string>
+
+    <!-- Gamification Achievements (35) -->
+    <string name="achievement_first_workout_title">First workout</string>
+    <string name="achievement_first_workout_desc">Complete your first logged workout.</string>
+    <string name="achievement_ten_workouts_title">Steady pace</string>
+    <string name="achievement_ten_workouts_desc">Complete 10 logged workouts.</string>
+    <string name="achievement_twenty_five_workouts_title">25 workouts</string>
+    <string name="achievement_twenty_five_workouts_desc">Complete 25 logged workouts.</string>
+    <string name="achievement_fifty_workouts_title">50 workouts</string>
+    <string name="achievement_fifty_workouts_desc">Complete 50 logged workouts.</string>
+    <string name="achievement_hundred_workouts_title">Workout centurion</string>
+    <string name="achievement_hundred_workouts_desc">Complete 100 logged workouts.</string>
+    <string name="achievement_first_week_streak_title">Consistent week</string>
+    <string name="achievement_first_week_streak_desc">Reach a 7-day active streak (rest days do not break it).</string>
+    <string name="achievement_streak_14_days_title">Two weeks straight</string>
+    <string name="achievement_streak_14_days_desc">Reach a 14-day active streak.</string>
+    <string name="achievement_streak_30_days_title">Month of consistency</string>
+    <string name="achievement_streak_30_days_desc">Reach a 30-day active streak.</string>
+    <string name="achievement_streak_60_days_title">Two months strong</string>
+    <string name="achievement_streak_60_days_desc">Reach a 60-day active streak.</string>
+    <string name="achievement_streak_100_days_title">100 active in a row</string>
+    <string name="achievement_streak_100_days_desc">Reach a 100-day active streak.</string>
+    <string name="achievement_streak_180_days_title">Half-year steady</string>
+    <string name="achievement_streak_180_days_desc">Reach a 180-day active streak.</string>
+    <string name="achievement_streak_365_days_title">Year of consistency</string>
+    <string name="achievement_streak_365_days_desc">Reach a 365-day active streak.</string>
+    <string name="achievement_active_days_30_title">30 active days</string>
+    <string name="achievement_active_days_30_desc">Accumulate 30 days with a workout, meal log, or study session.</string>
+    <string name="achievement_active_days_90_title">90 active days</string>
+    <string name="achievement_active_days_90_desc">Accumulate 90 days with a workout, meal log, or study session.</string>
+    <string name="achievement_active_days_180_title">180 active days</string>
+    <string name="achievement_active_days_180_desc">Accumulate 180 days with a workout, meal log, or study session.</string>
+    <string name="achievement_active_days_365_title">365 active days</string>
+    <string name="achievement_active_days_365_desc">Accumulate 365 days with a workout, meal log, or study session.</string>
+    <string name="achievement_firm_workout_weeks_4_title">4 solid weeks</string>
+    <string name="achievement_firm_workout_weeks_4_desc">Complete 4 ISO weeks with at least 3 workouts.</string>
+    <string name="achievement_firm_workout_weeks_12_title">12 solid weeks</string>
+    <string name="achievement_firm_workout_weeks_12_desc">Complete 12 ISO weeks with at least 3 workouts.</string>
+    <string name="achievement_active_weeks_12_title">12 active weeks</string>
+    <string name="achievement_active_weeks_12_desc">Complete 12 ISO weeks with at least 5 active days.</string>
+    <string name="achievement_first_diet_check_in_title">First check-in</string>
+    <string name="achievement_first_diet_check_in_desc">Log your first meal check-in.</string>
+    <string name="achievement_thirty_diet_check_ins_title">Nutrition consistency</string>
+    <string name="achievement_thirty_diet_check_ins_desc">Log 30 meal check-ins.</string>
+    <string name="achievement_diet_registered_days_7_title">7 days logged</string>
+    <string name="achievement_diet_registered_days_7_desc">Log meals on 7 different days.</string>
+    <string name="achievement_diet_registered_days_30_title">30 days logged</string>
+    <string name="achievement_diet_registered_days_30_desc">Log meals on 30 different days.</string>
+    <string name="achievement_diet_adherent_days_7_title">7 days on plan</string>
+    <string name="achievement_diet_adherent_days_7_desc">Complete 7 nutrition days with no off-plan entries.</string>
+    <string name="achievement_diet_adherent_days_30_title">30 days on plan</string>
+    <string name="achievement_diet_adherent_days_30_desc">Complete 30 nutrition days with no off-plan entries.</string>
+    <string name="achievement_first_body_measurement_title">First measurement</string>
+    <string name="achievement_first_body_measurement_desc">Log a body weight or waist measurement.</string>
+    <string name="achievement_body_measurement_days_7_title">7 days measured</string>
+    <string name="achievement_body_measurement_days_7_desc">Log weight or waist on 7 different days.</string>
+    <string name="achievement_body_measurement_days_30_title">30 days measured</string>
+    <string name="achievement_body_measurement_days_30_desc">Log weight or waist on 30 different days.</string>
+    <string name="achievement_ten_academy_reviews_title">Academy learner</string>
+    <string name="achievement_ten_academy_reviews_desc">Complete 10 reviews in Gym Academy.</string>
+    <string name="achievement_fifty_academy_reviews_title">Technique master</string>
+    <string name="achievement_fifty_academy_reviews_desc">Complete 50 reviews in Gym Academy.</string>
+    <string name="achievement_two_hundred_academy_reviews_title">Training scholar</string>
+    <string name="achievement_two_hundred_academy_reviews_desc">Complete 200 reviews in Gym Academy.</string>
+    <string name="achievement_academy_study_days_14_title">14 study days</string>
+    <string name="achievement_academy_study_days_14_desc">Study in Gym Academy on 14 different days.</string>
+    <string name="achievement_complete_day_1_title">First complete day</string>
+    <string name="achievement_complete_day_1_desc">Log a workout, meal check-in, and Academy study on the same day.</string>
+    <string name="achievement_complete_day_7_title">7 complete days</string>
+    <string name="achievement_complete_day_7_desc">Complete 7 days with workout, nutrition, and Academy.</string>
+    <string name="achievement_complete_day_30_title">30 complete days</string>
+    <string name="achievement_complete_day_30_desc">Complete 30 days with workout, nutrition, and Academy.</string>
+
+    <!-- Progress Hub -->
+    <string name="progress_tab_history">History</string>
+    <string name="progress_tab_history_cd">History</string>
+    <string name="progress_tab_body_weight">Measures</string>
+    <string name="progress_tab_body_weight_cd">Body measurements</string>
+    <string name="progress_tab_health">Health</string>
+    <string name="progress_tab_health_cd">Health</string>
+    <string name="progress_tab_gamification">Level</string>
+    <string name="progress_tab_gamification_cd">Gamification and achievements</string>
+
+    <!-- Today -->
+    <string name="today_loading_cd">Loading today\'s workout</string>
+    <string name="today_empty_title">No active workout plan</string>
+    <string name="today_empty_description">Create or activate a workout plan to organize your weekly schedule.</string>
+    <string name="today_go_to_plans">Go to Plans</string>
+    <string name="today_weekday_full_1">Monday</string>
+    <string name="today_weekday_full_2">Tuesday</string>
+    <string name="today_weekday_full_3">Wednesday</string>
+    <string name="today_weekday_full_4">Thursday</string>
+    <string name="today_weekday_full_5">Friday</string>
+    <string name="today_weekday_full_6">Saturday</string>
+    <string name="today_weekday_full_7">Sunday</string>
+    <string name="today_weekday_short_1">Mon</string>
+    <string name="today_weekday_short_2">Tue</string>
+    <string name="today_weekday_short_3">Wed</string>
+    <string name="today_weekday_short_4">Thu</string>
+    <string name="today_weekday_short_5">Fri</string>
+    <string name="today_weekday_short_6">Sat</string>
+    <string name="today_weekday_short_7">Sun</string>
+    <string name="today_day_cd_today_suffix">, today</string>
+    <string name="today_day_cd_selected_suffix">, selected</string>
+    <string name="today_day_rest_label">Rest</string>
+    <string name="today_day_select_action">Select day</string>
+    <string name="today_in_progress_badge">IN PROGRESS</string>
+    <string name="today_resume_workout">Resume workout</string>
+    <string name="today_discard">Discard</string>
+    <string name="today_preview_label">PREVIEW • %1$s</string>
+    <string name="today_workout_label">TODAY\'S WORKOUT</string>
+    <string name="today_exercise_count_short">%1$d ex.</string>
+    <string name="today_no_exercises_in_template">This workout does not have any exercises yet.</string>
+    <string name="today_back_to_today">Back to today</string>
+    <string name="today_start_workout">Start workout</string>
+    <string name="today_rest_preview_label">REST • %1$s</string>
+    <string name="today_rest_scheduled_label">SCHEDULED REST</string>
+    <string name="today_rest_title">Rest day</string>
+    <string name="today_rest_preview_description">This day is marked as rest on your schedule. You can go back to today or pick another workout below.</string>
+    <string name="today_rest_description">Today is marked as rest on your schedule. If you want to make up a missed session, you can start any other workout in your plan.</string>
+    <string name="today_choose_other_workout">Choose another workout</string>
+    <string name="today_configure_in_plans">Set up workouts in Plans</string>
+    <string name="today_body_measurements_empty">Log today\'s weight and waist</string>
+    <string name="today_template_no_exercises">No exercises</string>
+    <string name="today_dialog_in_progress_title">Workout in progress</string>
+    <string name="today_dialog_in_progress_message">You already have an open session (%1$s). Do you want to discard it and start \"%2$s\"?</string>
+    <string name="today_dialog_discard_and_start">Discard and start</string>
+    <string name="today_dialog_discard_title">Discard workout</string>
+    <string name="today_dialog_discard_message">Are you sure you want to discard the in-progress workout \"%1$s\"? Recorded data will be lost.</string>
+    <string name="today_error_start_workout">Could not start the workout.</string>
+</resources>

@@ -3,7 +3,6 @@ package com.gymslut.app.feature.settings
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -32,12 +31,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import com.gymslut.app.R
 import com.gymslut.app.core.cloud.RemoteBackupObject
 import com.gymslut.app.core.designsystem.GymSlutTheme
 import com.gymslut.app.core.designsystem.components.GymSlutConfirmDialog
@@ -47,9 +47,10 @@ import com.gymslut.app.core.designsystem.components.GymSlutEmptyState
 import com.gymslut.app.core.designsystem.components.GymSlutErrorState
 import com.gymslut.app.core.designsystem.components.GymSlutLoadingState
 import com.gymslut.app.core.designsystem.components.GymSlutPrimaryButton
-import com.gymslut.app.core.designsystem.components.GymSlutSecondaryButton
 import com.gymslut.app.core.designsystem.components.GymSlutTextButton
 import com.gymslut.app.core.designsystem.components.GymSlutTextField
+import com.gymslut.app.core.locale.AppLocaleHelper
+import com.gymslut.app.core.locale.rememberAppLocale
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -79,7 +80,7 @@ internal fun CloudBackupConfigDialog(
 
     GymSlutDialog(
         onDismissRequest = onDismiss,
-        title = "Configurar Cloudflare R2",
+        title = stringResource(R.string.settings_cloud_configure),
         text = {
             Column(
                 modifier = Modifier
@@ -88,7 +89,7 @@ internal fun CloudBackupConfigDialog(
                 verticalArrangement = Arrangement.spacedBy(spacing.sm)
             ) {
                 Text(
-                    text = "Informe as credenciais do seu bucket R2. As chaves ficam criptografadas apenas neste aparelho.",
+                    text = stringResource(R.string.settings_cloud_config_intro),
                     style = MaterialTheme.typography.bodySmall,
                     color = GymSlutTheme.colors.onSurfaceVariant
                 )
@@ -96,8 +97,8 @@ internal fun CloudBackupConfigDialog(
                 GymSlutTextField(
                     value = accountId,
                     onValueChange = { accountId = it },
-                    label = { Text("Account ID") },
-                    placeholder = { Text("ex.: 8f2a1c3d4e5f...") },
+                    label = { Text(stringResource(R.string.settings_cloud_account_id_label)) },
+                    placeholder = { Text(stringResource(R.string.settings_cloud_account_id_placeholder)) },
                     singleLine = true,
                     enabled = !state.isTestingConnection,
                     modifier = Modifier.fillMaxWidth()
@@ -105,8 +106,8 @@ internal fun CloudBackupConfigDialog(
                 GymSlutTextField(
                     value = bucketName,
                     onValueChange = { bucketName = it },
-                    label = { Text("Bucket") },
-                    placeholder = { Text("ex.: gymslut-backups") },
+                    label = { Text(stringResource(R.string.settings_cloud_bucket_label)) },
+                    placeholder = { Text(stringResource(R.string.settings_cloud_bucket_placeholder)) },
                     singleLine = true,
                     enabled = !state.isTestingConnection,
                     modifier = Modifier.fillMaxWidth()
@@ -114,7 +115,7 @@ internal fun CloudBackupConfigDialog(
                 GymSlutTextField(
                     value = accessKeyId,
                     onValueChange = { accessKeyId = it },
-                    label = { Text("Access Key ID") },
+                    label = { Text(stringResource(R.string.settings_cloud_access_key_label)) },
                     singleLine = true,
                     enabled = !state.isTestingConnection,
                     keyboardOptions = KeyboardOptions(
@@ -126,9 +127,9 @@ internal fun CloudBackupConfigDialog(
                 OutlinedTextField(
                     value = secretAccessKey,
                     onValueChange = { secretAccessKey = it },
-                    label = { Text("Secret Access Key") },
+                    label = { Text(stringResource(R.string.settings_cloud_secret_key_label)) },
                     placeholder = if (state.hasSavedSecretKey) {
-                        { Text("Manter chave atual (deixe em branco)") }
+                        { Text(stringResource(R.string.settings_cloud_secret_key_keep_hint)) }
                     } else {
                         null
                     },
@@ -159,7 +160,10 @@ internal fun CloudBackupConfigDialog(
                                 } else {
                                     Icons.Default.Visibility
                                 },
-                                contentDescription = if (showSecret) "Ocultar chave" else "Mostrar chave"
+                                contentDescription = stringResource(
+                                    if (showSecret) R.string.settings_cloud_secret_hide_cd
+                                    else R.string.settings_cloud_secret_show_cd
+                                )
                             )
                         }
                     }
@@ -167,8 +171,8 @@ internal fun CloudBackupConfigDialog(
                 GymSlutTextField(
                     value = keyPrefix,
                     onValueChange = { keyPrefix = it },
-                    label = { Text("Prefixo") },
-                    placeholder = { Text("gymslut/") },
+                    label = { Text(stringResource(R.string.settings_cloud_prefix_label)) },
+                    placeholder = { Text(stringResource(R.string.settings_cloud_prefix_placeholder)) },
                     singleLine = true,
                     enabled = !state.isTestingConnection,
                     modifier = Modifier.fillMaxWidth()
@@ -189,7 +193,7 @@ internal fun CloudBackupConfigDialog(
                         enabled = !state.isTestingConnection,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("Desconectar")
+                        Text(stringResource(R.string.settings_cloud_disconnect))
                     }
                 }
             }
@@ -214,7 +218,7 @@ internal fun CloudBackupConfigDialog(
                         color = GymSlutTheme.colors.onPrimary
                     )
                 } else {
-                    Text("Testar e salvar")
+                    Text(stringResource(R.string.settings_cloud_test_and_save))
                 }
             }
         },
@@ -223,7 +227,7 @@ internal fun CloudBackupConfigDialog(
                 onClick = onDismiss,
                 enabled = !state.isTestingConnection
             ) {
-                Text("Cancelar")
+                Text(stringResource(R.string.action_cancel))
             }
         }
     )
@@ -231,9 +235,9 @@ internal fun CloudBackupConfigDialog(
     if (showDisconnectConfirm) {
         GymSlutConfirmDialog(
             onDismissRequest = { showDisconnectConfirm = false },
-            title = "Desconectar Cloudflare R2",
-            message = "As credenciais salvas neste aparelho serão removidas e o backup automático será desativado. Os arquivos já enviados para o bucket não serão apagados.",
-            confirmLabel = "Desconectar",
+            title = stringResource(R.string.settings_cloud_disconnect_dialog_title),
+            message = stringResource(R.string.settings_cloud_disconnect_dialog_message),
+            confirmLabel = stringResource(R.string.settings_cloud_disconnect),
             isDestructive = true,
             onConfirm = {
                 showDisconnectConfirm = false
@@ -252,17 +256,18 @@ internal fun CloudRestoreListDialog(
 ) {
     val spacing = GymSlutTheme.spacing
     val numeric = GymSlutTheme.numericTypography
+    val locale = rememberAppLocale()
 
     GymSlutDialog(
         onDismissRequest = onDismiss,
-        title = "Restaurar da nuvem",
+        title = stringResource(R.string.settings_cloud_restore),
         text = {
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(spacing.sm)
             ) {
                 Text(
-                    text = "Escolha um snapshot para baixar e validar antes de substituir os dados locais.",
+                    text = stringResource(R.string.settings_cloud_restore_intro),
                     style = MaterialTheme.typography.bodySmall,
                     color = GymSlutTheme.colors.onSurfaceVariant
                 )
@@ -276,11 +281,13 @@ internal fun CloudRestoreListDialog(
                             verticalArrangement = Arrangement.spacedBy(spacing.sm)
                         ) {
                             Text(
-                                text = if (state.isDownloadingRestore) {
-                                    "Baixando e validando backup..."
-                                } else {
-                                    "Carregando backups..."
-                                },
+                                text = stringResource(
+                                    if (state.isDownloadingRestore) {
+                                        R.string.settings_cloud_restore_downloading
+                                    } else {
+                                        R.string.settings_cloud_restore_loading
+                                    }
+                                ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = GymSlutTheme.colors.onSurfaceVariant
                             )
@@ -290,17 +297,17 @@ internal fun CloudRestoreListDialog(
 
                     state.remoteBackupsError != null -> {
                         GymSlutErrorState(
-                            title = "Erro ao listar backups",
+                            title = stringResource(R.string.settings_cloud_restore_error_title),
                             description = state.remoteBackupsError,
-                            retryLabel = "Tentar novamente",
+                            retryLabel = stringResource(R.string.action_retry),
                             onRetry = onRetryList
                         )
                     }
 
                     state.remoteBackups.isEmpty() -> {
                         GymSlutEmptyState(
-                            title = "Nenhum backup encontrado",
-                            description = "Nenhum backup encontrado neste bucket/prefixo."
+                            title = stringResource(R.string.settings_cloud_restore_empty_title),
+                            description = stringResource(R.string.settings_cloud_restore_empty_description)
                         )
                     }
 
@@ -318,7 +325,7 @@ internal fun CloudRestoreListDialog(
                                         .padding(vertical = spacing.sm)
                                 ) {
                                     Text(
-                                        text = formatSnapshotTitle(item),
+                                        text = formatSnapshotTitle(item, locale),
                                         style = MaterialTheme.typography.titleSmall,
                                         color = GymSlutTheme.colors.onSurface
                                     )
@@ -342,17 +349,24 @@ internal fun CloudRestoreListDialog(
                 onClick = onDismiss,
                 enabled = !state.isDownloadingRestore
             ) {
-                Text("Fechar")
+                Text(stringResource(R.string.action_close))
             }
         }
     )
 }
 
-private val CLOUD_DATE_FORMATTER = DateTimeFormatter
-    .ofPattern("dd/MM/yyyy 'às' HH:mm", Locale.forLanguageTag("pt-BR"))
+private fun cloudDateFormatter(locale: Locale): DateTimeFormatter =
+    if (AppLocaleHelper.isEnglish(locale)) {
+        DateTimeFormatter.ofPattern("MMM d, yyyy 'at' HH:mm", AppLocaleHelper.EN)
+    } else {
+        DateTimeFormatter.ofPattern("dd/MM/yyyy 'às' HH:mm", AppLocaleHelper.PT_BR) // i18n-ignore: DateTimeFormatter pattern
+    }
 
-internal fun formatEpochTimestamp(epochMs: Long): String {
-    return CLOUD_DATE_FORMATTER.format(
+internal fun formatEpochTimestamp(
+    epochMs: Long,
+    locale: Locale = AppLocaleHelper.PT_BR
+): String {
+    return cloudDateFormatter(locale).format(
         Instant.ofEpochMilli(epochMs).atZone(ZoneId.systemDefault())
     )
 }
@@ -365,9 +379,9 @@ internal fun formatBytes(bytes: Long): String {
     }
 }
 
-private fun formatSnapshotTitle(item: RemoteBackupObject): String {
+private fun formatSnapshotTitle(item: RemoteBackupObject, locale: Locale): String {
     return if (item.lastModifiedEpochMs > 0L) {
-        formatEpochTimestamp(item.lastModifiedEpochMs)
+        formatEpochTimestamp(item.lastModifiedEpochMs, locale)
     } else {
         item.key.substringAfterLast('/')
     }

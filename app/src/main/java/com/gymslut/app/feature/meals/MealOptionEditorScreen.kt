@@ -34,11 +34,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gymslut.app.R
 import com.gymslut.app.core.designsystem.GymSlutTheme
 import com.gymslut.app.core.designsystem.components.GymSlutCard
 import com.gymslut.app.core.designsystem.components.GymSlutDialog
@@ -47,12 +49,16 @@ import com.gymslut.app.core.designsystem.components.GymSlutPrimaryButton
 import com.gymslut.app.core.designsystem.components.GymSlutSecondaryButton
 import com.gymslut.app.core.designsystem.components.GymSlutTextButton
 import com.gymslut.app.core.designsystem.components.GymSlutTextField
+import com.gymslut.app.core.locale.rememberAppLocale
 import com.gymslut.app.core.meals.FoodNutritionResult
 import com.gymslut.app.data.local.entity.FoodCategory
 import com.gymslut.app.data.local.entity.FoodItemEntity
 import com.gymslut.app.data.local.entity.FoodPrepState
 import com.gymslut.app.data.local.entity.FoodUnit
 import com.gymslut.app.data.local.entity.MealPracticality
+import com.gymslut.app.data.local.localization.FoodLocalization
+import com.gymslut.app.data.local.localization.localizedLabel
+import com.gymslut.app.data.local.localization.localizedSymbol
 import java.util.Locale
 
 @Composable
@@ -109,12 +115,14 @@ internal fun MealOptionEditorScreenContent(
 ) {
     val spacing = GymSlutTheme.spacing
     val numeric = GymSlutTheme.numericTypography
+    val locale = rememberAppLocale()
     val snackbarHostState = remember { SnackbarHostState() }
     var showFoodPicker by remember { mutableStateOf(false) }
     var substitutingItem by remember { mutableStateOf<MealOptionEditorItemUi?>(null) }
 
+    val resolvedBanner = state.bannerMessage?.let { resolveMealMessage(it) }
     LaunchedEffect(state.bannerMessage) {
-        state.bannerMessage?.let { msg ->
+        resolvedBanner?.let { msg ->
             snackbarHostState.showSnackbar(msg)
             onConsumeBanner()
         }
@@ -134,7 +142,7 @@ internal fun MealOptionEditorScreenContent(
         if (state.slotLabel.isNotBlank()) {
             item {
                 Text(
-                    text = "Refeição: ${state.slotLabel}",
+                    text = stringResource(R.string.meals_option_slot_label, state.slotLabel),
                     style = MaterialTheme.typography.labelLarge,
                     color = GymSlutTheme.colors.primary
                 )
@@ -144,7 +152,7 @@ internal fun MealOptionEditorScreenContent(
         if (!state.errorMessage.isNullOrBlank()) {
             item {
                 Text(
-                    text = state.errorMessage,
+                    text = resolveMealMessage(state.errorMessage),
                     style = MaterialTheme.typography.bodySmall,
                     color = GymSlutTheme.colors.error
                 )
@@ -155,7 +163,7 @@ internal fun MealOptionEditorScreenContent(
             GymSlutTextField(
                 value = state.name,
                 onValueChange = onNameChange,
-                label = { Text("Nome da combinação (ex.: Opção A)") },
+                label = { Text(stringResource(R.string.meals_option_field_name)) },
                 modifier = Modifier.fillMaxWidth()
             )
         }
@@ -168,14 +176,14 @@ internal fun MealOptionEditorScreenContent(
                 GymSlutTextField(
                     value = state.occurrencesText,
                     onValueChange = onOccurrencesChange,
-                    label = { Text("Vezes / semana (0..21)") },
+                    label = { Text(stringResource(R.string.meals_option_field_occurrences)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.weight(1f)
                 )
                 GymSlutTextField(
                     value = state.prepTimeText,
                     onValueChange = onPrepTimeChange,
-                    label = { Text("Preparo min (opc.)") },
+                    label = { Text(stringResource(R.string.meals_option_field_prep_time)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.weight(1f)
                 )
@@ -184,7 +192,7 @@ internal fun MealOptionEditorScreenContent(
 
         item {
             Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
-                Text("Praticidade (opcional)", style = MaterialTheme.typography.labelMedium)
+                Text(stringResource(R.string.meals_option_practicality_label), style = MaterialTheme.typography.labelMedium)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
                     MealPracticality.entries.forEach { level ->
                         GymSlutFilterChip(
@@ -192,21 +200,21 @@ internal fun MealOptionEditorScreenContent(
                             onClick = {
                                 onPracticalityChange(if (state.practicality == level) null else level)
                             },
-                            label = level.labelPtBr
+                            label = level.localizedLabel(locale)
                         )
                     }
                 }
                 GymSlutTextField(
                     value = state.yieldServingsText,
                     onValueChange = onYieldServingsChange,
-                    label = { Text("Rendimento em porções (opcional)") },
+                    label = { Text(stringResource(R.string.meals_option_field_yield)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth()
                 )
                 GymSlutTextField(
                     value = state.notes,
                     onValueChange = onNotesChange,
-                    label = { Text("Observações (opcional)") },
+                    label = { Text(stringResource(R.string.meals_field_notes_optional)) },
                     singleLine = false,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -221,12 +229,21 @@ internal fun MealOptionEditorScreenContent(
                         verticalArrangement = Arrangement.spacedBy(spacing.xs)
                     ) {
                         Text(
-                            text = if (nut.isComplete) "Resumo nutricional" else "Resumo nutricional (parcial)",
+                            text = stringResource(
+                                if (nut.isComplete) R.string.meals_option_nutrition_summary
+                                else R.string.meals_option_nutrition_summary_partial
+                            ),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
-                            text = "${formatEditorNum(nut.totalSummary.kcal)} kcal • P ${formatEditorNum(nut.totalSummary.proteinGrams)}g • C ${formatEditorNum(nut.totalSummary.carbsGrams)}g • G ${formatEditorNum(nut.totalSummary.fatGrams)}g",
+                            text = stringResource(
+                                R.string.meals_macros_compact,
+                                formatEditorNum(nut.totalSummary.kcal),
+                                formatEditorNum(nut.totalSummary.proteinGrams),
+                                formatEditorNum(nut.totalSummary.carbsGrams),
+                                formatEditorNum(nut.totalSummary.fatGrams)
+                            ),
                             style = numeric.metricMedium,
                             color = if (nut.isComplete) GymSlutTheme.colors.primary else GymSlutTheme.colors.onSurfaceVariant
                         )
@@ -237,18 +254,15 @@ internal fun MealOptionEditorScreenContent(
 
         item {
             Text(
-                text = "Ingredientes (${state.items.size})",
+                text = stringResource(R.string.meals_option_ingredients_header, state.items.size),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold
             )
         }
 
         items(state.items, key = { it.localId }) { itemUi ->
-            val foodTitle = if (itemUi.food.variant.isBlank()) {
-                itemUi.food.name
-            } else {
-                "${itemUi.food.name} (${itemUi.food.variant})"
-            }
+            val foodName = FoodLocalization.localizedName(itemUi.food, locale)
+            val foodTitle = FoodLocalization.localizedDisplayLabel(itemUi.food, locale)
             GymSlutCard(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier.padding(spacing.md),
@@ -266,17 +280,23 @@ internal fun MealOptionEditorScreenContent(
                             modifier = Modifier.weight(1f)
                         )
                         IconButton(onClick = { substitutingItem = itemUi }) {
-                            Icon(Icons.Outlined.SwapHoriz, contentDescription = "Substituir ${itemUi.food.name}")
+                            Icon(
+                                Icons.Outlined.SwapHoriz,
+                                contentDescription = stringResource(R.string.meals_option_substitute_cd, foodName)
+                            )
                         }
                         IconButton(onClick = { onRemoveItem(itemUi.localId) }) {
-                            Icon(Icons.Outlined.Delete, contentDescription = "Remover ingrediente")
+                            Icon(
+                                Icons.Outlined.Delete,
+                                contentDescription = stringResource(R.string.meals_option_remove_ingredient_cd)
+                            )
                         }
                     }
 
                     GymSlutTextField(
                         value = itemUi.quantityText,
                         onValueChange = { onItemQuantityChange(itemUi.localId, it) },
-                        label = { Text("Quantidade") },
+                        label = { Text(stringResource(R.string.meals_field_quantity)) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -286,31 +306,40 @@ internal fun MealOptionEditorScreenContent(
                             GymSlutFilterChip(
                                 selected = itemUi.unit == unit,
                                 onClick = { onItemUnitChange(itemUi.localId, unit) },
-                                label = unit.symbolPtBr
+                                label = unit.localizedSymbol(locale)
                             )
                         }
                         FoodPrepState.entries.forEach { prep ->
                             GymSlutFilterChip(
                                 selected = itemUi.prepState == prep,
                                 onClick = { onItemPrepStateChange(itemUi.localId, prep) },
-                                label = prep.labelPtBr
+                                label = prep.localizedLabel(locale)
                             )
                         }
                     }
 
                     when (val res = itemUi.nutritionResult) {
-                        is FoodNutritionResult.Unavailable -> Text(
-                            text = "Conversão indisponível: falta ${res.missingFactors.joinToString { it.labelPtBr }}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = GymSlutTheme.colors.error
-                        )
+                        is FoodNutritionResult.Unavailable -> {
+                            val missing = res.missingFactors.map { it.localizedLabel() }.joinToString()
+                            Text(
+                                text = stringResource(R.string.meals_conversion_unavailable_missing, missing),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = GymSlutTheme.colors.error
+                            )
+                        }
                         is FoodNutritionResult.Success -> Text(
-                            text = "${formatEditorNum(res.summary.kcal)} kcal • P ${formatEditorNum(res.summary.proteinGrams)}g • C ${formatEditorNum(res.summary.carbsGrams)}g • G ${formatEditorNum(res.summary.fatGrams)}g",
+                            text = stringResource(
+                                R.string.meals_macros_compact,
+                                formatEditorNum(res.summary.kcal),
+                                formatEditorNum(res.summary.proteinGrams),
+                                formatEditorNum(res.summary.carbsGrams),
+                                formatEditorNum(res.summary.fatGrams)
+                            ),
                             style = numeric.metricSmall,
                             color = GymSlutTheme.colors.onSurfaceVariant
                         )
                         null -> Text(
-                            text = "Informe uma quantidade > 0.",
+                            text = stringResource(R.string.meals_option_invalid_qty),
                             style = MaterialTheme.typography.bodySmall,
                             color = GymSlutTheme.colors.error
                         )
@@ -327,7 +356,7 @@ internal fun MealOptionEditorScreenContent(
                 },
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("+ Adicionar alimento")
+                Text(stringResource(R.string.meals_option_add_food))
             }
         }
 
@@ -336,7 +365,7 @@ internal fun MealOptionEditorScreenContent(
                 onClick = onSave,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Salvar combinação")
+                Text(stringResource(R.string.meals_option_save))
             }
         }
     }
@@ -364,13 +393,13 @@ internal fun MealOptionEditorScreenContent(
     if (showFoodPicker) {
         GymSlutDialog(
             onDismissRequest = { showFoodPicker = false },
-            title = "Selecionar alimento",
+            title = stringResource(R.string.meals_option_select_food_title),
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
                     GymSlutTextField(
                         value = state.pickerSearch,
                         onValueChange = onPickerSearchChange,
-                        placeholder = { Text("Buscar alimento...") },
+                        placeholder = { Text(stringResource(R.string.meals_search_food_placeholder)) },
                         leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -379,14 +408,14 @@ internal fun MealOptionEditorScreenContent(
                             GymSlutFilterChip(
                                 selected = state.pickerCategory == null,
                                 onClick = { onPickerCategorySelect(null) },
-                                label = "Todas"
+                                label = stringResource(R.string.meals_filter_all_categories)
                             )
                         }
                         items(FoodCategory.entries) { cat ->
                             GymSlutFilterChip(
                                 selected = state.pickerCategory == cat,
                                 onClick = { onPickerCategorySelect(if (state.pickerCategory == cat) null else cat) },
-                                label = cat.labelPtBr
+                                label = cat.localizedLabel(locale)
                             )
                         }
                     }
@@ -397,7 +426,7 @@ internal fun MealOptionEditorScreenContent(
                         verticalArrangement = Arrangement.spacedBy(spacing.xs)
                     ) {
                         items(state.catalogFoods, key = { it.id }) { food ->
-                            val label = if (food.variant.isBlank()) food.name else "${food.name} — ${food.variant}"
+                            val label = localizedFoodTitleDash(food, locale)
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -410,7 +439,7 @@ internal fun MealOptionEditorScreenContent(
                             ) {
                                 Text(label, style = MaterialTheme.typography.bodyMedium)
                                 Text(
-                                    food.category.labelPtBr,
+                                    food.category.localizedLabel(locale),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = GymSlutTheme.colors.onSurfaceVariant
                                 )
@@ -422,7 +451,7 @@ internal fun MealOptionEditorScreenContent(
             confirmButton = {},
             dismissButton = {
                 GymSlutTextButton(onClick = { showFoodPicker = false }) {
-                    Text("Fechar")
+                    Text(stringResource(R.string.action_close))
                 }
             }
         )

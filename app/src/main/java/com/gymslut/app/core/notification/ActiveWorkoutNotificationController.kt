@@ -1,6 +1,8 @@
 package com.gymslut.app.core.notification
 
+import com.gymslut.app.core.locale.AppLocaleHelper
 import com.gymslut.app.core.preferences.PreferencesRepository
+import java.util.Locale
 import com.gymslut.app.core.workout.DefaultRestTimerDurationResolver
 import com.gymslut.app.data.local.entity.SessionSetEntity
 import com.gymslut.app.data.local.entity.WorkoutSessionEntity
@@ -219,12 +221,17 @@ class ActiveWorkoutNotificationController internal constructor(
         completed
     }
 
-    suspend fun submitQuickReply(sessionId: Long, setId: Long, reply: String?): Boolean = mutex.withLock {
+    suspend fun submitQuickReply(
+        sessionId: Long,
+        setId: Long,
+        reply: String?,
+        locale: Locale = AppLocaleHelper.PT_BR
+    ): Boolean = mutex.withLock {
         val state = renderState.value as? WorkoutNotificationRenderState.PendingSet
             ?: return@withLock false
         if (state.sessionId != sessionId || state.set.id != setId) return@withLock false
         repostGuard?.guard?.reset()
-        when (val result = WorkoutNotificationQuickReplyParser.parse(state.set.trackingTypeSnapshot, reply)) {
+        when (val result = WorkoutNotificationQuickReplyParser.parse(state.set.trackingTypeSnapshot, reply, locale)) {
             is WorkoutQuickReplyResult.Invalid -> {
                 lastInputError.value = setId to result.message
                 false

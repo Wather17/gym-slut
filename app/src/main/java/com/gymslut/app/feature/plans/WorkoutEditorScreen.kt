@@ -38,13 +38,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gymslut.app.R
 import com.gymslut.app.core.designsystem.GymSlutTheme
+import com.gymslut.app.core.locale.rememberAppLocale
 import com.gymslut.app.core.workout.ExerciseMetricsFormatter
 import com.gymslut.app.data.local.entity.ExerciseTrackingType
+import com.gymslut.app.data.local.localization.CatalogLocalization
 import com.gymslut.app.core.designsystem.components.GymSlutCard
 import com.gymslut.app.core.designsystem.components.GymSlutDialog
 import com.gymslut.app.core.designsystem.components.GymSlutEmptyState
@@ -119,9 +123,11 @@ internal fun WorkoutEditorScreenContent(
 ) {
     val spacing = GymSlutTheme.spacing
     val numeric = GymSlutTheme.numericTypography
+    val locale = rememberAppLocale()
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
     val context = LocalContext.current
+    val noVideoAppMessage = stringResource(R.string.catalog_error_no_video_app)
 
     var showPickerDialog by remember { mutableStateOf(false) }
     var selectedCatalogExercise by remember { mutableStateOf<ExerciseWithEquipment?>(null) }
@@ -148,7 +154,7 @@ internal fun WorkoutEditorScreenContent(
                         showPickerDialog = true
                     }
                 ) {
-                    Icon(Icons.Outlined.Add, contentDescription = "Adicionar exercício ao treino")
+                    Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.workout_editor_add_exercise_cd))
                 }
             }
         }
@@ -162,14 +168,14 @@ internal fun WorkoutEditorScreenContent(
             ) {
                 com.gymslut.app.core.designsystem.components.GymSlutLoadingState(
                     rows = 3,
-                    contentDescription = "Carregando ficha"
+                    contentDescription = stringResource(R.string.workout_editor_loading_cd)
                 )
             }
             return@Scaffold
         }
         if (state.template == null) {
             GymSlutEmptyState(
-                title = "Ficha não encontrada.",
+                title = stringResource(R.string.workout_editor_not_found),
                 modifier = Modifier.padding(innerPadding)
             )
             return@Scaffold
@@ -192,8 +198,8 @@ internal fun WorkoutEditorScreenContent(
 
             if (state.workoutExercises.isEmpty()) {
                 GymSlutEmptyState(
-                    title = "Ficha vazia",
-                    description = "Nenhum exercício nesta ficha. Toque em + para adicionar do catálogo."
+                    title = stringResource(R.string.workout_editor_empty_title),
+                    description = stringResource(R.string.workout_editor_empty_description)
                 )
             } else {
                 LazyColumn(
@@ -201,6 +207,19 @@ internal fun WorkoutEditorScreenContent(
                     verticalArrangement = Arrangement.spacedBy(spacing.sm)
                 ) {
                     itemsIndexed(state.workoutExercises, key = { _, item -> item.id }) { index, item ->
+                        val catalogItem = state.catalogById[item.exerciseId]
+                        val displayExerciseName = CatalogLocalization.localizeExerciseSnapshotName(
+                            name = item.exerciseName,
+                            isCustom = catalogItem?.exercise?.isCustom ?: false,
+                            defaultImageKey = catalogItem?.exercise?.defaultImageKey,
+                            locale = locale
+                        )
+                        val displayEquipmentName = CatalogLocalization.localizeEquipmentSnapshotName(
+                            name = item.equipmentName,
+                            isCustom = catalogItem?.equipmentIsCustom ?: false,
+                            defaultImageKey = catalogItem?.equipmentDefaultImageKey,
+                            locale = locale
+                        )
                         GymSlutCard(modifier = Modifier.fillMaxWidth()) {
                             Column(modifier = Modifier.fillMaxWidth()) {
                                 Column(
@@ -215,7 +234,7 @@ internal fun WorkoutEditorScreenContent(
                                     verticalArrangement = Arrangement.spacedBy(spacing.xs)
                                 ) {
                                     Text(
-                                        text = item.exerciseName,
+                                        text = displayExerciseName,
                                         style = MaterialTheme.typography.titleMedium,
                                         color = GymSlutTheme.colors.onSurface
                                     )
@@ -225,7 +244,7 @@ internal fun WorkoutEditorScreenContent(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Text(
-                                            text = item.equipmentName,
+                                            text = displayEquipmentName,
                                             style = MaterialTheme.typography.bodySmall,
                                             color = GymSlutTheme.colors.onSurfaceVariant,
                                             modifier = Modifier.weight(1f)
@@ -250,7 +269,7 @@ internal fun WorkoutEditorScreenContent(
                                 ) {
                                     IconButton(
                                         onClick = {
-                                            inspectingReference = state.catalogById[item.exerciseId]
+                                            inspectingReference = catalogItem
                                                 ?.toReferenceUiData()
                                                 ?: snapshotReferenceUiData(
                                                     exerciseName = item.exerciseName,
@@ -260,20 +279,26 @@ internal fun WorkoutEditorScreenContent(
                                     ) {
                                         Icon(
                                             Icons.Outlined.PlayCircleOutline,
-                                            contentDescription = "Ver guia de execução"
+                                            contentDescription = stringResource(R.string.exercise_picker_view_guide_cd)
                                         )
                                     }
                                     IconButton(
                                         enabled = index > 0,
                                         onClick = { onMoveExercise(item.id, true) }
                                     ) {
-                                        Icon(Icons.Outlined.ArrowUpward, contentDescription = "Subir exercício")
+                                        Icon(
+                                            Icons.Outlined.ArrowUpward,
+                                            contentDescription = stringResource(R.string.workout_editor_move_up_cd)
+                                        )
                                     }
                                     IconButton(
                                         enabled = index < state.workoutExercises.lastIndex,
                                         onClick = { onMoveExercise(item.id, false) }
                                     ) {
-                                        Icon(Icons.Outlined.ArrowDownward, contentDescription = "Descer exercício")
+                                        Icon(
+                                            Icons.Outlined.ArrowDownward,
+                                            contentDescription = stringResource(R.string.workout_editor_move_down_cd)
+                                        )
                                     }
                                     IconButton(
                                         onClick = {
@@ -281,10 +306,16 @@ internal fun WorkoutEditorScreenContent(
                                             editingWorkoutExercise = item
                                         }
                                     ) {
-                                        Icon(Icons.Outlined.Edit, contentDescription = "Editar prescrição")
+                                        Icon(
+                                            Icons.Outlined.Edit,
+                                            contentDescription = stringResource(R.string.workout_editor_edit_prescription_cd)
+                                        )
                                     }
                                     IconButton(onClick = { onRemoveExercise(item.id) }) {
-                                        Icon(Icons.Outlined.Delete, contentDescription = "Remover exercício")
+                                        Icon(
+                                            Icons.Outlined.Delete,
+                                            contentDescription = stringResource(R.string.workout_editor_remove_exercise_cd)
+                                        )
                                     }
                                 }
                             }
@@ -325,7 +356,7 @@ internal fun WorkoutEditorScreenContent(
             onOpenYouTubeUrl = { url ->
                 val opened = onOpenYouTubeUrl?.invoke(url)
                     ?: YouTubeLinkHelper.openExternalUrl(context, url)
-                referenceError = if (opened) null else "Nenhum aplicativo encontrado para abrir o vídeo."
+                referenceError = if (opened) null else noVideoAppMessage
             }
         )
     }
@@ -345,7 +376,7 @@ internal fun WorkoutEditorScreenContent(
             else -> ""
         }
         PrescriptionDialog(
-            title = chosen.exercise.name,
+            title = CatalogLocalization.localizeExerciseName(chosen.exercise, locale),
             trackingType = mode,
             initialSets = defaultSets,
             initialReps = defaultReps,
@@ -374,8 +405,15 @@ internal fun WorkoutEditorScreenContent(
                 ExerciseMetricsFormatter.secondsToMinutesInput(editing.targetDurationSeconds ?: 1200)
             else -> ""
         }
+        val catalogItem = state.catalogById[editing.exerciseId]
+        val displayEditingName = CatalogLocalization.localizeExerciseSnapshotName(
+            name = editing.exerciseName,
+            isCustom = catalogItem?.exercise?.isCustom ?: false,
+            defaultImageKey = catalogItem?.exercise?.defaultImageKey,
+            locale = locale
+        )
         PrescriptionDialog(
-            title = editing.exerciseName,
+            title = displayEditingName,
             trackingType = mode,
             initialSets = editing.targetSets.toString(),
             initialReps = editing.targetReps.toString(),
@@ -437,11 +475,13 @@ private fun PrescriptionDialog(
                     onValueChange = { sets = it },
                     label = {
                         Text(
-                            if (trackingType == ExerciseTrackingType.CARDIO_TIME_DISTANCE) {
-                                "Blocos / Séries"
-                            } else {
-                                "Séries"
-                            }
+                            stringResource(
+                                if (trackingType == ExerciseTrackingType.CARDIO_TIME_DISTANCE) {
+                                    R.string.workout_editor_blocks_sets_label
+                                } else {
+                                    R.string.workout_editor_sets_label
+                                }
+                            )
                         )
                     },
                     textStyle = numeric.metricMedium,
@@ -455,7 +495,7 @@ private fun PrescriptionDialog(
                         GymSlutTextField(
                             value = reps,
                             onValueChange = { reps = it },
-                            label = { Text("Repetições") },
+                            label = { Text(stringResource(R.string.workout_editor_reps_label)) },
                             textStyle = numeric.metricMedium,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             singleLine = true,
@@ -464,7 +504,7 @@ private fun PrescriptionDialog(
                         GymSlutTextField(
                             value = repsMin,
                             onValueChange = { repsMin = it },
-                            label = { Text("Mínimo de repetições (opcional)") },
+                            label = { Text(stringResource(R.string.workout_editor_reps_min_label)) },
                             textStyle = numeric.metricMedium,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             singleLine = true,
@@ -476,7 +516,7 @@ private fun PrescriptionDialog(
                         GymSlutTextField(
                             value = duration,
                             onValueChange = { duration = it },
-                            label = { Text("Tempo alvo (segundos)") },
+                            label = { Text(stringResource(R.string.workout_editor_target_duration_seconds_label)) },
                             textStyle = numeric.metricMedium,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             singleLine = true,
@@ -488,7 +528,7 @@ private fun PrescriptionDialog(
                         GymSlutTextField(
                             value = duration,
                             onValueChange = { duration = it },
-                            label = { Text("Tempo (minutos)") },
+                            label = { Text(stringResource(R.string.workout_editor_duration_minutes_label)) },
                             textStyle = numeric.metricMedium,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             singleLine = true,
@@ -497,7 +537,7 @@ private fun PrescriptionDialog(
                         GymSlutTextField(
                             value = distanceKm,
                             onValueChange = { distanceKm = it },
-                            label = { Text("Distância alvo (km, opcional)") },
+                            label = { Text(stringResource(R.string.workout_editor_target_distance_km_label)) },
                             textStyle = numeric.metricMedium,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             singleLine = true,
@@ -508,7 +548,7 @@ private fun PrescriptionDialog(
                 GymSlutTextField(
                     value = rest,
                     onValueChange = { rest = it },
-                    label = { Text("Descanso (segundos)") },
+                    label = { Text(stringResource(R.string.workout_editor_rest_seconds_label)) },
                     textStyle = numeric.metricMedium,
                     errorText = errorText,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -519,12 +559,12 @@ private fun PrescriptionDialog(
         },
         confirmButton = {
             GymSlutTextButton(onClick = { onConfirm(sets, reps, repsMin, rest, duration, distanceKm) }) {
-                Text("Salvar")
+                Text(stringResource(R.string.action_save))
             }
         },
         dismissButton = {
             GymSlutTextButton(onClick = onDismiss) {
-                Text("Cancelar", color = GymSlutTheme.colors.onSurfaceVariant)
+                Text(stringResource(R.string.action_cancel), color = GymSlutTheme.colors.onSurfaceVariant)
             }
         }
     )

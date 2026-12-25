@@ -1,5 +1,6 @@
 package com.gymslut.app.core.workout
 
+import com.gymslut.app.core.locale.AppLocaleHelper
 import com.gymslut.app.data.local.entity.ExerciseTrackingType
 import com.gymslut.app.data.local.entity.SessionSetEntity
 import com.gymslut.app.data.model.ExerciseHistoryRow
@@ -22,7 +23,8 @@ object WorkoutSetProgressionEvaluator {
         currentSessionId: Long,
         trackingType: ExerciseTrackingType,
         currentSets: List<SessionSetEntity>,
-        history: List<ExerciseHistoryRow>
+        history: List<ExerciseHistoryRow>,
+        locale: Locale = AppLocaleHelper.PT_BR
     ): Map<Long, SetProgression> {
         val eligibleHistory = history
             .asSequence()
@@ -51,6 +53,7 @@ object WorkoutSetProgressionEvaluator {
                 candidates.maxWithOrNull(compareBy<Pair<SessionSetEntity, Double>> { it.second }.thenByDescending { it.first.setNumber })!!
             }
 
+        val labels = if (AppLocaleHelper.isEnglish(locale)) metricLabelsEn else metricLabels
         return currentSets.associate { set ->
             val previous = previousBySetNumber[set.setNumber]
             val deltas = if (set.completed) positiveDeltas(set, previous, trackingType) else emptyList()
@@ -61,7 +64,7 @@ object WorkoutSetProgressionEvaluator {
                         bestSet.id == set.id && value > (historicalMaxima[metric] ?: Double.NEGATIVE_INFINITY)
                     }
                     .keys
-                    .mapNotNull { metricLabels[it] }
+                    .mapNotNull { labels[it] }
             } else {
                 emptyList()
             }
@@ -164,5 +167,14 @@ object WorkoutSetProgressionEvaluator {
         "reps" to "repetições",
         "duration" to "duração",
         "distance" to "distância"
+    )
+
+    private val metricLabelsEn = mapOf(
+        "weight" to "weight",
+        "e1rm" to "estimated 1RM",
+        "volume" to "volume",
+        "reps" to "reps",
+        "duration" to "duration",
+        "distance" to "distance"
     )
 }

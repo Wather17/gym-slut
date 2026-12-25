@@ -1,4 +1,8 @@
 <resources>
+    <string name="settings_language_title">Idioma</string>
+    <string name="settings_language_system">Seguir idioma do Android</string>
+    <string name="settings_language_portuguese">Português</string>
+    <string name="settings_language_english">English</string>
     <string name="app_name">Gym Slut</string>
     <string name="nav_today">Hoje</string>
     <string name="nav_training">Treino</string>

@@ -1,5 +1,6 @@
 package com.gymslut.app.feature.history
 
+import com.gymslut.app.core.locale.AppLocaleHelper
 import com.gymslut.app.core.workout.ExerciseMetricsFormatter
 import com.gymslut.app.core.workout.ExerciseHistoryMetric
 import com.gymslut.app.core.workout.ExercisePrRecord
@@ -13,13 +14,24 @@ import java.util.Locale
 
 object HistoryFormatters {
 
-    private val ptBrLocale: Locale = Locale.forLanguageTag("pt-BR")
+    private val ptBrLocale: Locale = AppLocaleHelper.PT_BR
 
-    private val dateTimeFormatter: DateTimeFormatter =
-        DateTimeFormatter.ofPattern("dd/MM/yyyy • HH:mm", ptBrLocale)
+    private fun resolveLocale(locale: Locale): Locale =
+        if (AppLocaleHelper.isEnglish(locale)) AppLocaleHelper.EN else ptBrLocale
 
-    fun formatEpochMs(epochMs: Long, zoneId: ZoneId = ZoneId.systemDefault()): String {
-        return Instant.ofEpochMilli(epochMs).atZone(zoneId).format(dateTimeFormatter)
+    private fun dateTimeFormatter(locale: Locale): DateTimeFormatter =
+        if (AppLocaleHelper.isEnglish(locale)) {
+            DateTimeFormatter.ofPattern("MM/dd/yyyy • HH:mm", AppLocaleHelper.EN)
+        } else {
+            DateTimeFormatter.ofPattern("dd/MM/yyyy • HH:mm", ptBrLocale)
+        }
+
+    fun formatEpochMs(
+        epochMs: Long,
+        zoneId: ZoneId = ZoneId.systemDefault(),
+        locale: Locale = ptBrLocale
+    ): String {
+        return Instant.ofEpochMilli(epochMs).atZone(zoneId).format(dateTimeFormatter(locale))
     }
 
     fun formatDuration(startedAtEpochMs: Long, finishedAtEpochMs: Long): String {
@@ -56,13 +68,16 @@ object HistoryFormatters {
         )
     }
 
-    fun formatSetSummary(set: SessionSetEntity): String =
-        ExerciseMetricsFormatter.formatSetSummary(set, ::formatKg)
+    fun formatSetSummary(set: SessionSetEntity, locale: Locale = ptBrLocale): String =
+        ExerciseMetricsFormatter.formatSetSummary(set) { formatKg(it, locale) }
 
-    fun formatSetSummary(row: ExerciseHistoryRow): String =
-        ExerciseMetricsFormatter.formatSetSummary(row, ::formatKg)
+    fun formatSetSummary(row: ExerciseHistoryRow, locale: Locale = ptBrLocale): String =
+        ExerciseMetricsFormatter.formatSetSummary(row) { formatKg(it, locale) }
 
-    fun formatExerciseSessionSummary(rows: List<ExerciseHistoryRow>): String? {
+    fun formatExerciseSessionSummary(
+        rows: List<ExerciseHistoryRow>,
+        locale: Locale = ptBrLocale
+    ): String? {
         val completed = rows.filter { it.completed }
         val type = completed.firstOrNull()?.trackingTypeSnapshot ?: return null
         return when (type) {
@@ -70,7 +85,7 @@ object HistoryFormatters {
                 val volume = completed
                     .filter { it.reps > 0 && it.weightKg.isFinite() && it.weightKg >= 0.0 }
                     .sumOf { it.weightKg * it.reps }
-                "Volume ${formatKg(volume)}"
+                "Volume ${formatKg(volume, locale)}"
             }
             ExerciseTrackingType.BODYWEIGHT_REPS -> {
                 val reps = completed.sumOf { it.reps.coerceAtLeast(0) }
@@ -91,11 +106,11 @@ object HistoryFormatters {
         }
     }
 
-    fun formatPrValue(record: ExercisePrRecord): String = when (record.metric) {
+    fun formatPrValue(record: ExercisePrRecord, locale: Locale = ptBrLocale): String = when (record.metric) {
         ExerciseHistoryMetric.MAX_LOAD,
-        ExerciseHistoryMetric.ESTIMATED_ONE_REP_MAX -> formatKg(record.value)
+        ExerciseHistoryMetric.ESTIMATED_ONE_REP_MAX -> formatKg(record.value, locale)
         ExerciseHistoryMetric.MAX_SET_VOLUME,
-        ExerciseHistoryMetric.SESSION_VOLUME -> "${formatKg(record.value)}"
+        ExerciseHistoryMetric.SESSION_VOLUME -> formatKg(record.value, locale)
         ExerciseHistoryMetric.MAX_REPS,
         ExerciseHistoryMetric.TOTAL_REPS -> "${record.value.toInt()} reps"
         ExerciseHistoryMetric.MAX_DURATION,
@@ -105,14 +120,16 @@ object HistoryFormatters {
         ExerciseHistoryMetric.SESSION_DISTANCE ->
             ExerciseMetricsFormatter.formatDistanceKm(record.value)
         ExerciseHistoryMetric.FASTEST_PACE ->
-            String.format(ptBrLocale, "%.2f min/km", record.value)
+            String.format(resolveLocale(locale), "%.2f min/km", record.value)
     }
 
-    fun formatKg(value: Double): String {
+    fun formatKg(value: Double): String = formatKg(value, ptBrLocale)
+
+    fun formatKg(value: Double, locale: Locale): String {
         return if (value % 1.0 == 0.0) {
             "${value.toLong()} kg"
         } else {
-            String.format(ptBrLocale, "%.1f kg", value)
+            String.format(resolveLocale(locale), "%.1f kg", value)
         }
     }
 }

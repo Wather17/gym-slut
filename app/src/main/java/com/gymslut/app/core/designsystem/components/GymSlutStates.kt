@@ -16,10 +16,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.gymslut.app.R
 import com.gymslut.app.core.designsystem.GymSlutTheme
 
 /**
@@ -128,7 +130,7 @@ fun GymSlutErrorState(
 fun GymSlutLoadingState(
     modifier: Modifier = Modifier,
     rows: Int = 3,
-    contentDescription: String = "Carregando conteúdo"
+    contentDescription: String = stringResource(R.string.loading_content_cd)
 ) {
     val colors = GymSlutTheme.colors
     val spacing = GymSlutTheme.spacing

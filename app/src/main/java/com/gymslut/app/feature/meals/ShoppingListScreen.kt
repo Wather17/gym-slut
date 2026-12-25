@@ -34,11 +34,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gymslut.app.R
 import com.gymslut.app.core.designsystem.GymSlutTheme
 import com.gymslut.app.core.designsystem.components.GymSlutCard
 import com.gymslut.app.core.designsystem.components.GymSlutDialog
@@ -47,12 +50,16 @@ import com.gymslut.app.core.designsystem.components.GymSlutSecondaryButton
 import com.gymslut.app.core.designsystem.components.GymSlutStatusBadge
 import com.gymslut.app.core.designsystem.components.GymSlutTextButton
 import com.gymslut.app.core.designsystem.components.GymSlutTextField
+import com.gymslut.app.core.locale.rememberAppLocale
 import com.gymslut.app.core.meals.ShoppingListItem
 import com.gymslut.app.data.local.entity.FoodCategory
 import com.gymslut.app.data.local.entity.FoodItemEntity
 import com.gymslut.app.data.local.entity.FoodPrepState
 import com.gymslut.app.data.local.entity.FoodUnit
 import com.gymslut.app.data.local.entity.ShoppingPriority
+import com.gymslut.app.data.local.localization.FoodLocalization
+import com.gymslut.app.data.local.localization.localizedLabel
+import com.gymslut.app.data.local.localization.localizedSymbol
 import java.util.Locale
 import kotlin.math.round
 
@@ -94,11 +101,13 @@ internal fun ShoppingListScreenContent(
     onStartNewTrip: () -> Unit
 ) {
     val spacing = GymSlutTheme.spacing
+    val locale = rememberAppLocale()
     val snackbarHostState = remember { SnackbarHostState() }
     var showManualPicker by remember { mutableStateOf(false) }
 
+    val resolvedBanner = state.bannerMessage?.let { resolveMealMessage(it) }
     LaunchedEffect(state.bannerMessage) {
-        state.bannerMessage?.let { msg ->
+        resolvedBanner?.let { msg ->
             snackbarHostState.showSnackbar(msg)
             onConsumeBanner()
         }
@@ -118,7 +127,9 @@ internal fun ShoppingListScreenContent(
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
                     Text(
-                        text = state.activePlanName?.let { "Plano ativo: $it" } ?: "Nenhum plano alimentar ativo",
+                        text = state.activePlanName
+                            ?.let { stringResource(R.string.meals_shopping_active_plan, it) }
+                            ?: stringResource(R.string.meals_shopping_no_active_plan),
                         style = MaterialTheme.typography.labelLarge,
                         color = GymSlutTheme.colors.primary
                     )
@@ -127,7 +138,7 @@ internal fun ShoppingListScreenContent(
                             GymSlutFilterChip(
                                 selected = state.periodWeeks == weeks,
                                 onClick = { onSelectPeriod(weeks) },
-                                label = if (weeks == 1) "1 semana" else "$weeks semanas"
+                                label = pluralStringResource(R.plurals.meals_shopping_period_weeks, weeks, weeks)
                             )
                         }
                     }
@@ -142,13 +153,13 @@ internal fun ShoppingListScreenContent(
                             },
                             modifier = Modifier.weight(1f)
                         ) {
-                            Text("+ Opcional manual")
+                            Text(stringResource(R.string.meals_shopping_add_manual))
                         }
                         GymSlutSecondaryButton(
                             onClick = onStartNewTrip,
                             modifier = Modifier.weight(1f)
                         ) {
-                            Text("Nova compra")
+                            Text(stringResource(R.string.meals_shopping_new_trip))
                         }
                     }
                 }
@@ -158,7 +169,7 @@ internal fun ShoppingListScreenContent(
                 item {
                     GymSlutCard(modifier = Modifier.fillMaxWidth()) {
                         Text(
-                            text = "Nenhuma frequência planejada nas combinações do plano ativo (defina ocorrências > 0×/sem).",
+                            text = stringResource(R.string.meals_shopping_no_frequencies),
                             style = MaterialTheme.typography.bodyMedium,
                             color = GymSlutTheme.colors.onSurfaceVariant,
                             modifier = Modifier.padding(spacing.lg)
@@ -169,7 +180,7 @@ internal fun ShoppingListScreenContent(
 
             item {
                 Text(
-                    text = "Essenciais (${state.listResult.essentialItems.size})",
+                    text = stringResource(R.string.meals_shopping_essentials_header, state.listResult.essentialItems.size),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -185,7 +196,7 @@ internal fun ShoppingListScreenContent(
             item {
                 val totalOpt = state.listResult.optionalPlannedItems.size + state.listResult.manualOptionalItems.size
                 Text(
-                    text = "Opcionais ($totalOpt)",
+                    text = stringResource(R.string.meals_shopping_optionals_header, totalOpt),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -215,12 +226,12 @@ internal fun ShoppingListScreenContent(
                                 horizontalArrangement = Arrangement.spacedBy(spacing.xs),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(entry.food.name, style = MaterialTheme.typography.titleSmall)
-                                GymSlutStatusBadge(text = "Manual")
+                                Text(FoodLocalization.localizedName(entry.food, locale), style = MaterialTheme.typography.titleSmall)
+                                GymSlutStatusBadge(text = stringResource(R.string.meals_shopping_badge_manual))
                             }
                             entry.manualItem.quantity?.let { qty ->
-                                val unitLabel = entry.manualItem.unit?.symbolPtBr ?: ""
-                                val prepLabel = entry.manualItem.prepState?.labelPtBr?.let { " ($it)" } ?: ""
+                                val unitLabel = entry.manualItem.unit?.localizedSymbol(locale) ?: ""
+                                val prepLabel = entry.manualItem.prepState?.localizedLabel(locale)?.let { " ($it)" } ?: ""
                                 Text(
                                     text = "${formatShopNum(qty)} $unitLabel$prepLabel",
                                     style = MaterialTheme.typography.bodySmall,
@@ -229,7 +240,7 @@ internal fun ShoppingListScreenContent(
                             }
                         }
                         IconButton(onClick = { onRemoveManualItem(entry.manualItem.id) }) {
-                            Icon(Icons.Outlined.Delete, contentDescription = "Remover item manual")
+                            Icon(Icons.Outlined.Delete, contentDescription = stringResource(R.string.meals_shopping_remove_manual_cd))
                         }
                     }
                 }
@@ -245,14 +256,18 @@ internal fun ShoppingListScreenContent(
 
         GymSlutDialog(
             onDismissRequest = { showManualPicker = false },
-            title = if (pickedFood == null) "Adicionar opcional manual" else pickedFood!!.name,
+            title = if (pickedFood == null) {
+                stringResource(R.string.meals_shopping_add_manual_title)
+            } else {
+                FoodLocalization.localizedName(pickedFood!!, locale)
+            },
             text = {
                 if (pickedFood == null) {
                     Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
                         GymSlutTextField(
                             value = state.pickerSearch,
                             onValueChange = onPickerSearchChange,
-                            placeholder = { Text("Buscar alimento...") },
+                            placeholder = { Text(stringResource(R.string.meals_search_food_placeholder)) },
                             leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -261,14 +276,14 @@ internal fun ShoppingListScreenContent(
                                 GymSlutFilterChip(
                                     selected = state.pickerCategory == null,
                                     onClick = { onPickerCategorySelect(null) },
-                                    label = "Todas"
+                                    label = stringResource(R.string.meals_filter_all_categories)
                                 )
                             }
                             items(FoodCategory.entries) { cat ->
                                 GymSlutFilterChip(
                                     selected = state.pickerCategory == cat,
                                     onClick = { onPickerCategorySelect(if (state.pickerCategory == cat) null else cat) },
-                                    label = cat.labelPtBr
+                                    label = cat.localizedLabel(locale)
                                 )
                             }
                         }
@@ -289,9 +304,9 @@ internal fun ShoppingListScreenContent(
                                         .padding(vertical = spacing.sm),
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    Text(food.name, style = MaterialTheme.typography.bodyMedium)
+                                    Text(FoodLocalization.localizedName(food, locale), style = MaterialTheme.typography.bodyMedium)
                                     Text(
-                                        food.category.labelPtBr,
+                                        food.category.localizedLabel(locale),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = GymSlutTheme.colors.onSurfaceVariant
                                     )
@@ -304,16 +319,16 @@ internal fun ShoppingListScreenContent(
                         GymSlutTextField(
                             value = manualQty,
                             onValueChange = { manualQty = it },
-                            label = { Text("Quantidade (opcional)") },
+                            label = { Text(stringResource(R.string.meals_field_quantity_optional)) },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             modifier = Modifier.fillMaxWidth()
                         )
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
                             FoodUnit.entries.forEach { u ->
-                                GymSlutFilterChip(selected = manualUnit == u, onClick = { manualUnit = u }, label = u.symbolPtBr)
+                                GymSlutFilterChip(selected = manualUnit == u, onClick = { manualUnit = u }, label = u.localizedSymbol(locale))
                             }
                             FoodPrepState.entries.forEach { p ->
-                                GymSlutFilterChip(selected = manualPrep == p, onClick = { manualPrep = p }, label = p.labelPtBr)
+                                GymSlutFilterChip(selected = manualPrep == p, onClick = { manualPrep = p }, label = p.localizedLabel(locale))
                             }
                         }
                     }
@@ -327,13 +342,13 @@ internal fun ShoppingListScreenContent(
                             showManualPicker = false
                         }
                     ) {
-                        Text("Adicionar")
+                        Text(stringResource(R.string.action_add))
                     }
                 }
             },
             dismissButton = {
                 GymSlutTextButton(onClick = { showManualPicker = false }) {
-                    Text("Cancelar")
+                    Text(stringResource(R.string.action_cancel))
                 }
             }
         )
@@ -348,8 +363,9 @@ private fun ShoppingPlannedRow(
 ) {
     val spacing = GymSlutTheme.spacing
     val numeric = GymSlutTheme.numericTypography
+    val locale = rememberAppLocale()
     val qtyText = item.portions.joinToString(" + ") { portion ->
-        "${formatShopNum(portion.quantity)} ${portion.unit.symbolPtBr} (${portion.prepState.labelPtBr})"
+        "${formatShopNum(portion.quantity)} ${portion.unit.localizedSymbol(locale)} (${portion.prepState.localizedLabel(locale)})"
     }
 
     GymSlutCard(modifier = Modifier.fillMaxWidth()) {
@@ -363,7 +379,7 @@ private fun ShoppingPlannedRow(
             Checkbox(checked = item.checked, onCheckedChange = onCheckedChange)
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
                 Text(
-                    text = if (item.food.variant.isBlank()) item.food.name else "${item.food.name} (${item.food.variant})",
+                    text = FoodLocalization.localizedDisplayLabel(item.food, locale),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -374,7 +390,7 @@ private fun ShoppingPlannedRow(
                 )
                 if (item.hasPendingConversion) {
                     Text(
-                        text = "Conversão pendente — parcelas mantidas separadas",
+                        text = stringResource(R.string.meals_shopping_pending_conversion),
                         style = MaterialTheme.typography.bodySmall,
                         color = GymSlutTheme.colors.error
                     )
@@ -382,7 +398,13 @@ private fun ShoppingPlannedRow(
             }
             GymSlutTextButton(onClick = onTogglePriority) {
                 Text(
-                    if (item.priority == ShoppingPriority.ESSENTIAL) "Mover p/ Opcional" else "Tornar Essencial"
+                    stringResource(
+                        if (item.priority == ShoppingPriority.ESSENTIAL) {
+                            R.string.meals_shopping_move_optional
+                        } else {
+                            R.string.meals_shopping_make_essential
+                        }
+                    )
                 )
             }
         }

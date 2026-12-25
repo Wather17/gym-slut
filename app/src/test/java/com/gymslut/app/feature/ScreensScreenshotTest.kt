@@ -129,7 +129,7 @@ import java.util.TimeZone
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w390dp-h844dp-xhdpi")
+@Config(sdk = [34], qualifiers = "pt-rBR-w390dp-h844dp-xhdpi")
 class ScreensScreenshotTest {
 
     @get:Rule
@@ -163,7 +163,7 @@ class ScreensScreenshotTest {
     fun activeWorkoutScreenLight() = renderActiveWorkout(ThemeMode.LIGHT)
 
     @Test
-    @Config(sdk = [34], qualifiers = "w360dp-h800dp-xhdpi", fontScale = 1.5f)
+    @Config(sdk = [34], qualifiers = "pt-rBR-w360dp-h800dp-xhdpi", fontScale = 1.5f)
     fun activeWorkoutCompactLargeFontDark() = renderActiveWorkout(ThemeMode.DARK)
 
     // 3. Planos
@@ -298,7 +298,7 @@ class ScreensScreenshotTest {
     fun academyStudyRevealedLight() = renderAcademyStudy(ThemeMode.LIGHT, revealed = true)
 
     @Test
-    @Config(sdk = [34], qualifiers = "w360dp-h800dp-xhdpi", fontScale = 1.5f)
+    @Config(sdk = [34], qualifiers = "pt-rBR-w360dp-h800dp-xhdpi", fontScale = 1.5f)
     fun academyStudyRevealedLargeFontDark() = renderAcademyStudy(ThemeMode.DARK, revealed = true)
 
     @Test

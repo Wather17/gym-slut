@@ -53,12 +53,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gymslut.app.R
+import com.gymslut.app.core.locale.rememberAppLocale
 import com.gymslut.app.core.media.CatalogImageResolver
 import com.gymslut.app.core.media.YouTubeLinkHelper
+import com.gymslut.app.data.local.localization.CatalogLocalization
+import com.gymslut.app.data.local.localization.localizedLabel
 import com.gymslut.app.feature.academy.AcademyCatalogShortcutCard
 import kotlinx.coroutines.launch
 import java.io.File
@@ -155,9 +160,12 @@ internal fun CatalogScreenContent(
     onDeleteTempCaptureFile: (File?) -> Unit = {}
 ) {
     val spacing = GymSlutTheme.spacing
+    val locale = rememberAppLocale()
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
     val context = LocalContext.current
+    val cameraUnavailableMessage = stringResource(R.string.catalog_error_camera_unavailable)
+    val noVideoAppMessage = stringResource(R.string.catalog_error_no_video_app)
 
     var showEquipmentDialog by rememberSaveable { mutableStateOf(false) }
     var editingEquipmentId by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -202,11 +210,13 @@ internal fun CatalogScreenContent(
             ) {
                 Icon(
                     imageVector = Icons.Outlined.Add,
-                    contentDescription = if (state.activeTab == CatalogTab.EXERCISES) {
-                        "Adicionar exercício"
-                    } else {
-                        "Adicionar aparelho"
-                    }
+                    contentDescription = stringResource(
+                        if (state.activeTab == CatalogTab.EXERCISES) {
+                            R.string.catalog_add_exercise_cd
+                        } else {
+                            R.string.catalog_add_equipment_cd
+                        }
+                    )
                 )
             }
         }
@@ -239,7 +249,7 @@ internal fun CatalogScreenContent(
                         ),
                         colors = gymSlutSegmentedButtonColors()
                     ) {
-                        Text(text = tab.labelPtBr)
+                        Text(text = stringResource(tab.labelRes))
                     }
                 }
             }
@@ -253,11 +263,13 @@ internal fun CatalogScreenContent(
                 singleLine = true,
                 placeholder = {
                     Text(
-                        if (state.activeTab == CatalogTab.EXERCISES) {
-                            "Buscar exercício ou aparelho..."
-                        } else {
-                            "Buscar aparelho..."
-                        }
+                        stringResource(
+                            if (state.activeTab == CatalogTab.EXERCISES) {
+                                R.string.catalog_search_exercise_placeholder
+                            } else {
+                                R.string.catalog_search_equipment_placeholder
+                            }
+                        )
                     )
                 },
                 leadingIcon = {
@@ -266,7 +278,10 @@ internal fun CatalogScreenContent(
                 trailingIcon = {
                     if (state.hasActiveFilters) {
                         IconButton(onClick = onClearFilters) {
-                            Icon(Icons.Outlined.Clear, contentDescription = "Limpar filtros")
+                            Icon(
+                                Icons.Outlined.Clear,
+                                contentDescription = stringResource(R.string.catalog_clear_filters_cd)
+                            )
                         }
                     }
                 }
@@ -324,7 +339,7 @@ internal fun CatalogScreenContent(
             onCreateTempCameraCapture = onCreateTempCameraCapture,
             onDeleteTempCaptureFile = onDeleteTempCaptureFile,
             onCameraUnavailable = {
-                localCameraError = "Nenhum aplicativo de câmera disponível."
+                localCameraError = cameraUnavailableMessage
             },
             onDismiss = {
                 localCameraError = null
@@ -359,7 +374,7 @@ internal fun CatalogScreenContent(
             onCreateTempCameraCapture = onCreateTempCameraCapture,
             onDeleteTempCaptureFile = onDeleteTempCaptureFile,
             onCameraUnavailable = {
-                localCameraError = "Nenhum aplicativo de câmera disponível."
+                localCameraError = cameraUnavailableMessage
             },
             onDismiss = {
                 localCameraError = null
@@ -416,7 +431,7 @@ internal fun CatalogScreenContent(
             onOpenYouTubeUrl = { url ->
                 val opened = onOpenYouTubeUrl?.invoke(url)
                     ?: YouTubeLinkHelper.openExternalUrl(context, url)
-                referenceError = if (opened) null else "Nenhum aplicativo encontrado para abrir o vídeo."
+                referenceError = if (opened) null else noVideoAppMessage
             },
             onEditExercise = {
                 inspectingExercise = null
@@ -428,11 +443,12 @@ internal fun CatalogScreenContent(
     }
 
     deletingEquipment?.let { target ->
+        val targetDisplayName = CatalogLocalization.localizeEquipmentName(target, locale)
         GymSlutConfirmDialog(
             onDismissRequest = { deletingEquipment = null },
-            title = "Excluir aparelho",
-            message = "Deseja excluir \"${target.name}\"?",
-            confirmLabel = "Excluir",
+            title = stringResource(R.string.catalog_delete_equipment_title),
+            message = stringResource(R.string.catalog_delete_equipment_message, targetDisplayName),
+            confirmLabel = stringResource(R.string.action_delete),
             isDestructive = true,
             onConfirm = {
                 onDeleteEquipment(target)
@@ -442,11 +458,12 @@ internal fun CatalogScreenContent(
     }
 
     deletingExercise?.let { target ->
+        val targetDisplayName = CatalogLocalization.localizeExerciseName(target.exercise, locale)
         GymSlutConfirmDialog(
             onDismissRequest = { deletingExercise = null },
-            title = "Excluir exercício",
-            message = "Deseja excluir \"${target.exercise.name}\"?",
-            confirmLabel = "Excluir",
+            title = stringResource(R.string.catalog_delete_exercise_title),
+            message = stringResource(R.string.catalog_delete_exercise_message, targetDisplayName),
+            confirmLabel = stringResource(R.string.action_delete),
             isDestructive = true,
             onConfirm = {
                 onDeleteExercise(target)
@@ -465,6 +482,7 @@ private fun ExerciseFilterRow(
     onSelectEquipment: (Long?) -> Unit
 ) {
     val spacing = GymSlutTheme.spacing
+    val locale = rememberAppLocale()
     Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
         Row(
             modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -473,13 +491,13 @@ private fun ExerciseFilterRow(
             GymSlutFilterChip(
                 selected = selectedMuscle == null,
                 onClick = { onSelectMuscle(null) },
-                label = "Todos músculos"
+                label = stringResource(R.string.catalog_filter_all_muscles)
             )
             MuscleGroup.entries.forEach { muscle ->
                 GymSlutFilterChip(
                     selected = selectedMuscle == muscle,
                     onClick = { onSelectMuscle(if (selectedMuscle == muscle) null else muscle) },
-                    label = muscle.labelPtBr
+                    label = muscle.localizedLabel(locale)
                 )
             }
         }
@@ -490,13 +508,13 @@ private fun ExerciseFilterRow(
             GymSlutFilterChip(
                 selected = selectedEquipmentId == null,
                 onClick = { onSelectEquipment(null) },
-                label = "Todos aparelhos"
+                label = stringResource(R.string.catalog_filter_all_equipment)
             )
             equipmentList.forEach { eq ->
                 GymSlutFilterChip(
                     selected = selectedEquipmentId == eq.id,
                     onClick = { onSelectEquipment(if (selectedEquipmentId == eq.id) null else eq.id) },
-                    label = eq.name
+                    label = CatalogLocalization.localizeEquipmentName(eq, locale)
                 )
             }
         }
@@ -509,6 +527,7 @@ private fun EquipmentFilterRow(
     onSelectCategory: (EquipmentCategory?) -> Unit
 ) {
     val spacing = GymSlutTheme.spacing
+    val locale = rememberAppLocale()
     Row(
         modifier = Modifier.horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(spacing.sm)
@@ -516,13 +535,13 @@ private fun EquipmentFilterRow(
         GymSlutFilterChip(
             selected = selectedCategory == null,
             onClick = { onSelectCategory(null) },
-            label = "Todas categorias"
+            label = stringResource(R.string.catalog_filter_all_categories)
         )
         EquipmentCategory.entries.forEach { category ->
             GymSlutFilterChip(
                 selected = selectedCategory == category,
                 onClick = { onSelectCategory(if (selectedCategory == category) null else category) },
-                label = category.labelPtBr
+                label = category.localizedLabel(locale)
             )
         }
     }
@@ -537,8 +556,9 @@ private fun ExerciseList(
     onDelete: (ExerciseWithEquipment) -> Unit
 ) {
     val spacing = GymSlutTheme.spacing
+    val locale = rememberAppLocale()
     if (items.isEmpty()) {
-        GymSlutEmptyState(title = "Nenhum exercício encontrado com os filtros atuais.")
+        GymSlutEmptyState(title = stringResource(R.string.catalog_empty_exercises))
         return
     }
     LazyColumn(
@@ -546,6 +566,14 @@ private fun ExerciseList(
         verticalArrangement = Arrangement.spacedBy(spacing.sm)
     ) {
         items(items, key = { it.exercise.id }) { item ->
+            val displayName = CatalogLocalization.localizeExerciseName(item.exercise, locale)
+            val displayNotes = CatalogLocalization.localizeExerciseNotes(item.exercise, locale)
+            val displayEquipmentName = CatalogLocalization.localizeEquipmentSnapshotName(
+                name = item.equipmentName,
+                isCustom = item.equipmentIsCustom,
+                defaultImageKey = item.equipmentDefaultImageKey,
+                locale = locale
+            )
             GymSlutCard(
                 onClick = { onInspect(item) },
                 modifier = Modifier.fillMaxWidth()
@@ -558,7 +586,7 @@ private fun ExerciseList(
                 ) {
                     CatalogMediaThumbnail(
                         resolvedImage = CatalogImageResolver.resolveExercise(item, fileResolver),
-                        contentDescription = item.exercise.name
+                        contentDescription = displayName
                     )
                     Spacer(modifier = Modifier.width(spacing.md))
                     Column(
@@ -566,22 +594,22 @@ private fun ExerciseList(
                         verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
                         Text(
-                            text = item.exercise.name,
+                            text = displayName,
                             style = MaterialTheme.typography.titleMedium,
                             color = GymSlutTheme.colors.onSurface
                         )
                         val muscles = buildString {
-                            append(item.exercise.primaryMuscle.labelPtBr)
+                            append(item.exercise.primaryMuscle.localizedLabel(locale))
                             item.exercise.secondaryMuscle?.let {
                                 append(" • ")
-                                append(it.labelPtBr)
+                                append(it.localizedLabel(locale))
                             }
                         }
                         val subtitle = buildString {
-                            append("$muscles • ${item.equipmentName}")
+                            append("$muscles • $displayEquipmentName")
                             if (item.exercise.trackingType != ExerciseTrackingType.WEIGHT_REPS) {
                                 append(" • ")
-                                append(item.exercise.trackingType.labelPtBr)
+                                append(item.exercise.trackingType.localizedLabel(locale))
                             }
                         }
                         Text(
@@ -589,9 +617,9 @@ private fun ExerciseList(
                             style = MaterialTheme.typography.bodySmall,
                             color = GymSlutTheme.colors.onSurfaceVariant
                         )
-                        if (item.exercise.notes.isNotBlank()) {
+                        if (displayNotes.isNotBlank()) {
                             Text(
-                                text = item.exercise.notes,
+                                text = displayNotes,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = GymSlutTheme.colors.onSurfaceVariant
                             )
@@ -600,14 +628,14 @@ private fun ExerciseList(
                     IconButton(onClick = { onEdit(item) }) {
                         Icon(
                             Icons.Outlined.Edit,
-                            contentDescription = "Editar exercício",
+                            contentDescription = stringResource(R.string.catalog_edit_exercise_cd),
                             tint = GymSlutTheme.colors.onSurfaceVariant
                         )
                     }
                     IconButton(onClick = { onDelete(item) }) {
                         Icon(
                             Icons.Outlined.Delete,
-                            contentDescription = "Excluir exercício",
+                            contentDescription = stringResource(R.string.catalog_delete_exercise_cd),
                             tint = GymSlutTheme.colors.onSurfaceVariant
                         )
                     }
@@ -626,8 +654,9 @@ private fun EquipmentList(
     onDelete: (EquipmentEntity) -> Unit
 ) {
     val spacing = GymSlutTheme.spacing
+    val locale = rememberAppLocale()
     if (items.isEmpty()) {
-        GymSlutEmptyState(title = "Nenhum aparelho encontrado com os filtros atuais.")
+        GymSlutEmptyState(title = stringResource(R.string.catalog_empty_equipment))
         return
     }
     LazyColumn(
@@ -635,6 +664,8 @@ private fun EquipmentList(
         verticalArrangement = Arrangement.spacedBy(spacing.sm)
     ) {
         items(items, key = { it.id }) { eq ->
+            val displayName = CatalogLocalization.localizeEquipmentName(eq, locale)
+            val displayNotes = CatalogLocalization.localizeEquipmentNotes(eq, locale)
             GymSlutCard(
                 onClick = { onInspect(eq) },
                 modifier = Modifier.fillMaxWidth()
@@ -647,7 +678,7 @@ private fun EquipmentList(
                 ) {
                     CatalogMediaThumbnail(
                         resolvedImage = CatalogImageResolver.resolveEquipment(eq, fileResolver),
-                        contentDescription = eq.name
+                        contentDescription = displayName
                     )
                     Spacer(modifier = Modifier.width(spacing.md))
                     Column(
@@ -655,18 +686,18 @@ private fun EquipmentList(
                         verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
                         Text(
-                            text = eq.name,
+                            text = displayName,
                             style = MaterialTheme.typography.titleMedium,
                             color = GymSlutTheme.colors.onSurface
                         )
                         Text(
-                            text = eq.category.labelPtBr,
+                            text = eq.category.localizedLabel(locale),
                             style = MaterialTheme.typography.bodySmall,
                             color = GymSlutTheme.colors.onSurfaceVariant
                         )
-                        if (eq.notes.isNotBlank()) {
+                        if (displayNotes.isNotBlank()) {
                             Text(
-                                text = eq.notes,
+                                text = displayNotes,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = GymSlutTheme.colors.onSurfaceVariant
                             )
@@ -675,14 +706,14 @@ private fun EquipmentList(
                     IconButton(onClick = { onEdit(eq) }) {
                         Icon(
                             Icons.Outlined.Edit,
-                            contentDescription = "Editar aparelho",
+                            contentDescription = stringResource(R.string.catalog_edit_equipment_cd),
                             tint = GymSlutTheme.colors.onSurfaceVariant
                         )
                     }
                     IconButton(onClick = { onDelete(eq) }) {
                         Icon(
                             Icons.Outlined.Delete,
-                            contentDescription = "Excluir aparelho",
+                            contentDescription = stringResource(R.string.catalog_delete_equipment_cd),
                             tint = GymSlutTheme.colors.onSurfaceVariant
                         )
                     }
@@ -712,6 +743,7 @@ private fun EquipmentFormDialog(
     ) -> Unit
 ) {
     val spacing = GymSlutTheme.spacing
+    val locale = rememberAppLocale()
     var name by rememberSaveable(initial?.id) { mutableStateOf(initial?.name ?: "") }
     var category by rememberSaveable(initial?.id) { mutableStateOf(initial?.category ?: EquipmentCategory.MACHINE) }
     var notes by rememberSaveable(initial?.id) { mutableStateOf(initial?.notes ?: "") }
@@ -766,7 +798,13 @@ private fun EquipmentFormDialog(
             onDeleteTempCaptureFile(pendingCameraFile)
             onDismiss()
         },
-        title = if (initial == null) "Novo aparelho" else "Editar aparelho",
+        title = stringResource(
+            if (initial == null) {
+                R.string.catalog_form_new_equipment_title
+            } else {
+                R.string.catalog_form_edit_equipment_title
+            }
+        ),
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -808,7 +846,7 @@ private fun EquipmentFormDialog(
                 GymSlutTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("Nome do aparelho") },
+                    label = { Text(stringResource(R.string.catalog_form_equipment_name_label)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -817,10 +855,10 @@ private fun EquipmentFormDialog(
                     onExpandedChange = { categoryExpanded = it }
                 ) {
                     GymSlutTextField(
-                        value = category.labelPtBr,
+                        value = category.localizedLabel(locale),
                         onValueChange = {},
                         readOnly = true,
-                        label = { Text("Categoria") },
+                        label = { Text(stringResource(R.string.label_category)) },
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = categoryExpanded) },
                         modifier = Modifier
                             .fillMaxWidth()
@@ -832,7 +870,7 @@ private fun EquipmentFormDialog(
                     ) {
                         EquipmentCategory.entries.forEach { item ->
                             DropdownMenuItem(
-                                text = { Text(item.labelPtBr) },
+                                text = { Text(item.localizedLabel(locale)) },
                                 onClick = {
                                     category = item
                                     categoryExpanded = false
@@ -844,7 +882,7 @@ private fun EquipmentFormDialog(
                 GymSlutTextField(
                     value = notes,
                     onValueChange = { notes = it },
-                    label = { Text("Observações (opcional)") },
+                    label = { Text(stringResource(R.string.catalog_form_notes_optional_label)) },
                     errorText = errorText,
                     singleLine = false,
                     maxLines = 3,
@@ -856,7 +894,7 @@ private fun EquipmentFormDialog(
             GymSlutTextButton(
                 onClick = { onConfirm(name, category, notes, pendingImageUri, pendingCameraFile, removeCustomImage) }
             ) {
-                Text("Salvar")
+                Text(stringResource(R.string.action_save))
             }
         },
         dismissButton = {
@@ -866,7 +904,7 @@ private fun EquipmentFormDialog(
                     onDismiss()
                 }
             ) {
-                Text("Cancelar", color = GymSlutTheme.colors.onSurfaceVariant)
+                Text(stringResource(R.string.action_cancel), color = GymSlutTheme.colors.onSurfaceVariant)
             }
         }
     )
@@ -897,6 +935,7 @@ private fun ExerciseFormDialog(
     ) -> Unit
 ) {
     val spacing = GymSlutTheme.spacing
+    val locale = rememberAppLocale()
     var name by rememberSaveable(initial?.exercise?.id) { mutableStateOf(initial?.exercise?.name ?: "") }
     var primary by rememberSaveable(initial?.exercise?.id) {
         mutableStateOf(initial?.exercise?.primaryMuscle ?: MuscleGroup.CHEST)
@@ -970,7 +1009,13 @@ private fun ExerciseFormDialog(
             onDeleteTempCaptureFile(pendingCameraFile)
             onDismiss()
         },
-        title = if (initial == null) "Novo exercício" else "Editar exercício",
+        title = stringResource(
+            if (initial == null) {
+                R.string.catalog_form_new_exercise_title
+            } else {
+                R.string.catalog_form_edit_exercise_title
+            }
+        ),
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -1012,7 +1057,7 @@ private fun ExerciseFormDialog(
                 GymSlutTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("Nome do exercício") },
+                    label = { Text(stringResource(R.string.catalog_form_exercise_name_label)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -1021,10 +1066,10 @@ private fun ExerciseFormDialog(
                     onExpandedChange = { primaryExpanded = it }
                 ) {
                     GymSlutTextField(
-                        value = primary.labelPtBr,
+                        value = primary.localizedLabel(locale),
                         onValueChange = {},
                         readOnly = true,
-                        label = { Text("Músculo principal") },
+                        label = { Text(stringResource(R.string.catalog_form_primary_muscle_label)) },
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = primaryExpanded) },
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1036,7 +1081,7 @@ private fun ExerciseFormDialog(
                     ) {
                         MuscleGroup.entries.forEach { muscle ->
                             DropdownMenuItem(
-                                text = { Text(muscle.labelPtBr) },
+                                text = { Text(muscle.localizedLabel(locale)) },
                                 onClick = {
                                     primary = muscle
                                     if (secondary == muscle) secondary = null
@@ -1051,10 +1096,10 @@ private fun ExerciseFormDialog(
                     onExpandedChange = { secondaryExpanded = it }
                 ) {
                     GymSlutTextField(
-                        value = secondary?.labelPtBr ?: "Nenhum",
+                        value = secondary?.localizedLabel(locale) ?: stringResource(R.string.label_none),
                         onValueChange = {},
                         readOnly = true,
-                        label = { Text("Músculo secundário (opcional)") },
+                        label = { Text(stringResource(R.string.catalog_form_secondary_muscle_label)) },
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = secondaryExpanded) },
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1065,7 +1110,7 @@ private fun ExerciseFormDialog(
                         onDismissRequest = { secondaryExpanded = false }
                     ) {
                         DropdownMenuItem(
-                            text = { Text("Nenhum") },
+                            text = { Text(stringResource(R.string.label_none)) },
                             onClick = {
                                 secondary = null
                                 secondaryExpanded = false
@@ -1075,7 +1120,7 @@ private fun ExerciseFormDialog(
                             .filter { it != primary }
                             .forEach { muscle ->
                                 DropdownMenuItem(
-                                    text = { Text(muscle.labelPtBr) },
+                                    text = { Text(muscle.localizedLabel(locale)) },
                                     onClick = {
                                         secondary = muscle
                                         secondaryExpanded = false
@@ -1088,13 +1133,14 @@ private fun ExerciseFormDialog(
                     expanded = equipmentExpanded,
                     onExpandedChange = { equipmentExpanded = it }
                 ) {
-                    val selectedEqName = equipmentList.firstOrNull { it.id == selectedEquipmentId }?.name
-                        ?: "Selecione"
+                    val selectedEqName = equipmentList.firstOrNull { it.id == selectedEquipmentId }
+                        ?.let { CatalogLocalization.localizeEquipmentName(it, locale) }
+                        ?: stringResource(R.string.catalog_form_select_placeholder)
                     GymSlutTextField(
                         value = selectedEqName,
                         onValueChange = {},
                         readOnly = true,
-                        label = { Text("Aparelho") },
+                        label = { Text(stringResource(R.string.catalog_form_equipment_label)) },
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = equipmentExpanded) },
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1106,7 +1152,7 @@ private fun ExerciseFormDialog(
                     ) {
                         equipmentList.forEach { eq ->
                             DropdownMenuItem(
-                                text = { Text(eq.name) },
+                                text = { Text(CatalogLocalization.localizeEquipmentName(eq, locale)) },
                                 onClick = {
                                     selectedEquipmentId = eq.id
                                     if (initial == null && !userEditedTrackingType && eq.category == EquipmentCategory.BODYWEIGHT) {
@@ -1123,10 +1169,10 @@ private fun ExerciseFormDialog(
                     onExpandedChange = { trackingExpanded = !trackingExpanded }
                 ) {
                     GymSlutTextField(
-                        value = trackingType.labelPtBr,
+                        value = trackingType.localizedLabel(locale),
                         onValueChange = {},
                         readOnly = true,
-                        label = { Text("Tipo de registro") },
+                        label = { Text(stringResource(R.string.catalog_form_tracking_type_label)) },
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = trackingExpanded) },
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1138,7 +1184,7 @@ private fun ExerciseFormDialog(
                     ) {
                         ExerciseTrackingType.entries.forEach { option ->
                             DropdownMenuItem(
-                                text = { Text(option.labelPtBr) },
+                                text = { Text(option.localizedLabel(locale)) },
                                 onClick = {
                                     trackingType = option
                                     userEditedTrackingType = true
@@ -1151,7 +1197,7 @@ private fun ExerciseFormDialog(
                 GymSlutTextField(
                     value = notes,
                     onValueChange = { notes = it },
-                    label = { Text("Observações (opcional)") },
+                    label = { Text(stringResource(R.string.catalog_form_notes_optional_label)) },
                     singleLine = false,
                     maxLines = 3,
                     modifier = Modifier.fillMaxWidth()
@@ -1159,8 +1205,8 @@ private fun ExerciseFormDialog(
                 GymSlutTextField(
                     value = youtubeUrl,
                     onValueChange = { youtubeUrl = it },
-                    label = { Text("Link do YouTube (opcional)") },
-                    placeholder = { Text("https://youtu.be/...") },
+                    label = { Text(stringResource(R.string.catalog_form_youtube_url_label)) },
+                    placeholder = { Text(stringResource(R.string.catalog_form_youtube_url_placeholder)) },
                     errorText = errorText,
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
@@ -1184,7 +1230,7 @@ private fun ExerciseFormDialog(
                     )
                 }
             ) {
-                Text("Salvar")
+                Text(stringResource(R.string.action_save))
             }
         },
         dismissButton = {
@@ -1194,7 +1240,7 @@ private fun ExerciseFormDialog(
                     onDismiss()
                 }
             ) {
-                Text("Cancelar", color = GymSlutTheme.colors.onSurfaceVariant)
+                Text(stringResource(R.string.action_cancel), color = GymSlutTheme.colors.onSurfaceVariant)
             }
         }
     )

@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.health.connect.client.PermissionController
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -18,6 +19,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -35,15 +38,20 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gymslut.app.BuildConfig
+import com.gymslut.app.R
 import com.gymslut.app.core.cloud.CloudBackupSettings
 import com.gymslut.app.core.cloud.CloudSyncStatus
 import com.gymslut.app.core.designsystem.GymSlutTheme
 import com.gymslut.app.core.health.HealthConnectAvailability
+import com.gymslut.app.core.locale.AppLanguage
+import com.gymslut.app.core.locale.rememberAppLocale
 import com.gymslut.app.feature.health.HealthFormatters
 import com.gymslut.app.feature.health.SamsungHealthImportSheet
 import com.gymslut.app.data.repository.SamsungHealthDomainSelection
@@ -109,13 +117,16 @@ fun SettingsScreen(
                 withContext(Dispatchers.IO) {
                     context.contentResolver.openOutputStream(uri)?.use { out ->
                         viewModel.exportBackupToZip(out)
-                    } ?: throw IllegalStateException("Fluxo de saída indisponível.")
+                    } ?: throw IllegalStateException(
+                        context.getString(R.string.settings_backup_stream_out_error)
+                    )
                 }
                 viewModel.reportExportCompleted(success = true)
             } catch (e: Exception) {
+                val err = e.message ?: context.getString(R.string.settings_short_error)
                 viewModel.reportExportCompleted(
                     success = false,
-                    errorMessage = "Erro ao gravar arquivo: ${e.message ?: "erro"}"
+                    errorMessage = context.getString(R.string.settings_backup_write_error, err)
                 )
             }
         }
@@ -131,14 +142,17 @@ fun SettingsScreen(
                 withContext(Dispatchers.IO) {
                     context.contentResolver.openOutputStream(uri)?.use { output ->
                         output.write(csv.toByteArray(Charsets.UTF_8))
-                    } ?: throw IllegalStateException("Fluxo de saída indisponível.")
+                    } ?: throw IllegalStateException(
+                        context.getString(R.string.settings_backup_stream_out_error)
+                    )
                 }
                 viewModel.reportTelemetryExportCompleted("CSV", success = true)
             } catch (e: Exception) {
+                val err = e.message ?: context.getString(R.string.settings_short_error)
                 viewModel.reportTelemetryExportCompleted(
                     "CSV",
                     success = false,
-                    errorMessage = "Erro ao gravar CSV: ${e.message ?: "erro"}"
+                    errorMessage = context.getString(R.string.settings_telemetry_export_csv_error, err)
                 )
             }
         }
@@ -154,14 +168,17 @@ fun SettingsScreen(
                 withContext(Dispatchers.IO) {
                     context.contentResolver.openOutputStream(uri)?.use { output ->
                         output.write(json.toByteArray(Charsets.UTF_8))
-                    } ?: throw IllegalStateException("Fluxo de saída indisponível.")
+                    } ?: throw IllegalStateException(
+                        context.getString(R.string.settings_backup_stream_out_error)
+                    )
                 }
                 viewModel.reportTelemetryExportCompleted("JSON", success = true)
             } catch (e: Exception) {
+                val err = e.message ?: context.getString(R.string.settings_short_error)
                 viewModel.reportTelemetryExportCompleted(
                     "JSON",
                     success = false,
-                    errorMessage = "Erro ao gravar JSON: ${e.message ?: "erro"}"
+                    errorMessage = context.getString(R.string.settings_telemetry_export_json_error, err)
                 )
             }
         }
@@ -175,12 +192,14 @@ fun SettingsScreen(
             try {
                 val inputStream = withContext(Dispatchers.IO) {
                     context.contentResolver.openInputStream(uri)
-                } ?: throw IllegalStateException("Fluxo de entrada indisponível.")
+                } ?: throw IllegalStateException(
+                    context.getString(R.string.settings_backup_stream_in_error)
+                )
                 viewModel.prepareRestore(inputStream)
             } catch (e: Exception) {
                 viewModel.reportExportCompleted(
                     success = false,
-                    errorMessage = "Não foi possível ler o arquivo selecionado."
+                    errorMessage = context.getString(R.string.settings_backup_read_error)
                 )
             }
         }
@@ -188,6 +207,12 @@ fun SettingsScreen(
 
     SettingsScreenContent(
         state = state,
+        selectedAppLanguage = AppCompatDelegate.getApplicationLocales().toLanguageTags(),
+        onSelectAppLanguage = { languageTag ->
+            AppCompatDelegate.setApplicationLocales(
+                AppLanguage.fromLanguageTags(languageTag).toLocaleListCompat()
+            )
+        },
         onSelectThemeMode = viewModel::selectThemeMode,
         onSetKeepScreenOn = viewModel::setKeepScreenOn,
         onSetHapticFeedbackEnabled = viewModel::setHapticFeedbackEnabled,
@@ -258,6 +283,8 @@ fun SettingsScreen(
 @Composable
 internal fun SettingsScreenContent(
     state: SettingsUiState,
+    selectedAppLanguage: String = "",
+    onSelectAppLanguage: (String) -> Unit = {},
     onSelectThemeMode: (ThemeMode) -> Unit,
     onSetKeepScreenOn: (Boolean) -> Unit,
     onSetHapticFeedbackEnabled: (Boolean) -> Unit,
@@ -324,6 +351,48 @@ internal fun SettingsScreenContent(
             verticalArrangement = Arrangement.spacedBy(spacing.md)
         ) {
             GymSlutCard(modifier = Modifier.fillMaxWidth()) {
+                val currentLanguage = AppLanguage.fromLanguageTags(selectedAppLanguage)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(spacing.lg)
+                        .selectableGroup(),
+                    verticalArrangement = Arrangement.spacedBy(spacing.xs)
+                ) {
+                    Text(
+                        stringResource(R.string.settings_language_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = GymSlutTheme.colors.onSurface
+                    )
+                    Spacer(modifier = Modifier.height(spacing.xs))
+                    AppLanguage.entries.forEach { language ->
+                        val selected = currentLanguage == language
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = spacing.minTouchTarget)
+                                .selectable(
+                                    selected = selected,
+                                    role = Role.RadioButton,
+                                    onClick = { onSelectAppLanguage(language.languageTag) }
+                                ),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(
+                                selected = selected,
+                                onClick = null
+                            )
+                            Text(
+                                stringResource(language.labelRes),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = GymSlutTheme.colors.onSurface,
+                                modifier = Modifier.padding(start = spacing.sm)
+                            )
+                        }
+                    }
+                }
+            }
+            GymSlutCard(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -331,24 +400,24 @@ internal fun SettingsScreenContent(
                     verticalArrangement = Arrangement.spacedBy(spacing.sm)
                 ) {
                     Text(
-                        text = "Telemetria de uso",
+                        text = stringResource(R.string.settings_telemetry_title),
                         style = MaterialTheme.typography.titleMedium,
                         color = GymSlutTheme.colors.onSurface
                     )
                     Text(
-                        text = "Registra apenas áreas abertas e ações concluídas, sem valores pessoais.",
+                        text = stringResource(R.string.settings_telemetry_subtitle),
                         style = MaterialTheme.typography.bodyMedium,
                         color = GymSlutTheme.colors.onSurfaceVariant
                     )
                     PreferenceSwitchRow(
-                        title = "Coletar telemetria de uso",
-                        subtitle = "Desativar interrompe novos registros e mantém o histórico existente",
+                        title = stringResource(R.string.settings_telemetry_collect_title),
+                        subtitle = stringResource(R.string.settings_telemetry_collect_subtitle),
                         checked = state.telemetryCollectionEnabled,
                         onCheckedChange = onSetTelemetryCollectionEnabled
                     )
                     PreferenceSwitchRow(
-                        title = "Incluir telemetria nos backups",
-                        subtitle = "Desativar mantém eventos no aparelho e fora dos backups R2",
+                        title = stringResource(R.string.settings_telemetry_backup_title),
+                        subtitle = stringResource(R.string.settings_telemetry_backup_subtitle),
                         checked = state.includeTelemetryInBackup,
                         onCheckedChange = onSetIncludeTelemetryInBackup
                     )
@@ -356,13 +425,13 @@ internal fun SettingsScreenContent(
                         onClick = onExportTelemetryCsvClick,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("Exportar telemetria (CSV)")
+                        Text(stringResource(R.string.settings_telemetry_export_csv))
                     }
                     GymSlutSecondaryButton(
                         onClick = onExportTelemetryJsonClick,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("Exportar telemetria (JSON)")
+                        Text(stringResource(R.string.settings_telemetry_export_json))
                     }
                 }
             }
@@ -371,31 +440,38 @@ internal fun SettingsScreenContent(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(spacing.lg),
+                        .padding(spacing.lg)
+                        .selectableGroup(),
                     verticalArrangement = Arrangement.spacedBy(spacing.xs)
                 ) {
                     Text(
-                        text = "Aparência",
+                        text = stringResource(R.string.settings_appearance_title),
                         style = MaterialTheme.typography.titleMedium,
                         color = GymSlutTheme.colors.onSurface
                     )
                     Spacer(modifier = Modifier.height(spacing.xs))
                     ThemeMode.entries.forEach { mode ->
+                        val selected = state.themeMode == mode
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = spacing.minTouchTarget)
-                                .clickable { onSelectThemeMode(mode) },
+                                .selectable(
+                                    selected = selected,
+                                    role = Role.RadioButton,
+                                    onClick = { onSelectThemeMode(mode) }
+                                ),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             RadioButton(
-                                selected = state.themeMode == mode,
-                                onClick = { onSelectThemeMode(mode) }
+                                selected = selected,
+                                onClick = null
                             )
                             Text(
-                                text = mode.labelPtBr,
+                                text = stringResource(mode.labelRes()),
                                 style = MaterialTheme.typography.bodyLarge,
-                                color = GymSlutTheme.colors.onSurface
+                                color = GymSlutTheme.colors.onSurface,
+                                modifier = Modifier.padding(start = spacing.sm)
                             )
                         }
                     }
@@ -410,13 +486,13 @@ internal fun SettingsScreenContent(
                     verticalArrangement = Arrangement.spacedBy(spacing.sm)
                 ) {
                     Text(
-                        text = "Treino e descanso",
+                        text = stringResource(R.string.settings_workout_title),
                         style = MaterialTheme.typography.titleMedium,
                         color = GymSlutTheme.colors.onSurface
                     )
                     PreferenceSwitchRow(
-                        title = "Manter tela ligada durante o treino",
-                        subtitle = "Evita que o celular apague no meio da série",
+                        title = stringResource(R.string.settings_keep_screen_on_title),
+                        subtitle = stringResource(R.string.settings_keep_screen_on_subtitle),
                         checked = state.workoutPreferences.keepScreenOn,
                         onCheckedChange = onSetKeepScreenOn
                     )
@@ -425,8 +501,8 @@ internal fun SettingsScreenContent(
                         color = GymSlutTheme.colors.outlineVariant
                     )
                     PreferenceSwitchRow(
-                        title = "Feedback tátil nas séries",
-                        subtitle = "Vibração leve ao marcar uma série como concluída",
+                        title = stringResource(R.string.settings_haptic_title),
+                        subtitle = stringResource(R.string.settings_haptic_subtitle),
                         checked = state.workoutPreferences.hapticFeedbackEnabled,
                         onCheckedChange = onSetHapticFeedbackEnabled
                     )
@@ -435,8 +511,8 @@ internal fun SettingsScreenContent(
                         color = GymSlutTheme.colors.outlineVariant
                     )
                     PreferenceSwitchRow(
-                        title = "Iniciar descanso automaticamente",
-                        subtitle = "Começa o timer ao marcar uma série como concluída",
+                        title = stringResource(R.string.settings_auto_rest_title),
+                        subtitle = stringResource(R.string.settings_auto_rest_subtitle),
                         checked = state.workoutPreferences.autoStartRestTimer,
                         onCheckedChange = onSetAutoStartRestTimer
                     )
@@ -445,8 +521,8 @@ internal fun SettingsScreenContent(
                         color = GymSlutTheme.colors.outlineVariant
                     )
                     PreferenceSwitchRow(
-                        title = "Vibrar ao finalizar o descanso",
-                        subtitle = "Avisa com vibração quando o tempo zerar",
+                        title = stringResource(R.string.settings_rest_vibration_title),
+                        subtitle = stringResource(R.string.settings_rest_vibration_subtitle),
                         checked = state.workoutPreferences.restTimerVibrationEnabled,
                         onCheckedChange = onSetRestTimerVibrationEnabled
                     )
@@ -455,8 +531,8 @@ internal fun SettingsScreenContent(
                         color = GymSlutTheme.colors.outlineVariant
                     )
                     PreferenceSwitchRow(
-                        title = "Controle na barra de notificações",
-                        subtitle = "Registrar séries, carga e repetições sem abrir o app",
+                        title = stringResource(R.string.settings_notif_control_title),
+                        subtitle = stringResource(R.string.settings_notif_control_subtitle),
                         checked = state.workoutPreferences.workoutNotificationControlEnabled,
                         onCheckedChange = onSetWorkoutNotificationControlEnabled
                     )
@@ -465,8 +541,8 @@ internal fun SettingsScreenContent(
                         color = GymSlutTheme.colors.outlineVariant
                     )
                     PreferenceSwitchRow(
-                        title = "Gamificação (XP, níveis e streaks)",
-                        subtitle = "Exibe progresso opcional na aba Hoje com base no seu histórico",
+                        title = stringResource(R.string.settings_gamification_title),
+                        subtitle = stringResource(R.string.settings_gamification_subtitle),
                         checked = state.gamificationEnabled,
                         onCheckedChange = onSetGamificationEnabled
                     )
@@ -481,12 +557,12 @@ internal fun SettingsScreenContent(
                     verticalArrangement = Arrangement.spacedBy(spacing.sm)
                 ) {
                     Text(
-                        text = "Backup de dados",
+                        text = stringResource(R.string.settings_backup_title),
                         style = MaterialTheme.typography.titleMedium,
                         color = GymSlutTheme.colors.onSurface
                     )
                     Text(
-                        text = "Exporte um pacote .zip com seus aparelhos, exercícios, planos, histórico, fotos customizadas e preferências do app, ou restaure backups .zip e .json antigos.",
+                        text = stringResource(R.string.settings_backup_subtitle),
                         style = MaterialTheme.typography.bodyMedium,
                         color = GymSlutTheme.colors.onSurfaceVariant
                     )
@@ -495,13 +571,13 @@ internal fun SettingsScreenContent(
                         onClick = onExportBackupClick,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("Exportar backup (.zip)")
+                        Text(stringResource(R.string.settings_backup_export))
                     }
                     GymSlutSecondaryButton(
                         onClick = onRestoreBackupClick,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("Restaurar backup (.zip ou .json)")
+                        Text(stringResource(R.string.settings_backup_restore))
                     }
                 }
             }
@@ -511,16 +587,24 @@ internal fun SettingsScreenContent(
                     modifier = Modifier.fillMaxWidth().padding(spacing.lg),
                     verticalArrangement = Arrangement.spacedBy(spacing.sm)
                 ) {
-                    Text("Lembretes de medidas corporais", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        stringResource(R.string.settings_body_reminders_title),
+                        style = MaterialTheme.typography.titleMedium
+                    )
                     val weight = state.bodyMeasurementReminders.firstOrNull { it.id == "body_weight" }
                     val waist = state.bodyMeasurementReminders.firstOrNull { it.id == "waist_measurement" }
+                    val enabledText = stringResource(R.string.bodyweight_reminder_enabled)
+                    val disabledText = stringResource(R.string.bodyweight_reminder_disabled)
                     Text(
-                        "Peso: ${if (weight?.enabled == true) "Ativo" else "Desativado"} · " +
-                            "Cintura: ${if (waist?.enabled == true) "Ativo" else "Desativado"}",
+                        stringResource(
+                            R.string.settings_body_reminders_status,
+                            if (weight?.enabled == true) enabledText else disabledText,
+                            if (waist?.enabled == true) enabledText else disabledText
+                        ),
                         style = MaterialTheme.typography.bodyMedium
                     )
                     GymSlutSecondaryButton(onClick = onOpenBodyMeasurementReminders) {
-                        Text("Configurar medidas")
+                        Text(stringResource(R.string.settings_body_reminders_action))
                     }
                 }
             }
@@ -555,20 +639,29 @@ internal fun SettingsScreenContent(
                     verticalArrangement = Arrangement.spacedBy(spacing.xs)
                 ) {
                     Text(
-                        text = "Sobre",
+                        text = stringResource(R.string.settings_about_title),
                         style = MaterialTheme.typography.titleMedium,
                         color = GymSlutTheme.colors.onSurface
                     )
                     Spacer(modifier = Modifier.height(spacing.xs))
                     GymSlutWordmark()
-                    val buildLabel = if (BuildConfig.DEBUG) " • Debug" else ""
+                    val buildLabel = if (BuildConfig.DEBUG) {
+                        stringResource(R.string.settings_about_debug_suffix)
+                    } else {
+                        ""
+                    }
                     Text(
-                        text = "v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})$buildLabel",
+                        text = stringResource(
+                            R.string.settings_about_version,
+                            BuildConfig.VERSION_NAME,
+                            BuildConfig.VERSION_CODE,
+                            buildLabel
+                        ),
                         style = numeric.metricSmall,
                         color = GymSlutTheme.colors.onSurfaceVariant
                     )
                     Text(
-                        text = "100% offline • Licença MIT",
+                        text = stringResource(R.string.settings_about_footer),
                         style = MaterialTheme.typography.bodySmall,
                         color = GymSlutTheme.colors.onSurfaceVariant
                     )
@@ -584,18 +677,18 @@ internal fun SettingsScreenContent(
                         verticalArrangement = Arrangement.spacedBy(spacing.sm)
                     ) {
                         GymSlutStatusBadge(
-                            text = "DEBUG ONLY",
+                            text = stringResource(R.string.settings_debug_badge),
                             containerColor = GymSlutTheme.colors.secondary,
                             contentColor = GymSlutTheme.colors.onSecondary,
                             borderColor = GymSlutTheme.colors.secondary
                         )
                         Text(
-                            text = "Ferramentas de Debug",
+                            text = stringResource(R.string.settings_debug_title),
                             style = MaterialTheme.typography.titleMedium,
                             color = GymSlutTheme.colors.onSecondaryContainer
                         )
                         Text(
-                            text = "Diagnóstico local do Room, vitrine do Design System e utilitários exclusivos desta variante de testes.",
+                            text = stringResource(R.string.settings_debug_subtitle),
                             style = MaterialTheme.typography.bodySmall,
                             color = GymSlutTheme.colors.onSecondaryContainer
                         )
@@ -603,7 +696,7 @@ internal fun SettingsScreenContent(
                             onClick = onOpenDebugTools,
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text("Abrir ferramentas de Debug")
+                            Text(stringResource(R.string.settings_debug_open))
                         }
                     }
                 }
@@ -613,26 +706,33 @@ internal fun SettingsScreenContent(
 
     state.pendingRestore?.let { summary ->
         val legacyNote = if (summary.isLegacyJson) {
-            "\n\nFormato JSON legado (sem fotos locais)."
+            stringResource(R.string.settings_restore_legacy_note)
         } else {
             ""
         }
         val preferencesNote = if (summary.includesUserPreferences) {
-            "\n• O tema, as preferências de treino e as políticas de backup na nuvem também serão restaurados."
+            stringResource(R.string.settings_restore_preferences_note)
         } else {
             ""
         }
         GymSlutConfirmDialog(
             onDismissRequest = onCancelRestore,
-            title = "Restaurar backup",
-            message = "Esta ação substituirá todos os dados atuais por:\n" +
-                "• ${summary.planCount} plano(s) de treino e ${summary.sessionCount} sessão(ões)\n" +
-                "• ${summary.equipmentCount} aparelho(s) e ${summary.exerciseCount} exercício(s)\n" +
-                "• ${summary.mealPlanCount} plano(s) alimentar(es) e ${summary.foodItemCount} alimento(s)\n" +
-                "• ${summary.bodyWeightCount} pesagem(ns) e ${summary.waistMeasurementCount} medida(s) de cintura\n" +
-                "• ${summary.customPhotoCount} foto(s) customizada(s)$preferencesNote$legacyNote\n\n" +
-                "Deseja continuar?",
-            confirmLabel = "Restaurar",
+            title = stringResource(R.string.settings_restore_dialog_title),
+            message = stringResource(
+                R.string.settings_restore_dialog_message,
+                summary.planCount,
+                summary.sessionCount,
+                summary.equipmentCount,
+                summary.exerciseCount,
+                summary.mealPlanCount,
+                summary.foodItemCount,
+                summary.bodyWeightCount,
+                summary.waistMeasurementCount,
+                summary.customPhotoCount,
+                preferencesNote,
+                legacyNote
+            ),
+            confirmLabel = stringResource(R.string.action_restore),
             isDestructive = true,
             onConfirm = onConfirmRestore
         )
@@ -679,28 +779,29 @@ private fun CloudBackupSectionCard(
 ) {
     val spacing = GymSlutTheme.spacing
     val numeric = GymSlutTheme.numericTypography
+    val locale = rememberAppLocale()
 
     val (badgeText, badgeContainer, badgeContent, badgeBorder) = when {
         !cloudState.isConfigured -> Tuple4(
-            "NÃO CONFIGURADO",
+            stringResource(R.string.settings_cloud_badge_unconfigured),
             GymSlutTheme.colors.surfaceVariant,
             GymSlutTheme.colors.onSurfaceVariant,
             GymSlutTheme.colors.outlineVariant
         )
         cloudState.isSyncing -> Tuple4(
-            "SINCRONIZANDO",
+            stringResource(R.string.settings_cloud_badge_syncing),
             GymSlutTheme.colors.secondaryContainer,
             GymSlutTheme.colors.onSecondaryContainer,
             GymSlutTheme.colors.secondary
         )
         cloudState.status.lastStatus == CloudSyncStatus.ERROR -> Tuple4(
-            "ERRO",
+            stringResource(R.string.settings_cloud_badge_error),
             GymSlutTheme.colors.errorContainer,
             GymSlutTheme.colors.onErrorContainer,
             GymSlutTheme.colors.error
         )
         else -> Tuple4(
-            "CONECTADO",
+            stringResource(R.string.settings_cloud_badge_connected),
             GymSlutTheme.colors.primaryContainer,
             GymSlutTheme.colors.onPrimaryContainer,
             GymSlutTheme.colors.primary
@@ -720,7 +821,7 @@ private fun CloudBackupSectionCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Backup na Nuvem (Cloudflare R2)",
+                    text = stringResource(R.string.settings_cloud_title),
                     style = MaterialTheme.typography.titleMedium,
                     color = GymSlutTheme.colors.onSurface,
                     modifier = Modifier.weight(1f)
@@ -735,7 +836,7 @@ private fun CloudBackupSectionCard(
 
             if (!cloudState.isConfigured) {
                 Text(
-                    text = "Envie seus backups .zip (dados e fotos) automaticamente para o seu próprio bucket Cloudflare R2, 100% sob seu controle.",
+                    text = stringResource(R.string.settings_cloud_description),
                     style = MaterialTheme.typography.bodyMedium,
                     color = GymSlutTheme.colors.onSurfaceVariant
                 )
@@ -744,7 +845,7 @@ private fun CloudBackupSectionCard(
                     onClick = onOpenCloudConfig,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Configurar Cloudflare R2")
+                    Text(stringResource(R.string.settings_cloud_configure))
                 }
             } else {
                 Text(
@@ -758,7 +859,11 @@ private fun CloudBackupSectionCard(
                 if (lastSuccessMs != null) {
                     val sizeLabel = lastBytes?.let { " (${formatBytes(it)})" }.orEmpty()
                     Text(
-                        text = "Último backup: ${formatEpochTimestamp(lastSuccessMs)}$sizeLabel",
+                        text = stringResource(
+                            R.string.settings_cloud_last_backup,
+                            formatEpochTimestamp(lastSuccessMs, locale),
+                            sizeLabel
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = GymSlutTheme.colors.onSurfaceVariant
                     )
@@ -775,22 +880,22 @@ private fun CloudBackupSectionCard(
                 HorizontalDivider(color = GymSlutTheme.colors.outlineVariant.copy(alpha = 0.5f))
 
                 PreferenceSwitchRow(
-                    title = "Backup automático",
-                    subtitle = "Envia ao finalizar treinos e 1× por dia",
+                    title = stringResource(R.string.settings_cloud_auto_title),
+                    subtitle = stringResource(R.string.settings_cloud_auto_subtitle),
                     checked = cloudState.settings.autoBackupEnabled,
                     onCheckedChange = onSetAutoBackupEnabled
                 )
                 HorizontalDivider(color = GymSlutTheme.colors.outlineVariant.copy(alpha = 0.5f))
                 PreferenceSwitchRow(
-                    title = "Somente no Wi-Fi",
-                    subtitle = "Evita consumo de dados móveis com fotos",
+                    title = stringResource(R.string.settings_cloud_wifi_title),
+                    subtitle = stringResource(R.string.settings_cloud_wifi_subtitle),
                     checked = cloudState.settings.wifiOnly,
                     onCheckedChange = onSetWifiOnly
                 )
                 HorizontalDivider(color = GymSlutTheme.colors.outlineVariant.copy(alpha = 0.5f))
 
                 Text(
-                    text = "Manter últimos backups",
+                    text = stringResource(R.string.settings_cloud_retention_title),
                     style = MaterialTheme.typography.titleSmall,
                     color = GymSlutTheme.colors.onSurface
                 )
@@ -815,24 +920,35 @@ private fun CloudBackupSectionCard(
                     enabled = !isSyncing,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(if (isSyncing) "Sincronizando..." else "Fazer backup agora")
+                    Text(
+                        stringResource(
+                            if (isSyncing) R.string.health_syncing_ellipsis
+                            else R.string.settings_cloud_backup_now
+                        )
+                    )
                 }
                 GymSlutSecondaryButton(
                     onClick = onOpenCloudRestore,
                     enabled = !isSyncing,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Restaurar da nuvem")
+                    Text(stringResource(R.string.settings_cloud_restore))
                 }
                 GymSlutTextButton(
                     onClick = onOpenCloudConfig,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Configurar / Desconectar R2")
+                    Text(stringResource(R.string.settings_cloud_manage))
                 }
             }
         }
     }
+}
+
+private fun ThemeMode.labelRes(): Int = when (this) {
+    ThemeMode.DARK -> R.string.settings_theme_dark
+    ThemeMode.LIGHT -> R.string.settings_theme_light
+    ThemeMode.SYSTEM -> R.string.settings_theme_system
 }
 
 private data class Tuple4<A, B, C, D>(
@@ -895,26 +1011,32 @@ private fun HealthConnectSectionCard(
 ) {
     val spacing = GymSlutTheme.spacing
     val numeric = GymSlutTheme.numericTypography
+    val locale = rememberAppLocale()
 
     val statusText = when {
         healthState.availability == HealthConnectAvailability.NOT_INSTALLED ->
-            "Health Connect não instalado"
+            stringResource(R.string.settings_hc_status_not_installed)
         healthState.availability == HealthConnectAvailability.NOT_SUPPORTED ->
-            "Não suportado neste aparelho"
+            stringResource(R.string.settings_hc_status_not_supported)
         healthState.permissions.allDataPermissionsGranted ->
-            "Conectado"
+            stringResource(R.string.settings_hc_status_connected)
         healthState.permissions.hasAnyDataPermission ->
-            "Permissões parciais"
+            stringResource(R.string.settings_hc_status_partial)
         else ->
-            "Permissões pendentes"
+            stringResource(R.string.settings_hc_status_pending)
     }
 
+    val sleepLabel = stringResource(R.string.health_domain_sleep)
+    val stepsLabel = stringResource(R.string.health_domain_steps)
+    val hydrationLabel = stringResource(R.string.health_domain_hydration)
+    val historyLabel = stringResource(R.string.settings_hc_perm_history)
     val activePermissionsSummary = buildList {
-        if (healthState.permissions.sleepGranted) add("Sono")
-        if (healthState.permissions.stepsGranted) add("Passos")
-        if (healthState.permissions.hydrationGranted) add("Hidratação")
-        if (healthState.permissions.historyGranted) add("Histórico > 30d")
-    }.takeIf { it.isNotEmpty() }?.joinToString(" • ") ?: "Nenhuma permissão concedida"
+        if (healthState.permissions.sleepGranted) add(sleepLabel)
+        if (healthState.permissions.stepsGranted) add(stepsLabel)
+        if (healthState.permissions.hydrationGranted) add(hydrationLabel)
+        if (healthState.permissions.historyGranted) add(historyLabel)
+    }.takeIf { it.isNotEmpty() }?.joinToString(" • ")
+        ?: stringResource(R.string.settings_hc_perm_none)
 
     GymSlutCard(modifier = Modifier.fillMaxWidth()) {
         Column(
@@ -929,12 +1051,12 @@ private fun HealthConnectSectionCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Saúde (Health Connect)",
+                    text = stringResource(R.string.settings_hc_title),
                     style = MaterialTheme.typography.titleMedium,
                     color = GymSlutTheme.colors.onSurface
                 )
                 GymSlutStatusBadge(
-                    text = statusText.uppercase(),
+                    text = statusText.uppercase(locale),
                     containerColor = if (healthState.permissions.hasAnyDataPermission) {
                         GymSlutTheme.colors.primaryContainer
                     } else {
@@ -954,17 +1076,20 @@ private fun HealthConnectSectionCard(
             }
 
             Text(
-                text = "Permissões ativas: $activePermissionsSummary",
+                text = stringResource(R.string.settings_hc_active_permissions, activePermissionsSummary),
                 style = MaterialTheme.typography.bodySmall,
                 color = GymSlutTheme.colors.onSurfaceVariant
             )
             Text(
-                text = "Última sync: ${HealthFormatters.formatLastSync(healthState.lastSyncEpochMs)}",
+                text = stringResource(
+                    R.string.settings_hc_last_sync,
+                    HealthFormatters.formatLastSync(healthState.lastSyncEpochMs, locale = locale)
+                ),
                 style = numeric.metricSmall,
                 color = GymSlutTheme.colors.onSurfaceVariant
             )
             Text(
-                text = "Para Galaxy Fit/Watch, ative Configurações → Health Connect dentro do app Samsung Health.",
+                text = stringResource(R.string.settings_hc_samsung_tip),
                 style = MaterialTheme.typography.bodySmall,
                 color = GymSlutTheme.colors.onSurfaceVariant
             )
@@ -978,11 +1103,13 @@ private fun HealthConnectSectionCard(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
-                            if (healthState.permissions.hasAnyDataPermission) {
-                                "Gerenciar permissões"
-                            } else {
-                                "Conectar Health Connect"
-                            }
+                            stringResource(
+                                if (healthState.permissions.hasAnyDataPermission) {
+                                    R.string.settings_hc_manage_permissions
+                                } else {
+                                    R.string.settings_hc_connect
+                                }
+                            )
                         )
                     }
                     if (healthState.permissions.hasAnyDataPermission) {
@@ -991,14 +1118,19 @@ private fun HealthConnectSectionCard(
                             enabled = !healthState.isSyncing,
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text(if (healthState.isSyncing) "Sincronizando..." else "Sincronizar agora")
+                            Text(
+                                stringResource(
+                                    if (healthState.isSyncing) R.string.health_syncing_ellipsis
+                                    else R.string.health_sync_now
+                                )
+                            )
                         }
                         GymSlutSecondaryButton(
                             onClick = onReimportHistory,
                             enabled = !healthState.isSyncing,
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text("Reimportar histórico")
+                            Text(stringResource(R.string.settings_hc_reimport_history))
                         }
                     }
                 }
@@ -1007,12 +1139,12 @@ private fun HealthConnectSectionCard(
                         onClick = onOpenHealthConnectApp,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("Instalar Health Connect")
+                        Text(stringResource(R.string.health_install_hc))
                     }
                 }
                 HealthConnectAvailability.NOT_SUPPORTED -> {
                     Text(
-                        text = "Este dispositivo não suporta a leitura do Android Health Connect.",
+                        text = stringResource(R.string.settings_hc_not_supported_description),
                         style = MaterialTheme.typography.bodySmall,
                         color = GymSlutTheme.colors.onSurfaceVariant
                     )
@@ -1024,21 +1156,26 @@ private fun HealthConnectSectionCard(
                 enabled = !isImportingSamsungHealth,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text(if (isImportingSamsungHealth) "Lendo export..." else "Importar Samsung Health (.zip / CSV)")
+                Text(
+                    stringResource(
+                        if (isImportingSamsungHealth) R.string.settings_hc_reading_export
+                        else R.string.settings_hc_import_samsung_file
+                    )
+                )
             }
             GymSlutTextButton(
                 onClick = onImportSamsungHealthFolder,
                 enabled = !isImportingSamsungHealth,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Importar pasta do Samsung Health")
+                Text(stringResource(R.string.settings_hc_import_samsung_folder))
             }
 
             GymSlutTextButton(
                 onClick = onOpenHealth,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Abrir Saúde")
+                Text(stringResource(R.string.settings_hc_open_health))
             }
         }
     }

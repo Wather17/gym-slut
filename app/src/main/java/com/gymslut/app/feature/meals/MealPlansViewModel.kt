@@ -2,6 +2,7 @@ package com.gymslut.app.feature.meals
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gymslut.app.R
 import com.gymslut.app.core.telemetry.NoOpUsageTelemetry
 import com.gymslut.app.core.telemetry.UsageEventType
 import com.gymslut.app.core.telemetry.UsageTelemetry
@@ -112,7 +113,7 @@ class MealPlansViewModel private constructor(
         onSaved: (Long?) -> Unit
     ) {
         if (name.trim().isEmpty()) {
-            editorError.value = "Informe o nome do plano alimentar."
+            editorError.value = encodeMealRes(R.string.meals_err_plan_name_required)
             return
         }
         viewModelScope.launch {
@@ -123,20 +124,20 @@ class MealPlansViewModel private constructor(
                         notes = notes,
                         activate = activate
                     )
-                    bannerMessage.value = "Plano alimentar criado."
+                    bannerMessage.value = encodeMealRes(R.string.meals_msg_plan_created)
                     editorError.value = null
                     onSaved(newId)
                 } else {
                     mealPlanRepository.updatePlan(editingPlan.id, name, notes)
-                    bannerMessage.value = "Plano alimentar atualizado."
+                    bannerMessage.value = encodeMealRes(R.string.meals_msg_plan_updated)
                     editorError.value = null
                     onSaved(editingPlan.id)
                 }
                 usageTelemetry.record(UsageEventType.MEAL_PLAN_SAVED)
             } catch (e: DuplicateResourceException) {
-                editorError.value = e.message ?: "Plano alimentar duplicado."
+                editorError.value = e.message ?: encodeMealRes(R.string.meals_err_plan_duplicate)
             } catch (e: IllegalArgumentException) {
-                editorError.value = e.message ?: "Dados inválidos."
+                editorError.value = e.message ?: encodeMealRes(R.string.meals_err_invalid_data)
             }
         }
     }
@@ -144,7 +145,7 @@ class MealPlansViewModel private constructor(
     fun activatePlan(planId: Long) {
         viewModelScope.launch {
             runCatching { mealPlanRepository.activatePlan(planId) }
-                .onSuccess { bannerMessage.value = "Plano alimentar ativado." }
+                .onSuccess { bannerMessage.value = encodeMealRes(R.string.meals_msg_plan_activated) }
         }
     }
 
@@ -152,7 +153,7 @@ class MealPlansViewModel private constructor(
         viewModelScope.launch {
             mealPlanRepository.deletePlan(plan.id)
             usageTelemetry.record(UsageEventType.MEAL_PLAN_DELETED)
-            bannerMessage.value = "Plano \"${plan.name}\" excluído."
+            bannerMessage.value = encodeMealRes(R.string.meals_msg_plan_deleted, plan.name)
         }
     }
 
@@ -169,11 +170,11 @@ class MealPlansViewModel private constructor(
                 }
             } catch (e: MealPlanTransferValidationException) {
                 importState.update {
-                    it.copy(error = e.message ?: "JSON de plano alimentar inválido.")
+                    it.copy(error = e.message ?: encodeMealRes(R.string.meals_err_import_json_invalid))
                 }
             } catch (e: IllegalArgumentException) {
                 importState.update {
-                    it.copy(error = e.message ?: "Erro ao analisar o JSON.")
+                    it.copy(error = e.message ?: encodeMealRes(R.string.meals_err_import_json_analyze_failed))
                 }
             }
         }
@@ -216,13 +217,13 @@ class MealPlansViewModel private constructor(
             runCatching { manager.buildAiPrompt() }
                 .onSuccess(onPromptReady)
                 .onFailure {
-                    bannerMessage.value = it.message ?: "Não foi possível gerar o prompt alimentar."
+                    bannerMessage.value = it.message ?: encodeMealRes(R.string.meals_err_ai_prompt_failed)
                 }
         }
     }
 
     fun notifyPromptCopied() {
-        bannerMessage.value = "Prompt alimentar copiado para a área de transferência."
+        bannerMessage.value = encodeMealRes(R.string.meals_msg_ai_prompt_copied)
     }
 
     fun confirmImport(onImported: (Long) -> Unit = {}) {
@@ -240,19 +241,19 @@ class MealPlansViewModel private constructor(
                 )
                 usageTelemetry.record(UsageEventType.MEAL_PLAN_SAVED)
                 importState.value = ImportUiSlice()
-                bannerMessage.value = "Plano \"${preview.planName.trim()}\" importado."
+                bannerMessage.value = encodeMealRes(R.string.meals_msg_plan_imported, preview.planName.trim())
                 onImported(planId)
             } catch (e: DuplicateResourceException) {
                 importState.update {
-                    it.copy(isImporting = false, error = e.message ?: "Plano alimentar duplicado.")
+                    it.copy(isImporting = false, error = e.message ?: encodeMealRes(R.string.meals_err_plan_duplicate))
                 }
             } catch (e: MealPlanTransferValidationException) {
                 importState.update {
-                    it.copy(isImporting = false, error = e.message ?: "Dados inválidos na importação.")
+                    it.copy(isImporting = false, error = e.message ?: encodeMealRes(R.string.meals_err_import_invalid_data))
                 }
             } catch (e: IllegalArgumentException) {
                 importState.update {
-                    it.copy(isImporting = false, error = e.message ?: "Dados inválidos na importação.")
+                    it.copy(isImporting = false, error = e.message ?: encodeMealRes(R.string.meals_err_import_invalid_data))
                 }
             }
         }

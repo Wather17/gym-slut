@@ -1,5 +1,6 @@
 package com.gymslut.app.feature.bodyweight
 
+import com.gymslut.app.core.locale.AppLocaleHelper
 import com.gymslut.app.data.local.entity.BodyWeightEntity
 import com.gymslut.app.data.local.entity.WaistMeasurementEntity
 import java.text.DecimalFormat
@@ -21,41 +22,107 @@ sealed interface BodyWeightInputResult {
 
 object BodyWeightFormatters {
 
-    private val ptBrLocale: Locale = Locale.forLanguageTag("pt-BR")
+    private val ptBrLocale: Locale = AppLocaleHelper.PT_BR
     private val ptBrSymbols: DecimalFormatSymbols = DecimalFormatSymbols(ptBrLocale)
 
-    private val fullDateFormatter: DateTimeFormatter =
-        DateTimeFormatter.ofPattern("dd/MM/yyyy", ptBrLocale)
-    private val shortDateFormatter: DateTimeFormatter =
-        DateTimeFormatter.ofPattern("dd/MM", ptBrLocale)
+    private fun resolveLocale(locale: Locale): Locale =
+        if (AppLocaleHelper.isEnglish(locale)) AppLocaleHelper.EN else ptBrLocale
+
+    private fun symbolsFor(locale: Locale): DecimalFormatSymbols =
+        if (AppLocaleHelper.isEnglish(locale)) DecimalFormatSymbols(AppLocaleHelper.EN) else ptBrSymbols
+
+    private fun fullDateFormatter(locale: Locale): DateTimeFormatter =
+        if (AppLocaleHelper.isEnglish(locale)) {
+            DateTimeFormatter.ofPattern("MM/dd/yyyy", AppLocaleHelper.EN)
+        } else {
+            DateTimeFormatter.ofPattern("dd/MM/yyyy", ptBrLocale)
+        }
+
+    private fun shortDateFormatter(locale: Locale): DateTimeFormatter =
+        if (AppLocaleHelper.isEnglish(locale)) {
+            DateTimeFormatter.ofPattern("MM/dd", AppLocaleHelper.EN)
+        } else {
+            DateTimeFormatter.ofPattern("dd/MM", ptBrLocale)
+        }
+
     private val timeFormatter: DateTimeFormatter =
         DateTimeFormatter.ofPattern("HH:mm", ptBrLocale)
-    private val dateTimeFormatter: DateTimeFormatter =
-        DateTimeFormatter.ofPattern("dd/MM/yyyy • HH:mm", ptBrLocale)
-    private val monthYearFormatter: DateTimeFormatter =
-        DateTimeFormatter.ofPattern("MMMM yyyy", ptBrLocale)
 
-    fun parseWeightKgInput(rawInput: String): BodyWeightInputResult = parsePositiveMeasurement(
-        rawInput = rawInput,
-        emptyMessage = "Informe o peso em kg.",
-        separatorMessage = "Use apenas vírgula ou ponto como separador decimal (ex.: 78,5).",
-        invalidNumberMessage = "Informe um peso numérico válido (ex.: 78,5).",
-        nonPositiveMessage = "O peso deve ser maior que zero.",
-        minValue = MIN_WEIGHT_KG,
-        maxValue = MAX_WEIGHT_KG,
-        outOfRangeMessage = "Informe um peso entre 1 kg e 500 kg."
-    )
+    private fun dateTimeFormatter(locale: Locale): DateTimeFormatter =
+        if (AppLocaleHelper.isEnglish(locale)) {
+            DateTimeFormatter.ofPattern("MM/dd/yyyy • HH:mm", AppLocaleHelper.EN)
+        } else {
+            DateTimeFormatter.ofPattern("dd/MM/yyyy • HH:mm", ptBrLocale)
+        }
 
-    fun parseWaistCmInput(rawInput: String): BodyWeightInputResult = parsePositiveMeasurement(
-        rawInput = rawInput,
-        emptyMessage = "Informe a medida da cintura em cm.",
-        separatorMessage = "Use apenas vírgula ou ponto como separador decimal (ex.: 93,5).",
-        invalidNumberMessage = "Informe uma medida numérica válida (ex.: 93,5).",
-        nonPositiveMessage = "A medida da cintura deve ser maior que zero.",
-        minValue = MIN_WAIST_CM,
-        maxValue = MAX_WAIST_CM,
-        outOfRangeMessage = "Informe uma medida entre 10 cm e 300 cm."
-    )
+    private fun monthYearFormatter(locale: Locale): DateTimeFormatter =
+        DateTimeFormatter.ofPattern("MMMM yyyy", resolveLocale(locale))
+
+    fun parseWeightKgInput(
+        rawInput: String,
+        locale: Locale = ptBrLocale
+    ): BodyWeightInputResult {
+        val en = AppLocaleHelper.isEnglish(locale)
+        return parsePositiveMeasurement(
+            rawInput = rawInput,
+            emptyMessage = if (en) "Enter weight in kg." else "Informe o peso em kg.",
+            separatorMessage = if (en) {
+                "Use only a comma or period as the decimal separator (e.g. 78.5)."
+            } else {
+                "Use apenas vírgula ou ponto como separador decimal (ex.: 78,5)." // i18n-ignore: JVM PT-BR formatter fallback
+            },
+            invalidNumberMessage = if (en) {
+                "Enter a valid numeric weight (e.g. 78.5)."
+            } else {
+                "Informe um peso numérico válido (ex.: 78,5)." // i18n-ignore: JVM PT-BR formatter fallback
+            },
+            nonPositiveMessage = if (en) {
+                "Weight must be greater than zero."
+            } else {
+                "O peso deve ser maior que zero."
+            },
+            minValue = MIN_WEIGHT_KG,
+            maxValue = MAX_WEIGHT_KG,
+            outOfRangeMessage = if (en) {
+                "Enter a weight between 1 kg and 500 kg."
+            } else {
+                "Informe um peso entre 1 kg e 500 kg."
+            }
+        )
+    }
+
+    fun parseWaistCmInput(
+        rawInput: String,
+        locale: Locale = ptBrLocale
+    ): BodyWeightInputResult {
+        val en = AppLocaleHelper.isEnglish(locale)
+        return parsePositiveMeasurement(
+            rawInput = rawInput,
+            emptyMessage = if (en) "Enter waist measurement in cm." else "Informe a medida da cintura em cm.",
+            separatorMessage = if (en) {
+                "Use only a comma or period as the decimal separator (e.g. 93.5)."
+            } else {
+                "Use apenas vírgula ou ponto como separador decimal (ex.: 93,5)." // i18n-ignore: JVM PT-BR formatter fallback
+            },
+            invalidNumberMessage = if (en) {
+                "Enter a valid numeric measurement (e.g. 93.5)."
+            } else {
+                "Informe uma medida numérica válida (ex.: 93,5)." // i18n-ignore: JVM PT-BR formatter fallback
+            },
+            nonPositiveMessage = if (en) {
+                "Waist measurement must be greater than zero."
+            } else {
+                "A medida da cintura deve ser maior que zero."
+            },
+            minValue = MIN_WAIST_CM,
+            maxValue = MAX_WAIST_CM,
+            outOfRangeMessage = if (en) {
+                "Enter a measurement between 10 cm and 300 cm."
+            } else {
+                "Informe uma medida entre 10 cm e 300 cm."
+            }
+        )
+    }
 
     private fun parsePositiveMeasurement(
         rawInput: String,
@@ -97,28 +164,34 @@ object BodyWeightFormatters {
     private const val MAX_WAIST_CM = 300.0
     private val PLAIN_DECIMAL_REGEX = Regex("^[+-]?[0-9]+([.,][0-9]+)?$")
 
-    fun formatWeightKg(weightKg: Double): String = formatValueWithUnit(weightKg, "kg")
+    fun formatWeightKg(weightKg: Double, locale: Locale = ptBrLocale): String =
+        formatValueWithUnit(weightKg, "kg", locale)
 
-    fun formatWaistCm(circumferenceCm: Double): String = formatValueWithUnit(circumferenceCm, "cm")
+    fun formatWaistCm(circumferenceCm: Double, locale: Locale = ptBrLocale): String =
+        formatValueWithUnit(circumferenceCm, "cm", locale)
 
-    fun formatTrendKg(movingAverageKg: Double): String = formatTrendWithUnit(movingAverageKg, "kg")
+    fun formatTrendKg(movingAverageKg: Double, locale: Locale = ptBrLocale): String =
+        formatTrendWithUnit(movingAverageKg, "kg", locale)
 
-    fun formatTrendCm(movingAverageCm: Double): String = formatTrendWithUnit(movingAverageCm, "cm")
+    fun formatTrendCm(movingAverageCm: Double, locale: Locale = ptBrLocale): String =
+        formatTrendWithUnit(movingAverageCm, "cm", locale)
 
-    fun formatDeltaKg(deltaKg: Double): String = formatDeltaWithUnit(deltaKg, "kg")
+    fun formatDeltaKg(deltaKg: Double, locale: Locale = ptBrLocale): String =
+        formatDeltaWithUnit(deltaKg, "kg", locale)
 
-    fun formatDeltaCm(deltaCm: Double): String = formatDeltaWithUnit(deltaCm, "cm")
+    fun formatDeltaCm(deltaCm: Double, locale: Locale = ptBrLocale): String =
+        formatDeltaWithUnit(deltaCm, "cm", locale)
 
-    private fun formatValueWithUnit(value: Double, unit: String): String {
-        val decimalFormat = DecimalFormat("0.##", ptBrSymbols)
+    private fun formatValueWithUnit(value: Double, unit: String, locale: Locale): String {
+        val decimalFormat = DecimalFormat("0.##", symbolsFor(locale))
         return "${decimalFormat.format(value)} $unit"
     }
 
-    private fun formatTrendWithUnit(movingAverage: Double, unit: String): String =
-        String.format(ptBrLocale, "%.2f %s", movingAverage, unit)
+    private fun formatTrendWithUnit(movingAverage: Double, unit: String, locale: Locale): String =
+        String.format(resolveLocale(locale), "%.2f %s", movingAverage, unit)
 
-    private fun formatDeltaWithUnit(delta: Double, unit: String): String {
-        val decimalFormat = DecimalFormat("0.##", ptBrSymbols)
+    private fun formatDeltaWithUnit(delta: Double, unit: String, locale: Locale): String {
+        val decimalFormat = DecimalFormat("0.##", symbolsFor(locale))
         val formatted = decimalFormat.format(abs(delta))
         return when {
             formatted == "0" -> "0 $unit"
@@ -127,32 +200,43 @@ object BodyWeightFormatters {
         }
     }
 
-    fun formatInputWeight(weightKg: Double): String =
-        DecimalFormat("0.##", ptBrSymbols).format(weightKg)
+    fun formatInputWeight(weightKg: Double, locale: Locale = ptBrLocale): String =
+        DecimalFormat("0.##", symbolsFor(locale)).format(weightKg)
 
-    fun formatAxisValue(value: Double, span: Double = 1.0): String {
+    fun formatAxisValue(value: Double, span: Double = 1.0, locale: Locale = ptBrLocale): String {
         val pattern = if (span < 0.4) "0.##" else "0.#"
-        return DecimalFormat(pattern, ptBrSymbols).format(value)
+        return DecimalFormat(pattern, symbolsFor(locale)).format(value)
     }
 
-    fun formatDate(date: LocalDate): String = date.format(fullDateFormatter)
+    fun formatDate(date: LocalDate, locale: Locale = ptBrLocale): String =
+        date.format(fullDateFormatter(locale))
 
-    fun formatShortDate(date: LocalDate): String = date.format(shortDateFormatter)
+    fun formatShortDate(date: LocalDate, locale: Locale = ptBrLocale): String =
+        date.format(shortDateFormatter(locale))
 
     fun formatTime(time: LocalTime): String = time.format(timeFormatter)
 
-    fun formatMonthYear(yearMonth: YearMonth): String {
-        val raw = yearMonth.format(monthYearFormatter)
+    fun formatMonthYear(yearMonth: YearMonth, locale: Locale = ptBrLocale): String {
+        val resolved = resolveLocale(locale)
+        val raw = yearMonth.format(monthYearFormatter(resolved))
         return raw.replaceFirstChar { ch ->
-            if (ch.isLowerCase()) ch.titlecase(ptBrLocale) else ch.toString()
+            if (ch.isLowerCase()) ch.titlecase(resolved) else ch.toString()
         }
     }
 
-    fun formatEntryCount(count: Int): String =
-        if (count == 1) "1 registro" else "$count registros"
+    fun formatEntryCount(count: Int, locale: Locale = ptBrLocale): String =
+        if (AppLocaleHelper.isEnglish(locale)) {
+            if (count == 1) "1 record" else "$count records"
+        } else {
+            if (count == 1) "1 registro" else "$count registros"
+        }
 
-    fun formatEpochDateTime(epochMs: Long, zoneId: ZoneId = ZoneId.systemDefault()): String {
-        return Instant.ofEpochMilli(epochMs).atZone(zoneId).format(dateTimeFormatter)
+    fun formatEpochDateTime(
+        epochMs: Long,
+        zoneId: ZoneId = ZoneId.systemDefault(),
+        locale: Locale = ptBrLocale
+    ): String {
+        return Instant.ofEpochMilli(epochMs).atZone(zoneId).format(dateTimeFormatter(locale))
     }
 
     fun combineDateAndTime(
@@ -166,20 +250,23 @@ object BodyWeightFormatters {
     fun formatCompactSummary(
         entries: List<BodyWeightEntity>,
         referenceDate: LocalDate,
-        zoneId: ZoneId = ZoneId.systemDefault()
+        zoneId: ZoneId = ZoneId.systemDefault(),
+        locale: Locale = ptBrLocale
     ): String? {
         val latest = BodyWeightTrendCalculator.calculate(entries, referenceDate, zoneId).latestDailyPoint
             ?: return null
         return formatMetricSummary(
-            valueText = formatWeightKg(latest.weightKg),
-            trendText = latest.movingAverageKg?.let(::formatTrendKg)
+            valueText = formatWeightKg(latest.weightKg, locale),
+            trendText = latest.movingAverageKg?.let { formatTrendKg(it, locale) },
+            locale = locale
         )
     }
 
     fun formatCompactWaistSummary(
         entries: List<WaistMeasurementEntity>,
         referenceDate: LocalDate,
-        zoneId: ZoneId = ZoneId.systemDefault()
+        zoneId: ZoneId = ZoneId.systemDefault(),
+        locale: Locale = ptBrLocale
     ): String? {
         val latest = MeasurementTrendCalculator.calculate(
             entries = entries,
@@ -190,25 +277,37 @@ object BodyWeightFormatters {
             measuredAtSelector = { it.measuredAtEpochMs }
         ).latestDailyPoint ?: return null
         return formatMetricSummary(
-            valueText = formatWaistCm(latest.value),
-            trendText = latest.movingAverage?.let(::formatTrendCm)
+            valueText = formatWaistCm(latest.value, locale),
+            trendText = latest.movingAverage?.let { formatTrendCm(it, locale) },
+            locale = locale
         )
     }
 
     fun formatBodyMeasurementsSubtitle(
         weightSummary: String?,
         waistSummary: String?,
-        emptyFallback: String
-    ): String = when {
-        weightSummary != null && waistSummary != null ->
-            "Peso: $weightSummary\nCintura: $waistSummary"
-        weightSummary != null -> "Peso: $weightSummary"
-        waistSummary != null -> "Cintura: $waistSummary"
-        else -> emptyFallback
+        emptyFallback: String,
+        locale: Locale = ptBrLocale
+    ): String {
+        val en = AppLocaleHelper.isEnglish(locale)
+        val weightLabel = if (en) "Weight" else "Peso"
+        val waistLabel = if (en) "Waist" else "Cintura"
+        return when {
+            weightSummary != null && waistSummary != null ->
+                "$weightLabel: $weightSummary\n$waistLabel: $waistSummary"
+            weightSummary != null -> "$weightLabel: $weightSummary"
+            waistSummary != null -> "$waistLabel: $waistSummary"
+            else -> emptyFallback
+        }
     }
 
-    private fun formatMetricSummary(valueText: String, trendText: String?): String {
-        val trendPart = trendText?.let { " • Tendência 7d: $it" }.orEmpty()
+    private fun formatMetricSummary(
+        valueText: String,
+        trendText: String?,
+        locale: Locale
+    ): String {
+        val prefix = if (AppLocaleHelper.isEnglish(locale)) " • 7d trend: " else " • Tendência 7d: " // i18n-ignore: JVM PT-BR formatter fallback
+        val trendPart = trendText?.let { "$prefix$it" }.orEmpty()
         return "$valueText$trendPart"
     }
 }

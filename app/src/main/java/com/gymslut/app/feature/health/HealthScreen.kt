@@ -37,6 +37,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
@@ -44,7 +46,9 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gymslut.app.R
 import com.gymslut.app.core.designsystem.GymSlutTheme
+import com.gymslut.app.core.locale.rememberAppLocale
 import com.gymslut.app.core.designsystem.components.GymSlutCard
 import com.gymslut.app.core.designsystem.components.GymSlutDialog
 import com.gymslut.app.core.designsystem.components.GymSlutEmptyState
@@ -127,6 +131,7 @@ internal fun HealthScreenContent(
 ) {
     val spacing = GymSlutTheme.spacing
     val numeric = GymSlutTheme.numericTypography
+    val locale = rememberAppLocale()
     val snackbarHostState = remember { SnackbarHostState() }
     var showCustomHydrationDialog by remember { mutableStateOf(false) }
     var showDailyTotalDialog by remember { mutableStateOf(false) }
@@ -169,8 +174,8 @@ internal fun HealthScreenContent(
             ) {
                 item {
                     GymSlutEmptyState(
-                        title = "Nenhum dado de saúde ainda",
-                        description = "Conecte o Android Health Connect para acompanhar Sono, Passos (NEAT) e Hidratação junto com sua dieta, treinos e peso — ou registre sua hidratação manualmente abaixo.",
+                        title = stringResource(R.string.health_empty_title),
+                        description = stringResource(R.string.health_empty_description),
                         action = {
                             Column(
                                 verticalArrangement = Arrangement.spacedBy(spacing.sm),
@@ -180,23 +185,28 @@ internal fun HealthScreenContent(
                                     state.availability == HealthConnectAvailability.AVAILABLE
                                 ) {
                                     GymSlutPrimaryButton(onClick = onSyncNow, enabled = !state.isSyncing) {
-                                        Text(if (state.isSyncing) "Sincronizando..." else "Sincronizar agora")
+                                        Text(
+                                            stringResource(
+                                                if (state.isSyncing) R.string.health_syncing_ellipsis
+                                                else R.string.health_sync_now
+                                            )
+                                        )
                                     }
                                 } else {
                                     GymSlutPrimaryButton(onClick = onOpenSettings) {
-                                        Text("Conectar em Configurações")
+                                        Text(stringResource(R.string.health_connect_in_settings))
                                     }
                                 }
                                 if (state.availability == HealthConnectAvailability.NOT_INSTALLED) {
                                     GymSlutSecondaryButton(onClick = onOpenHealthConnect) {
-                                        Text("Instalar Health Connect")
+                                        Text(stringResource(R.string.health_install_hc))
                                     }
                                 }
                                 GymSlutTextButton(
                                     onClick = onImportSamsungHealth,
                                     enabled = !state.isImportingSamsungHealth
                                 ) {
-                                    Text("Importar do Samsung Health (.zip / CSV)")
+                                    Text(stringResource(R.string.health_import_samsung_button))
                                 }
                             }
                         }
@@ -246,12 +256,12 @@ internal fun HealthScreenContent(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "ÚLTIMA SINCRONIZAÇÃO",
+                                text = stringResource(R.string.health_last_sync_label),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = GymSlutTheme.colors.onSurfaceVariant
                             )
                             Text(
-                                text = HealthFormatters.formatLastSync(state.lastSyncEpochMs, state.zoneId),
+                                text = HealthFormatters.formatLastSync(state.lastSyncEpochMs, state.zoneId, locale),
                                 style = numeric.metricSmall,
                                 color = GymSlutTheme.colors.onSurface
                             )
@@ -273,7 +283,10 @@ internal fun HealthScreenContent(
                                 )
                             }
                             Text(
-                                text = if (state.isSyncing) " Sincronizando" else " Sincronizar",
+                                text = " " + stringResource(
+                                    if (state.isSyncing) R.string.health_syncing
+                                    else R.string.health_sync_short
+                                ),
                                 style = MaterialTheme.typography.labelLarge
                             )
                         }
@@ -356,7 +369,7 @@ internal fun HealthScreenContent(
             // Seção — Cruzamentos com sua Rotina
             item {
                 Text(
-                    text = "Cruzamentos com sua Rotina",
+                    text = stringResource(R.string.health_correlations_title),
                     style = MaterialTheme.typography.titleMedium,
                     color = GymSlutTheme.colors.onBackground,
                     modifier = Modifier.padding(top = spacing.xs)
@@ -415,6 +428,7 @@ private fun SleepSectionCard(
 ) {
     val spacing = GymSlutTheme.spacing
     val numeric = GymSlutTheme.numericTypography
+    val locale = rememberAppLocale()
 
     GymSlutCard(modifier = Modifier.fillMaxWidth()) {
         Column(
@@ -424,7 +438,7 @@ private fun SleepSectionCard(
             verticalArrangement = Arrangement.spacedBy(spacing.sm)
         ) {
             Text(
-                text = "SONO",
+                text = stringResource(R.string.health_sleep_title),
                 style = MaterialTheme.typography.labelMedium,
                 color = GymSlutTheme.colors.primary
             )
@@ -444,7 +458,7 @@ private fun SleepSectionCard(
                             HealthFormatters.formatTime(latest.sleepEndEpochMs, zoneId)
                         }"
                     } else {
-                        "Última noite registrada"
+                        stringResource(R.string.health_sleep_last_night)
                     }
                     Text(
                         text = windowLabel,
@@ -454,7 +468,7 @@ private fun SleepSectionCard(
                 }
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
-                        text = "MÉDIA ${windowDays}D",
+                        text = stringResource(R.string.health_average_window_label, windowDays),
                         style = MaterialTheme.typography.labelSmall,
                         color = GymSlutTheme.colors.onSurfaceVariant
                     )
@@ -481,7 +495,7 @@ private fun SleepSectionCard(
                 )
             } else {
                 Text(
-                    text = "Sem estágios detalhados para a última noite.",
+                    text = stringResource(R.string.health_sleep_no_stages),
                     style = MaterialTheme.typography.bodySmall,
                     color = GymSlutTheme.colors.onSurfaceVariant
                 )
@@ -496,10 +510,24 @@ private fun SleepSectionCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                MiniMetric("≥ 7H", "${summary.adequateNightsCount} noites")
-                MiniMetric("< 6H", "${summary.shortNightsCount} noites")
                 MiniMetric(
-                    "HORÁRIO MÉDIO",
+                    stringResource(R.string.health_sleep_gte_7h),
+                    pluralStringResource(
+                        R.plurals.health_nights_count,
+                        summary.adequateNightsCount,
+                        summary.adequateNightsCount
+                    )
+                )
+                MiniMetric(
+                    stringResource(R.string.health_sleep_lt_6h),
+                    pluralStringResource(
+                        R.plurals.health_nights_count,
+                        summary.shortNightsCount,
+                        summary.shortNightsCount
+                    )
+                )
+                MiniMetric(
+                    stringResource(R.string.health_sleep_avg_schedule),
                     "${HealthFormatters.formatMinuteOfDay(summary.averageBedtimeMinuteOfDay)} → ${
                         HealthFormatters.formatMinuteOfDay(summary.averageWakeTimeMinuteOfDay)
                     }"
@@ -511,13 +539,16 @@ private fun SleepSectionCard(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    MiniMetric("SCORE (NOITE)", latest?.sleepScore?.toString() ?: "—")
                     MiniMetric(
-                        "SCORE (MÉDIA ${windowDays}D)",
+                        stringResource(R.string.health_sleep_score_night),
+                        latest?.sleepScore?.toString() ?: "—"
+                    )
+                    MiniMetric(
+                        stringResource(R.string.health_sleep_score_avg, windowDays),
                         summary.averageSleepScore?.roundToInt()?.toString() ?: "—"
                     )
                     MiniMetric(
-                        "EFICIÊNCIA",
+                        stringResource(R.string.health_sleep_efficiency),
                         HealthFormatters.formatPercent(latest?.sleepEfficiencyPercent ?: summary.averageSleepEfficiencyPercent)
                     )
                 }
@@ -527,23 +558,22 @@ private fun SleepSectionCard(
                 entry.sleepDurationMinutes?.let {
                     HealthBarPoint(
                         epochDay = entry.dateEpochDay,
-                        label = HealthFormatters.formatShortDate(entry.dateEpochDay),
+                        label = HealthFormatters.formatShortDate(entry.dateEpochDay, locale),
                         value = it.toDouble()
                     )
                 }
             }
-            val sleepEmptyText = if (permissions.sleepGranted) {
-                "Sem registros de sono no Health Connect nesta janela."
-            } else {
-                "Permissão de Sono não concedida no Health Connect."
-            }
+            val sleepEmptyText = stringResource(
+                if (permissions.sleepGranted) R.string.health_sleep_empty_hc
+                else R.string.health_sleep_no_permission
+            )
             HealthBarTrendChart(
                 points = sleepPoints,
                 referenceValue = 420.0,
-                referenceLabel = "Ref. 7h",
+                referenceLabel = stringResource(R.string.health_sleep_ref_7h),
                 barColor = GymSlutTheme.colors.primary,
                 emptyStateText = sleepEmptyText,
-                a11ySummary = "Gráfico de sono dos últimos $windowDays dias com referência de 7 horas."
+                a11ySummary = stringResource(R.string.health_sleep_chart_a11y, windowDays)
             )
         }
     }
@@ -557,6 +587,7 @@ private fun StepsSectionCard(
 ) {
     val spacing = GymSlutTheme.spacing
     val numeric = GymSlutTheme.numericTypography
+    val locale = rememberAppLocale()
 
     GymSlutCard(modifier = Modifier.fillMaxWidth()) {
         Column(
@@ -566,7 +597,7 @@ private fun StepsSectionCard(
             verticalArrangement = Arrangement.spacedBy(spacing.sm)
         ) {
             Text(
-                text = "PASSOS (NEAT)",
+                text = stringResource(R.string.health_steps_title),
                 style = MaterialTheme.typography.labelMedium,
                 color = GymSlutTheme.colors.primary
             )
@@ -575,30 +606,38 @@ private fun StepsSectionCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.Bottom
             ) {
-                MiniMetric("HOJE", HealthFormatters.formatSteps(summary.todaySteps))
-                MiniMetric("MÉDIA ${windowDays}D", HealthFormatters.formatSteps(summary.averageSteps?.roundToInt()))
-                MiniMetric("7D VS ANT.", HealthFormatters.formatSignedPercent(summary.stepsWeeklyDeltaPercent))
+                MiniMetric(
+                    stringResource(R.string.health_today_upper),
+                    HealthFormatters.formatSteps(summary.todaySteps, locale)
+                )
+                MiniMetric(
+                    stringResource(R.string.health_average_window_label, windowDays),
+                    HealthFormatters.formatSteps(summary.averageSteps?.roundToInt(), locale)
+                )
+                MiniMetric(
+                    stringResource(R.string.health_delta_7d_vs_prev),
+                    HealthFormatters.formatSignedPercent(summary.stepsWeeklyDeltaPercent)
+                )
             }
 
             val points = summary.metrics.mapNotNull { entry ->
                 entry.stepsCount?.let {
                     HealthBarPoint(
                         epochDay = entry.dateEpochDay,
-                        label = HealthFormatters.formatShortDate(entry.dateEpochDay),
+                        label = HealthFormatters.formatShortDate(entry.dateEpochDay, locale),
                         value = it.toDouble()
                     )
                 }
             }
-            val stepsEmptyText = if (permissions.stepsGranted) {
-                "Sem registros de passos no Health Connect nesta janela."
-            } else {
-                "Permissão de Passos não concedida no Health Connect."
-            }
+            val stepsEmptyText = stringResource(
+                if (permissions.stepsGranted) R.string.health_steps_empty_hc
+                else R.string.health_steps_no_permission
+            )
             HealthBarTrendChart(
                 points = points,
                 barColor = GymSlutTheme.colors.secondary,
                 emptyStateText = stepsEmptyText,
-                a11ySummary = "Gráfico de passos diários dos últimos $windowDays dias."
+                a11ySummary = stringResource(R.string.health_steps_chart_a11y, windowDays)
             )
         }
     }
@@ -622,11 +661,20 @@ private fun HydrationSectionCard(
 ) {
     val spacing = GymSlutTheme.spacing
     val numeric = GymSlutTheme.numericTypography
+    val locale = rememberAppLocale()
     val refLabel = if (reference.isWeightBased) {
-        "Ref. ${HealthFormatters.formatHydrationLiters(reference.targetMl)} • 35 mL/kg"
+        stringResource(
+            R.string.health_hydration_ref_weight,
+            HealthFormatters.formatHydrationLiters(reference.targetMl, locale)
+        )
     } else {
-        "Ref. ${HealthFormatters.formatHydrationLiters(reference.targetMl)}"
+        stringResource(
+            R.string.health_hydration_ref,
+            HealthFormatters.formatHydrationLiters(reference.targetMl, locale)
+        )
     }
+    val add250Cd = stringResource(R.string.health_hydration_add_250_cd)
+    val add500Cd = stringResource(R.string.health_hydration_add_500_cd)
 
     GymSlutCard(modifier = Modifier.fillMaxWidth()) {
         Column(
@@ -641,13 +689,16 @@ private fun HydrationSectionCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "HIDRATAÇÃO",
+                    text = stringResource(R.string.health_hydration_title),
                     style = MaterialTheme.typography.labelMedium,
                     color = GymSlutTheme.colors.primary
                 )
                 todaySource?.let { source ->
                     Text(
-                        text = "Fonte: ${source.labelPtBr}",
+                        text = stringResource(
+                            R.string.health_hydration_source_label,
+                            stringResource(source.labelRes())
+                        ),
                         style = MaterialTheme.typography.labelSmall,
                         color = GymSlutTheme.colors.onSurfaceVariant
                     )
@@ -655,14 +706,18 @@ private fun HydrationSectionCard(
             }
             if (todaySource == HydrationEntrySource.IMPORTED_SAMSUNG_HEALTH) {
                 Text(
-                    text = "Registros importados têm prioridade sobre lançamentos manuais.",
+                    text = stringResource(R.string.health_hydration_imported_priority_note),
                     style = MaterialTheme.typography.bodySmall,
                     color = GymSlutTheme.colors.onSurfaceVariant
                 )
             }
             if (freshness.isStale && freshness.daysSinceLastRecord != null) {
                 Text(
-                    text = "Dados de hidratação defasados (último registro há ${freshness.daysSinceLastRecord} dias).",
+                    text = pluralStringResource(
+                        R.plurals.health_hydration_stale_note,
+                        freshness.daysSinceLastRecord.toInt(),
+                        freshness.daysSinceLastRecord.toInt()
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = GymSlutTheme.colors.onSurfaceVariant
                 )
@@ -672,9 +727,19 @@ private fun HydrationSectionCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.Bottom
             ) {
-                MiniMetric("HOJE", HealthFormatters.formatHydrationLiters(todayTotalMl))
-                MiniMetric("MÉDIA ${windowDays}D", HealthFormatters.formatHydrationLiters(summary?.averageHydrationMl))
-                MiniMetric("META ATINGIDA", "${summary?.hydrationTargetMetDaysCount ?: 0} dias")
+                MiniMetric(
+                    stringResource(R.string.health_today_upper),
+                    HealthFormatters.formatHydrationLiters(todayTotalMl, locale)
+                )
+                MiniMetric(
+                    stringResource(R.string.health_average_window_label, windowDays),
+                    HealthFormatters.formatHydrationLiters(summary?.averageHydrationMl, locale)
+                )
+                val targetMetDays = summary?.hydrationTargetMetDaysCount ?: 0
+                MiniMetric(
+                    stringResource(R.string.health_hydration_target_met),
+                    pluralStringResource(R.plurals.health_days_count, targetMetDays, targetMetDays)
+                )
             }
             Text(
                 text = refLabel,
@@ -690,30 +755,30 @@ private fun HydrationSectionCard(
                     onClick = { onQuickAdd(250) },
                     modifier = Modifier
                         .weight(1f)
-                        .semantics { contentDescription = "Registrar mais 250 mililitros de água" }
+                        .semantics { contentDescription = add250Cd }
                 ) {
-                    Text("+250 mL")
+                    Text(stringResource(R.string.health_hydration_add_250))
                 }
                 GymSlutSecondaryButton(
                     onClick = { onQuickAdd(500) },
                     modifier = Modifier
                         .weight(1f)
-                        .semantics { contentDescription = "Registrar mais 500 mililitros de água" }
+                        .semantics { contentDescription = add500Cd }
                 ) {
-                    Text("+500 mL")
+                    Text(stringResource(R.string.health_hydration_add_500))
                 }
                 GymSlutSecondaryButton(
                     onClick = onOpenCustomDialog,
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text("+ Outro")
+                    Text(stringResource(R.string.health_hydration_add_other))
                 }
             }
             GymSlutSecondaryButton(
                 onClick = onOpenDailyTotalDialog,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Fechar total do dia")
+                Text(stringResource(R.string.health_hydration_close_daily_total))
             }
 
             if (todayEntries.isNotEmpty()) {
@@ -730,7 +795,7 @@ private fun HydrationSectionCard(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = HealthFormatters.formatHydrationMl(entry.volumeMl),
+                                    text = HealthFormatters.formatHydrationMl(entry.volumeMl, locale),
                                     style = numeric.metricSmall,
                                     color = GymSlutTheme.colors.onSurface
                                 )
@@ -738,16 +803,20 @@ private fun HydrationSectionCard(
                                     " • ${HealthFormatters.formatTime(it, zoneId)}"
                                 }.orEmpty()
                                 Text(
-                                    text = "${entry.source.labelPtBr}$timeSuffix",
+                                    text = "${stringResource(entry.source.labelRes())}$timeSuffix",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = GymSlutTheme.colors.onSurfaceVariant
                                 )
                             }
                             if (entry.source.isManual) {
+                                val deleteCd = stringResource(
+                                    R.string.health_hydration_delete_entry_cd,
+                                    HealthFormatters.formatHydrationMl(entry.volumeMl, locale)
+                                )
                                 IconButton(
                                     onClick = { onDeleteEntry(entry.id) },
                                     modifier = Modifier.semantics {
-                                        contentDescription = "Remover registro de ${HealthFormatters.formatHydrationMl(entry.volumeMl)}"
+                                        contentDescription = deleteCd
                                     }
                                 ) {
                                     Icon(
@@ -767,29 +836,37 @@ private fun HydrationSectionCard(
                     entry.hydrationMl?.let {
                         HealthBarPoint(
                             epochDay = entry.dateEpochDay,
-                            label = HealthFormatters.formatShortDate(entry.dateEpochDay),
+                            label = HealthFormatters.formatShortDate(entry.dateEpochDay, locale),
                             value = it.toDouble()
                         )
                     }
                 }
-                val hydrationEmptyText = if (permissions.hydrationGranted) {
-                    "Sem registros de hidratação no Health Connect nesta janela (depende de um app que grave água no HC)."
-                } else {
-                    "Permissão de Hidratação não concedida no Health Connect."
-                }
+                val hydrationEmptyText = stringResource(
+                    if (permissions.hydrationGranted) R.string.health_hydration_empty_hc
+                    else R.string.health_hydration_no_permission
+                )
                 HealthBarTrendChart(
                     points = points,
                     referenceValue = reference.targetMl.toDouble(),
                     referenceLabel = refLabel,
                     barColor = GymSlutTheme.colors.primary,
                     emptyStateText = hydrationEmptyText,
-                    a11ySummary = "Gráfico de hidratação dos últimos $windowDays dias com referência de ${
-                        HealthFormatters.formatHydrationLiters(reference.targetMl)
-                    }."
+                    a11ySummary = stringResource(
+                        R.string.health_hydration_chart_a11y,
+                        windowDays,
+                        HealthFormatters.formatHydrationLiters(reference.targetMl, locale)
+                    )
                 )
             }
         }
     }
+}
+
+private fun HydrationEntrySource.labelRes(): Int = when (this) {
+    HydrationEntrySource.IMPORTED_SAMSUNG_HEALTH -> R.string.health_hydration_source_imported
+    HydrationEntrySource.MANUAL_DAILY_TOTAL -> R.string.health_hydration_source_daily_total
+    HydrationEntrySource.MANUAL_LOG -> R.string.health_hydration_source_manual
+    HydrationEntrySource.HEALTH_CONNECT -> R.string.health_hydration_source_hc
 }
 
 @Composable
@@ -807,21 +884,23 @@ private fun CustomHydrationDialog(
 
     GymSlutDialog(
         onDismissRequest = onDismiss,
-        title = "Registrar água",
+        title = stringResource(R.string.health_hydration_dialog_custom_title),
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
                 GymSlutTextField(
                     value = volumeInput,
                     onValueChange = { volumeInput = it.filter(Char::isDigit) },
-                    label = { Text("Volume (mL)") },
+                    label = { Text(stringResource(R.string.health_hydration_dialog_volume_label)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    errorText = if (volumeInput.isNotEmpty() && !isValidVolume) "Use entre 1 e 30.000 mL" else null
+                    errorText = if (volumeInput.isNotEmpty() && !isValidVolume) {
+                        stringResource(R.string.health_hydration_dialog_volume_error)
+                    } else null
                 )
                 GymSlutTextField(
                     value = timeInput,
                     onValueChange = { timeInput = it },
-                    label = { Text("Horário opcional (HH:mm)") },
-                    placeholder = { Text("Ex.: 14:30") }
+                    label = { Text(stringResource(R.string.health_hydration_dialog_time_label)) },
+                    placeholder = { Text(stringResource(R.string.health_hydration_dialog_time_placeholder)) }
                 )
             }
         },
@@ -830,12 +909,12 @@ private fun CustomHydrationDialog(
                 onClick = { parsedVolume?.let { onConfirm(it, timeInput.ifBlank { null }) } },
                 enabled = isValidVolume
             ) {
-                Text("Salvar")
+                Text(stringResource(R.string.action_save))
             }
         },
         dismissButton = {
             GymSlutTextButton(onClick = onDismiss) {
-                Text("Cancelar")
+                Text(stringResource(R.string.action_cancel))
             }
         }
     )
@@ -855,20 +934,22 @@ private fun DailyTotalHydrationDialog(
 
     GymSlutDialog(
         onDismissRequest = onDismiss,
-        title = "Fechar total do dia",
+        title = stringResource(R.string.health_hydration_dialog_total_title),
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
                 Text(
-                    text = "Salva o total completo do dia sem horários individuais. Uma importação futura do Samsung Health poderá sobrescrever este fechamento automaticamente.",
+                    text = stringResource(R.string.health_hydration_dialog_total_body),
                     style = MaterialTheme.typography.bodySmall,
                     color = GymSlutTheme.colors.onSurfaceVariant
                 )
                 GymSlutTextField(
                     value = volumeInput,
                     onValueChange = { volumeInput = it.filter(Char::isDigit) },
-                    label = { Text("Total do dia (mL)") },
+                    label = { Text(stringResource(R.string.health_hydration_dialog_total_label)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    errorText = if (volumeInput.isNotEmpty() && !isValidVolume) "Use entre 1 e 30.000 mL" else null
+                    errorText = if (volumeInput.isNotEmpty() && !isValidVolume) {
+                        stringResource(R.string.health_hydration_dialog_volume_error)
+                    } else null
                 )
             }
         },
@@ -877,12 +958,12 @@ private fun DailyTotalHydrationDialog(
                 onClick = { parsedVolume?.let(onConfirm) },
                 enabled = isValidVolume
             ) {
-                Text("Salvar total")
+                Text(stringResource(R.string.health_hydration_dialog_total_save))
             }
         },
         dismissButton = {
             GymSlutTextButton(onClick = onDismiss) {
-                Text("Cancelar")
+                Text(stringResource(R.string.action_cancel))
             }
         }
     )
@@ -894,6 +975,7 @@ private fun ActivityEnergySectionCard(
     windowDays: Int
 ) {
     val spacing = GymSlutTheme.spacing
+    val locale = rememberAppLocale()
     GymSlutCard(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier
@@ -902,7 +984,7 @@ private fun ActivityEnergySectionCard(
             verticalArrangement = Arrangement.spacedBy(spacing.sm)
         ) {
             Text(
-                text = "GASTO E ATIVIDADE (ESTIMADO)",
+                text = stringResource(R.string.health_activity_title),
                 style = MaterialTheme.typography.labelMedium,
                 color = GymSlutTheme.colors.primary
             )
@@ -910,29 +992,41 @@ private fun ActivityEnergySectionCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                MiniMetric("ATIVO", HealthFormatters.formatKcal(summary.averageActiveCaloriesKcal))
-                MiniMetric("BASAL", HealthFormatters.formatKcal(summary.averageRestCaloriesKcal))
-                MiniMetric("TOTAL EST.", HealthFormatters.formatKcal(summary.averageTotalCaloriesKcal))
+                MiniMetric(
+                    stringResource(R.string.health_activity_active),
+                    HealthFormatters.formatKcal(summary.averageActiveCaloriesKcal, locale)
+                )
+                MiniMetric(
+                    stringResource(R.string.health_activity_basal),
+                    HealthFormatters.formatKcal(summary.averageRestCaloriesKcal, locale)
+                )
+                MiniMetric(
+                    stringResource(R.string.health_activity_total_est),
+                    HealthFormatters.formatKcal(summary.averageTotalCaloriesKcal, locale)
+                )
             }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 MiniMetric(
-                    "TEMPO ATIVO",
+                    stringResource(R.string.health_activity_active_time),
                     HealthFormatters.formatDurationMinutes(summary.averageActiveTimeMinutes?.roundToInt())
                 )
                 MiniMetric(
-                    "EXERCÍCIO",
+                    stringResource(R.string.health_activity_exercise),
                     HealthFormatters.formatDurationMinutes(summary.averageExerciseTimeMinutes?.roundToInt())
                 )
-                MiniMetric("7D VS ANT.", HealthFormatters.formatSignedPercent(summary.energyWeeklyDeltaPercent))
+                MiniMetric(
+                    stringResource(R.string.health_delta_7d_vs_prev),
+                    HealthFormatters.formatSignedPercent(summary.energyWeeklyDeltaPercent)
+                )
             }
             val points = summary.metrics.mapNotNull { entry ->
                 entry.activeCaloriesKcal?.let {
                     HealthBarPoint(
                         epochDay = entry.dateEpochDay,
-                        label = HealthFormatters.formatShortDate(entry.dateEpochDay),
+                        label = HealthFormatters.formatShortDate(entry.dateEpochDay, locale),
                         value = it
                     )
                 }
@@ -940,11 +1034,11 @@ private fun ActivityEnergySectionCard(
             HealthBarTrendChart(
                 points = points,
                 barColor = GymSlutTheme.colors.secondary,
-                emptyStateText = "Sem registros de gasto ativo nesta janela.",
-                a11ySummary = "Gráfico de gasto calórico ativo estimado dos últimos $windowDays dias."
+                emptyStateText = stringResource(R.string.health_activity_empty),
+                a11ySummary = stringResource(R.string.health_activity_chart_a11y, windowDays)
             )
             Text(
-                text = "Valores estimados pelo wearable — use como tendência educativa, não como prescrição calórica.",
+                text = stringResource(R.string.health_activity_disclaimer),
                 style = MaterialTheme.typography.bodySmall,
                 color = GymSlutTheme.colors.onSurfaceVariant
             )
@@ -958,6 +1052,7 @@ private fun HeartRateSectionCard(
     windowDays: Int
 ) {
     val spacing = GymSlutTheme.spacing
+    val locale = rememberAppLocale()
     val latestMinHr = summary.metrics.lastOrNull { it.minHeartRateBpm != null }?.minHeartRateBpm
     GymSlutCard(modifier = Modifier.fillMaxWidth()) {
         Column(
@@ -967,7 +1062,7 @@ private fun HeartRateSectionCard(
             verticalArrangement = Arrangement.spacedBy(spacing.sm)
         ) {
             Text(
-                text = "FREQUÊNCIA CARDÍACA",
+                text = stringResource(R.string.health_hr_title),
                 style = MaterialTheme.typography.labelMedium,
                 color = GymSlutTheme.colors.primary
             )
@@ -975,15 +1070,24 @@ private fun HeartRateSectionCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                MiniMetric("FC MÍN. (ÚLT.)", HealthFormatters.formatBpm(latestMinHr))
-                MiniMetric("MÉDIA FC MÍN.", HealthFormatters.formatBpm(summary.averageMinHeartRateBpm?.roundToInt()))
-                MiniMetric("FC MÉDIA", HealthFormatters.formatBpm(summary.averageMeanHeartRateBpm?.roundToInt()))
+                MiniMetric(
+                    stringResource(R.string.health_hr_min_latest),
+                    HealthFormatters.formatBpm(latestMinHr)
+                )
+                MiniMetric(
+                    stringResource(R.string.health_hr_min_avg),
+                    HealthFormatters.formatBpm(summary.averageMinHeartRateBpm?.roundToInt())
+                )
+                MiniMetric(
+                    stringResource(R.string.health_hr_mean),
+                    HealthFormatters.formatBpm(summary.averageMeanHeartRateBpm?.roundToInt())
+                )
             }
             val points = summary.metrics.mapNotNull { entry ->
                 entry.minHeartRateBpm?.let {
                     HealthBarPoint(
                         epochDay = entry.dateEpochDay,
-                        label = HealthFormatters.formatShortDate(entry.dateEpochDay),
+                        label = HealthFormatters.formatShortDate(entry.dateEpochDay, locale),
                         value = it.toDouble()
                     )
                 }
@@ -991,8 +1095,8 @@ private fun HeartRateSectionCard(
             HealthBarTrendChart(
                 points = points,
                 barColor = GymSlutTheme.colors.primary,
-                emptyStateText = "Sem registros de frequência cardíaca nesta janela.",
-                a11ySummary = "Gráfico de frequência cardíaca mínima diária dos últimos $windowDays dias."
+                emptyStateText = stringResource(R.string.health_hr_empty),
+                a11ySummary = stringResource(R.string.health_hr_chart_a11y, windowDays)
             )
         }
     }
@@ -1004,78 +1108,119 @@ private fun CorrelationsSection(
     hydrationFreshness: HydrationFreshness
 ) {
     val spacing = GymSlutTheme.spacing
+    val locale = rememberAppLocale()
     Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
         CorrelationCard(
-            title = "Sono × Dieta",
+            title = stringResource(R.string.health_corr_sleep_diet_title),
             result = correlations.sleepVsDiet
         ) { data ->
-            "Aderência ≥ 7h: ${HealthFormatters.formatPercent(data.adequateSleepAdherencePercent)} (${data.adequateSleepDays}d) • " +
-                "< 6h: ${HealthFormatters.formatPercent(data.shortSleepAdherencePercent)} (${data.shortSleepDays}d)."
+            stringResource(
+                R.string.health_corr_sleep_diet_body,
+                HealthFormatters.formatPercent(data.adequateSleepAdherencePercent),
+                data.adequateSleepDays,
+                HealthFormatters.formatPercent(data.shortSleepAdherencePercent),
+                data.shortSleepDays
+            )
         }
 
         CorrelationCard(
-            title = "Sono × Treinos",
+            title = stringResource(R.string.health_corr_sleep_workouts_title),
             result = correlations.sleepVsWorkouts
         ) { data ->
-            "Treinos após ≥ 7h: ${HealthFormatters.formatPercent(data.adequateSleepWorkoutRatePercent)} " +
-                "(${data.adequateSleepWorkoutDays}/${data.adequateSleepDays}) • " +
-                "< 6h: ${HealthFormatters.formatPercent(data.shortSleepWorkoutRatePercent)} " +
-                "(${data.shortSleepWorkoutDays}/${data.shortSleepDays})."
+            stringResource(
+                R.string.health_corr_sleep_workouts_body,
+                HealthFormatters.formatPercent(data.adequateSleepWorkoutRatePercent),
+                data.adequateSleepWorkoutDays,
+                data.adequateSleepDays,
+                HealthFormatters.formatPercent(data.shortSleepWorkoutRatePercent),
+                data.shortSleepWorkoutDays,
+                data.shortSleepDays
+            )
         }
 
         CorrelationCard(
-            title = "Sono × Oscilação de Peso",
+            title = stringResource(R.string.health_corr_sleep_weight_title),
             result = correlations.sleepVsWeightFluctuation
         ) { data ->
-            "Variação média ≥ 7h: ${HealthFormatters.formatSignedKg(data.adequateSleepAverageDeltaKg)} (${data.adequateSleepPairs} pares) • " +
-                "< 6h: ${HealthFormatters.formatSignedKg(data.shortSleepAverageDeltaKg)} (${data.shortSleepPairs} pares)."
+            stringResource(
+                R.string.health_corr_sleep_weight_body,
+                HealthFormatters.formatSignedKg(data.adequateSleepAverageDeltaKg, locale),
+                data.adequateSleepPairs,
+                HealthFormatters.formatSignedKg(data.shortSleepAverageDeltaKg, locale),
+                data.shortSleepPairs
+            )
         }
 
         CorrelationCard(
-            title = "Passos (NEAT) × Peso",
+            title = stringResource(R.string.health_corr_steps_weight_title),
             result = correlations.stepsVsWeight
         ) { data ->
             val weightText = data.weightWeeklyDeltaKg?.let {
-                " • peso ${HealthFormatters.formatSignedKg(it)}/sem"
+                stringResource(
+                    R.string.health_corr_weight_weekly_suffix,
+                    HealthFormatters.formatSignedKg(it, locale)
+                )
             }.orEmpty()
-            "Últimos 7d: ${HealthFormatters.formatSteps(data.recentWeekAverageSteps.roundToInt())}/dia vs " +
-                "${HealthFormatters.formatSteps(data.previousWeekAverageSteps.roundToInt())}/dia " +
-                "(${HealthFormatters.formatSignedPercent(data.stepsDeltaPercent)})$weightText."
+            stringResource(
+                R.string.health_corr_steps_weight_body,
+                HealthFormatters.formatSteps(data.recentWeekAverageSteps.roundToInt(), locale),
+                HealthFormatters.formatSteps(data.previousWeekAverageSteps.roundToInt(), locale),
+                HealthFormatters.formatSignedPercent(data.stepsDeltaPercent),
+                weightText
+            )
         }
 
         val staleSuffix = if (hydrationFreshness.isStale && hydrationFreshness.daysSinceLastRecord != null) {
-            " • Atenção: dados de hidratação defasados (último registro há ${hydrationFreshness.daysSinceLastRecord} dias)."
+            pluralStringResource(
+                R.plurals.health_corr_hydration_stale_suffix,
+                hydrationFreshness.daysSinceLastRecord.toInt(),
+                hydrationFreshness.daysSinceLastRecord.toInt()
+            )
         } else {
             ""
         }
         CorrelationCard(
-            title = "Hidratação × Rotina",
+            title = stringResource(R.string.health_corr_hydration_title),
             result = correlations.hydrationVsRoutine
         ) { data ->
             val dietPart = if (
                 data.wellHydratedDietAdherencePercent != null &&
                 data.lowHydrationDietAdherencePercent != null
             ) {
-                " Dieta: ${HealthFormatters.formatPercent(data.wellHydratedDietAdherencePercent)} vs " +
-                    "${HealthFormatters.formatPercent(data.lowHydrationDietAdherencePercent)}."
+                stringResource(
+                    R.string.health_corr_hydration_diet_part,
+                    HealthFormatters.formatPercent(data.wellHydratedDietAdherencePercent),
+                    HealthFormatters.formatPercent(data.lowHydrationDietAdherencePercent)
+                )
             } else {
                 ""
             }
-            "Treinos (≥ ${HealthFormatters.formatHydrationLiters(data.referenceMl)}): " +
-                "${HealthFormatters.formatPercent(data.wellHydratedWorkoutRatePercent)} vs baixa: " +
-                "${HealthFormatters.formatPercent(data.lowHydrationWorkoutRatePercent)}.$dietPart$staleSuffix"
+            stringResource(
+                R.string.health_corr_hydration_body,
+                HealthFormatters.formatHydrationLiters(data.referenceMl, locale),
+                HealthFormatters.formatPercent(data.wellHydratedWorkoutRatePercent),
+                HealthFormatters.formatPercent(data.lowHydrationWorkoutRatePercent),
+                dietPart,
+                staleSuffix
+            )
         }
         CorrelationCard(
-            title = "Gasto estimado × Tendência de peso",
+            title = stringResource(R.string.health_corr_energy_weight_title),
             result = correlations.energyVsWeight
         ) { data ->
             val weightText = data.weightWeeklyDeltaKg?.let {
-                " • peso ${HealthFormatters.formatSignedKg(it)}/sem"
+                stringResource(
+                    R.string.health_corr_weight_weekly_suffix,
+                    HealthFormatters.formatSignedKg(it, locale)
+                )
             }.orEmpty()
-            "Últimos 7d: ${HealthFormatters.formatKcal(data.recentWeekAverageTotalKcal)}/dia vs " +
-                "${HealthFormatters.formatKcal(data.previousWeekAverageTotalKcal)}/dia " +
-                "(${HealthFormatters.formatSignedPercent(data.energyDeltaPercent)})$weightText. " +
-                "Contexto educativo (gasto estimado)."
+            stringResource(
+                R.string.health_corr_energy_weight_body,
+                HealthFormatters.formatKcal(data.recentWeekAverageTotalKcal, locale),
+                HealthFormatters.formatKcal(data.previousWeekAverageTotalKcal, locale),
+                HealthFormatters.formatSignedPercent(data.energyDeltaPercent),
+                weightText
+            )
         }
     }
 }
@@ -1084,7 +1229,7 @@ private fun CorrelationsSection(
 private fun <T> CorrelationCard(
     title: String,
     result: CorrelationResult<T>,
-    formatAvailable: (T) -> String
+    formatAvailable: @Composable (T) -> String
 ) {
     val spacing = GymSlutTheme.spacing
     val numeric = GymSlutTheme.numericTypography

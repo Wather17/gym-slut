@@ -231,8 +231,8 @@ class MealPlanImportUiAndViewModelTest {
             }
         }
         composeRule.onNodeWithText("Prévia do plano alimentar").assertIsDisplayed()
-        composeRule.onNodeWithText("1 PENDÊNCIA(S)").assertIsDisplayed()
-        composeRule.onNodeWithText("1 NOVO(S) ALIMENTO(S)").assertIsDisplayed()
+        composeRule.onNodeWithText("1 PENDÊNCIA").assertIsDisplayed()
+        composeRule.onNodeWithText("1 NOVO ALIMENTO").assertIsDisplayed()
         composeRule.onNodeWithText("Importar plano").assertIsNotEnabled()
     }
 

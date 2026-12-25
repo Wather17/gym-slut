@@ -32,6 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -44,7 +45,9 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gymslut.app.R
 import com.gymslut.app.core.designsystem.GymSlutTheme
+import com.gymslut.app.core.locale.rememberAppLocale
 import com.gymslut.app.core.workout.ExerciseMetricsFormatter
 import com.gymslut.app.core.designsystem.components.GymSlutAccentCard
 import com.gymslut.app.core.designsystem.components.GymSlutCard
@@ -59,6 +62,7 @@ import com.gymslut.app.core.designsystem.components.GymSlutTextButton
 import com.gymslut.app.core.time.WeekdayLabels
 import com.gymslut.app.data.local.entity.WorkoutSessionEntity
 import com.gymslut.app.data.local.entity.WorkoutTemplateEntity
+import com.gymslut.app.data.local.localization.CatalogLocalization
 import com.gymslut.app.feature.academy.AcademyTodayDueCard
 import com.gymslut.app.feature.bodyweight.BodyWeightFormatters
 import com.gymslut.app.feature.bodyweight.BodyWeightShortcutCard
@@ -134,13 +138,15 @@ internal fun TodayScreenContent(
 ) {
     val spacing = GymSlutTheme.spacing
     val numeric = GymSlutTheme.numericTypography
+    val locale = rememberAppLocale()
     var showOtherWorkoutsDialog by remember { mutableStateOf(false) }
     var pendingTemplateToStart by remember { mutableStateOf<WorkoutTemplateEntity?>(null) }
     var pendingDiscardSession by remember { mutableStateOf<WorkoutSessionEntity?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
+    val resolvedError = state.errorMessageRes?.let { stringResource(it) } ?: state.errorMessage
 
-    LaunchedEffect(state.errorMessage) {
-        val message = state.errorMessage ?: return@LaunchedEffect
+    LaunchedEffect(resolvedError) {
+        val message = resolvedError ?: return@LaunchedEffect
         snackbarHostState.showSnackbar(message)
         onClearError()
     }
@@ -164,20 +170,20 @@ internal fun TodayScreenContent(
         ) {
             GymSlutLoadingState(
                 rows = 3,
-                contentDescription = "Carregando treino de hoje"
+                contentDescription = stringResource(R.string.today_loading_cd)
             )
         }
         return
     }
     if (activePlan == null) {
         GymSlutEmptyState(
-            title = "Nenhum plano de treino ativo",
-            description = "Crie ou ative um plano de treino para organizar seu cronograma semanal.",
+            title = stringResource(R.string.today_empty_title),
+            description = stringResource(R.string.today_empty_description),
             modifier = Modifier.background(GymSlutTheme.colors.background),
             action = {
                 Column(verticalArrangement = Arrangement.spacedBy(GymSlutTheme.spacing.md)) {
                     GymSlutPrimaryButton(onClick = onNavigateToPlans) {
-                        Text("Ir para Planos")
+                        Text(stringResource(R.string.today_go_to_plans))
                     }
                     if (state.academyDueCount > 0) {
                         AcademyTodayDueCard(
@@ -222,7 +228,7 @@ internal fun TodayScreenContent(
         item {
             Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
                 Text(
-                    text = WeekdayLabels.fullName(state.todayDayOfWeek).uppercase(),
+                    text = localizedWeekdayFullName(state.todayDayOfWeek).uppercase(locale),
                     style = MaterialTheme.typography.labelMedium,
                     color = GymSlutTheme.colors.primary
                 )
@@ -250,22 +256,18 @@ internal fun TodayScreenContent(
                     } else {
                         GymSlutTheme.colors.outlineVariant
                     }
-                    val fullDayName = when (day.dayOfWeek) {
-                        1 -> "Segunda-feira"
-                        2 -> "Terça-feira"
-                        3 -> "Quarta-feira"
-                        4 -> "Quinta-feira"
-                        5 -> "Sexta-feira"
-                        6 -> "Sábado"
-                        7 -> "Domingo"
-                        else -> day.shortLabel
-                    }
+                    val fullDayName = localizedWeekdayFullName(day.dayOfWeek)
+                    val shortDayLabel = localizedWeekdayShortName(day.dayOfWeek, day.shortLabel)
+                    val todaySuffix = stringResource(R.string.today_day_cd_today_suffix)
+                    val selectedSuffix = stringResource(R.string.today_day_cd_selected_suffix)
+                    val restLabel = stringResource(R.string.today_day_rest_label)
+                    val selectDayLabel = stringResource(R.string.today_day_select_action)
                     val dayDescription = buildString {
                         append(fullDayName)
-                        if (day.isToday) append(", hoje")
-                        if (day.isSelected) append(", selecionado")
+                        if (day.isToday) append(todaySuffix)
+                        if (day.isSelected) append(selectedSuffix)
                         append(", ")
-                        append(day.workoutName ?: "Descanso")
+                        append(day.workoutName ?: restLabel)
                     }
                     Surface(
                         modifier = Modifier
@@ -278,7 +280,7 @@ internal fun TodayScreenContent(
                                 contentDescription = dayDescription
                                 selected = day.isSelected
                                 role = Role.RadioButton
-                                onClick(label = "Selecionar dia") {
+                                onClick(label = selectDayLabel) {
                                     onSelectDay(day.dayOfWeek)
                                     true
                                 }
@@ -295,7 +297,7 @@ internal fun TodayScreenContent(
                             verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
                             Text(
-                                text = day.shortLabel,
+                                text = shortDayLabel,
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = if (day.isToday || day.isSelected) FontWeight.Bold else FontWeight.Medium,
                                 color = if (day.isSelected) {
@@ -334,7 +336,7 @@ internal fun TodayScreenContent(
                         verticalArrangement = Arrangement.spacedBy(spacing.sm)
                     ) {
                         GymSlutStatusBadge(
-                            text = "EM ANDAMENTO",
+                            text = stringResource(R.string.today_in_progress_badge),
                             containerColor = GymSlutTheme.colors.secondary,
                             contentColor = GymSlutTheme.colors.onSecondary,
                             borderColor = GymSlutTheme.colors.secondary
@@ -353,13 +355,13 @@ internal fun TodayScreenContent(
                                 onClick = { onOpenActiveSession(openSession.id) },
                                 modifier = Modifier.weight(1f)
                             ) {
-                                Text("Retomar treino")
+                                Text(stringResource(R.string.today_resume_workout))
                             }
                             GymSlutTextButton(
                                 onClick = { pendingDiscardSession = openSession },
                                 destructive = true
                             ) {
-                                Text("Descartar")
+                                Text(stringResource(R.string.today_discard))
                             }
                         }
                     }
@@ -391,16 +393,22 @@ internal fun TodayScreenContent(
                         ) {
                             Text(
                                 text = if (isPreviewingOtherDay) {
-                                    "PRÉVIA • ${WeekdayLabels.fullName(state.selectedDayOfWeek).uppercase()}"
+                                    stringResource(
+                                        R.string.today_preview_label,
+                                        localizedWeekdayFullName(state.selectedDayOfWeek).uppercase(locale)
+                                    )
                                 } else {
-                                    "TREINO DE HOJE"
+                                    stringResource(R.string.today_workout_label)
                                 },
                                 style = MaterialTheme.typography.labelMedium,
                                 color = GymSlutTheme.colors.primary
                             )
                             if (state.scheduledExercises.isNotEmpty()) {
                                 Text(
-                                    text = "${state.scheduledExercises.size} exerc.",
+                                    text = stringResource(
+                                        R.string.today_exercise_count_short,
+                                        state.scheduledExercises.size
+                                    ),
                                     style = numeric.metricSmall,
                                     color = GymSlutTheme.colors.onSurfaceVariant
                                 )
@@ -413,7 +421,7 @@ internal fun TodayScreenContent(
                         )
                         if (state.scheduledExercises.isEmpty()) {
                             Text(
-                                text = "Esta ficha ainda não possui exercícios cadastrados.",
+                                text = stringResource(R.string.today_no_exercises_in_template),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = GymSlutTheme.colors.onSurfaceVariant
                             )
@@ -429,7 +437,10 @@ internal fun TodayScreenContent(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
-                                        text = ex.exerciseName,
+                                        text = CatalogLocalization.localizeExerciseSnapshotName(
+                                            name = ex.exerciseName,
+                                            locale = locale
+                                        ),
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = GymSlutTheme.colors.onSurface,
                                         maxLines = 1,
@@ -452,7 +463,7 @@ internal fun TodayScreenContent(
                                 onClick = onResetToToday,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text("Voltar para hoje")
+                                Text(stringResource(R.string.today_back_to_today))
                             }
                         } else {
                             GymSlutPrimaryButton(
@@ -460,7 +471,7 @@ internal fun TodayScreenContent(
                                 enabled = state.scheduledExercises.isNotEmpty(),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text("Iniciar treino")
+                                Text(stringResource(R.string.today_start_workout))
                             }
                         }
                     }
@@ -475,23 +486,26 @@ internal fun TodayScreenContent(
                     ) {
                         Text(
                             text = if (isPreviewingOtherDay) {
-                                "DESCANSO • ${WeekdayLabels.fullName(state.selectedDayOfWeek).uppercase()}"
+                                stringResource(
+                                    R.string.today_rest_preview_label,
+                                    localizedWeekdayFullName(state.selectedDayOfWeek).uppercase(locale)
+                                )
                             } else {
-                                "DESCANSO PROGRAMADO"
+                                stringResource(R.string.today_rest_scheduled_label)
                             },
                             style = MaterialTheme.typography.labelMedium,
                             color = GymSlutTheme.colors.onSurfaceVariant
                         )
                         Text(
-                            text = "Dia de descanso",
+                            text = stringResource(R.string.today_rest_title),
                             style = MaterialTheme.typography.headlineSmall,
                             color = GymSlutTheme.colors.onSurface
                         )
                         Text(
                             text = if (isPreviewingOtherDay) {
-                                "Este dia está marcado como descanso no cronograma. Você pode voltar para hoje ou escolher outro treino abaixo."
+                                stringResource(R.string.today_rest_preview_description)
                             } else {
-                                "Hoje está marcado como descanso no cronograma. Se quiser compensar uma falta, você pode iniciar qualquer outro treino do plano."
+                                stringResource(R.string.today_rest_description)
                             },
                             style = MaterialTheme.typography.bodyMedium,
                             color = GymSlutTheme.colors.onSurfaceVariant
@@ -501,7 +515,7 @@ internal fun TodayScreenContent(
                                 onClick = onResetToToday,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text("Voltar para hoje")
+                                Text(stringResource(R.string.today_back_to_today))
                             }
                         }
                     }
@@ -515,7 +529,7 @@ internal fun TodayScreenContent(
                     onClick = { showOtherWorkoutsDialog = true },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Escolher outro treino")
+                    Text(stringResource(R.string.today_choose_other_workout))
                 }
             }
         } else {
@@ -524,7 +538,7 @@ internal fun TodayScreenContent(
                     onClick = onNavigateToPlans,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Configurar fichas em Planos")
+                    Text(stringResource(R.string.today_configure_in_plans))
                 }
             }
         }
@@ -543,7 +557,7 @@ internal fun TodayScreenContent(
                 subtitle = BodyWeightFormatters.formatBodyMeasurementsSubtitle(
                     weightSummary = state.bodyWeightSummary,
                     waistSummary = state.waistSummary,
-                    emptyFallback = "Registrar peso e cintura de hoje"
+                    emptyFallback = stringResource(R.string.today_body_measurements_empty)
                 ),
                 onClick = onOpenBodyWeight
             )
@@ -576,7 +590,7 @@ internal fun TodayScreenContent(
     if (showOtherWorkoutsDialog) {
         GymSlutDialog(
             onDismissRequest = { showOtherWorkoutsDialog = false },
-            title = "Escolher outro treino",
+            title = stringResource(R.string.today_choose_other_workout),
             text = {
                 LazyColumn(
                     modifier = Modifier
@@ -612,7 +626,7 @@ internal fun TodayScreenContent(
                                 )
                                 if (!hasExercises) {
                                     Text(
-                                        text = "Sem exercícios",
+                                        text = stringResource(R.string.today_template_no_exercises),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = GymSlutTheme.colors.onSurfaceVariant
                                     )
@@ -625,7 +639,10 @@ internal fun TodayScreenContent(
             confirmButton = {},
             dismissButton = {
                 GymSlutTextButton(onClick = { showOtherWorkoutsDialog = false }) {
-                    Text("Cancelar", color = GymSlutTheme.colors.onSurfaceVariant)
+                    Text(
+                        text = stringResource(R.string.action_cancel),
+                        color = GymSlutTheme.colors.onSurfaceVariant
+                    )
                 }
             }
         )
@@ -635,9 +652,13 @@ internal fun TodayScreenContent(
         val openSession = state.inProgressSession
         GymSlutConfirmDialog(
             onDismissRequest = { pendingTemplateToStart = null },
-            title = "Treino em andamento",
-            message = "Você já possui uma sessão aberta (${openSession?.workoutNameSnapshot ?: ""}). Deseja descartá-la e iniciar \"${newTemplate.name}\"?",
-            confirmLabel = "Descartar e iniciar",
+            title = stringResource(R.string.today_dialog_in_progress_title),
+            message = stringResource(
+                R.string.today_dialog_in_progress_message,
+                openSession?.workoutNameSnapshot ?: "",
+                newTemplate.name
+            ),
+            confirmLabel = stringResource(R.string.today_dialog_discard_and_start),
             isDestructive = true,
             onConfirm = {
                 pendingTemplateToStart = null
@@ -651,9 +672,12 @@ internal fun TodayScreenContent(
     pendingDiscardSession?.let { sessionToDiscard ->
         GymSlutConfirmDialog(
             onDismissRequest = { pendingDiscardSession = null },
-            title = "Descartar treino",
-            message = "Tem certeza que deseja descartar o treino em andamento \"${sessionToDiscard.workoutNameSnapshot}\"? Os dados registrados nele serão perdidos.",
-            confirmLabel = "Descartar",
+            title = stringResource(R.string.today_dialog_discard_title),
+            message = stringResource(
+                R.string.today_dialog_discard_message,
+                sessionToDiscard.workoutNameSnapshot
+            ),
+            confirmLabel = stringResource(R.string.today_discard),
             isDestructive = true,
             onConfirm = {
                 pendingDiscardSession = null
@@ -661,4 +685,28 @@ internal fun TodayScreenContent(
             }
         )
     }
+}
+
+@Composable
+private fun localizedWeekdayFullName(dayOfWeek: Int): String = when (dayOfWeek) {
+    1 -> stringResource(R.string.today_weekday_full_1)
+    2 -> stringResource(R.string.today_weekday_full_2)
+    3 -> stringResource(R.string.today_weekday_full_3)
+    4 -> stringResource(R.string.today_weekday_full_4)
+    5 -> stringResource(R.string.today_weekday_full_5)
+    6 -> stringResource(R.string.today_weekday_full_6)
+    7 -> stringResource(R.string.today_weekday_full_7)
+    else -> WeekdayLabels.fullName(dayOfWeek)
+}
+
+@Composable
+private fun localizedWeekdayShortName(dayOfWeek: Int, fallback: String): String = when (dayOfWeek) {
+    1 -> stringResource(R.string.today_weekday_short_1)
+    2 -> stringResource(R.string.today_weekday_short_2)
+    3 -> stringResource(R.string.today_weekday_short_3)
+    4 -> stringResource(R.string.today_weekday_short_4)
+    5 -> stringResource(R.string.today_weekday_short_5)
+    6 -> stringResource(R.string.today_weekday_short_6)
+    7 -> stringResource(R.string.today_weekday_short_7)
+    else -> fallback
 }

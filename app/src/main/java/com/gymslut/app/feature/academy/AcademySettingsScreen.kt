@@ -133,14 +133,23 @@ internal fun AcademySettingsScreenContent(
     val snackbarHostState = remember { SnackbarHostState() }
     var showReminderTimePicker by remember { mutableStateOf(false) }
 
-    LaunchedEffect(state.feedbackMessage) {
-        val msg = state.feedbackMessage ?: return@LaunchedEffect
+    val feedbackToShow = when {
+        state.feedbackMessageRes != null && state.feedbackMessageArg != null ->
+            stringResource(state.feedbackMessageRes, state.feedbackMessageArg)
+        state.feedbackMessageRes != null ->
+            stringResource(state.feedbackMessageRes)
+        else -> state.feedbackMessage
+    }
+    val errorToShow = state.errorMessageRes?.let { stringResource(it) } ?: state.errorMessage
+
+    LaunchedEffect(feedbackToShow) {
+        val msg = feedbackToShow ?: return@LaunchedEffect
         snackbarHostState.showSnackbar(msg)
         onClearFeedback()
     }
 
-    LaunchedEffect(state.errorMessage) {
-        val msg = state.errorMessage ?: return@LaunchedEffect
+    LaunchedEffect(errorToShow) {
+        val msg = errorToShow ?: return@LaunchedEffect
         snackbarHostState.showSnackbar(msg)
         onClearError()
     }
@@ -160,12 +169,16 @@ internal fun AcademySettingsScreenContent(
         ) {
             item {
                 GymSlutSectionHeader(
-                    title = "Ritmo de estudo",
-                    subtitle = "Ajuste quantos cartões novos entram por dia e a retenção alvo do FSRS-6."
+                    title = stringResource(R.string.academy_settings_pace_title),
+                    subtitle = stringResource(R.string.academy_settings_pace_subtitle)
                 )
             }
 
             item {
+                val dailyNewSliderCd = stringResource(
+                    R.string.academy_settings_daily_new_slider_cd,
+                    state.dailyNewLimit
+                )
                 GymSlutCard(modifier = Modifier.fillMaxWidth()) {
                     Column(
                         modifier = Modifier
@@ -183,12 +196,12 @@ internal fun AcademySettingsScreenContent(
                                 verticalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
                                 Text(
-                                    text = "Cartões novos por dia",
+                                    text = stringResource(R.string.academy_settings_daily_new_title),
                                     style = MaterialTheme.typography.titleMedium,
                                     color = GymSlutTheme.colors.onSurface
                                 )
                                 Text(
-                                    text = "Faixa permitida: 1 a 100. Revisões vencidas não consomem este limite.",
+                                    text = stringResource(R.string.academy_settings_daily_new_subtitle),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = GymSlutTheme.colors.onSurfaceVariant
                                 )
@@ -211,7 +224,7 @@ internal fun AcademySettingsScreenContent(
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.Remove,
-                                    contentDescription = "Diminuir cartões novos por dia"
+                                    contentDescription = stringResource(R.string.academy_settings_daily_new_decrease_cd)
                                 )
                             }
                             Slider(
@@ -222,7 +235,7 @@ internal fun AcademySettingsScreenContent(
                                 modifier = Modifier
                                     .weight(1f)
                                     .semantics {
-                                        contentDescription = "Limite diário de cartões novos: ${state.dailyNewLimit}"
+                                        contentDescription = dailyNewSliderCd
                                     }
                             )
                             IconButton(
@@ -231,7 +244,7 @@ internal fun AcademySettingsScreenContent(
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.Add,
-                                    contentDescription = "Aumentar cartões novos por dia"
+                                    contentDescription = stringResource(R.string.academy_settings_daily_new_increase_cd)
                                 )
                             }
                         }
@@ -244,7 +257,7 @@ internal fun AcademySettingsScreenContent(
                                 GymSlutFilterChip(
                                     selected = state.dailyNewLimit == preset,
                                     onClick = { onSetDailyNewLimit(preset) },
-                                    label = "$preset/dia"
+                                    label = stringResource(R.string.academy_settings_daily_new_preset, preset)
                                 )
                             }
                         }
@@ -253,6 +266,10 @@ internal fun AcademySettingsScreenContent(
             }
 
             item {
+                val retentionSliderCd = stringResource(
+                    R.string.academy_settings_retention_slider_cd,
+                    state.desiredRetentionPercent
+                )
                 GymSlutCard(modifier = Modifier.fillMaxWidth()) {
                     Column(
                         modifier = Modifier
@@ -270,12 +287,12 @@ internal fun AcademySettingsScreenContent(
                                 verticalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
                                 Text(
-                                    text = "Retenção desejada (FSRS-6)",
+                                    text = stringResource(R.string.academy_settings_retention_title),
                                     style = MaterialTheme.typography.titleMedium,
                                     color = GymSlutTheme.colors.onSurface
                                 )
                                 Text(
-                                    text = "Faixa permitida: 70% a 97%. Valores maiores aumentam a frequência de revisão.",
+                                    text = stringResource(R.string.academy_settings_retention_subtitle),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = GymSlutTheme.colors.onSurfaceVariant
                                 )
@@ -298,7 +315,7 @@ internal fun AcademySettingsScreenContent(
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.Remove,
-                                    contentDescription = "Diminuir retenção desejada"
+                                    contentDescription = stringResource(R.string.academy_settings_retention_decrease_cd)
                                 )
                             }
                             Slider(
@@ -309,7 +326,7 @@ internal fun AcademySettingsScreenContent(
                                 modifier = Modifier
                                     .weight(1f)
                                     .semantics {
-                                        contentDescription = "Retenção desejada: ${state.desiredRetentionPercent}%"
+                                        contentDescription = retentionSliderCd
                                     }
                             )
                             IconButton(
@@ -318,7 +335,7 @@ internal fun AcademySettingsScreenContent(
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.Add,
-                                    contentDescription = "Aumentar retenção desejada"
+                                    contentDescription = stringResource(R.string.academy_settings_retention_increase_cd)
                                 )
                             }
                         }
@@ -445,7 +462,7 @@ internal fun AcademySettingsScreenContent(
                     onClick = onResetDefaults,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Restaurar padrões (5 novos/dia • 90%)")
+                    Text(stringResource(R.string.academy_settings_reset_defaults))
                 }
             }
         }
@@ -466,12 +483,12 @@ internal fun AcademySettingsScreenContent(
                     onSetReminderTime(LocalTime.of(timePickerState.hour, timePickerState.minute))
                     showReminderTimePicker = false
                 }) {
-                    Text("OK")
+                    Text(stringResource(R.string.action_ok))
                 }
             },
             dismissButton = {
                 GymSlutTextButton(onClick = { showReminderTimePicker = false }) {
-                    Text("Cancelar")
+                    Text(stringResource(R.string.action_cancel))
                 }
             }
         )

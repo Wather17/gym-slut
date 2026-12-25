@@ -26,12 +26,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import com.gymslut.app.R
 import com.gymslut.app.core.designsystem.GymSlutTheme
 import com.gymslut.app.core.designsystem.components.GymSlutBottomSheet
 import com.gymslut.app.core.designsystem.components.GymSlutSecondaryButton
 import com.gymslut.app.core.designsystem.components.GymSlutStatusBadge
+import com.gymslut.app.core.locale.rememberAppLocale
 import com.gymslut.app.core.media.CatalogImageResolver
 import com.gymslut.app.data.local.entity.EquipmentEntity
+import com.gymslut.app.data.local.localization.CatalogLocalization
+import com.gymslut.app.data.local.localization.localizedLabel
 import com.gymslut.app.data.model.ExerciseWithEquipment
 import java.io.File
 
@@ -66,6 +72,10 @@ internal fun EquipmentDetailSheetContent(
     onEditEquipment: () -> Unit
 ) {
     val spacing = GymSlutTheme.spacing
+    val locale = rememberAppLocale()
+    val displayName = CatalogLocalization.localizeEquipmentName(equipment, locale)
+    val displayNotes = CatalogLocalization.localizeEquipmentNotes(equipment, locale)
+    val categoryLabel = equipment.category.localizedLabel(locale)
     val resolvedImage = remember(equipment, fileResolver) {
         CatalogImageResolver.resolveEquipment(equipment, fileResolver)
     }
@@ -82,8 +92,8 @@ internal fun EquipmentDetailSheetContent(
     ) {
         CatalogMediaHero(
             resolvedImage = resolvedImage,
-            contentDescription = equipment.name,
-            subtitle = equipment.category.labelPtBr,
+            contentDescription = displayName,
+            subtitle = categoryLabel,
             onClickExpand = if (resolvedImage.isRealOrEmbedded) {
                 { showFullScreen = true }
             } else {
@@ -97,16 +107,16 @@ internal fun EquipmentDetailSheetContent(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = equipment.name,
+                text = displayName,
                 style = MaterialTheme.typography.headlineSmall,
                 color = GymSlutTheme.colors.onSurface,
                 modifier = Modifier.weight(1f)
             )
             Spacer(modifier = Modifier.width(spacing.sm))
-            GymSlutStatusBadge(text = equipment.category.labelPtBr)
+            GymSlutStatusBadge(text = categoryLabel)
         }
 
-        if (equipment.notes.isNotBlank()) {
+        if (displayNotes.isNotBlank()) {
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = MaterialTheme.shapes.small,
@@ -118,12 +128,12 @@ internal fun EquipmentDetailSheetContent(
                     verticalArrangement = Arrangement.spacedBy(spacing.xs)
                 ) {
                     Text(
-                        text = "Observações de uso",
+                        text = stringResource(R.string.equipment_detail_notes_title),
                         style = MaterialTheme.typography.labelMedium,
                         color = GymSlutTheme.colors.onSurfaceVariant
                     )
                     Text(
-                        text = equipment.notes,
+                        text = displayNotes,
                         style = MaterialTheme.typography.bodyMedium,
                         color = GymSlutTheme.colors.onSurface
                     )
@@ -142,27 +152,28 @@ internal fun EquipmentDetailSheetContent(
                 verticalArrangement = Arrangement.spacedBy(spacing.xs)
             ) {
                 Text(
-                    text = "Exercícios vinculados (${linkedExercises.size})",
+                    text = stringResource(R.string.equipment_detail_linked_exercises_title, linkedExercises.size),
                     style = MaterialTheme.typography.labelMedium,
                     color = GymSlutTheme.colors.onSurfaceVariant
                 )
                 if (linkedExercises.isEmpty()) {
                     Text(
-                        text = "Nenhum exercício vinculado a este aparelho.",
+                        text = stringResource(R.string.equipment_detail_linked_exercises_empty),
                         style = MaterialTheme.typography.bodySmall,
                         color = GymSlutTheme.colors.onSurfaceVariant
                     )
                 } else {
                     linkedExercises.take(5).forEach { ex ->
                         Text(
-                            text = "• ${ex.exercise.name}",
+                            text = "• ${CatalogLocalization.localizeExerciseName(ex.exercise, locale)}",
                             style = MaterialTheme.typography.bodySmall,
                             color = GymSlutTheme.colors.onSurface
                         )
                     }
                     if (linkedExercises.size > 5) {
+                        val remaining = linkedExercises.size - 5
                         Text(
-                            text = "+ ${linkedExercises.size - 5} outro(s)",
+                            text = pluralStringResource(R.plurals.equipment_detail_more_exercises, remaining, remaining),
                             style = MaterialTheme.typography.labelSmall,
                             color = GymSlutTheme.colors.onSurfaceVariant
                         )
@@ -177,14 +188,14 @@ internal fun EquipmentDetailSheetContent(
         ) {
             Icon(imageVector = Icons.Outlined.Edit, contentDescription = null)
             Spacer(modifier = Modifier.width(spacing.xs))
-            Text("Editar aparelho")
+            Text(stringResource(R.string.equipment_detail_edit_action))
         }
     }
 
     if (showFullScreen) {
         FullScreenMediaDialog(
             resolvedImage = resolvedImage,
-            title = equipment.name,
+            title = displayName,
             onDismiss = { showFullScreen = false }
         )
     }

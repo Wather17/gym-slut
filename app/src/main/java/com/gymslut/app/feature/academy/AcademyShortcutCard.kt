@@ -14,19 +14,22 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.gymslut.app.R
 import com.gymslut.app.core.designsystem.GymSlutTheme
 import com.gymslut.app.core.designsystem.components.GymSlutCard
 import com.gymslut.app.core.designsystem.components.GymSlutStatusBadge
 
 /**
- * Formata a contagem de revisões pendentes da Gym Academy em pt-BR.
+ * Formata a contagem de revisões pendentes da Gym Academy (compatível com chamadas sem Context).
  */
 internal fun formatAcademyDueSubtitle(dueCount: Int): String = when {
-    dueCount <= 0 -> "Revise aparelhos, exercícios e músculos"
-    dueCount == 1 -> "1 cartão pendente para revisão"
-    else -> "$dueCount cartões pendentes para revisão"
+    dueCount <= 0 -> "Revise aparelhos, exercícios e músculos" // i18n-ignore: legacy non-Context helper
+    dueCount == 1 -> "1 cartão pendente para revisão" // i18n-ignore: legacy non-Context helper
+    else -> "$dueCount cartões pendentes para revisão" // i18n-ignore: legacy non-Context helper
 }
 
 /**
@@ -67,7 +70,11 @@ internal fun AcademyCatalogShortcutCard(
                     color = GymSlutTheme.colors.onSurface
                 )
                 Text(
-                    text = formatAcademyDueSubtitle(dueCount),
+                    text = if (dueCount <= 0) {
+                        stringResource(R.string.academy_shortcut_subtitle_none)
+                    } else {
+                        pluralStringResource(R.plurals.academy_shortcut_subtitle_due, dueCount, dueCount)
+                    },
                     style = MaterialTheme.typography.labelSmall,
                     color = GymSlutTheme.colors.onSurfaceVariant
                 )
@@ -124,16 +131,12 @@ internal fun AcademyTodayDueCard(
                     color = GymSlutTheme.colors.onSurface
                 )
                 Text(
-                    text = if (dueCount == 1) {
-                        "1 revisão pronta para hoje"
-                    } else {
-                        "$dueCount revisões prontas para hoje"
-                    },
+                    text = pluralStringResource(R.plurals.academy_today_due_subtitle, dueCount, dueCount),
                     style = MaterialTheme.typography.bodySmall,
                     color = GymSlutTheme.colors.onSurfaceVariant
                 )
             }
-            GymSlutStatusBadge(text = "Revisar")
+            GymSlutStatusBadge(text = stringResource(R.string.academy_today_due_badge))
             Icon(
                 imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
                 contentDescription = null,

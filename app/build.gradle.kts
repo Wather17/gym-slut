@@ -129,6 +129,18 @@ android {
         buildConfig = true
     }
 
+    lint {
+        abortOnError = true
+        error += setOf(
+            "MissingTranslation",
+            "ExtraTranslation",
+            "StringFormatInvalid",
+            "StringFormatMatches",
+            "ImpliedQuantity",
+            "HardcodedText"
+        )
+    }
+
     testOptions {
         unitTests {
             isIncludeAndroidResources = true
@@ -223,7 +235,33 @@ tasks.matching { it.name == "koverVerifyDebug" }.configureEach {
     dependsOn(verifyCoreDataCoverageDebug)
 }
 
+val testLocalizationVerifier = tasks.register<Exec>("testLocalizationVerifier") {
+    workingDir(rootProject.projectDir)
+    commandLine(
+        "python3",
+        "-B",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "scripts",
+        "-p",
+        "test_verify_localization.py"
+    )
+}
+
+tasks.register<Exec>("verifyLocalization") {
+    dependsOn(testLocalizationVerifier)
+    commandLine(
+        "python3",
+        "-B",
+        rootProject.file("scripts/verify_localization.py").absolutePath,
+        rootProject.projectDir.absolutePath
+    )
+}
+
 dependencies {
+    implementation(libs.androidx.appcompat)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.core.splashscreen)
     implementation(libs.androidx.lifecycle.runtime.ktx)

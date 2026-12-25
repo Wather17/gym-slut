@@ -1,5 +1,6 @@
 package com.gymslut.app.feature.health
 
+import com.gymslut.app.core.locale.AppLocaleHelper
 import java.text.NumberFormat
 import java.time.Instant
 import java.time.LocalDate
@@ -10,14 +11,31 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
- * Formatadores PT-BR determinísticos para métricas de Saúde (Sono, Passos e Hidratação).
+ * Formatadores determinísticos para métricas de Saúde (Sono, Passos e Hidratação).
  */
 object HealthFormatters {
-    private val PT_BR: Locale = Locale.forLanguageTag("pt-BR")
-    private val INTEGER_FORMAT: NumberFormat = NumberFormat.getIntegerInstance(PT_BR)
-    private val DATE_TIME_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM HH:mm", PT_BR)
-    private val SHORT_DATE_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM", PT_BR)
+    private val PT_BR: Locale = AppLocaleHelper.PT_BR
     private val TIME_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm", PT_BR)
+
+    private fun resolveLocale(locale: Locale): Locale =
+        if (AppLocaleHelper.isEnglish(locale)) AppLocaleHelper.EN else PT_BR
+
+    private fun integerFormat(locale: Locale): NumberFormat =
+        NumberFormat.getIntegerInstance(resolveLocale(locale))
+
+    private fun dateTimeFormatter(locale: Locale): DateTimeFormatter =
+        if (AppLocaleHelper.isEnglish(locale)) {
+            DateTimeFormatter.ofPattern("MM/dd HH:mm", AppLocaleHelper.EN)
+        } else {
+            DateTimeFormatter.ofPattern("dd/MM HH:mm", PT_BR)
+        }
+
+    private fun shortDateFormatter(locale: Locale): DateTimeFormatter =
+        if (AppLocaleHelper.isEnglish(locale)) {
+            DateTimeFormatter.ofPattern("MM/dd", AppLocaleHelper.EN)
+        } else {
+            DateTimeFormatter.ofPattern("dd/MM", PT_BR)
+        }
 
     fun formatDurationMinutes(minutes: Int?): String {
         if (minutes == null) return "—"
@@ -31,25 +49,25 @@ object HealthFormatters {
         }
     }
 
-    fun formatSteps(steps: Int?): String {
+    fun formatSteps(steps: Int?, locale: Locale = PT_BR): String {
         if (steps == null) return "—"
-        return INTEGER_FORMAT.format(steps.coerceAtLeast(0))
+        return integerFormat(locale).format(steps.coerceAtLeast(0))
     }
 
-    fun formatHydrationLiters(ml: Int?): String {
+    fun formatHydrationLiters(ml: Int?, locale: Locale = PT_BR): String {
         if (ml == null) return "—"
         val liters = ml.coerceAtLeast(0) / 1000.0
-        return String.format(PT_BR, "%.1f L", liters)
+        return String.format(resolveLocale(locale), "%.1f L", liters)
     }
 
-    fun formatHydrationLiters(ml: Double?): String {
+    fun formatHydrationLiters(ml: Double?, locale: Locale = PT_BR): String {
         if (ml == null || !ml.isFinite()) return "—"
-        return String.format(PT_BR, "%.1f L", ml.coerceAtLeast(0.0) / 1000.0)
+        return String.format(resolveLocale(locale), "%.1f L", ml.coerceAtLeast(0.0) / 1000.0)
     }
 
-    fun formatHydrationMl(ml: Int?): String {
+    fun formatHydrationMl(ml: Int?, locale: Locale = PT_BR): String {
         if (ml == null) return "—"
-        return "${INTEGER_FORMAT.format(ml.coerceAtLeast(0))} mL"
+        return "${integerFormat(locale).format(ml.coerceAtLeast(0))} mL"
     }
 
     fun formatSignedPercent(value: Double?): String {
@@ -63,10 +81,10 @@ object HealthFormatters {
         return "${value.roundToInt()}%"
     }
 
-    fun formatSignedKg(value: Double?): String {
+    fun formatSignedKg(value: Double?, locale: Locale = PT_BR): String {
         if (value == null || !value.isFinite()) return "—"
         val sign = if (value > 0.005) "+" else if (value < -0.005) "-" else ""
-        return sign + String.format(PT_BR, "%.2f kg", abs(value))
+        return sign + String.format(resolveLocale(locale), "%.2f kg", abs(value))
     }
 
     fun formatMinuteOfDay(minuteOfDay: Int?): String {
@@ -82,17 +100,24 @@ object HealthFormatters {
         return Instant.ofEpochMilli(epochMs).atZone(zoneId).toLocalTime().format(TIME_FORMATTER)
     }
 
-    fun formatLastSync(epochMs: Long?, zoneId: ZoneId = ZoneId.systemDefault()): String {
-        if (epochMs == null) return "Nunca sincronizado"
-        return Instant.ofEpochMilli(epochMs).atZone(zoneId).toLocalDateTime().format(DATE_TIME_FORMATTER)
+    fun formatLastSync(
+        epochMs: Long?,
+        zoneId: ZoneId = ZoneId.systemDefault(),
+        locale: Locale = PT_BR
+    ): String {
+        if (epochMs == null) {
+            return if (AppLocaleHelper.isEnglish(locale)) "Never synced" else "Nunca sincronizado"
+        }
+        return Instant.ofEpochMilli(epochMs).atZone(zoneId).toLocalDateTime()
+            .format(dateTimeFormatter(locale))
     }
 
-    fun formatShortDate(epochDay: Long): String =
-        LocalDate.ofEpochDay(epochDay).format(SHORT_DATE_FORMATTER)
+    fun formatShortDate(epochDay: Long, locale: Locale = PT_BR): String =
+        LocalDate.ofEpochDay(epochDay).format(shortDateFormatter(locale))
 
-    fun formatKcal(kcal: Double?): String {
+    fun formatKcal(kcal: Double?, locale: Locale = PT_BR): String {
         if (kcal == null || !kcal.isFinite()) return "—"
-        return "${INTEGER_FORMAT.format(kcal.coerceAtLeast(0.0).roundToInt())} kcal"
+        return "${integerFormat(locale).format(kcal.coerceAtLeast(0.0).roundToInt())} kcal"
     }
 
     fun formatBpm(bpm: Int?): String {

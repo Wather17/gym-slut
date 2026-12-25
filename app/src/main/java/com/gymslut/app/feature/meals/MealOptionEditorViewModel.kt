@@ -3,6 +3,7 @@ package com.gymslut.app.feature.meals
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gymslut.app.R
 import com.gymslut.app.core.telemetry.NoOpUsageTelemetry
 import com.gymslut.app.core.telemetry.UsageEventType
 import com.gymslut.app.core.telemetry.UsageTelemetry
@@ -16,6 +17,7 @@ import com.gymslut.app.data.local.entity.FoodPrepState
 import com.gymslut.app.data.local.entity.FoodUnit
 import com.gymslut.app.data.local.entity.MealOptionItemEntity
 import com.gymslut.app.data.local.entity.MealPracticality
+import com.gymslut.app.data.model.normalizePtBrSearch
 import com.gymslut.app.data.repository.FoodRepository
 import com.gymslut.app.data.repository.MealOptionItemDraft
 import com.gymslut.app.data.repository.MealPlanRepository
@@ -166,10 +168,9 @@ class MealOptionEditorViewModel @Inject constructor(
         }
         val preview = if (validPairs.isNotEmpty()) MealNutritionCalculator.calculateOption(validPairs) else null
 
-        val cleanSearch = search.trim().lowercase()
+        val cleanSearch = search.trim().normalizePtBrSearch()
         val filteredCatalog = allFoods.filter { food ->
-            (category == null || food.category == category) &&
-                (cleanSearch.isEmpty() || food.name.lowercase().contains(cleanSearch) || food.variant.lowercase().contains(cleanSearch))
+            (category == null || food.category == category) && food.matchesSearchQuery(cleanSearch)
         }
 
         MealOptionEditorUiState(
@@ -270,7 +271,10 @@ class MealOptionEditorViewModel @Inject constructor(
                 }
             }
         )
-        bannerMessage.value = "Ingrediente substituído por ${candidate.name}."
+        bannerMessage.value = encodeMealRes(
+            R.string.meals_msg_ingredient_substituted,
+            encodeMealFoodNameArg(candidate)
+        )
     }
 
     fun saveSubstituteAsVariation(
@@ -284,7 +288,7 @@ class MealOptionEditorViewModel @Inject constructor(
         val draft = formState.value.items.firstOrNull { it.localId == localId }
         val persistedItemId = draft?.persistedItemId
         if (persistedItemId == null) {
-            errorMessage.value = "Salve a combinação antes de criar uma variação deste ingrediente."
+            errorMessage.value = encodeMealRes(R.string.meals_err_save_option_before_variation)
             return
         }
         viewModelScope.launch {
@@ -298,9 +302,12 @@ class MealOptionEditorViewModel @Inject constructor(
                     newPrepState = prepState
                 )
             }.onSuccess {
-                bannerMessage.value = "Nova alternativa salva com ${candidate.name} (0×/sem)."
+                bannerMessage.value = encodeMealRes(
+                    R.string.meals_msg_variation_saved,
+                    encodeMealFoodNameArg(candidate)
+                )
             }.onFailure { err ->
-                errorMessage.value = err.message ?: "Não foi possível salvar variação."
+                errorMessage.value = err.message ?: encodeMealRes(R.string.meals_err_save_variation_failed)
             }
         }
     }
@@ -312,7 +319,7 @@ class MealOptionEditorViewModel @Inject constructor(
             null
         } else {
             form.prepTimeText.trim().toIntOrNull()?.takeIf { it >= 0 } ?: run {
-                errorMessage.value = "Tempo de preparo deve ser um inteiro não negativo."
+                errorMessage.value = encodeMealRes(R.string.meals_err_prep_time_invalid)
                 return
             }
         }
@@ -320,28 +327,28 @@ class MealOptionEditorViewModel @Inject constructor(
             null
         } else {
             FoodCatalogViewModel.parseDecimal(form.yieldServingsText)?.takeIf { it > 0.0 } ?: run {
-                errorMessage.value = "Rendimento em porções deve ser maior que zero."
+                errorMessage.value = encodeMealRes(R.string.meals_err_yield_servings_positive)
                 return
             }
         }
 
         if (form.name.trim().isEmpty()) {
-            errorMessage.value = "Informe o nome da combinação."
+            errorMessage.value = encodeMealRes(R.string.meals_err_option_name_required)
             return
         }
         if (occ == null || occ !in 0..21) {
-            errorMessage.value = "Ocorrências semanais devem estar entre 0 e 21."
+            errorMessage.value = encodeMealRes(R.string.meals_err_option_occurrences_range)
             return
         }
         if (form.items.isEmpty()) {
-            errorMessage.value = "Adicione pelo menos um alimento à combinação."
+            errorMessage.value = encodeMealRes(R.string.meals_err_option_empty_items)
             return
         }
 
         val drafts = mutableListOf<MealOptionItemDraft>()
         for (item in form.items) {
             val qty = FoodCatalogViewModel.parseDecimal(item.quantityText)?.takeIf { it > 0.0 } ?: run {
-                errorMessage.value = "Todas as quantidades de ingredientes devem ser maiores que zero."
+                errorMessage.value = encodeMealRes(R.string.meals_err_option_item_qty_positive)
                 return
             }
             drafts += MealOptionItemDraft(
@@ -369,7 +376,7 @@ class MealOptionEditorViewModel @Inject constructor(
                 errorMessage.value = null
                 onSaved()
             } catch (e: IllegalArgumentException) {
-                errorMessage.value = e.message ?: "Dados inválidos."
+                errorMessage.value = e.message ?: encodeMealRes(R.string.meals_err_invalid_data)
             }
         }
     }

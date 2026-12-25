@@ -25,8 +25,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.gymslut.app.R
 import com.gymslut.app.core.designsystem.GymSlutTheme
 import com.gymslut.app.core.designsystem.components.GymSlutDialog
 import com.gymslut.app.core.designsystem.components.GymSlutFilterChip
@@ -35,6 +37,7 @@ import com.gymslut.app.core.designsystem.components.GymSlutSecondaryButton
 import com.gymslut.app.core.designsystem.components.GymSlutStatusBadge
 import com.gymslut.app.core.designsystem.components.GymSlutTextButton
 import com.gymslut.app.core.designsystem.components.GymSlutTextField
+import com.gymslut.app.core.locale.rememberAppLocale
 import com.gymslut.app.core.meals.EquivalenceCriterion
 import com.gymslut.app.core.meals.EquivalenceResult
 import com.gymslut.app.core.meals.FoodEquivalenceCalculator
@@ -43,6 +46,10 @@ import com.gymslut.app.core.meals.FoodNutritionResult
 import com.gymslut.app.data.local.entity.FoodItemEntity
 import com.gymslut.app.data.local.entity.FoodPrepState
 import com.gymslut.app.data.local.entity.FoodUnit
+import com.gymslut.app.data.local.localization.FoodLocalization
+import com.gymslut.app.data.local.localization.localizedLabel
+import com.gymslut.app.data.local.localization.localizedSymbol
+import com.gymslut.app.data.model.normalizePtBrSearch
 import java.util.Locale
 import kotlin.math.round
 
@@ -59,6 +66,7 @@ internal fun IngredientSubstituteSheet(
 ) {
     val spacing = GymSlutTheme.spacing
     val numeric = GymSlutTheme.numericTypography
+    val locale = rememberAppLocale()
 
     val defaultCriterion = remember(sourceItem.localId, sourceQuantity) {
         when (
@@ -85,14 +93,12 @@ internal fun IngredientSubstituteSheet(
         mutableStateOf(selectedCandidate?.referencePrepState ?: FoodPrepState.RAW)
     }
 
-    val cleanQuery = searchQuery.trim().lowercase()
+    val cleanQuery = searchQuery.trim().normalizePtBrSearch()
     val candidates = remember(allFoods, sourceItem.food.id, sameCategoryOnly, cleanQuery) {
         allFoods.filter { food ->
             food.id != sourceItem.food.id &&
                 (!sameCategoryOnly || food.category == sourceItem.food.category) &&
-                (cleanQuery.isEmpty() ||
-                    food.name.lowercase().contains(cleanQuery) ||
-                    food.variant.lowercase().contains(cleanQuery))
+                food.matchesSearchQuery(cleanQuery)
         }
     }
 
@@ -112,9 +118,9 @@ internal fun IngredientSubstituteSheet(
     GymSlutDialog(
         onDismissRequest = onDismiss,
         title = if (selectedCandidate == null) {
-            "Substituir ${sourceItem.food.name}"
+            stringResource(R.string.meals_substitute_title, FoodLocalization.localizedName(sourceItem.food, locale))
         } else {
-            "Prévia: ${selectedCandidate!!.name}"
+            stringResource(R.string.meals_substitute_preview_title, FoodLocalization.localizedName(selectedCandidate!!, locale))
         },
         text = {
             if (selectedCandidate == null) {
@@ -123,18 +129,18 @@ internal fun IngredientSubstituteSheet(
                         GymSlutFilterChip(
                             selected = sameCategoryOnly,
                             onClick = { sameCategoryOnly = true },
-                            label = "Mesma categoria"
+                            label = stringResource(R.string.meals_substitute_same_category)
                         )
                         GymSlutFilterChip(
                             selected = !sameCategoryOnly,
                             onClick = { sameCategoryOnly = false },
-                            label = "Todos os alimentos"
+                            label = stringResource(R.string.meals_substitute_all_foods)
                         )
                     }
                     GymSlutTextField(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
-                        placeholder = { Text("Buscar substituto...") },
+                        placeholder = { Text(stringResource(R.string.meals_substitute_search_placeholder)) },
                         leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -153,11 +159,7 @@ internal fun IngredientSubstituteSheet(
                                 candidateFood = candidate,
                                 criterion = criterion
                             )
-                            val title = if (candidate.variant.isBlank()) {
-                                candidate.name
-                            } else {
-                                "${candidate.name} — ${candidate.variant}"
-                            }
+                            val title = localizedFoodTitleDash(candidate, locale)
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -169,16 +171,16 @@ internal fun IngredientSubstituteSheet(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(title, style = MaterialTheme.typography.bodyMedium)
                                     Text(
-                                        candidate.category.labelPtBr,
+                                        candidate.category.localizedLabel(locale),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = GymSlutTheme.colors.onSurfaceVariant
                                     )
                                 }
                                 when (quickResult) {
                                     is EquivalenceResult.Success -> GymSlutStatusBadge(
-                                        text = "${formatEqNum(quickResult.practicalQuantity)} ${quickResult.targetUnit.symbolPtBr}"
+                                        text = "${formatEqNum(quickResult.practicalQuantity)} ${quickResult.targetUnit.localizedSymbol(locale)}"
                                     )
-                                    is EquivalenceResult.Unavailable -> GymSlutStatusBadge(text = "Indisponível")
+                                    is EquivalenceResult.Unavailable -> GymSlutStatusBadge(text = stringResource(R.string.meals_substitute_unavailable))
                                 }
                             }
                         }
@@ -189,65 +191,90 @@ internal fun IngredientSubstituteSheet(
                     modifier = Modifier.verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(spacing.sm)
                 ) {
-                    Text("Critério de equivalência", style = MaterialTheme.typography.labelMedium)
+                    Text(stringResource(R.string.meals_substitute_criterion_label), style = MaterialTheme.typography.labelMedium)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
                         EquivalenceCriterion.entries.forEach { c ->
                             GymSlutFilterChip(
                                 selected = criterion == c,
                                 onClick = { criterion = c },
-                                label = c.labelPtBr
+                                label = c.localizedLabel()
                             )
                         }
                     }
 
-                    Text("Unidade e estado do substituto", style = MaterialTheme.typography.labelMedium)
+                    Text(stringResource(R.string.meals_substitute_target_unit_prep), style = MaterialTheme.typography.labelMedium)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
                         FoodUnit.entries.forEach { u ->
                             GymSlutFilterChip(
                                 selected = targetUnit == u,
                                 onClick = { targetUnit = u },
-                                label = u.symbolPtBr
+                                label = u.localizedSymbol(locale)
                             )
                         }
                         FoodPrepState.entries.forEach { p ->
                             GymSlutFilterChip(
                                 selected = targetPrepState == p,
                                 onClick = { targetPrepState = p },
-                                label = p.labelPtBr
+                                label = p.localizedLabel(locale)
                             )
                         }
                     }
 
                     when (previewResult) {
                         is EquivalenceResult.Unavailable -> Text(
-                            text = "Indisponível: ${previewResult.reason}",
+                            text = stringResource(R.string.meals_substitute_unavailable_reason, previewResult.reason),
                             style = MaterialTheme.typography.bodySmall,
                             color = GymSlutTheme.colors.error
                         )
                         is EquivalenceResult.Success -> {
                             Text(
-                                text = "Porção equivalente: ${formatEqNum(previewResult.practicalQuantity)} ${previewResult.targetUnit.symbolPtBr} (${previewResult.targetPrepState.labelPtBr})",
+                                text = stringResource(
+                                    R.string.meals_substitute_equivalent_portion,
+                                    formatEqNum(previewResult.practicalQuantity),
+                                    previewResult.targetUnit.localizedSymbol(locale),
+                                    previewResult.targetPrepState.localizedLabel(locale)
+                                ),
                                 style = numeric.metricMedium,
                                 fontWeight = FontWeight.SemiBold,
                                 color = GymSlutTheme.colors.primary
                             )
                             Text(
-                                text = "Antes: ${formatEqNum(previewResult.sourceSummary.kcal)} kcal • P ${formatEqNum(previewResult.sourceSummary.proteinGrams)}g • C ${formatEqNum(previewResult.sourceSummary.carbsGrams)}g • G ${formatEqNum(previewResult.sourceSummary.fatGrams)}g",
+                                text = stringResource(
+                                    R.string.meals_substitute_before,
+                                    stringResource(
+                                        R.string.meals_macros_compact,
+                                        formatEqNum(previewResult.sourceSummary.kcal),
+                                        formatEqNum(previewResult.sourceSummary.proteinGrams),
+                                        formatEqNum(previewResult.sourceSummary.carbsGrams),
+                                        formatEqNum(previewResult.sourceSummary.fatGrams)
+                                    )
+                                ),
                                 style = MaterialTheme.typography.bodySmall
                             )
                             Text(
-                                text = "Depois: ${formatEqNum(previewResult.candidateSummary.kcal)} kcal • P ${formatEqNum(previewResult.candidateSummary.proteinGrams)}g • C ${formatEqNum(previewResult.candidateSummary.carbsGrams)}g • G ${formatEqNum(previewResult.candidateSummary.fatGrams)}g",
+                                text = stringResource(
+                                    R.string.meals_substitute_after,
+                                    stringResource(
+                                        R.string.meals_macros_compact,
+                                        formatEqNum(previewResult.candidateSummary.kcal),
+                                        formatEqNum(previewResult.candidateSummary.proteinGrams),
+                                        formatEqNum(previewResult.candidateSummary.carbsGrams),
+                                        formatEqNum(previewResult.candidateSummary.fatGrams)
+                                    )
+                                ),
                                 style = MaterialTheme.typography.bodySmall
                             )
                             if (previewResult.hasHighDivergence) {
+                                val significant = stringResource(R.string.meals_substitute_significant)
                                 val alerts = previewResult.divergences
                                     .filter { it.isHighDivergence }
-                                    .joinToString { div ->
-                                        val pct = div.relativeDiff?.let { "${round(it * 100).toInt()}%" } ?: "significativa"
-                                        "${div.criterion.labelPtBr} ($pct)"
+                                    .map { div ->
+                                        val pct = div.relativeDiff?.let { "${round(it * 100).toInt()}%" } ?: significant
+                                        "${div.criterion.localizedLabel()} ($pct)"
                                     }
+                                    .joinToString()
                                 Text(
-                                    text = "Alerta de divergência > 15%: $alerts",
+                                    text = stringResource(R.string.meals_substitute_divergence_alert, alerts),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = GymSlutTheme.colors.error
                                 )
@@ -264,7 +291,7 @@ internal fun IngredientSubstituteSheet(
                                 },
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text("Aplicar nesta combinação")
+                                Text(stringResource(R.string.meals_substitute_apply))
                             }
                             if (canSaveAsVariation) {
                                 GymSlutSecondaryButton(
@@ -278,7 +305,7 @@ internal fun IngredientSubstituteSheet(
                                     },
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    Text("Salvar como nova alternativa")
+                                    Text(stringResource(R.string.meals_substitute_save_variation))
                                 }
                             }
                         }
@@ -291,11 +318,11 @@ internal fun IngredientSubstituteSheet(
         dismissButton = {
             if (selectedCandidate != null) {
                 GymSlutTextButton(onClick = { selectedCandidate = null }) {
-                    Text("Voltar")
+                    Text(stringResource(R.string.meals_action_back))
                 }
             }
             GymSlutTextButton(onClick = onDismiss) {
-                Text("Cancelar")
+                Text(stringResource(R.string.action_cancel))
             }
         }
     )

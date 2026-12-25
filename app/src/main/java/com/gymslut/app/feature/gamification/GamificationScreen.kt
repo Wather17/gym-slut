@@ -31,12 +31,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gymslut.app.R
 import com.gymslut.app.core.designsystem.GymSlutTheme
 import com.gymslut.app.core.designsystem.components.GymSlutCard
 import com.gymslut.app.core.designsystem.components.GymSlutEmptyState
@@ -92,12 +95,12 @@ internal fun GamificationScreenContent(
     val snapshot = state.snapshot
     if (!state.isEnabled || snapshot == null) {
         GymSlutEmptyState(
-            title = "Gamificação desativada",
-            description = "Você pode reativar XP, níveis e streaks a qualquer momento nas Configurações.",
+            title = stringResource(R.string.gamification_disabled_title),
+            description = stringResource(R.string.gamification_disabled_description),
             modifier = Modifier.background(GymSlutTheme.colors.background),
             action = {
                 GymSlutPrimaryButton(onClick = onOpenSettings) {
-                    Text("Abrir Configurações")
+                    Text(stringResource(R.string.gamification_open_settings))
                 }
             }
         )
@@ -152,8 +155,8 @@ internal fun GamificationScreenContent(
         if (snapshot.nextMilestones.isNotEmpty()) {
             item(key = "next_milestones_header") {
                 GymSlutSectionHeader(
-                    title = "Próximos marcos",
-                    subtitle = "Mais perto de desbloquear"
+                    title = stringResource(R.string.gamification_next_milestones_title),
+                    subtitle = stringResource(R.string.gamification_next_milestones_subtitle)
                 )
             }
             items(
@@ -166,8 +169,13 @@ internal fun GamificationScreenContent(
 
         item(key = "achievements_header") {
             GymSlutSectionHeader(
-                title = "Conquistas",
-                subtitle = "$unlockedCount de ${snapshot.achievements.size} desbloqueadas"
+                title = stringResource(R.string.gamification_achievements_title),
+                subtitle = pluralStringResource(
+                    R.plurals.gamification_achievements_unlocked_subtitle,
+                    snapshot.achievements.size,
+                    unlockedCount,
+                    snapshot.achievements.size
+                )
             )
         }
 
@@ -178,7 +186,7 @@ internal fun GamificationScreenContent(
                         GymSlutFilterChip(
                             selected = selectedStatus == filter,
                             onClick = { selectedStatusName = filter.name },
-                            label = filter.labelPtBr
+                            label = stringResource(filter.labelRes)
                         )
                     }
                 }
@@ -187,14 +195,14 @@ internal fun GamificationScreenContent(
                         GymSlutFilterChip(
                             selected = selectedCategory == null,
                             onClick = { selectedCategoryName = null },
-                            label = "Todas"
+                            label = stringResource(R.string.gamification_filter_category_all)
                         )
                     }
                     items(GamificationAchievementCategory.entries, key = { it.name }) { category ->
                         GymSlutFilterChip(
                             selected = selectedCategory == category,
                             onClick = { selectedCategoryName = category.name },
-                            label = category.labelPtBr
+                            label = stringResource(category.labelRes())
                         )
                     }
                 }
@@ -212,12 +220,12 @@ internal fun GamificationScreenContent(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
-                            text = "Nenhuma conquista neste filtro",
+                            text = stringResource(R.string.gamification_filter_empty_title),
                             style = MaterialTheme.typography.titleSmall,
                             color = GymSlutTheme.colors.onSurface
                         )
                         Text(
-                            text = "Ajuste o status ou a categoria para ver outras conquistas.",
+                            text = stringResource(R.string.gamification_filter_empty_description),
                             style = MaterialTheme.typography.bodySmall,
                             color = GymSlutTheme.colors.onSurfaceVariant
                         )
@@ -228,7 +236,7 @@ internal fun GamificationScreenContent(
             groupedAchievements.forEach { group ->
                 item(key = "group_${group.category.name}") {
                     AchievementCategoryHeader(
-                        categoryLabel = group.category.labelPtBr,
+                        categoryLabel = stringResource(group.category.labelRes()),
                         unlockedCount = group.unlockedCount,
                         totalCount = group.totalCount
                     )
@@ -284,18 +292,24 @@ private fun LevelHeroCard(snapshot: GamificationSnapshot) {
                     )
                     Column {
                         Text(
-                            text = "Nível ${progress.level}",
+                            text = stringResource(R.string.gamification_level_label, progress.level),
                             style = MaterialTheme.typography.headlineSmall,
                             color = GymSlutTheme.colors.onSurface
                         )
                         Text(
-                            text = progress.rankTier.labelPtBr,
+                            text = stringResource(progress.rankTier.labelRes()),
                             style = MaterialTheme.typography.labelMedium,
                             color = GymSlutTheme.colors.onSurfaceVariant
                         )
                     }
                 }
-                GymSlutStatusBadge(text = "${snapshot.todayXp}/${snapshot.todayCapXp} XP hoje")
+                GymSlutStatusBadge(
+                    text = stringResource(
+                        R.string.gamification_xp_today_badge,
+                        snapshot.todayXp,
+                        snapshot.todayCapXp
+                    )
+                )
             }
 
             LinearProgressIndicator(
@@ -313,15 +327,20 @@ private fun LevelHeroCard(snapshot: GamificationSnapshot) {
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = "${snapshot.totalXp} XP total",
+                    text = stringResource(R.string.gamification_xp_total, snapshot.totalXp),
                     style = numeric.metricMedium,
                     color = GymSlutTheme.colors.onSurface
                 )
                 Text(
                     text = if (progress.xpRequiredForNextLevel <= 0L) {
-                        "Nível máximo"
+                        stringResource(R.string.gamification_level_max)
                     } else {
-                        "${progress.xpIntoLevel}/${progress.xpRequiredForNextLevel} XP para o nível ${progress.level + 1}"
+                        stringResource(
+                            R.string.gamification_xp_to_next_level,
+                            progress.xpIntoLevel,
+                            progress.xpRequiredForNextLevel,
+                            progress.level + 1
+                        )
                     },
                     style = numeric.metricSmall,
                     color = GymSlutTheme.colors.onSurfaceVariant
@@ -362,7 +381,7 @@ private fun StreakSummaryCard(
                     tint = GymSlutTheme.colors.primary
                 )
                 Text(
-                    text = "Sequência & Constância",
+                    text = stringResource(R.string.gamification_streak_section_title),
                     style = MaterialTheme.typography.titleMedium,
                     color = GymSlutTheme.colors.onSurface
                 )
@@ -371,12 +390,24 @@ private fun StreakSummaryCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                StreakMetric(label = "Atual", value = "$currentDays d", numericStyle = numeric.metricLarge)
-                StreakMetric(label = "Recorde", value = "$bestDays d", numericStyle = numeric.metricLarge)
-                StreakMetric(label = "Dias ativos", value = "$activeDaysCount", numericStyle = numeric.metricLarge)
+                StreakMetric(
+                    label = stringResource(R.string.gamification_streak_current),
+                    value = stringResource(R.string.gamification_streak_days_short, currentDays),
+                    numericStyle = numeric.metricLarge
+                )
+                StreakMetric(
+                    label = stringResource(R.string.gamification_streak_best),
+                    value = stringResource(R.string.gamification_streak_days_short, bestDays),
+                    numericStyle = numeric.metricLarge
+                )
+                StreakMetric(
+                    label = stringResource(R.string.gamification_streak_active_days),
+                    value = "$activeDaysCount",
+                    numericStyle = numeric.metricLarge
+                )
             }
             Text(
-                text = "Dias de descanso do plano ativo preservam a sequência. A constância considera Treinos, Dieta e Gym Academy; medidas somam XP sem exigir pesagem diária.",
+                text = stringResource(R.string.gamification_streak_explanation),
                 style = MaterialTheme.typography.bodySmall,
                 color = GymSlutTheme.colors.onSurfaceVariant
             )
@@ -387,24 +418,26 @@ private fun StreakSummaryCard(
             )
 
             Text(
-                text = "Semanas consistentes (Seg–Dom)",
+                text = stringResource(R.string.gamification_consistent_weeks_title),
                 style = MaterialTheme.typography.labelLarge,
                 color = GymSlutTheme.colors.onSurface
             )
             ConsistencySummaryRow(
-                label = "Semanas firmes (≥ 3 treinos)",
-                value = GamificationSummaryFormatter.formatWeekStreakSummary(
-                    current = consistency.currentFirmWorkoutWeeks,
-                    best = consistency.bestFirmWorkoutWeeks,
-                    total = consistency.totalFirmWorkoutWeeks
+                label = stringResource(R.string.gamification_firm_weeks_label),
+                value = stringResource(
+                    R.string.gamification_week_streak_summary,
+                    consistency.currentFirmWorkoutWeeks,
+                    consistency.bestFirmWorkoutWeeks,
+                    consistency.totalFirmWorkoutWeeks
                 )
             )
             ConsistencySummaryRow(
-                label = "Semanas ativas (≥ 5 dias)",
-                value = GamificationSummaryFormatter.formatWeekStreakSummary(
-                    current = consistency.currentActiveWeeks,
-                    best = consistency.bestActiveWeeks,
-                    total = consistency.totalActiveWeeks
+                label = stringResource(R.string.gamification_active_weeks_label),
+                value = stringResource(
+                    R.string.gamification_week_streak_summary,
+                    consistency.currentActiveWeeks,
+                    consistency.bestActiveWeeks,
+                    consistency.totalActiveWeeks
                 )
             )
 
@@ -414,31 +447,32 @@ private fun StreakSummaryCard(
             )
 
             Text(
-                text = "Dias por domínio",
+                text = stringResource(R.string.gamification_days_by_domain_title),
                 style = MaterialTheme.typography.labelLarge,
                 color = GymSlutTheme.colors.onSurface
             )
             ConsistencySummaryRow(
-                label = "Treinos",
+                label = stringResource(R.string.gamification_domain_workout),
                 value = "${consistency.workoutDaysCount}"
             )
             ConsistencySummaryRow(
-                label = "Dieta",
-                value = GamificationSummaryFormatter.formatDietDaysSummary(
-                    registeredDays = consistency.dietRegisteredDaysCount,
-                    adherentDays = consistency.dietAdherentDaysCount
+                label = stringResource(R.string.gamification_domain_diet),
+                value = stringResource(
+                    R.string.gamification_diet_days_summary,
+                    consistency.dietRegisteredDaysCount,
+                    consistency.dietAdherentDaysCount
                 )
             )
             ConsistencySummaryRow(
-                label = "Medidas",
+                label = stringResource(R.string.gamification_domain_body_measurement),
                 value = "${consistency.bodyMeasurementDaysCount}"
             )
             ConsistencySummaryRow(
-                label = "Gym Academy",
+                label = stringResource(R.string.gamification_domain_academy),
                 value = "${consistency.academyStudyDaysCount}"
             )
             ConsistencySummaryRow(
-                label = "Dias completos",
+                label = stringResource(R.string.gamification_complete_days_label),
                 value = "${consistency.completeDaysCount}"
             )
         }
@@ -530,7 +564,7 @@ private fun DomainXpBreakdownCard(domains: List<DomainXpSummary>) {
             verticalArrangement = Arrangement.spacedBy(spacing.md)
         ) {
             Text(
-                text = "XP por domínio (hoje vs teto diário)",
+                text = stringResource(R.string.gamification_xp_by_domain_title),
                 style = MaterialTheme.typography.titleMedium,
                 color = GymSlutTheme.colors.onSurface
             )
@@ -558,12 +592,17 @@ private fun DomainXpBreakdownCard(domains: List<DomainXpSummary>) {
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = summary.domain.labelPtBr,
+                            text = stringResource(summary.domain.labelRes()),
                             style = MaterialTheme.typography.titleSmall,
                             color = GymSlutTheme.colors.onSurface
                         )
                         Text(
-                            text = "${summary.todayXp}/${summary.dailyCapXp} XP hoje • ${summary.totalXp} XP total",
+                            text = stringResource(
+                                R.string.gamification_domain_xp_summary,
+                                summary.todayXp,
+                                summary.dailyCapXp,
+                                summary.totalXp
+                            ),
                             style = numeric.metricSmall,
                             color = GymSlutTheme.colors.onSurfaceVariant
                         )
@@ -627,7 +666,7 @@ private fun AchievementRowCard(achievement: GamificationAchievement) {
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     Text(
-                        text = achievement.titlePtBr,
+                        text = stringResource(achievement.id.titleRes()),
                         style = MaterialTheme.typography.titleSmall,
                         color = if (achievement.unlocked) {
                             GymSlutTheme.colors.onSurface
@@ -636,7 +675,7 @@ private fun AchievementRowCard(achievement: GamificationAchievement) {
                         }
                     )
                     Text(
-                        text = achievement.descriptionPtBr,
+                        text = stringResource(achievement.id.descriptionRes()),
                         style = MaterialTheme.typography.bodySmall,
                         color = GymSlutTheme.colors.onSurfaceVariant
                     )

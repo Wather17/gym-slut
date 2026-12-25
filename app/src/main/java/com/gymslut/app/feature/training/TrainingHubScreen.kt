@@ -15,8 +15,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.annotation.StringRes
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import com.gymslut.app.R
 import com.gymslut.app.core.designsystem.GymSlutTheme
 import com.gymslut.app.core.designsystem.components.gymSlutSegmentedButtonColors
 import com.gymslut.app.core.telemetry.UsageEventType
@@ -24,10 +27,14 @@ import com.gymslut.app.feature.academy.AcademyDashboardScreen
 import com.gymslut.app.feature.catalog.CatalogScreen
 import com.gymslut.app.feature.plans.PlansScreen
 
-enum class TrainingHubTab(val labelPtBr: String, val usageEvent: UsageEventType) {
-    PLANS("Planos", UsageEventType.SCREEN_PLANS_OPENED),
-    LIBRARY("Biblioteca", UsageEventType.SCREEN_CATALOG_OPENED),
-    ACADEMY("Academy", UsageEventType.SCREEN_ACADEMY_OPENED)
+enum class TrainingHubTab(
+    val labelPtBr: String,
+    val usageEvent: UsageEventType,
+    @StringRes val labelRes: Int
+) {
+    PLANS("Planos", UsageEventType.SCREEN_PLANS_OPENED, R.string.training_hub_tab_plans),
+    LIBRARY("Biblioteca", UsageEventType.SCREEN_CATALOG_OPENED, R.string.training_hub_tab_library),
+    ACADEMY("Academy", UsageEventType.SCREEN_ACADEMY_OPENED, R.string.training_hub_tab_academy)
 }
 
 /**
@@ -70,7 +77,7 @@ fun TrainingHubScreen(
                     colors = gymSlutSegmentedButtonColors()
                 ) {
                     Text(
-                        text = tab.labelPtBr,
+                        text = stringResource(tab.labelRes),
                         style = MaterialTheme.typography.labelMedium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis

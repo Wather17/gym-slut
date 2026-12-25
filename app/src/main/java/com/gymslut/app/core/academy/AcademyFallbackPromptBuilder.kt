@@ -1,5 +1,6 @@
 package com.gymslut.app.core.academy
 
+import com.gymslut.app.core.locale.AppLocaleHelper
 import com.gymslut.app.core.media.CatalogAssetRegistry
 import com.gymslut.app.core.media.CatalogImageResolver
 import com.gymslut.app.core.media.ResolvedCatalogImage
@@ -12,9 +13,13 @@ import com.gymslut.app.data.local.AcademyTerminologySeedData
 import com.gymslut.app.data.local.entity.AcademyCardCategory
 import com.gymslut.app.data.local.entity.AcademyCardEntity
 import com.gymslut.app.data.local.entity.EquipmentEntity
+import com.gymslut.app.data.local.localization.AcademyLocalization
+import com.gymslut.app.data.local.localization.CatalogLocalization
+import com.gymslut.app.data.local.localization.localizedLabel
 import com.gymslut.app.data.model.ExerciseWithEquipment
 import com.gymslut.app.data.model.normalizePtBrSearch
 import java.io.File
+import java.util.Locale
 
 /**
  * Conteúdo pronto para exibição de frente e verso de um cartão da Gym Academy.
@@ -37,7 +42,8 @@ data class AcademyCardContent(
 
 /**
  * Construtor puro de frente/verso e fallback textual inequívoco para cartões da Gym Academy,
- * aplicando política rígida de mídia e sanitização contra vazamento do nome do item na frente.
+ * aplicando política rígida de mídia, localização PT-BR/EN e sanitização contra vazamento do
+ * nome do item na frente.
  */
 object AcademyFallbackPromptBuilder {
 
@@ -51,17 +57,16 @@ object AcademyFallbackPromptBuilder {
         "maquina", "banco", "barra", "polia", "cadeira", "mesa", "peso", "corporal",
         "halter", "halteres", "cabo", "reto", "inclinado", "declinado", "alta", "baixa",
         "horizontal", "vertical", "sentado", "sentada", "pe", "livre", "regulavel",
-        "articulada", "unilateral", "bilateral", "duplo", "dupla", "simples", "fixa"
+        "articulada", "unilateral", "bilateral", "duplo", "dupla", "simples", "fixa",
+        "machine", "bench", "bar", "barbell", "cable", "pulley", "chair", "flat",
+        "incline", "decline", "high", "low", "seated", "standing", "free", "adjustable",
+        "single", "arm", "leg", "with", "for", "and", "the"
     )
 
-    fun categoryLabelPtBr(category: AcademyCardCategory): String = when (category) {
-        AcademyCardCategory.EQUIPMENT -> "Aparelhos"
-        AcademyCardCategory.EXERCISE -> "Exercícios"
-        AcademyCardCategory.MUSCLE_GROUP -> "Grupos Musculares"
-        AcademyCardCategory.ACCESSORY -> "Acessórios"
-        AcademyCardCategory.ANATOMY -> "Anatomia"
-        AcademyCardCategory.TERMINOLOGY -> "Terminologia"
-    }
+    fun categoryLabelPtBr(
+        category: AcademyCardCategory,
+        locale: Locale = AppLocaleHelper.PT_BR
+    ): String = category.localizedLabel(locale)
 
     fun buildCardContent(
         card: AcademyCardEntity,
@@ -69,6 +74,22 @@ object AcademyFallbackPromptBuilder {
         exercisesById: Map<Long, ExerciseWithEquipment>,
         exercisesByEquipmentId: Map<Long, List<ExerciseWithEquipment>>,
         fileResolver: (String?) -> File?
+    ): AcademyCardContent? = buildCardContent(
+        card = card,
+        equipmentById = equipmentById,
+        exercisesById = exercisesById,
+        exercisesByEquipmentId = exercisesByEquipmentId,
+        fileResolver = fileResolver,
+        locale = AppLocaleHelper.PT_BR
+    )
+
+    fun buildCardContent(
+        card: AcademyCardEntity,
+        equipmentById: Map<Long, EquipmentEntity>,
+        exercisesById: Map<Long, ExerciseWithEquipment>,
+        exercisesByEquipmentId: Map<Long, List<ExerciseWithEquipment>>,
+        fileResolver: (String?) -> File?,
+        locale: Locale
     ): AcademyCardContent? {
         return when (card.category) {
             AcademyCardCategory.EQUIPMENT -> {
@@ -77,7 +98,8 @@ object AcademyFallbackPromptBuilder {
                 buildEquipmentContent(
                     equipment = equipment,
                     linkedExercises = exercisesByEquipmentId[equipment.id].orEmpty(),
-                    fileResolver = fileResolver
+                    fileResolver = fileResolver,
+                    locale = locale
                 )
             }
 
@@ -86,14 +108,15 @@ object AcademyFallbackPromptBuilder {
                 val exercise = exercisesById[sourceId] ?: return null
                 buildExerciseContent(
                     item = exercise,
-                    fileResolver = fileResolver
+                    fileResolver = fileResolver,
+                    locale = locale
                 )
             }
 
             AcademyCardCategory.MUSCLE_GROUP -> {
                 val sourceId = card.sourceId ?: return null
                 val exercise = exercisesById[sourceId] ?: return null
-                buildMuscleGroupContent(item = exercise)
+                buildMuscleGroupContent(item = exercise, locale = locale)
             }
 
             AcademyCardCategory.ACCESSORY -> {
@@ -104,7 +127,8 @@ object AcademyFallbackPromptBuilder {
                     equipment = equipment,
                     guide = guide,
                     linkedExercises = exercisesByEquipmentId[equipment.id].orEmpty(),
-                    fileResolver = fileResolver
+                    fileResolver = fileResolver,
+                    locale = locale
                 )
             }
 
@@ -114,13 +138,14 @@ object AcademyFallbackPromptBuilder {
                     .filter { it.exercise.primaryMuscle == entry.muscleGroup }
                 buildAnatomyContent(
                     entry = entry,
-                    catalogExercisesForMuscle = catalogExercisesForMuscle
+                    catalogExercisesForMuscle = catalogExercisesForMuscle,
+                    locale = locale
                 )
             }
 
             AcademyCardCategory.TERMINOLOGY -> {
                 val entry = AcademyTerminologySeedData.findByStableKey(card.stableKey) ?: return null
-                buildTerminologyContent(entry = entry)
+                buildTerminologyContent(entry = entry, locale = locale)
             }
         }
     }
@@ -128,51 +153,60 @@ object AcademyFallbackPromptBuilder {
     fun buildEquipmentContent(
         equipment: EquipmentEntity,
         linkedExercises: List<ExerciseWithEquipment> = emptyList(),
-        fileResolver: (String?) -> File?
+        fileResolver: (String?) -> File?,
+        locale: Locale = AppLocaleHelper.PT_BR
     ): AcademyCardContent {
+        val en = AppLocaleHelper.isEnglish(locale)
+        val displayName = CatalogLocalization.localizeEquipmentName(equipment, locale)
+        val displayNotes = CatalogLocalization.localizeEquipmentNotes(equipment, locale)
+        val categoryLabel = equipment.category.localizedLabel(locale)
         val resolved = CatalogImageResolver.resolveEquipment(equipment, fileResolver)
         val visualImage = resolved.takeIf { it.isRealOrEmbedded }
 
         val answerDetails = buildList {
-            add("Categoria: ${equipment.category.labelPtBr}")
-            if (equipment.notes.isNotBlank()) {
-                add("Observações: ${equipment.notes.trim()}")
+            add(if (en) "Category: $categoryLabel" else "Categoria: $categoryLabel")
+            if (displayNotes.isNotBlank()) {
+                add(if (en) "Notes: ${displayNotes.trim()}" else "Observações: ${displayNotes.trim()}")
             }
             val muscles = linkedExercises
                 .flatMap { listOfNotNull(it.exercise.primaryMuscle, it.exercise.secondaryMuscle) }
                 .distinct()
                 .take(4)
             if (muscles.isNotEmpty()) {
-                add("Músculos atendidos: ${muscles.joinToString(", ") { it.labelPtBr }}")
+                val muscleList = muscles.joinToString(", ") { it.localizedLabel(locale) }
+                add(if (en) "Muscles targeted: $muscleList" else "Músculos atendidos: $muscleList")
             }
         }
 
         if (visualImage != null) {
             return AcademyCardContent(
                 category = AcademyCardCategory.EQUIPMENT,
-                categoryLabelPtBr = categoryLabelPtBr(AcademyCardCategory.EQUIPMENT),
-                questionTitle = "Qual é este aparelho?",
+                categoryLabelPtBr = categoryLabelPtBr(AcademyCardCategory.EQUIPMENT, locale),
+                questionTitle = if (en) "What equipment is this?" else "Qual é este aparelho?",
                 mediaImage = visualImage,
                 isTextFallbackMode = false,
                 fallbackClues = emptyList(),
-                answerTitle = equipment.name,
+                answerTitle = displayName,
                 answerDetails = answerDetails
             )
         }
 
         val clues = buildList {
-            if (!leaksAnswerName(equipment.category.labelPtBr, equipment.name)) {
-                add("Categoria: ${equipment.category.labelPtBr}")
+            if (!leaksAnswerName(categoryLabel, displayName)) {
+                add(if (en) "Category: $categoryLabel" else "Categoria: $categoryLabel")
             } else {
-                add("Tipo: Treino livre sem máquina dedicada")
+                add(
+                    if (en) "Type: Free-weight / non-machine setup"
+                    else "Tipo: Treino livre sem máquina dedicada"
+                )
             }
 
             val sanitizedNote = sanitizeHintText(
-                rawText = equipment.notes,
-                forbiddenAnswer = equipment.name
+                rawText = displayNotes,
+                forbiddenAnswer = displayName
             )
             if (sanitizedNote != null) {
-                add("Dica de uso: $sanitizedNote")
+                add(if (en) "Usage tip: $sanitizedNote" else "Dica de uso: $sanitizedNote")
             }
 
             val primaryMuscles = linkedExercises
@@ -180,42 +214,67 @@ object AcademyFallbackPromptBuilder {
                 .distinct()
                 .take(3)
             if (primaryMuscles.isNotEmpty()) {
-                add("Foco muscular: ${primaryMuscles.joinToString(", ") { it.labelPtBr }}")
+                val list = primaryMuscles.joinToString(", ") { it.localizedLabel(locale) }
+                add(if (en) "Muscle focus: $list" else "Foco muscular: $list")
             }
 
             val safeExerciseNames = linkedExercises
                 .asSequence()
-                .map { it.exercise.name }
+                .map { CatalogLocalization.localizeExerciseName(it.exercise, locale) }
                 .sorted()
-                .filter { !leaksAnswerName(it, equipment.name) }
+                .filter { !leaksAnswerName(it, displayName) }
                 .take(2)
                 .toList()
             if (safeExerciseNames.isNotEmpty()) {
-                add("Exemplos de uso: ${safeExerciseNames.joinToString(" • ")}")
+                val list = safeExerciseNames.joinToString(" • ")
+                add(if (en) "Usage examples: $list" else "Exemplos de uso: $list")
             }
 
             if (size == 1) {
-                add("Sem foto cadastrada — identifique pela categoria ou adicione foto/dica no Catálogo.")
+                add(
+                    if (en) "No photo added — identify by category or add a photo/tip in the Catalog."
+                    else "Sem foto cadastrada — identifique pela categoria ou adicione foto/dica no Catálogo."
+                )
             }
         }
 
         return AcademyCardContent(
             category = AcademyCardCategory.EQUIPMENT,
-            categoryLabelPtBr = categoryLabelPtBr(AcademyCardCategory.EQUIPMENT),
-            questionTitle = "Identifique o aparelho",
+            categoryLabelPtBr = categoryLabelPtBr(AcademyCardCategory.EQUIPMENT, locale),
+            questionTitle = if (en) "Identify the equipment" else "Identifique o aparelho",
             mediaImage = null,
             isTextFallbackMode = true,
             fallbackClues = clues,
-            answerTitle = equipment.name,
+            answerTitle = displayName,
             answerDetails = answerDetails
         )
     }
 
     fun buildExerciseContent(
         item: ExerciseWithEquipment,
-        fileResolver: (String?) -> File?
+        fileResolver: (String?) -> File?,
+        locale: Locale = AppLocaleHelper.PT_BR
     ): AcademyCardContent {
+        val en = AppLocaleHelper.isEnglish(locale)
         val exercise = item.exercise
+        val displayName = CatalogLocalization.localizeExerciseName(exercise, locale)
+        val displayNotes = CatalogLocalization.localizeExerciseNotes(exercise, locale)
+        val displayEquipmentName = CatalogLocalization.localizeEquipmentSnapshotName(
+            name = item.equipmentName,
+            isCustom = item.equipmentIsCustom,
+            defaultImageKey = item.equipmentDefaultImageKey,
+            locale = locale
+        )
+        val displayEquipmentNotes = if (en) {
+            CatalogLocalization.findEquipmentEntry(
+                name = item.equipmentName,
+                isCustom = item.equipmentIsCustom,
+                defaultImageKey = item.equipmentDefaultImageKey
+            )?.takeIf { it.ptNotes.isNotEmpty() && item.equipmentNotes.trim() == it.ptNotes }?.enNotes
+                ?: item.equipmentNotes
+        } else {
+            item.equipmentNotes
+        }
         val resolvedOwn = CatalogImageResolver.resolveExerciseOwnOrNull(
             exerciseCustomPath = exercise.customImagePath,
             exerciseDefaultKey = exercise.defaultImageKey,
@@ -224,87 +283,134 @@ object AcademyFallbackPromptBuilder {
         val visualImage = resolvedOwn?.takeIf { it.isRealOrEmbedded && !it.isInheritedFromEquipment }
 
         val answerDetails = buildList {
-            add("Músculo principal: ${exercise.primaryMuscle.labelPtBr}")
-            exercise.secondaryMuscle?.let { add("Músculo secundário: ${it.labelPtBr}") }
-            add("Aparelho: ${item.equipmentName}")
-            add("Rastreamento: ${exercise.trackingType.labelPtBr}")
-            if (exercise.notes.isNotBlank()) {
-                add("Observações: ${exercise.notes.trim()}")
+            add(
+                if (en) "Primary muscle: ${exercise.primaryMuscle.localizedLabel(locale)}"
+                else "Músculo principal: ${exercise.primaryMuscle.localizedLabel(locale)}"
+            )
+            exercise.secondaryMuscle?.let {
+                add(
+                    if (en) "Secondary muscle: ${it.localizedLabel(locale)}"
+                    else "Músculo secundário: ${it.localizedLabel(locale)}"
+                )
+            }
+            add(if (en) "Equipment: $displayEquipmentName" else "Aparelho: $displayEquipmentName")
+            add(
+                if (en) "Tracking: ${exercise.trackingType.localizedLabel(locale)}"
+                else "Rastreamento: ${exercise.trackingType.localizedLabel(locale)}"
+            )
+            if (displayNotes.isNotBlank()) {
+                add(if (en) "Notes: ${displayNotes.trim()}" else "Observações: ${displayNotes.trim()}")
             }
         }
 
         if (visualImage != null) {
             return AcademyCardContent(
                 category = AcademyCardCategory.EXERCISE,
-                categoryLabelPtBr = categoryLabelPtBr(AcademyCardCategory.EXERCISE),
-                questionTitle = "Qual é este exercício?",
+                categoryLabelPtBr = categoryLabelPtBr(AcademyCardCategory.EXERCISE, locale),
+                questionTitle = if (en) "What exercise is this?" else "Qual é este exercício?",
                 mediaImage = visualImage,
                 isTextFallbackMode = false,
                 fallbackClues = emptyList(),
-                answerTitle = exercise.name,
+                answerTitle = displayName,
                 answerDetails = answerDetails
             )
         }
 
         val clues = buildList {
-            add("Músculo principal: ${exercise.primaryMuscle.labelPtBr}")
+            add(
+                if (en) "Primary muscle: ${exercise.primaryMuscle.localizedLabel(locale)}"
+                else "Músculo principal: ${exercise.primaryMuscle.localizedLabel(locale)}"
+            )
             exercise.secondaryMuscle?.let {
-                add("Músculo secundário: ${it.labelPtBr}")
+                add(
+                    if (en) "Secondary muscle: ${it.localizedLabel(locale)}"
+                    else "Músculo secundário: ${it.localizedLabel(locale)}"
+                )
             }
-            if (leaksAnswerName(item.equipmentName, exercise.name)) {
-                add("Aparelho: ${item.equipmentCategory.labelPtBr}")
+            if (leaksAnswerName(displayEquipmentName, displayName)) {
+                add(
+                    if (en) "Equipment: ${item.equipmentCategory.localizedLabel(locale)}"
+                    else "Aparelho: ${item.equipmentCategory.localizedLabel(locale)}"
+                )
             } else {
-                add("Aparelho: ${item.equipmentName}")
+                add(if (en) "Equipment: $displayEquipmentName" else "Aparelho: $displayEquipmentName")
             }
-            add("Rastreamento: ${exercise.trackingType.labelPtBr}")
+            add(
+                if (en) "Tracking: ${exercise.trackingType.localizedLabel(locale)}"
+                else "Rastreamento: ${exercise.trackingType.localizedLabel(locale)}"
+            )
 
             val sanitizedExerciseNote = sanitizeHintText(
-                rawText = exercise.notes,
-                forbiddenAnswer = exercise.name
+                rawText = displayNotes,
+                forbiddenAnswer = displayName
             )
             if (sanitizedExerciseNote != null) {
-                add("Dica: $sanitizedExerciseNote")
+                add(if (en) "Hint: $sanitizedExerciseNote" else "Dica: $sanitizedExerciseNote")
             } else {
                 val sanitizedEquipNote = sanitizeHintText(
-                    rawText = item.equipmentNotes,
-                    forbiddenAnswer = exercise.name
+                    rawText = displayEquipmentNotes,
+                    forbiddenAnswer = displayName
                 )
                 if (sanitizedEquipNote != null) {
-                    add("Dica do aparelho: $sanitizedEquipNote")
+                    add(
+                        if (en) "Equipment tip: $sanitizedEquipNote"
+                        else "Dica do aparelho: $sanitizedEquipNote"
+                    )
                 }
             }
         }
 
         return AcademyCardContent(
             category = AcademyCardCategory.EXERCISE,
-            categoryLabelPtBr = categoryLabelPtBr(AcademyCardCategory.EXERCISE),
-            questionTitle = "Identifique o exercício",
+            categoryLabelPtBr = categoryLabelPtBr(AcademyCardCategory.EXERCISE, locale),
+            questionTitle = if (en) "Identify the exercise" else "Identifique o exercício",
             mediaImage = null,
             isTextFallbackMode = true,
             fallbackClues = clues,
-            answerTitle = exercise.name,
+            answerTitle = displayName,
             answerDetails = answerDetails
         )
     }
 
-    fun buildMuscleGroupContent(item: ExerciseWithEquipment): AcademyCardContent {
+    fun buildMuscleGroupContent(
+        item: ExerciseWithEquipment,
+        locale: Locale = AppLocaleHelper.PT_BR
+    ): AcademyCardContent {
+        val en = AppLocaleHelper.isEnglish(locale)
         val exercise = item.exercise
+        val displayExerciseName = CatalogLocalization.localizeExerciseName(exercise, locale)
+        val displayEquipmentName = CatalogLocalization.localizeEquipmentSnapshotName(
+            name = item.equipmentName,
+            isCustom = item.equipmentIsCustom,
+            defaultImageKey = item.equipmentDefaultImageKey,
+            locale = locale
+        )
         val answerDetails = buildList {
-            add("Músculo principal: ${exercise.primaryMuscle.labelPtBr}")
+            add(
+                if (en) "Primary muscle: ${exercise.primaryMuscle.localizedLabel(locale)}"
+                else "Músculo principal: ${exercise.primaryMuscle.localizedLabel(locale)}"
+            )
             exercise.secondaryMuscle?.let {
-                add("Músculo secundário: ${it.labelPtBr}")
+                add(
+                    if (en) "Secondary muscle: ${it.localizedLabel(locale)}"
+                    else "Músculo secundário: ${it.localizedLabel(locale)}"
+                )
             }
-            add("Aparelho: ${item.equipmentName}")
+            add(if (en) "Equipment: $displayEquipmentName" else "Aparelho: $displayEquipmentName")
         }
         return AcademyCardContent(
             category = AcademyCardCategory.MUSCLE_GROUP,
-            categoryLabelPtBr = categoryLabelPtBr(AcademyCardCategory.MUSCLE_GROUP),
-            questionTitle = "Qual grupo muscular este exercício trabalha?",
-            promptHeadline = exercise.name,
+            categoryLabelPtBr = categoryLabelPtBr(AcademyCardCategory.MUSCLE_GROUP, locale),
+            questionTitle = if (en) {
+                "Which muscle group does this exercise work?"
+            } else {
+                "Qual grupo muscular este exercício trabalha?"
+            },
+            promptHeadline = displayExerciseName,
             mediaImage = null,
             isTextFallbackMode = false,
             fallbackClues = emptyList(),
-            answerTitle = exercise.primaryMuscle.labelPtBr,
+            answerTitle = exercise.primaryMuscle.localizedLabel(locale),
             answerDetails = answerDetails
         )
     }
@@ -313,57 +419,71 @@ object AcademyFallbackPromptBuilder {
         equipment: EquipmentEntity,
         guide: AcademyAccessoryGuide,
         linkedExercises: List<ExerciseWithEquipment> = emptyList(),
-        fileResolver: (String?) -> File?
+        fileResolver: (String?) -> File?,
+        locale: Locale = AppLocaleHelper.PT_BR
     ): AcademyCardContent {
+        val en = AppLocaleHelper.isEnglish(locale)
+        val localizedGuide = AcademyLocalization.localize(guide, locale)
+        val displayName = CatalogLocalization.localizeEquipmentName(equipment, locale)
+        val displayNotes = CatalogLocalization.localizeEquipmentNotes(equipment, locale)
+        val categoryLabel = equipment.category.localizedLabel(locale)
         val resolved = CatalogImageResolver.resolveEquipment(equipment, fileResolver)
         val visualImage = resolved.takeIf { it.isRealOrEmbedded }
 
         val answerDetails = buildList {
-            add("Finalidade: ${guide.purpose}")
-            add("Uso seguro: ${guide.safetyNote}")
-            add("Categoria: ${equipment.category.labelPtBr}")
-            if (equipment.notes.isNotBlank()) {
-                add("Observações: ${equipment.notes.trim()}")
+            add(if (en) "Purpose: ${localizedGuide.purpose}" else "Finalidade: ${localizedGuide.purpose}")
+            add(if (en) "Safe use: ${localizedGuide.safetyNote}" else "Uso seguro: ${localizedGuide.safetyNote}")
+            add(if (en) "Category: $categoryLabel" else "Categoria: $categoryLabel")
+            if (displayNotes.isNotBlank()) {
+                add(if (en) "Notes: ${displayNotes.trim()}" else "Observações: ${displayNotes.trim()}")
             }
             val exampleExercises = linkedExercises
                 .asSequence()
-                .map { it.exercise.name }
+                .map { CatalogLocalization.localizeExerciseName(it.exercise, locale) }
                 .distinct()
                 .sorted()
                 .take(3)
                 .toList()
             if (exampleExercises.isNotEmpty()) {
-                add("Exemplos no catálogo: ${exampleExercises.joinToString(" • ")}")
+                val list = exampleExercises.joinToString(" • ")
+                add(if (en) "Examples in catalog: $list" else "Exemplos no catálogo: $list")
             }
         }
 
         if (visualImage != null) {
             return AcademyCardContent(
                 category = AcademyCardCategory.ACCESSORY,
-                categoryLabelPtBr = categoryLabelPtBr(AcademyCardCategory.ACCESSORY),
-                questionTitle = "Qual é este acessório e para que serve?",
+                categoryLabelPtBr = categoryLabelPtBr(AcademyCardCategory.ACCESSORY, locale),
+                questionTitle = if (en) {
+                    "What is this accessory and what is it for?"
+                } else {
+                    "Qual é este acessório e para que serve?"
+                },
                 mediaImage = visualImage,
                 isTextFallbackMode = false,
                 fallbackClues = emptyList(),
-                answerTitle = equipment.name,
+                answerTitle = displayName,
                 answerDetails = answerDetails
             )
         }
 
         val clues = buildList {
-            val safeCue = if (leaksAnswerName(guide.frontCue, equipment.name)) {
-                sanitizeHintText(guide.frontCue, equipment.name)
+            val safeCue = if (leaksAnswerName(localizedGuide.frontCue, displayName)) {
+                sanitizeHintText(localizedGuide.frontCue, displayName)
             } else {
-                guide.frontCue.trim().takeIf { it.isNotEmpty() }
+                localizedGuide.frontCue.trim().takeIf { it.isNotEmpty() }
             }
             if (safeCue != null) {
-                add("Descrição: $safeCue")
+                add(if (en) "Description: $safeCue" else "Descrição: $safeCue")
             }
 
-            if (!leaksAnswerName(equipment.category.labelPtBr, equipment.name)) {
-                add("Categoria: ${equipment.category.labelPtBr}")
+            if (!leaksAnswerName(categoryLabel, displayName)) {
+                add(if (en) "Category: $categoryLabel" else "Categoria: $categoryLabel")
             } else {
-                add("Tipo: Treino sem carga externa")
+                add(
+                    if (en) "Type: Training without external load"
+                    else "Tipo: Treino sem carga externa"
+                )
             }
 
             val primaryMuscles = linkedExercises
@@ -371,100 +491,123 @@ object AcademyFallbackPromptBuilder {
                 .distinct()
                 .take(3)
             if (primaryMuscles.isNotEmpty()) {
-                add("Foco muscular: ${primaryMuscles.joinToString(", ") { it.labelPtBr }}")
+                val list = primaryMuscles.joinToString(", ") { it.localizedLabel(locale) }
+                add(if (en) "Muscle focus: $list" else "Foco muscular: $list")
             }
 
             val safeExerciseNames = linkedExercises
                 .asSequence()
-                .map { it.exercise.name }
+                .map { CatalogLocalization.localizeExerciseName(it.exercise, locale) }
                 .distinct()
                 .sorted()
-                .filter { !leaksAnswerName(it, equipment.name) }
+                .filter { !leaksAnswerName(it, displayName) }
                 .take(2)
                 .toList()
             if (safeExerciseNames.isNotEmpty()) {
-                add("Exemplos de uso: ${safeExerciseNames.joinToString(" • ")}")
+                val list = safeExerciseNames.joinToString(" • ")
+                add(if (en) "Usage examples: $list" else "Exemplos de uso: $list")
             }
         }
 
         return AcademyCardContent(
             category = AcademyCardCategory.ACCESSORY,
-            categoryLabelPtBr = categoryLabelPtBr(AcademyCardCategory.ACCESSORY),
-            questionTitle = "Identifique o acessório",
+            categoryLabelPtBr = categoryLabelPtBr(AcademyCardCategory.ACCESSORY, locale),
+            questionTitle = if (en) "Identify the accessory" else "Identifique o acessório",
             mediaImage = null,
             isTextFallbackMode = true,
             fallbackClues = clues,
-            answerTitle = equipment.name,
+            answerTitle = displayName,
             answerDetails = answerDetails
         )
     }
 
     fun buildAnatomyContent(
         entry: AcademyAnatomyEntry,
-        catalogExercisesForMuscle: List<ExerciseWithEquipment> = emptyList()
+        catalogExercisesForMuscle: List<ExerciseWithEquipment> = emptyList(),
+        locale: Locale = AppLocaleHelper.PT_BR
     ): AcademyCardContent {
+        val en = AppLocaleHelper.isEnglish(locale)
+        val localizedEntry = AcademyLocalization.localize(entry, locale)
         val visualImage = CatalogAssetRegistry.resolveDrawableRes(entry.optionalAssetKey)?.let { resId ->
             ResolvedCatalogImage.EmbeddedDrawable(resId = resId, inherited = false)
         }
 
-        val catalogByNormalizedName = catalogExercisesForMuscle.associateBy {
+        val catalogByNormalizedPtName = catalogExercisesForMuscle.associateBy {
             normalizeForComparison(it.exercise.name)
         }
-        val preferredFromCatalog = entry.catalogExampleExercises.mapNotNull { exampleName ->
-            catalogByNormalizedName[normalizeForComparison(exampleName)]?.exercise?.name
+        val preferredFromCatalog = entry.catalogExampleExercises.mapNotNull { ptExampleName ->
+            catalogByNormalizedPtName[normalizeForComparison(ptExampleName)]?.let {
+                CatalogLocalization.localizeExerciseName(it.exercise, locale)
+            }
         }
         val extraFromCatalog = catalogExercisesForMuscle
-            .map { it.exercise.name }
+            .map { CatalogLocalization.localizeExerciseName(it.exercise, locale) }
             .distinct()
             .sorted()
             .filter { it !in preferredFromCatalog }
         val resolvedExamples = (preferredFromCatalog + extraFromCatalog)
             .distinct()
             .take(3)
-            .ifEmpty { entry.catalogExampleExercises.take(3) }
+            .ifEmpty { localizedEntry.catalogExampleExercises.take(3) }
 
         val answerDetails = buildList {
-            add("Principais músculos: ${entry.keyMuscles}")
-            add("Função principal: ${entry.primaryFunction}")
+            add(
+                if (en) "Key muscles: ${localizedEntry.keyMuscles}"
+                else "Principais músculos: ${localizedEntry.keyMuscles}"
+            )
+            add(
+                if (en) "Primary function: ${localizedEntry.primaryFunction}"
+                else "Função principal: ${localizedEntry.primaryFunction}"
+            )
             if (resolvedExamples.isNotEmpty()) {
-                add("Exemplos de exercícios: ${resolvedExamples.joinToString(" • ")}")
+                val list = resolvedExamples.joinToString(" • ")
+                add(if (en) "Exercise examples: $list" else "Exemplos de exercícios: $list")
             }
         }
 
         return AcademyCardContent(
             category = AcademyCardCategory.ANATOMY,
-            categoryLabelPtBr = categoryLabelPtBr(AcademyCardCategory.ANATOMY),
-            questionTitle = "Qual grupo muscular corresponde a esta descrição?",
+            categoryLabelPtBr = categoryLabelPtBr(AcademyCardCategory.ANATOMY, locale),
+            questionTitle = if (en) {
+                "Which muscle group matches this description?"
+            } else {
+                "Qual grupo muscular corresponde a esta descrição?"
+            },
             mediaImage = visualImage,
             isTextFallbackMode = false,
             fallbackClues = listOf(
-                "Localização: ${entry.locationSummary}",
-                "Função principal: ${entry.primaryFunction}"
+                if (en) "Location: ${localizedEntry.locationSummary}"
+                else "Localização: ${localizedEntry.locationSummary}",
+                if (en) "Primary function: ${localizedEntry.primaryFunction}"
+                else "Função principal: ${localizedEntry.primaryFunction}"
             ),
-            answerTitle = entry.muscleGroup.labelPtBr,
+            answerTitle = entry.muscleGroup.localizedLabel(locale),
             answerDetails = answerDetails
         )
     }
 
     fun buildTerminologyContent(
-        entry: AcademyTerminologyEntry
+        entry: AcademyTerminologyEntry,
+        locale: Locale = AppLocaleHelper.PT_BR
     ): AcademyCardContent {
+        val en = AppLocaleHelper.isEnglish(locale)
+        val localizedEntry = AcademyLocalization.localize(entry, locale)
         val answerDetails = buildList {
-            add(entry.definition)
-            entry.practicalExample?.trim()?.takeIf { it.isNotEmpty() }?.let { example ->
-                add("Exemplo prático: $example")
+            add(localizedEntry.definition)
+            localizedEntry.practicalExample?.trim()?.takeIf { it.isNotEmpty() }?.let { example ->
+                add(if (en) "Practical example: $example" else "Exemplo prático: $example")
             }
         }
 
         return AcademyCardContent(
             category = AcademyCardCategory.TERMINOLOGY,
-            categoryLabelPtBr = categoryLabelPtBr(AcademyCardCategory.TERMINOLOGY),
-            questionTitle = "Responda ao conceito",
-            promptHeadline = entry.question,
+            categoryLabelPtBr = categoryLabelPtBr(AcademyCardCategory.TERMINOLOGY, locale),
+            questionTitle = if (en) "Answer the concept" else "Responda ao conceito",
+            promptHeadline = localizedEntry.question,
             mediaImage = null,
             isTextFallbackMode = false,
             fallbackClues = emptyList(),
-            answerTitle = entry.term,
+            answerTitle = localizedEntry.term,
             answerDetails = answerDetails
         )
     }

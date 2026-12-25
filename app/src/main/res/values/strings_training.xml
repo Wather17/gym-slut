@@ -1,0 +1,329 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Training Hub -->
+    <string name="training_hub_tab_plans">Planos</string>
+    <string name="training_hub_tab_library">Biblioteca</string>
+    <string name="training_hub_tab_academy">Academy</string>
+
+    <!-- Catalog tabs & general -->
+    <string name="catalog_tab_exercises">Exercícios</string>
+    <string name="catalog_tab_equipment">Aparelhos</string>
+    <string name="catalog_add_exercise_cd">Adicionar exercício</string>
+    <string name="catalog_add_equipment_cd">Adicionar aparelho</string>
+    <string name="catalog_search_exercise_placeholder">Buscar exercício ou aparelho...</string>
+    <string name="catalog_search_equipment_placeholder">Buscar aparelho...</string>
+    <string name="catalog_clear_filters_cd">Limpar filtros</string>
+    <string name="catalog_filter_all_muscles">Todos músculos</string>
+    <string name="catalog_filter_all_equipment">Todos aparelhos</string>
+    <string name="catalog_filter_all_categories">Todas categorias</string>
+    <string name="catalog_empty_exercises">Nenhum exercício encontrado com os filtros atuais.</string>
+    <string name="catalog_empty_equipment">Nenhum aparelho encontrado com os filtros atuais.</string>
+    <string name="catalog_edit_exercise_cd">Editar exercício</string>
+    <string name="catalog_delete_exercise_cd">Excluir exercício</string>
+    <string name="catalog_edit_equipment_cd">Editar aparelho</string>
+    <string name="catalog_delete_equipment_cd">Excluir aparelho</string>
+    <string name="catalog_error_camera_unavailable">Nenhum aplicativo de câmera disponível.</string>
+    <string name="catalog_error_no_video_app">Nenhum aplicativo encontrado para abrir o vídeo.</string>
+    <string name="catalog_delete_equipment_title">Excluir aparelho</string>
+    <string name="catalog_delete_equipment_message">Deseja excluir \"%1$s\"?</string>
+    <string name="catalog_delete_exercise_title">Excluir exercício</string>
+    <string name="catalog_delete_exercise_message">Deseja excluir \"%1$s\"?</string>
+
+    <!-- Catalog forms -->
+    <string name="catalog_form_new_equipment_title">Novo aparelho</string>
+    <string name="catalog_form_edit_equipment_title">Editar aparelho</string>
+    <string name="catalog_form_equipment_name_label">Nome do aparelho</string>
+    <string name="catalog_form_notes_optional_label">Observações (opcional)</string>
+    <string name="catalog_form_new_exercise_title">Novo exercício</string>
+    <string name="catalog_form_edit_exercise_title">Editar exercício</string>
+    <string name="catalog_form_exercise_name_label">Nome do exercício</string>
+    <string name="catalog_form_primary_muscle_label">Músculo principal</string>
+    <string name="catalog_form_secondary_muscle_label">Músculo secundário (opcional)</string>
+    <string name="catalog_form_equipment_label">Aparelho</string>
+    <string name="catalog_form_select_placeholder">Selecione</string>
+    <string name="catalog_form_tracking_type_label">Tipo de registro</string>
+    <string name="catalog_form_youtube_url_label">Link do YouTube (opcional)</string>
+    <string name="catalog_form_youtube_url_placeholder">https://youtu.be/...</string>
+
+    <!-- Catalog media -->
+    <string name="catalog_media_zoom_cd">Ampliar imagem</string>
+    <string name="catalog_media_close_preview_cd">Fechar visualização</string>
+    <string name="catalog_media_photo_optional_label">Foto (opcional)</string>
+    <string name="catalog_media_selected_preview_cd">Prévia da foto selecionada</string>
+    <string name="catalog_media_current_preview_cd">Prévia da foto atual</string>
+    <string name="catalog_media_pick_gallery_cd">Escolher da galeria</string>
+    <string name="catalog_media_take_photo_cd">Tirar foto</string>
+    <string name="catalog_media_remove_photo_cd">Remover foto</string>
+    <string name="catalog_media_picker_hint">Galeria • Câmera • Remover</string>
+
+    <!-- Catalog ViewModel messages -->
+    <string name="catalog_error_equipment_name_required">Informe o nome do aparelho.</string>
+    <string name="catalog_error_exercise_name_required">Informe o nome do exercício.</string>
+    <string name="catalog_error_equipment_required">Selecione um aparelho.</string>
+    <string name="catalog_error_photo_save_failed">Não foi possível salvar a foto.</string>
+    <string name="catalog_error_invalid_data">Dados inválidos.</string>
+    <string name="catalog_feedback_equipment_added">Aparelho \"%1$s\" adicionado.</string>
+    <string name="catalog_feedback_equipment_updated">Aparelho \"%1$s\" atualizado.</string>
+    <string name="catalog_feedback_equipment_deleted">Aparelho \"%1$s\" excluído.</string>
+    <string name="catalog_feedback_exercise_added">Exercício \"%1$s\" adicionado.</string>
+    <string name="catalog_feedback_exercise_updated">Exercício \"%1$s\" atualizado.</string>
+    <string name="catalog_feedback_exercise_deleted">Exercício \"%1$s\" excluído.</string>
+
+    <!-- Equipment detail sheet -->
+    <string name="equipment_detail_notes_title">Observações de uso</string>
+    <string name="equipment_detail_linked_exercises_title">Exercícios vinculados (%1$d)</string>
+    <string name="equipment_detail_linked_exercises_empty">Nenhum exercício vinculado a este aparelho.</string>
+    <plurals name="equipment_detail_more_exercises">
+        <item quantity="one">+ %1$d outro</item>
+        <item quantity="other">+ %1$d outros</item>
+    </plurals>
+    <string name="equipment_detail_edit_action">Editar aparelho</string>
+
+    <!-- Exercise picker dialog -->
+    <string name="exercise_picker_default_title">Escolher exercício</string>
+    <string name="exercise_picker_search_placeholder">Buscar exercício...</string>
+    <string name="exercise_picker_empty">Nenhum exercício encontrado para os filtros atuais.</string>
+    <string name="exercise_picker_view_guide_cd">Ver guia de execução</string>
+
+    <!-- Exercise reference sheet -->
+    <string name="exercise_reference_target_exercise">Exercício</string>
+    <string name="exercise_reference_target_equipment">Aparelho</string>
+    <string name="exercise_reference_quick_guide">Guia rápido de execução</string>
+    <string name="exercise_reference_inherited_photo_badge">Foto do aparelho</string>
+    <string name="exercise_reference_primary_muscle">Principal: %1$s</string>
+    <string name="exercise_reference_secondary_muscle">Secundário: %1$s</string>
+    <string name="exercise_reference_technical_notes_title">Observações técnicas</string>
+    <string name="exercise_reference_saved_video_badge">Vídeo salvo</string>
+    <string name="exercise_reference_watch_youtube">Assistir execução no YouTube</string>
+    <string name="exercise_reference_search_youtube">Buscar execução no YouTube</string>
+
+    <!-- Plans screen -->
+    <string name="plans_new_plan_cd">Novo plano</string>
+    <string name="plans_action_import_json">Importar JSON</string>
+    <string name="plans_action_ai_prompt">Prompt para IA</string>
+    <string name="plans_ai_prompt_clipboard_label">Prompt Gym Slut</string>
+    <string name="plans_empty_title">Nenhum plano cadastrado</string>
+    <string name="plans_empty_description">Toque em + para criar sua primeira divisão de treinos ou importe um JSON.</string>
+    <string name="plans_active_plan_cd">Plano ativo</string>
+    <string name="plans_activate_plan_cd">Ativar plano</string>
+    <string name="plans_active_badge">PLANO ATIVO</string>
+    <string name="plans_rename_plan_cd">Renomear plano</string>
+    <string name="plans_delete_plan_cd">Excluir plano</string>
+    <string name="plans_new_plan_title">Novo plano de treino</string>
+    <string name="plans_rename_plan_title">Renomear plano</string>
+    <string name="plans_delete_plan_title">Excluir plano</string>
+    <string name="plans_delete_plan_message">Deseja excluir \"%1$s\" e todas as suas fichas?</string>
+
+    <!-- Plans ViewModel messages -->
+    <string name="plans_error_name_required">Informe o nome do plano.</string>
+    <string name="plans_error_save_failed">Não foi possível salvar o plano.</string>
+    <string name="plans_error_invalid_json">JSON inválido.</string>
+    <string name="plans_error_empty_workout_import">Todo treino precisa manter ao menos 1 exercício ativo.</string>
+    <string name="plans_error_unresolved_exercises">Resolva os exercícios não encontrados antes de importar.</string>
+    <string name="plans_error_import_failed">Não foi possível importar o plano.</string>
+    <string name="plans_error_import_failed_with_reason">Não foi possível importar o plano: %1$s.</string>
+    <string name="plans_feedback_plan_created">Plano \"%1$s\" criado.</string>
+    <string name="plans_feedback_plan_renamed">Plano renomeado para \"%1$s\".</string>
+    <string name="plans_feedback_plan_activated">Plano \"%1$s\" definido como ativo.</string>
+    <string name="plans_feedback_plan_deleted">Plano \"%1$s\" excluído.</string>
+    <string name="plans_feedback_plan_imported">Plano \"%1$s\" importado.</string>
+    <string name="plans_feedback_prompt_copied">Prompt com catálogo copiado para a área de transferência.</string>
+
+    <!-- Plan import dialog -->
+    <string name="plan_import_error_file_too_large">Arquivo muito grande (limite de 1 MB).</string>
+    <string name="plan_import_error_file_read">Não foi possível ler o arquivo selecionado.</string>
+    <string name="plan_import_error_file_open">Erro ao abrir o arquivo .json.</string>
+    <string name="plan_import_title">Importar plano em JSON</string>
+    <string name="plan_import_description">Cole o JSON gerado por IA (aceita blocos ```json```) ou abra um arquivo .json.</string>
+    <string name="plan_import_open_file_action">Abrir arquivo .json</string>
+    <string name="plan_import_json_label">JSON do plano</string>
+    <string name="plan_import_analyze_action">Analisar plano</string>
+    <string name="plan_import_preview_title">Prévia da importação</string>
+    <string name="plan_import_plan_name_label">Nome do plano</string>
+    <plurals name="plan_import_unresolved_badge">
+        <item quantity="one">%1$d PENDÊNCIA NO CATÁLOGO</item>
+        <item quantity="other">%1$d PENDÊNCIAS NO CATÁLOGO</item>
+    </plurals>
+    <plurals name="plan_import_type_error_badge">
+        <item quantity="one">%1$d INCOMPATIBILIDADE DE TIPO</item>
+        <item quantity="other">%1$d INCOMPATIBILIDADES DE TIPO</item>
+    </plurals>
+    <string name="plan_import_empty_workout_error">Todo treino precisa manter ao menos 1 exercício.</string>
+    <string name="plan_import_error_title">Erro na importação</string>
+    <string name="plan_import_item_ignored">%1$s (Ignorado)</string>
+    <string name="plan_import_item_not_found">%1$s — não encontrado</string>
+    <string name="plan_import_action_replace">Substituir</string>
+    <string name="plan_import_action_ignore">Ignorar</string>
+    <string name="plan_import_schedule_all_rest">Cronograma: todos os dias como Descanso</string>
+    <string name="plan_import_schedule_summary">Cronograma: %1$s</string>
+    <string name="plan_import_activate_switch">Ativar plano ao importar</string>
+    <string name="plan_import_confirm_action">Importar plano</string>
+    <string name="plan_import_back_action">Voltar</string>
+    <string name="plan_import_replace_exercise_title">Substituir exercício</string>
+
+    <!-- Weekdays -->
+    <string name="weekday_full_1">Segunda-feira</string>
+    <string name="weekday_full_2">Terça-feira</string>
+    <string name="weekday_full_3">Quarta-feira</string>
+    <string name="weekday_full_4">Quinta-feira</string>
+    <string name="weekday_full_5">Sexta-feira</string>
+    <string name="weekday_full_6">Sábado</string>
+    <string name="weekday_full_7">Domingo</string>
+    <string name="weekday_full_fallback">Dia %1$d</string>
+    <string name="weekday_short_1">Seg</string>
+    <string name="weekday_short_2">Ter</string>
+    <string name="weekday_short_3">Qua</string>
+    <string name="weekday_short_4">Qui</string>
+    <string name="weekday_short_5">Sex</string>
+    <string name="weekday_short_6">Sáb</string>
+    <string name="weekday_short_7">Dom</string>
+
+    <!-- Plan detail screen -->
+    <string name="plan_detail_error_export_unavailable">Conteúdo de exportação indisponível.</string>
+    <string name="plan_detail_error_open_destination">Não foi possível abrir o arquivo de destino.</string>
+    <string name="plan_detail_error_save_json">Não foi possível salvar o arquivo JSON.</string>
+    <string name="plan_detail_add_workout_cd">Adicionar treino</string>
+    <string name="plan_detail_loading_cd">Carregando plano</string>
+    <string name="plan_detail_not_found">Plano não encontrado.</string>
+    <string name="plan_detail_inactive_label">Plano inativo</string>
+    <string name="plan_detail_activate_action">Ativar</string>
+    <string name="plan_detail_export_json_action">Exportar JSON</string>
+    <string name="plan_detail_section_workouts">Treinos da divisão</string>
+    <string name="plan_detail_empty_workouts">Nenhum treino cadastrado neste plano. Toque em + para criar (ex.: Treino A).</string>
+    <string name="plan_detail_edit_template_label">Editar ficha</string>
+    <string name="plan_detail_move_up_cd">Subir treino</string>
+    <string name="plan_detail_move_down_cd">Descer treino</string>
+    <string name="plan_detail_rename_workout_cd">Renomear treino</string>
+    <string name="plan_detail_delete_workout_cd">Excluir treino</string>
+    <string name="plan_detail_section_schedule">Cronograma semanal</string>
+    <string name="plan_detail_rest_day">Descanso</string>
+    <string name="plan_detail_export_dialog_title">Exportar plano em JSON</string>
+    <string name="plan_detail_export_dialog_description">Copie o JSON para pedir ajustes a uma IA ou salve um arquivo .json portátil.</string>
+    <string name="plan_detail_export_clipboard_label">Plano Gym Slut JSON</string>
+    <string name="plan_detail_export_copy_action">Copiar JSON</string>
+    <string name="plan_detail_export_save_file_action">Salvar arquivo .json</string>
+    <string name="plan_detail_new_workout_title">Novo treino</string>
+    <string name="plan_detail_rename_workout_title">Renomear treino</string>
+    <string name="plan_detail_delete_workout_title">Excluir treino</string>
+    <string name="plan_detail_delete_workout_message">Deseja excluir \"%1$s\"?</string>
+
+    <!-- Plan detail ViewModel messages -->
+    <string name="plan_detail_feedback_plan_activated">Plano definido como ativo.</string>
+    <string name="plan_detail_error_workout_name_required">Informe o nome do treino.</string>
+    <string name="plan_detail_error_save_workout_failed">Não foi possível salvar o treino.</string>
+    <string name="plan_detail_feedback_workout_created">Treino \"%1$s\" criado.</string>
+    <string name="plan_detail_feedback_workout_renamed">Treino renomeado para \"%1$s\".</string>
+    <string name="plan_detail_feedback_workout_deleted">Treino \"%1$s\" excluído.</string>
+    <string name="plan_detail_default_export_name">plano</string>
+    <string name="plan_detail_error_export_failed">Não foi possível exportar o plano.</string>
+    <string name="plan_detail_feedback_json_copied">JSON do plano copiado para a área de transferência.</string>
+    <string name="plan_detail_feedback_json_saved">Plano exportado em JSON.</string>
+
+    <!-- Workout editor screen -->
+    <string name="workout_editor_add_exercise_cd">Adicionar exercício ao treino</string>
+    <string name="workout_editor_loading_cd">Carregando ficha</string>
+    <string name="workout_editor_not_found">Ficha não encontrada.</string>
+    <string name="workout_editor_empty_title">Ficha vazia</string>
+    <string name="workout_editor_empty_description">Nenhum exercício nesta ficha. Toque em + para adicionar do catálogo.</string>
+    <string name="workout_editor_move_up_cd">Subir exercício</string>
+    <string name="workout_editor_move_down_cd">Descer exercício</string>
+    <string name="workout_editor_edit_prescription_cd">Editar prescrição</string>
+    <string name="workout_editor_remove_exercise_cd">Remover exercício</string>
+    <string name="workout_editor_sets_label">Séries</string>
+    <string name="workout_editor_blocks_sets_label">Blocos / Séries</string>
+    <string name="workout_editor_reps_label">Repetições</string>
+    <string name="workout_editor_reps_min_label">Mínimo de repetições (opcional)</string>
+    <string name="workout_editor_target_duration_seconds_label">Tempo alvo (segundos)</string>
+    <string name="workout_editor_duration_minutes_label">Tempo (minutos)</string>
+    <string name="workout_editor_target_distance_km_label">Distância alvo (km, opcional)</string>
+    <string name="workout_editor_rest_seconds_label">Descanso (segundos)</string>
+
+    <!-- Workout editor ViewModel messages -->
+    <string name="workout_editor_feedback_exercise_added">Exercício adicionado ao treino.</string>
+    <string name="workout_editor_error_add_failed">Não foi possível adicionar o exercício.</string>
+    <string name="workout_editor_feedback_prescription_updated">Prescrição atualizada.</string>
+    <string name="workout_editor_error_update_failed">Não foi possível atualizar a prescrição.</string>
+    <string name="workout_editor_feedback_exercise_removed">Exercício removido do treino.</string>
+    <string name="workout_editor_error_invalid_sets">Informe um número de séries válido (1..%1$d).</string>
+    <string name="workout_editor_error_invalid_rest">Informe um descanso válido em segundos (0..%1$d).</string>
+    <string name="workout_editor_error_invalid_reps">Informe um número de repetições válido (1..%1$d).</string>
+    <string name="workout_editor_error_invalid_reps_min">Informe o mínimo de repetições entre 1 e %1$d.</string>
+    <string name="workout_editor_error_invalid_duration_seconds">Informe um tempo alvo válido em segundos (1..%1$d).</string>
+    <string name="workout_editor_error_invalid_duration_minutes">Informe um tempo válido em minutos (1..%1$d).</string>
+    <string name="workout_editor_error_invalid_distance_km">Informe uma distância válida em km (0..%1$d).</string>
+
+    <!-- Active workout screen -->
+    <string name="active_workout_leave_title">Sair da tela de treino?</string>
+    <string name="active_workout_leave_message">Sua sessão continua salva em andamento na aba Hoje para retomar quando quiser.</string>
+    <string name="active_workout_leave_confirm">Sair por agora</string>
+    <string name="active_workout_continue_action">Continuar treino</string>
+    <string name="active_workout_loading">Carregando treino...</string>
+    <plurals name="active_workout_sets_progress">
+        <item quantity="one">%1$d/%2$d série</item>
+        <item quantity="other">%1$d/%2$d séries</item>
+    </plurals>
+    <string name="active_workout_add_exercise_button">+ Adicionar exercício</string>
+    <string name="active_workout_action_discard">Descartar</string>
+    <string name="active_workout_action_finish_workout">Finalizar treino</string>
+    <string name="active_workout_action_finish">Finalizar</string>
+    <plurals name="active_workout_finish_pending_message">
+        <item quantity="one">Ainda há %1$d série não marcada como concluída. Deseja finalizar o treino mesmo assim?</item>
+        <item quantity="other">Ainda há %1$d séries não marcadas como concluídas. Deseja finalizar o treino mesmo assim?</item>
+    </plurals>
+    <string name="active_workout_finish_message">Concluir e salvar este treino no histórico?</string>
+    <string name="active_workout_discard_title">Descartar treino</string>
+    <string name="active_workout_discard_message">Tem certeza que deseja descartar esta sessão? Os dados registrados nela serão perdidos.</string>
+    <string name="active_workout_add_exercise_title">Adicionar exercício</string>
+    <string name="active_workout_replace_picker_title">Substituir %1$s</string>
+    <string name="active_workout_replace_title">Substituir exercício</string>
+    <string name="active_workout_replace_message">Substituir \"%1$s\" por \"%2$s\"?</string>
+    <string name="active_workout_replace_action">Substituir</string>
+    <string name="active_workout_delete_exercise_title">Excluir exercício</string>
+    <string name="active_workout_delete_exercise_message">Remover \"%1$s\" deste treino?</string>
+    <plurals name="active_workout_completed_sets_discard_warning">
+        <item quantity="one">%1$d série já concluída deste exercício nesta sessão será descartada.</item>
+        <item quantity="other">%1$d séries já concluídas deste exercício nesta sessão serão descartadas.</item>
+    </plurals>
+    <string name="active_workout_also_update_template">Também atualizar a ficha original</string>
+    <string name="active_workout_error_sets_range">Informe de 1 a 20 séries.</string>
+    <string name="active_workout_error_rest_range">Informe de 0 a 600 segundos.</string>
+    <string name="active_workout_rest_short_label">Descanso (s)</string>
+    <string name="active_workout_rest_badge">Descanso %1$ds</string>
+    <string name="active_workout_history_cd">Histórico de %1$s</string>
+    <string name="active_workout_actions_cd">Ações de %1$s</string>
+    <string name="active_workout_cannot_delete_hint">Use Descartar para cancelar o treino</string>
+    <string name="active_workout_suggestion_increase_load">Meta %1$s batida • Sugestão: %2$s kg (%3$s reps)</string>
+    <string name="active_workout_suggestion_increase_reps">Meta de %1$d reps batida • Sugestão: %2$d reps</string>
+    <string name="active_workout_suggestion_increase_duration">Meta de %1$s batida • Sugestão: %2$s</string>
+    <string name="active_workout_suggestion_keep_weight">Mantenha %1$s kg e busque %2$d reps em todas as séries antes de subir.</string>
+    <string name="active_workout_suggestion_keep_bodyweight">Continue buscando %1$d reps em todas as séries antes de avançar.</string>
+    <string name="active_workout_suggestion_keep_duration">Mantenha %1$s em todas as séries antes de avançar.</string>
+    <string name="active_workout_suggestion_previous_only">Resumo da última sessão disponível.</string>
+    <string name="active_workout_keep_previous_action">Manter anterior</string>
+    <string name="active_workout_col_kg">KG</string>
+    <string name="active_workout_col_reps">REPS</string>
+    <string name="active_workout_col_duration">TEMPO (s)</string>
+    <string name="active_workout_col_min">MIN</string>
+    <string name="active_workout_col_km">KM</string>
+    <string name="active_workout_col_ok">OK</string>
+    <string name="active_workout_add_set_button">Adicionar série</string>
+    <string name="active_workout_set_short_prefix">S%1$d</string>
+    <string name="active_workout_set_weight_cd">Carga em kg da série %1$d</string>
+    <string name="active_workout_set_reps_cd">Repetições da série %1$d</string>
+    <string name="active_workout_set_duration_cd">Tempo em segundos da série %1$d</string>
+    <string name="active_workout_set_minutes_cd">Minutos da série %1$d</string>
+    <string name="active_workout_set_distance_cd">Distância em km da série %1$d</string>
+    <string name="active_workout_remove_set_cd">Remover série</string>
+    <string name="active_workout_previous_set_label">Ant: %1$s</string>
+    <string name="active_workout_pr_cd">Novo recorde pessoal</string>
+    <string name="active_workout_pr_with_reason_cd">Novo recorde pessoal: %1$s</string>
+
+    <!-- Rest timer bar -->
+    <string name="rest_timer_status_paused">DESCANSO PAUSADO</string>
+    <string name="rest_timer_status_active">DESCANSO</string>
+    <string name="rest_timer_action_resume">Retomar</string>
+    <string name="rest_timer_action_pause">Pausar</string>
+    <string name="rest_timer_action_skip">Pular</string>
+    <string name="rest_timer_subtract_15s">-15s</string>
+    <string name="rest_timer_add_15s">+15s</string>
+</resources>

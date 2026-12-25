@@ -1,8 +1,12 @@
 package com.gymslut.app.feature.bodyweight
 
+import android.content.Context
+import androidx.annotation.StringRes
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gymslut.app.R
+import com.gymslut.app.core.locale.AppLocaleHelper
 import com.gymslut.app.core.time.CurrentDateProvider
 import com.gymslut.app.core.time.CurrentTimeProvider
 import com.gymslut.app.core.telemetry.NoOpUsageTelemetry
@@ -15,6 +19,7 @@ import com.gymslut.app.core.notification.ReminderScheduleCalculator
 import com.gymslut.app.data.repository.BodyWeightRepository
 import com.gymslut.app.data.repository.WaistMeasurementRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -29,11 +34,15 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.YearMonth
 import java.time.ZoneId
+import java.util.Locale
 import javax.inject.Inject
 
-enum class BodyMeasurementTab(val label: String) {
-    WEIGHT("Peso"),
-    WAIST("Cintura");
+enum class BodyMeasurementTab(
+    val label: String,
+    @StringRes val labelRes: Int
+) {
+    WEIGHT("Peso", R.string.bodyweight_tab_weight),
+    WAIST("Cintura", R.string.bodyweight_tab_waist);
 
     companion object {
         fun fromRouteArg(raw: String?): BodyMeasurementTab =
@@ -104,7 +113,8 @@ class BodyWeightViewModel internal constructor(
     private val currentTimeProvider: () -> LocalTime,
     initialTab: BodyMeasurementTab = BodyMeasurementTab.WEIGHT,
     private val reminderManager: ReminderManager? = null,
-    private val usageTelemetry: UsageTelemetry = NoOpUsageTelemetry
+    private val usageTelemetry: UsageTelemetry = NoOpUsageTelemetry,
+    private val appContext: Context? = null
 ) : ViewModel() {
 
     internal constructor(
@@ -122,11 +132,11 @@ class BodyWeightViewModel internal constructor(
         zoneIdProvider = { zoneId },
         currentTimeProvider = currentTimeProvider,
         initialTab = initialTab,
-        reminderManager = reminderManager
+        reminderManager = reminderManager,
+        appContext = null
     )
 
-    @Inject
-    constructor(
+    internal constructor(
         savedStateHandle: SavedStateHandle,
         bodyWeightRepository: BodyWeightRepository,
         waistMeasurementRepository: WaistMeasurementRepository,
@@ -145,8 +155,44 @@ class BodyWeightViewModel internal constructor(
         },
         initialTab = BodyMeasurementTab.fromRouteArg(savedStateHandle["tab"]),
         reminderManager = reminderManager,
-        usageTelemetry = usageTelemetry
+        usageTelemetry = usageTelemetry,
+        appContext = null
     )
+
+    @Inject
+    constructor(
+        @ApplicationContext appContext: Context,
+        savedStateHandle: SavedStateHandle,
+        bodyWeightRepository: BodyWeightRepository,
+        waistMeasurementRepository: WaistMeasurementRepository,
+        currentDateProvider: CurrentDateProvider,
+        currentTimeProvider: CurrentTimeProvider,
+        reminderManager: ReminderManager? = null,
+        usageTelemetry: UsageTelemetry = NoOpUsageTelemetry
+    ) : this(
+        bodyWeightRepository = bodyWeightRepository,
+        waistMeasurementRepository = waistMeasurementRepository,
+        currentDateProvider = currentDateProvider,
+        zoneIdProvider = { ZoneId.systemDefault() },
+        currentTimeProvider = {
+            currentTimeProvider.nowInstant().atZone(ZoneId.systemDefault()).toLocalTime()
+                .withSecond(0).withNano(0)
+        },
+        initialTab = BodyMeasurementTab.fromRouteArg(savedStateHandle["tab"]),
+        reminderManager = reminderManager,
+        usageTelemetry = usageTelemetry,
+        appContext = appContext
+    )
+
+    private fun localizedContext(): Context? = appContext?.let(AppLocaleHelper::localizedContext)
+
+    private fun activeLocale(): Locale =
+        if (appContext != null) AppLocaleHelper.activeLocale(appContext) else AppLocaleHelper.PT_BR
+
+    private fun string(@StringRes resId: Int, fallback: String, vararg args: Any): String {
+        val ctx = localizedContext()
+        return if (ctx != null) ctx.getString(resId, *args) else fallback
+    }
 
     private val selectedTab = MutableStateFlow(initialTab)
     private val referenceDate = MutableStateFlow(currentDateProvider.today())
@@ -317,17 +363,25 @@ class BodyWeightViewModel internal constructor(
     fun saveReminder(reminder: ReminderConfig) {
         viewModelScope.launch {
             runCatching { reminderManager?.save(reminder) }
-                .onFailure { feedbackMessage.value = it.message ?: "Não foi possível salvar o lembrete." }
+                .onFailure {
+                    feedbackMessage.value = it.message ?: string(
+                        R.string.bodyweight_reminder_save_error,
+                        "Não foi possível salvar o lembrete." // i18n-ignore: JVM test fallback when appContext is null
+                    )
+                }
         }
     }
 
-    fun reminderNextOccurrence(reminder: ReminderConfig): String {
-        if (!reminder.enabled) return "Desativado"
+    fun reminderNextOccurrence(
+        reminder: ReminderConfig,
+        locale: Locale = activeLocale()
+    ): String {
+        if (!reminder.enabled) return string(R.string.bodyweight_reminder_disabled, "Desativado")
         val zone = zoneIdProvider()
         val now = currentDateProvider.today().atTime(currentTimeProvider()).atZone(zone).toInstant()
         val instant = ReminderScheduleCalculator.nextOccurrence(reminder, now, zone)
-            ?: return "Sem próximas ocorrências"
-        return BodyWeightFormatters.formatEpochDateTime(instant.toEpochMilli(), zone)
+            ?: return string(R.string.bodyweight_reminder_no_next, "Sem próximas ocorrências") // i18n-ignore: JVM test fallback when appContext is null
+        return BodyWeightFormatters.formatEpochDateTime(instant.toEpochMilli(), zone, locale)
     }
 
     fun refreshDate() {
@@ -351,8 +405,8 @@ class BodyWeightViewModel internal constructor(
             rawInput = weightInput,
             date = date,
             time = time,
-            nounLabel = "Pesagem",
-            parser = BodyWeightFormatters::parseWeightKgInput,
+            nounLabel = string(R.string.bodyweight_weight_noun, "Pesagem"),
+            parser = { BodyWeightFormatters.parseWeightKgInput(it, activeLocale()) },
             onInsert = bodyWeightRepository::addWeight,
             onUpdate = bodyWeightRepository::updateWeight,
             onMeasurementSavedToday = { reminderManager?.measurementSatisfiedToday(ReminderManager.BODY_WEIGHT_ID, currentDateProvider.today()) },
@@ -373,8 +427,8 @@ class BodyWeightViewModel internal constructor(
             rawInput = waistInput,
             date = date,
             time = time,
-            nounLabel = "Medida de cintura",
-            parser = BodyWeightFormatters::parseWaistCmInput,
+            nounLabel = string(R.string.bodyweight_waist_noun, "Medida de cintura"),
+            parser = { BodyWeightFormatters.parseWaistCmInput(it, activeLocale()) },
             onInsert = waistMeasurementRepository::addMeasurement,
             onUpdate = waistMeasurementRepository::updateMeasurement,
             onMeasurementSavedToday = { reminderManager?.measurementSatisfiedToday(ReminderManager.WAIST_MEASUREMENT_ID, currentDateProvider.today()) },
@@ -409,19 +463,38 @@ class BodyWeightViewModel internal constructor(
                         val epochMs = BodyWeightFormatters.combineDateAndTime(date, time, zoneId)
                         val today = currentDateProvider.today()
                         referenceDate.value = today
+                        val formattedDate = BodyWeightFormatters.formatDate(date, activeLocale())
                         if (editingId == null) {
                             onInsert(parsed.valueKg, epochMs)
                             feedbackMessage.value = if (date.isAfter(today)) {
-                                "$nounLabel salva para ${BodyWeightFormatters.formatDate(date)} (visível a partir dessa data)."
+                                string(
+                                    R.string.bodyweight_saved_future,
+                                    "$nounLabel salva para $formattedDate (visível a partir dessa data).", // i18n-ignore: JVM test fallback when appContext is null
+                                    nounLabel,
+                                    formattedDate
+                                )
                             } else {
-                                "$nounLabel registrada."
+                                string(
+                                    R.string.bodyweight_saved,
+                                    "$nounLabel registrada.",
+                                    nounLabel
+                                )
                             }
                         } else {
                             onUpdate(editingId, parsed.valueKg, epochMs)
                             feedbackMessage.value = if (date.isAfter(today)) {
-                                "$nounLabel atualizada para ${BodyWeightFormatters.formatDate(date)} (visível a partir dessa data)."
+                                string(
+                                    R.string.bodyweight_updated_future,
+                                    "$nounLabel atualizada para $formattedDate (visível a partir dessa data).", // i18n-ignore: JVM test fallback when appContext is null
+                                    nounLabel,
+                                    formattedDate
+                                )
                             } else {
-                                "$nounLabel atualizada."
+                                string(
+                                    R.string.bodyweight_updated,
+                                    "$nounLabel atualizada.",
+                                    nounLabel
+                                )
                             }
                         }
                         if (date == today) onMeasurementSavedToday()
@@ -429,7 +502,10 @@ class BodyWeightViewModel internal constructor(
                         formError.value = null
                         onSuccess()
                     } catch (e: IllegalArgumentException) {
-                        formError.value = e.message ?: "Não foi possível salvar a medição."
+                        formError.value = e.message ?: string(
+                            R.string.bodyweight_save_error,
+                            "Não foi possível salvar a medição." // i18n-ignore: JVM test fallback when appContext is null
+                        )
                     } finally {
                         isSaving = false
                     }
@@ -442,7 +518,7 @@ class BodyWeightViewModel internal constructor(
         viewModelScope.launch {
             bodyWeightRepository.deleteWeight(id)
             usageTelemetry.record(UsageEventType.BODY_WEIGHT_DELETED)
-            feedbackMessage.value = "Pesagem excluída."
+            feedbackMessage.value = string(R.string.bodyweight_weight_deleted, "Pesagem excluída.") // i18n-ignore: JVM test fallback when appContext is null
         }
     }
 
@@ -450,7 +526,10 @@ class BodyWeightViewModel internal constructor(
         viewModelScope.launch {
             waistMeasurementRepository.deleteMeasurement(id)
             usageTelemetry.record(UsageEventType.WAIST_MEASUREMENT_DELETED)
-            feedbackMessage.value = "Medida de cintura excluída."
+            feedbackMessage.value = string(
+                R.string.bodyweight_waist_deleted,
+                "Medida de cintura excluída." // i18n-ignore: JVM test fallback when appContext is null
+            )
         }
     }
 
@@ -463,7 +542,10 @@ class BodyWeightViewModel internal constructor(
     }
 
     fun reportReminderPermissionDenied() {
-        feedbackMessage.value = "Notificações desativadas. Ative a permissão nas configurações do app para receber lembretes; você ainda pode registrar medidas normalmente."
+        feedbackMessage.value = string(
+            R.string.bodyweight_reminder_permission_denied,
+            "Notificações desativadas. Ative a permissão nas configurações do app para receber lembretes; você ainda pode registrar medidas normalmente." // i18n-ignore: JVM test fallback when appContext is null
+        )
     }
 }
 

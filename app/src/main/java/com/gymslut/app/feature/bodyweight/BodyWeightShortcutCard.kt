@@ -14,7 +14,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.gymslut.app.R
 import com.gymslut.app.core.designsystem.GymSlutTheme
 import com.gymslut.app.core.designsystem.components.GymSlutCard
 
@@ -46,7 +48,7 @@ internal fun BodyWeightShortcutCard(
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 Text(
-                    text = "Medidas corporais",
+                    text = stringResource(R.string.bodyweight_shortcut_title),
                     style = MaterialTheme.typography.titleSmall,
                     color = GymSlutTheme.colors.onSurface
                 )

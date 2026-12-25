@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -30,15 +31,21 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gymslut.app.R
 import com.gymslut.app.core.designsystem.GymSlutTheme
-import com.gymslut.app.core.designsystem.components.GymSlutFilterChip
 import com.gymslut.app.core.designsystem.components.GymSlutCard
 import com.gymslut.app.core.designsystem.components.GymSlutEmptyState
+import com.gymslut.app.core.designsystem.components.GymSlutFilterChip
 import com.gymslut.app.core.designsystem.components.GymSlutStatusBadge
+import com.gymslut.app.core.locale.rememberAppLocale
 import com.gymslut.app.core.workout.ExerciseHistoryMetric
+import com.gymslut.app.core.workout.ExerciseMetricsFormatter
 import com.gymslut.app.core.workout.ExercisePrRecord
 import com.gymslut.app.core.workout.ExerciseProgressPoint
 import com.gymslut.app.data.local.entity.ExerciseTrackingType
+import com.gymslut.app.data.local.localization.CatalogLocalization
+import com.gymslut.app.data.model.ExerciseHistoryRow
+import java.util.Locale
 
 @Composable
 fun ExerciseHistoryScreen(
@@ -58,14 +65,32 @@ internal fun ExerciseHistoryScreenContent(
 ) {
     val spacing = GymSlutTheme.spacing
     val numeric = GymSlutTheme.numericTypography
+    val locale = rememberAppLocale()
 
     if (state.entries.isEmpty()) {
         GymSlutEmptyState(
-            title = "Sem histórico registrado",
-            description = "Nenhuma sessão concluída registrada para este exercício.",
+            title = stringResource(R.string.exercise_history_empty_title),
+            description = stringResource(R.string.exercise_history_empty_description),
             modifier = Modifier.background(GymSlutTheme.colors.background)
         )
         return
+    }
+
+    val localizedExerciseName = if (state.exerciseName.isBlank()) {
+        stringResource(R.string.history_exercise_fallback)
+    } else {
+        CatalogLocalization.localizeExerciseSnapshotName(
+            name = state.exerciseName,
+            locale = locale
+        )
+    }
+    val localizedEquipmentName = if (state.equipmentName.isBlank()) {
+        ""
+    } else {
+        CatalogLocalization.localizeEquipmentSnapshotName(
+            name = state.equipmentName,
+            locale = locale
+        )
     }
 
     LazyColumn(
@@ -81,13 +106,13 @@ internal fun ExerciseHistoryScreenContent(
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 Text(
-                    text = state.exerciseName,
+                    text = localizedExerciseName,
                     style = MaterialTheme.typography.headlineSmall,
                     color = GymSlutTheme.colors.onBackground
                 )
-                if (state.equipmentName.isNotBlank()) {
+                if (localizedEquipmentName.isNotBlank()) {
                     Text(
-                        text = state.equipmentName,
+                        text = localizedEquipmentName,
                         style = MaterialTheme.typography.bodyMedium,
                         color = GymSlutTheme.colors.onSurfaceVariant
                     )
@@ -98,26 +123,26 @@ internal fun ExerciseHistoryScreenContent(
         item {
             Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
                 Text(
-                    text = "Recordes pessoais",
+                    text = stringResource(R.string.exercise_history_prs_title),
                     style = MaterialTheme.typography.titleMedium,
                     color = GymSlutTheme.colors.onBackground
                 )
                 if (state.personalRecords.isEmpty()) {
                     Text(
-                        text = "Ainda não há séries elegíveis para calcular recordes.",
+                        text = stringResource(R.string.exercise_history_prs_empty),
                         style = MaterialTheme.typography.bodyMedium,
                         color = GymSlutTheme.colors.onSurfaceVariant
                     )
                 } else {
                     state.personalRecords.forEach { record ->
-                        PersonalRecordCard(record)
+                        PersonalRecordCard(record, locale)
                     }
                     if (
                         state.trackingType == ExerciseTrackingType.WEIGHT_REPS &&
                         state.personalRecords.none { it.metric == ExerciseHistoryMetric.ESTIMATED_ONE_REP_MAX }
                     ) {
                         Text(
-                            text = "e1RM indisponível: registre séries entre 1 e 15 repetições.",
+                            text = stringResource(R.string.exercise_history_e1rm_hint),
                             style = MaterialTheme.typography.bodySmall,
                             color = GymSlutTheme.colors.onSurfaceVariant
                         )
@@ -129,14 +154,14 @@ internal fun ExerciseHistoryScreenContent(
         item {
             Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
                 Text(
-                    text = "Evolução por sessão",
+                    text = stringResource(R.string.exercise_history_evolution_title),
                     style = MaterialTheme.typography.titleMedium,
                     color = GymSlutTheme.colors.onBackground
                 )
                 if (state.chartPoints.size < 2 || state.selectedChartMetric == null) {
                     GymSlutCard(modifier = Modifier.fillMaxWidth()) {
                         Text(
-                            text = "Registre mais uma sessão concluída para comparar a evolução.",
+                            text = stringResource(R.string.exercise_history_evolution_empty),
                             style = MaterialTheme.typography.bodyMedium,
                             color = GymSlutTheme.colors.onSurfaceVariant,
                             modifier = Modifier.padding(spacing.lg)
@@ -152,13 +177,14 @@ internal fun ExerciseHistoryScreenContent(
                                 GymSlutFilterChip(
                                     selected = metric == state.selectedChartMetric,
                                     onClick = { onSelectMetric(metric) },
-                                    label = metric.label
+                                    label = metric.localizedLabel(locale)
                                 )
                             }
                         }
                         ExerciseProgressChart(
                             metric = state.selectedChartMetric,
-                            points = state.chartPoints
+                            points = state.chartPoints,
+                            locale = locale
                         )
                     }
                 }
@@ -166,6 +192,12 @@ internal fun ExerciseHistoryScreenContent(
         }
 
         items(state.entries, key = { it.sessionId }) { entry ->
+            val displayDate = if (entry.startedAtEpochMs > 0L) {
+                HistoryFormatters.formatEpochMs(entry.startedAtEpochMs, locale = locale)
+            } else {
+                entry.formattedDate
+            }
+            val localizedSummary = localizedSessionSummary(entry.sets, locale) ?: entry.sessionSummary
             GymSlutCard(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier
@@ -179,7 +211,7 @@ internal fun ExerciseHistoryScreenContent(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = entry.formattedDate,
+                            text = displayDate,
                             style = MaterialTheme.typography.titleMedium,
                             color = GymSlutTheme.colors.onSurface
                         )
@@ -193,10 +225,10 @@ internal fun ExerciseHistoryScreenContent(
                             modifier = Modifier.weight(1f)
                         )
                         if (entry.isPersonalRecord) {
-                            GymSlutStatusBadge(text = "PR")
+                            GymSlutStatusBadge(text = stringResource(R.string.exercise_history_pr_badge))
                         }
                     }
-                    entry.sessionSummary?.let { summary ->
+                    localizedSummary?.let { summary ->
                         Text(
                             text = summary,
                             style = MaterialTheme.typography.labelMedium,
@@ -219,7 +251,7 @@ internal fun ExerciseHistoryScreenContent(
                                 color = GymSlutTheme.colors.onSurfaceVariant
                             )
                             Text(
-                                text = HistoryFormatters.formatSetSummary(set),
+                                text = HistoryFormatters.formatSetSummary(set, locale),
                                 style = numeric.metricMedium,
                                 color = GymSlutTheme.colors.onSurface
                             )
@@ -232,7 +264,51 @@ internal fun ExerciseHistoryScreenContent(
 }
 
 @Composable
-private fun PersonalRecordCard(record: ExercisePrRecord) {
+private fun localizedSessionSummary(
+    rows: List<ExerciseHistoryRow>,
+    locale: Locale
+): String? {
+    val completed = rows.filter { it.completed }
+    val type = completed.firstOrNull()?.trackingTypeSnapshot ?: return null
+    return when (type) {
+        ExerciseTrackingType.WEIGHT_REPS -> {
+            val volume = completed
+                .filter { it.reps > 0 && it.weightKg.isFinite() && it.weightKg >= 0.0 }
+                .sumOf { it.weightKg * it.reps }
+            stringResource(
+                R.string.history_session_summary_volume,
+                HistoryFormatters.formatKg(volume, locale)
+            )
+        }
+        ExerciseTrackingType.BODYWEIGHT_REPS -> {
+            val reps = completed.sumOf { it.reps.coerceAtLeast(0) }
+            stringResource(R.string.history_session_summary_total_reps, reps)
+        }
+        ExerciseTrackingType.DURATION -> {
+            val seconds = completed.sumOf { it.durationSeconds?.coerceAtLeast(0) ?: 0 }
+            stringResource(
+                R.string.history_session_summary_total_duration,
+                ExerciseMetricsFormatter.formatIsometricDuration(seconds)
+            )
+        }
+        ExerciseTrackingType.CARDIO_TIME_DISTANCE -> {
+            val seconds = completed.sumOf { it.durationSeconds?.coerceAtLeast(0) ?: 0 }
+            val distance = completed.sumOf {
+                it.distanceKm?.takeIf(Double::isFinite)?.coerceAtLeast(0.0) ?: 0.0
+            }
+            ExerciseMetricsFormatter.formatCardioSummary(
+                durationSeconds = seconds,
+                distanceKm = distance.takeIf { it > 0.0 }
+            )
+        }
+    }
+}
+
+@Composable
+private fun PersonalRecordCard(
+    record: ExercisePrRecord,
+    locale: Locale
+) {
     val spacing = GymSlutTheme.spacing
     GymSlutCard(modifier = Modifier.fillMaxWidth()) {
         Column(
@@ -242,17 +318,20 @@ private fun PersonalRecordCard(record: ExercisePrRecord) {
             verticalArrangement = Arrangement.spacedBy(spacing.xs)
         ) {
             Text(
-                text = record.metric.label,
+                text = record.metric.localizedLabel(locale),
                 style = MaterialTheme.typography.labelMedium,
                 color = GymSlutTheme.colors.onSurfaceVariant
             )
             Text(
-                text = HistoryFormatters.formatPrValue(record),
+                text = HistoryFormatters.formatPrValue(record, locale),
                 style = GymSlutTheme.numericTypography.metricMedium,
                 color = GymSlutTheme.colors.onSurface
             )
             Text(
-                text = "Alcançado em ${HistoryFormatters.formatEpochMs(record.achievedAtEpochMs)}",
+                text = stringResource(
+                    R.string.exercise_history_pr_achieved,
+                    HistoryFormatters.formatEpochMs(record.achievedAtEpochMs, locale = locale)
+                ),
                 style = MaterialTheme.typography.labelSmall,
                 color = GymSlutTheme.colors.onSurfaceVariant
             )
@@ -263,18 +342,18 @@ private fun PersonalRecordCard(record: ExercisePrRecord) {
 @Composable
 private fun ExerciseProgressChart(
     metric: ExerciseHistoryMetric,
-    points: List<ExerciseProgressPoint>
+    points: List<ExerciseProgressPoint>,
+    locale: Locale
 ) {
     val spacing = GymSlutTheme.spacing
     val lineColor = GymSlutTheme.colors.primary
     val pointColor = GymSlutTheme.colors.primary
+    val prefix = stringResource(R.string.exercise_history_chart_a11y_prefix, metric.localizedLabel(locale))
     val chartDescription = buildString {
-        append("Gráfico de ")
-        append(metric.label)
-        append(": ")
+        append(prefix)
         append(
             points.joinToString(separator = "; ") {
-                "${HistoryFormatters.formatEpochMs(it.dateEpochMs)} ${formatMetricValue(metric, it.value)}"
+                "${HistoryFormatters.formatEpochMs(it.dateEpochMs, locale = locale)} ${formatMetricValue(metric, it.value, locale)}"
             }
         )
     }
@@ -287,7 +366,7 @@ private fun ExerciseProgressChart(
             verticalArrangement = Arrangement.spacedBy(spacing.sm)
         ) {
             Text(
-                text = points.lastOrNull()?.let { formatMetricValue(metric, it.value) }.orEmpty(),
+                text = points.lastOrNull()?.let { formatMetricValue(metric, it.value, locale) }.orEmpty(),
                 style = GymSlutTheme.numericTypography.metricMedium,
                 color = GymSlutTheme.colors.onSurface
             )
@@ -331,12 +410,12 @@ private fun ExerciseProgressChart(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = HistoryFormatters.formatEpochMs(points.first().dateEpochMs),
+                    text = HistoryFormatters.formatEpochMs(points.first().dateEpochMs, locale = locale),
                     style = MaterialTheme.typography.labelSmall,
                     color = GymSlutTheme.colors.onSurfaceVariant
                 )
                 Text(
-                    text = HistoryFormatters.formatEpochMs(points.last().dateEpochMs),
+                    text = HistoryFormatters.formatEpochMs(points.last().dateEpochMs, locale = locale),
                     style = MaterialTheme.typography.labelSmall,
                     color = GymSlutTheme.colors.onSurfaceVariant,
                     textAlign = TextAlign.End
@@ -346,12 +425,17 @@ private fun ExerciseProgressChart(
     }
 }
 
-private fun formatMetricValue(metric: ExerciseHistoryMetric, value: Double): String =
+private fun formatMetricValue(
+    metric: ExerciseHistoryMetric,
+    value: Double,
+    locale: Locale
+): String =
     HistoryFormatters.formatPrValue(
         ExercisePrRecord(
             metric = metric,
             value = value,
             sessionId = 0L,
             achievedAtEpochMs = 0L
-        )
+        ),
+        locale = locale
     )

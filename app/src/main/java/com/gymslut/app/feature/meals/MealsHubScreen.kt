@@ -46,10 +46,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.gymslut.app.R
 import com.gymslut.app.core.designsystem.GymSlutTheme
 import com.gymslut.app.core.designsystem.components.GymSlutCard
 import com.gymslut.app.core.designsystem.components.GymSlutConfirmDialog
@@ -67,8 +69,16 @@ import com.gymslut.app.data.model.MealPlanTransferFoodDto
 enum class MealsHubTab(val labelPtBr: String) {
     PLANS("Planos"),
     SHOPPING("Compras"),
-    BUDGET("Orçamento"),
+    BUDGET("Orçamento"), // i18n-ignore: legacy labelPtBr property
     FOODS("Alimentos")
+}
+
+@Composable
+private fun MealsHubTab.localizedLabel(): String = when (this) {
+    MealsHubTab.PLANS -> stringResource(R.string.meals_tab_plans)
+    MealsHubTab.SHOPPING -> stringResource(R.string.meals_tab_shopping)
+    MealsHubTab.BUDGET -> stringResource(R.string.meals_tab_budget)
+    MealsHubTab.FOODS -> stringResource(R.string.meals_tab_foods)
 }
 
 @Composable
@@ -106,7 +116,7 @@ fun MealsHubScreen(
                     ),
                     colors = gymSlutSegmentedButtonColors()
                 ) {
-                    Text(tab.labelPtBr)
+                    Text(tab.localizedLabel())
                 }
             }
         }
@@ -195,16 +205,19 @@ internal fun MealPlansListContent(
     var showImportDialog by remember { mutableStateOf(false) }
     var pendingDeletePlan by remember { mutableStateOf<MealPlanEntity?>(null) }
 
+    val aiPromptClipboardLabel = stringResource(R.string.meals_ai_prompt_clipboard_label)
+
     fun copyAiPrompt() {
         onBuildAiPrompt { prompt ->
             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            clipboard.setPrimaryClip(ClipData.newPlainText("Prompt alimentar Gym Slut", prompt))
+            clipboard.setPrimaryClip(ClipData.newPlainText(aiPromptClipboardLabel, prompt))
             onNotifyPromptCopied()
         }
     }
 
+    val resolvedBanner = state.bannerMessage?.let { resolveMealMessage(it) }
     LaunchedEffect(state.bannerMessage) {
-        state.bannerMessage?.let { msg ->
+        resolvedBanner?.let { msg ->
             snackbarHostState.showSnackbar(msg)
             onConsumeBanner()
         }
@@ -221,7 +234,7 @@ internal fun MealPlansListContent(
                     showEditor = true
                 }
             ) {
-                Icon(Icons.Outlined.Add, contentDescription = "Novo plano alimentar")
+                Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.meals_fab_new_plan_cd))
             }
         }
     ) { innerPadding ->
@@ -243,11 +256,11 @@ internal fun MealPlansListContent(
                         tint = GymSlutTheme.colors.onSurfaceVariant
                     )
                     Text(
-                        text = "Nenhum plano alimentar criado.",
+                        text = stringResource(R.string.meals_plans_empty_title),
                         style = MaterialTheme.typography.titleMedium
                     )
                     Text(
-                        text = "Toque em + para montar seu plano com refeições e combinações.",
+                        text = stringResource(R.string.meals_plans_empty_subtitle),
                         style = MaterialTheme.typography.bodySmall,
                         color = GymSlutTheme.colors.onSurfaceVariant
                     )
@@ -261,15 +274,15 @@ internal fun MealPlansListContent(
                             modifier = Modifier.weight(1f)
                         ) {
                             Icon(Icons.Outlined.FileUpload, contentDescription = null)
-                            Text(" Importar JSON")
+                            Text(" " + stringResource(R.string.meals_action_import_json))
                         }
                         GymSlutSecondaryButton(
                             onClick = ::copyAiPrompt,
                             modifier = Modifier.weight(1f)
                         ) {
-                            Icon(Icons.Outlined.AutoAwesome, contentDescription = "Prompt para IA")
+                            Icon(Icons.Outlined.AutoAwesome, contentDescription = stringResource(R.string.meals_action_ai_prompt))
                             Spacer(modifier = Modifier.width(spacing.xs))
-                            Text("Prompt para IA")
+                            Text(stringResource(R.string.meals_action_ai_prompt))
                         }
                     }
                 }
@@ -296,15 +309,15 @@ internal fun MealPlansListContent(
                             modifier = Modifier.weight(1f)
                         ) {
                             Icon(Icons.Outlined.FileUpload, contentDescription = null)
-                            Text(" Importar JSON")
+                            Text(" " + stringResource(R.string.meals_action_import_json))
                         }
                         GymSlutSecondaryButton(
                             onClick = ::copyAiPrompt,
                             modifier = Modifier.weight(1f)
                         ) {
-                            Icon(Icons.Outlined.AutoAwesome, contentDescription = "Prompt para IA")
+                            Icon(Icons.Outlined.AutoAwesome, contentDescription = stringResource(R.string.meals_action_ai_prompt))
                             Spacer(modifier = Modifier.width(spacing.xs))
-                            Text("Prompt para IA")
+                            Text(stringResource(R.string.meals_action_ai_prompt))
                         }
                     }
                 }
@@ -330,7 +343,7 @@ internal fun MealPlansListContent(
                                     modifier = Modifier.weight(1f)
                                 )
                                 if (plan.isActive) {
-                                    GymSlutStatusBadge(text = "Ativo")
+                                    GymSlutStatusBadge(text = stringResource(R.string.meals_badge_active))
                                 }
                             }
                             if (plan.notes.isNotBlank()) {
@@ -341,12 +354,12 @@ internal fun MealPlansListContent(
                                 )
                             }
                             val targetSummary = buildList {
-                                plan.targetKcal?.let { add("${formatMealNum(it)} kcal") }
-                                plan.targetProteinGrams?.let { add("${formatMealNum(it)}g P") }
+                                plan.targetKcal?.let { add(stringResource(R.string.meals_plan_target_kcal, formatMealNum(it))) }
+                                plan.targetProteinGrams?.let { add(stringResource(R.string.meals_plan_target_protein, formatMealNum(it))) }
                             }
                             if (targetSummary.isNotEmpty()) {
                                 Text(
-                                    text = "Meta: ${targetSummary.joinToString(" • ")}",
+                                    text = stringResource(R.string.meals_plan_target_summary, targetSummary.joinToString(" • ")),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = GymSlutTheme.colors.primary
                                 )
@@ -359,7 +372,7 @@ internal fun MealPlansListContent(
                                 if (!plan.isActive) {
                                     GymSlutTextButton(onClick = { onActivatePlan(plan.id) }) {
                                         Icon(Icons.Outlined.CheckCircle, contentDescription = null)
-                                        Text(" Ativar")
+                                        Text(" " + stringResource(R.string.meals_action_activate))
                                     }
                                 }
                                 IconButton(
@@ -369,10 +382,10 @@ internal fun MealPlansListContent(
                                         showEditor = true
                                     }
                                 ) {
-                                    Icon(Icons.Outlined.Edit, contentDescription = "Editar plano")
+                                    Icon(Icons.Outlined.Edit, contentDescription = stringResource(R.string.meals_action_edit_plan_cd))
                                 }
                                 IconButton(onClick = { pendingDeletePlan = plan }) {
-                                    Icon(Icons.Outlined.Delete, contentDescription = "Excluir plano")
+                                    Icon(Icons.Outlined.Delete, contentDescription = stringResource(R.string.meals_action_delete_plan_cd))
                                 }
                             }
                         }
@@ -430,9 +443,9 @@ internal fun MealPlansListContent(
     pendingDeletePlan?.let { plan ->
         GymSlutConfirmDialog(
             onDismissRequest = { pendingDeletePlan = null },
-            title = "Excluir plano alimentar",
-            message = "Remover \"${plan.name}\" e todas as suas refeições e combinações?",
-            confirmLabel = "Excluir",
+            title = stringResource(R.string.meals_delete_plan_title),
+            message = stringResource(R.string.meals_delete_plan_message, plan.name),
+            confirmLabel = stringResource(R.string.action_delete),
             isDestructive = true,
             onConfirm = {
                 pendingDeletePlan = null
@@ -456,12 +469,15 @@ private fun MealPlanEditorDialog(
 
     GymSlutDialog(
         onDismissRequest = onDismiss,
-        title = if (initialPlan == null) "Novo plano alimentar" else "Editar plano alimentar",
+        title = stringResource(
+            if (initialPlan == null) R.string.meals_new_plan_title else R.string.meals_edit_plan_title
+        ),
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
-                if (!errorMessage.isNullOrBlank()) {
+                val resolvedError = errorMessage?.takeIf { it.isNotBlank() }?.let { resolveMealMessage(it) }
+                if (!resolvedError.isNullOrBlank()) {
                     Text(
-                        text = errorMessage,
+                        text = resolvedError,
                         style = MaterialTheme.typography.bodySmall,
                         color = GymSlutTheme.colors.error
                     )
@@ -469,13 +485,13 @@ private fun MealPlanEditorDialog(
                 GymSlutTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("Nome do plano") },
+                    label = { Text(stringResource(R.string.meals_field_plan_name)) },
                     modifier = Modifier.fillMaxWidth()
                 )
                 GymSlutTextField(
                     value = notes,
                     onValueChange = { notes = it },
-                    label = { Text("Observações (opcional)") },
+                    label = { Text(stringResource(R.string.meals_field_notes_optional)) },
                     singleLine = false,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -487,19 +503,19 @@ private fun MealPlanEditorDialog(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Checkbox(checked = activate, onCheckedChange = { activate = it })
-                        Text("Definir como plano ativo")
+                        Text(stringResource(R.string.meals_field_set_active))
                     }
                 }
             }
         },
         confirmButton = {
             GymSlutTextButton(onClick = { onSave(name, notes, activate) }) {
-                Text("Salvar")
+                Text(stringResource(R.string.action_save))
             }
         },
         dismissButton = {
             GymSlutTextButton(onClick = onDismiss) {
-                Text("Cancelar", color = GymSlutTheme.colors.onSurfaceVariant)
+                Text(stringResource(R.string.action_cancel), color = GymSlutTheme.colors.onSurfaceVariant)
             }
         }
     )

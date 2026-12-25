@@ -1,0 +1,33 @@
+<resources>
+    <string name="rest_finished_next_set">Next set: %1$s</string>
+    <string name="workout_notif_rest_paused">Rest paused</string>
+    <string name="workout_notif_rest">Rest</string>
+    <string name="workout_notif_next_set_suffix"> • Next: Set %1$d/%2$d (%3$s)</string>
+    <plurals name="workout_notif_sets_progress">
+        <item quantity="one">%1$d/%2$d set</item>
+        <item quantity="other">%1$d/%2$d sets</item>
+    </plurals>
+    <string name="workout_notif_action_add_15s">+15s</string>
+    <string name="workout_notif_action_skip">Skip</string>
+    <string name="workout_notif_action_complete">Done</string>
+    <string name="workout_notif_action_next_exercise">Next ex.</string>
+    <string name="workout_notif_action_edit">Edit</string>
+    <string name="workout_notif_pending_title">%1$s • Set %2$d/%3$d</string>
+    <string name="workout_notif_completed_title">%1$s • Completed</string>
+    <plurals name="workout_notif_completed_body">
+        <item quantity="one">%1$d set completed. Tap to review and finish.</item>
+        <item quantity="other">All %1$d sets completed. Tap to review and finish.</item>
+    </plurals>
+    <string name="workout_notif_reply_weight_reps">Weight x reps (e.g. 80x10 or 12)</string>
+    <string name="workout_notif_reply_bodyweight_reps">Reps (e.g. 12)</string>
+    <string name="workout_notif_reply_duration">Duration (e.g. 45s or 1m30s)</string>
+    <string name="workout_notif_reply_cardio">Min and km (e.g. 20 or 20 3.5)</string>
+    <string name="workout_notif_syncing_title">Active workout</string>
+    <string name="workout_notif_syncing_body">Syncing active workout...</string>
+    <string name="reminder_body_weight_title">Time to log your weight</string>
+    <string name="reminder_body_weight_message">Log today\'s weigh-in.</string>
+    <string name="reminder_waist_title">Time to log your waist</string>
+    <string name="reminder_waist_message">Log today\'s waist measurement.</string>
+    <string name="reminder_academy_title">Time to review in Gym Academy</string>
+    <string name="reminder_academy_message">You have cards due for study today.</string>
+</resources>

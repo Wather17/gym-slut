@@ -28,8 +28,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import com.gymslut.app.R
 import com.gymslut.app.core.designsystem.GymSlutTheme
 import com.gymslut.app.core.designsystem.components.GymSlutCard
 import com.gymslut.app.core.designsystem.components.GymSlutDialog
@@ -38,8 +41,10 @@ import com.gymslut.app.core.designsystem.components.GymSlutSecondaryButton
 import com.gymslut.app.core.designsystem.components.GymSlutStatusBadge
 import com.gymslut.app.core.designsystem.components.GymSlutTextButton
 import com.gymslut.app.core.designsystem.components.GymSlutTextField
+import com.gymslut.app.core.locale.rememberAppLocale
 import com.gymslut.app.core.workout.ExerciseMetricsFormatter
 import com.gymslut.app.data.local.entity.MuscleGroup
+import com.gymslut.app.data.local.localization.CatalogLocalization
 import com.gymslut.app.data.model.ExerciseWithEquipment
 import com.gymslut.app.data.model.filterCatalog
 import com.gymslut.app.data.repository.PlanImportPreview
@@ -51,15 +56,17 @@ import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.nio.charset.StandardCharsets
 
-private val dayShortLabels = mapOf(
-    1 to "Seg",
-    2 to "Ter",
-    3 to "Qua",
-    4 to "Qui",
-    5 to "Sex",
-    6 to "Sáb",
-    7 to "Dom"
-)
+@Composable
+private fun localizedWeekdayShortName(dayOfWeek: Int): String = when (dayOfWeek) {
+    1 -> stringResource(R.string.weekday_short_1)
+    2 -> stringResource(R.string.weekday_short_2)
+    3 -> stringResource(R.string.weekday_short_3)
+    4 -> stringResource(R.string.weekday_short_4)
+    5 -> stringResource(R.string.weekday_short_5)
+    6 -> stringResource(R.string.weekday_short_6)
+    7 -> stringResource(R.string.weekday_short_7)
+    else -> dayOfWeek.toString()
+}
 
 @Composable
 internal fun PlanImportDialog(
@@ -77,8 +84,12 @@ internal fun PlanImportDialog(
     onDismiss: () -> Unit
 ) {
     val spacing = GymSlutTheme.spacing
+    val locale = rememberAppLocale()
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
+    val fileTooLargeError = stringResource(R.string.plan_import_error_file_too_large)
+    val fileReadFailedError = stringResource(R.string.plan_import_error_file_read)
+    val fileOpenFailedError = stringResource(R.string.plan_import_error_file_open)
     var rawJsonText by remember { mutableStateOf("") }
     var fileReadError by remember { mutableStateOf<String?>(null) }
     var replacingItemKey by remember { mutableStateOf<String?>(null) }
@@ -101,7 +112,7 @@ internal fun PlanImportDialog(
                                 if (read <= 0) break
                                 total += read
                                 if (total > PlanTransferManager.MAX_IMPORT_BYTES) {
-                                    throw IllegalArgumentException("Arquivo muito grande (limite de 1 MB).")
+                                    throw IllegalArgumentException(fileTooLargeError)
                                 }
                                 out.write(buffer, 0, read)
                             }
@@ -115,11 +126,10 @@ internal fun PlanImportDialog(
                         fileReadError = null
                         onAnalyzeJson(content)
                     } else {
-                        fileReadError = "Não foi possível ler o arquivo selecionado."
+                        fileReadError = fileReadFailedError
                     }
                 }.onFailure { err ->
-                    fileReadError = (err as? IllegalArgumentException)?.message
-                        ?: "Erro ao abrir o arquivo .json."
+                    fileReadError = (err as? IllegalArgumentException)?.message ?: fileOpenFailedError
                 }
             }
         }
@@ -128,7 +138,7 @@ internal fun PlanImportDialog(
     if (importPreview == null) {
         GymSlutDialog(
             onDismissRequest = onDismiss,
-            title = "Importar plano em JSON",
+            title = stringResource(R.string.plan_import_title),
             text = {
                 Column(
                     modifier = Modifier
@@ -138,7 +148,7 @@ internal fun PlanImportDialog(
                     verticalArrangement = Arrangement.spacedBy(spacing.sm)
                 ) {
                     Text(
-                        text = "Cole o JSON gerado por IA (aceita blocos ```json```) ou abra um arquivo .json.",
+                        text = stringResource(R.string.plan_import_description),
                         style = MaterialTheme.typography.bodySmall,
                         color = GymSlutTheme.colors.onSurfaceVariant
                     )
@@ -150,7 +160,7 @@ internal fun PlanImportDialog(
                     ) {
                         Icon(Icons.Outlined.FolderOpen, contentDescription = null)
                         Spacer(modifier = Modifier.width(spacing.xs))
-                        Text("Abrir arquivo .json")
+                        Text(stringResource(R.string.plan_import_open_file_action))
                     }
                     GymSlutTextField(
                         value = rawJsonText,
@@ -158,7 +168,7 @@ internal fun PlanImportDialog(
                             rawJsonText = it
                             fileReadError = null
                         },
-                        label = { Text("JSON do plano") },
+                        label = { Text(stringResource(R.string.plan_import_json_label)) },
                         singleLine = false,
                         maxLines = 8,
                         errorText = fileReadError ?: importError,
@@ -168,19 +178,19 @@ internal fun PlanImportDialog(
             },
             confirmButton = {
                 GymSlutPrimaryButton(onClick = { onAnalyzeJson(rawJsonText) }) {
-                    Text("Analisar plano")
+                    Text(stringResource(R.string.plan_import_analyze_action))
                 }
             },
             dismissButton = {
                 GymSlutTextButton(onClick = onDismiss) {
-                    Text("Cancelar", color = GymSlutTheme.colors.onSurfaceVariant)
+                    Text(stringResource(R.string.action_cancel), color = GymSlutTheme.colors.onSurfaceVariant)
                 }
             }
         )
     } else {
         GymSlutDialog(
             onDismissRequest = onDismiss,
-            title = "Prévia da importação",
+            title = stringResource(R.string.plan_import_preview_title),
             text = {
                 Column(
                     modifier = Modifier
@@ -192,14 +202,18 @@ internal fun PlanImportDialog(
                     GymSlutTextField(
                         value = importPreview.planName,
                         onValueChange = onUpdatePlanName,
-                        label = { Text("Nome do plano") },
+                        label = { Text(stringResource(R.string.plan_import_plan_name_label)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
 
                     if (importPreview.unresolvedCount > 0) {
                         GymSlutStatusBadge(
-                            text = "${importPreview.unresolvedCount} PENDÊNCIA(S) NO CATÁLOGO",
+                            text = pluralStringResource(
+                                R.plurals.plan_import_unresolved_badge,
+                                importPreview.unresolvedCount,
+                                importPreview.unresolvedCount
+                            ),
                             containerColor = GymSlutTheme.colors.errorContainer,
                             contentColor = GymSlutTheme.colors.onErrorContainer,
                             borderColor = GymSlutTheme.colors.error
@@ -207,7 +221,11 @@ internal fun PlanImportDialog(
                     }
                     if (importPreview.typeErrorCount > 0) {
                         GymSlutStatusBadge(
-                            text = "${importPreview.typeErrorCount} INCOMPATIBILIDADE(S) DE TIPO",
+                            text = pluralStringResource(
+                                R.plurals.plan_import_type_error_badge,
+                                importPreview.typeErrorCount,
+                                importPreview.typeErrorCount
+                            ),
                             containerColor = GymSlutTheme.colors.errorContainer,
                             contentColor = GymSlutTheme.colors.onErrorContainer,
                             borderColor = GymSlutTheme.colors.error
@@ -215,7 +233,7 @@ internal fun PlanImportDialog(
                     }
                     if (importPreview.unresolvedCount == 0 && importPreview.typeErrorCount == 0 && importPreview.hasEmptyWorkout) {
                         Text(
-                            text = "Todo treino precisa manter ao menos 1 exercício.",
+                            text = stringResource(R.string.plan_import_empty_workout_error),
                             style = MaterialTheme.typography.bodySmall,
                             color = GymSlutTheme.colors.error
                         )
@@ -223,7 +241,7 @@ internal fun PlanImportDialog(
 
                     importError?.let { err ->
                         com.gymslut.app.core.designsystem.components.GymSlutErrorState(
-                            title = "Erro na importação",
+                            title = stringResource(R.string.plan_import_error_title),
                             description = err
                         )
                     }
@@ -251,10 +269,25 @@ internal fun PlanImportDialog(
                                         verticalArrangement = Arrangement.spacedBy(2.dp)
                                     ) {
                                         val label = when {
-                                            item.ignored -> "${item.sourceName} (Ignorado)"
-                                            item.resolvedExercise != null ->
-                                                "${item.resolvedExercise.exercise.name} (${item.resolvedExercise.equipmentName})"
-                                            else -> "${item.sourceName} — não encontrado"
+                                            item.ignored -> stringResource(
+                                                R.string.plan_import_item_ignored,
+                                                item.sourceName
+                                            )
+                                            item.resolvedExercise != null -> {
+                                                val ex = item.resolvedExercise
+                                                val exName = CatalogLocalization.localizeExerciseName(ex.exercise, locale)
+                                                val eqName = CatalogLocalization.localizeEquipmentSnapshotName(
+                                                    name = ex.equipmentName,
+                                                    isCustom = ex.equipmentIsCustom,
+                                                    defaultImageKey = ex.equipmentDefaultImageKey,
+                                                    locale = locale
+                                                )
+                                                "$exName ($eqName)"
+                                            }
+                                            else -> stringResource(
+                                                R.string.plan_import_item_not_found,
+                                                item.sourceName
+                                            )
                                         }
                                         Text(
                                             text = label,
@@ -299,12 +332,12 @@ internal fun PlanImportDialog(
                                                         replacingItemKey = item.key
                                                     }
                                                 ) {
-                                                    Text("Substituir")
+                                                    Text(stringResource(R.string.plan_import_action_replace))
                                                 }
                                                 GymSlutTextButton(
                                                     onClick = { onIgnoreUnresolved(item.key) }
                                                 ) {
-                                                    Text("Ignorar")
+                                                    Text(stringResource(R.string.plan_import_action_ignore))
                                                 }
                                             }
                                         }
@@ -316,14 +349,15 @@ internal fun PlanImportDialog(
 
                     val activeDays = importPreview.weeklySchedule.entries
                         .filter { it.value != null }
-                        .joinToString(" • ") { (day, name) ->
-                            "${dayShortLabels[day]}: $name"
+                        .map { (day, name) ->
+                            "${localizedWeekdayShortName(day)}: $name"
                         }
+                        .joinToString(" • ")
                     Text(
                         text = if (activeDays.isEmpty()) {
-                            "Cronograma: todos os dias como Descanso"
+                            stringResource(R.string.plan_import_schedule_all_rest)
                         } else {
-                            "Cronograma: $activeDays"
+                            stringResource(R.string.plan_import_schedule_summary, activeDays)
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = GymSlutTheme.colors.onSurfaceVariant
@@ -335,7 +369,7 @@ internal fun PlanImportDialog(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = "Ativar plano ao importar",
+                            text = stringResource(R.string.plan_import_activate_switch),
                             style = MaterialTheme.typography.bodyMedium,
                             color = GymSlutTheme.colors.onSurface,
                             modifier = Modifier.weight(1f)
@@ -352,16 +386,16 @@ internal fun PlanImportDialog(
                     onClick = onConfirmImport,
                     enabled = importPreview.canConfirm
                 ) {
-                    Text("Importar plano")
+                    Text(stringResource(R.string.plan_import_confirm_action))
                 }
             },
             dismissButton = {
                 Row(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
                     GymSlutTextButton(onClick = onBackToInput) {
-                        Text("Voltar")
+                        Text(stringResource(R.string.plan_import_back_action))
                     }
                     GymSlutTextButton(onClick = onDismiss) {
-                        Text("Cancelar", color = GymSlutTheme.colors.onSurfaceVariant)
+                        Text(stringResource(R.string.action_cancel), color = GymSlutTheme.colors.onSurfaceVariant)
                     }
                 }
             }
@@ -370,7 +404,7 @@ internal fun PlanImportDialog(
 
     replacingItemKey?.let { key ->
         ExerciseCatalogPickerDialog(
-            title = "Substituir exercício",
+            title = stringResource(R.string.plan_import_replace_exercise_title),
             exercises = catalogExercises.filterCatalog(pickerSearch, pickerMuscle),
             searchQuery = pickerSearch,
             selectedMuscle = pickerMuscle,

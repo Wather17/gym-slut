@@ -50,15 +50,19 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.gymslut.app.R
 import com.gymslut.app.core.designsystem.GymSlutTheme
 import com.gymslut.app.core.designsystem.components.GymSlutStatusBadge
+import com.gymslut.app.core.locale.rememberAppLocale
 import com.gymslut.app.core.media.AndroidCatalogMediaStorage
 import com.gymslut.app.core.media.ResolvedCatalogImage
 import com.gymslut.app.data.local.entity.EquipmentCategory
 import com.gymslut.app.data.local.entity.MuscleGroup
+import com.gymslut.app.data.local.localization.localizedLabel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -230,6 +234,7 @@ internal fun CatalogMediaHero(
     modifier: Modifier = Modifier
 ) {
     val spacing = GymSlutTheme.spacing
+    val locale = rememberAppLocale()
     val canExpand = resolvedImage.isRealOrEmbedded && onClickExpand != null
     Surface(
         modifier = modifier
@@ -274,13 +279,13 @@ internal fun CatalogMediaHero(
                     is ResolvedCatalogImage.EquipmentPlaceholder -> {
                         HeroPlaceholder(
                             icon = placeholderIconForEquipment(resolvedImage.category),
-                            subtitle = subtitle ?: resolvedImage.category.labelPtBr
+                            subtitle = subtitle ?: resolvedImage.category.localizedLabel(locale)
                         )
                     }
                     is ResolvedCatalogImage.MusclePlaceholder -> {
                         HeroPlaceholder(
                             icon = placeholderIconForMuscle(resolvedImage.muscle),
-                            subtitle = subtitle ?: resolvedImage.muscle.labelPtBr
+                            subtitle = subtitle ?: resolvedImage.muscle.localizedLabel(locale)
                         )
                     }
                 }
@@ -309,7 +314,7 @@ internal fun CatalogMediaHero(
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.ZoomIn,
-                        contentDescription = "Ampliar imagem",
+                        contentDescription = stringResource(R.string.catalog_media_zoom_cd),
                         tint = GymSlutTheme.colors.onSurface,
                         modifier = Modifier
                             .padding(spacing.xs)
@@ -376,7 +381,7 @@ internal fun FullScreenMediaDialog(
                     IconButton(onClick = onDismiss) {
                         Icon(
                             imageVector = Icons.Outlined.Close,
-                            contentDescription = "Fechar visualização",
+                            contentDescription = stringResource(R.string.catalog_media_close_preview_cd),
                             tint = GymSlutTheme.colors.onBackground
                         )
                     }
@@ -400,7 +405,7 @@ internal fun MediaFormPickerSection(
 
     Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
         Text(
-            text = "Foto (opcional)",
+            text = stringResource(R.string.catalog_media_photo_optional_label),
             style = MaterialTheme.typography.labelMedium,
             color = GymSlutTheme.colors.onSurfaceVariant
         )
@@ -418,7 +423,7 @@ internal fun MediaFormPickerSection(
                 ) {
                     Image(
                         bitmap = pendingBitmap,
-                        contentDescription = "Prévia da foto selecionada",
+                        contentDescription = stringResource(R.string.catalog_media_selected_preview_cd),
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize()
                     )
@@ -426,7 +431,7 @@ internal fun MediaFormPickerSection(
             } else {
                 CatalogMediaThumbnail(
                     resolvedImage = previewResolved,
-                    contentDescription = "Prévia da foto atual"
+                    contentDescription = stringResource(R.string.catalog_media_current_preview_cd)
                 )
             }
 
@@ -442,7 +447,7 @@ internal fun MediaFormPickerSection(
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.PhotoLibrary,
-                            contentDescription = "Escolher da galeria",
+                            contentDescription = stringResource(R.string.catalog_media_pick_gallery_cd),
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -453,7 +458,7 @@ internal fun MediaFormPickerSection(
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.PhotoCamera,
-                            contentDescription = "Tirar foto",
+                            contentDescription = stringResource(R.string.catalog_media_take_photo_cd),
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -465,13 +470,13 @@ internal fun MediaFormPickerSection(
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.DeleteOutline,
-                            contentDescription = "Remover foto",
+                            contentDescription = stringResource(R.string.catalog_media_remove_photo_cd),
                             modifier = Modifier.size(18.dp)
                         )
                     }
                 }
                 Text(
-                    text = "Galeria • Câmera • Remover",
+                    text = stringResource(R.string.catalog_media_picker_hint),
                     style = MaterialTheme.typography.labelSmall,
                     color = GymSlutTheme.colors.onSurfaceVariant
                 )

@@ -5,6 +5,7 @@ import com.gymslut.app.data.local.entity.EquipmentCategory
 import com.gymslut.app.data.local.entity.ExerciseEntity
 import com.gymslut.app.data.local.entity.ExerciseTrackingType
 import com.gymslut.app.data.local.entity.MuscleGroup
+import com.gymslut.app.data.local.localization.CatalogLocalization
 import java.text.Normalizer
 import java.util.Locale
 
@@ -28,7 +29,8 @@ data class ExerciseWithEquipment(
     val equipmentCategory: EquipmentCategory,
     val equipmentNotes: String = "",
     val equipmentDefaultImageKey: String? = null,
-    val equipmentCustomImagePath: String? = null
+    val equipmentCustomImagePath: String? = null,
+    val equipmentIsCustom: Boolean = false
 )
 
 /**
@@ -48,8 +50,7 @@ fun List<ExerciseWithEquipment>.filterCatalog(
     val query = searchQuery.normalizePtBrSearch()
     return filter { item ->
         val matchesQuery = query.isEmpty() ||
-            item.exercise.name.normalizePtBrSearch().contains(query) ||
-            item.equipmentName.normalizePtBrSearch().contains(query)
+            CatalogLocalization.exerciseSearchTerms(item).any { it.contains(query) }
         val matchesMuscle = muscleFilter == null ||
             item.exercise.primaryMuscle == muscleFilter ||
             item.exercise.secondaryMuscle == muscleFilter

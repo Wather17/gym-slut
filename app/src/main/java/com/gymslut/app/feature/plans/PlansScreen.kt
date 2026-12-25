@@ -41,9 +41,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gymslut.app.R
 import com.gymslut.app.core.designsystem.GymSlutTheme
 import com.gymslut.app.core.designsystem.components.GymSlutCard
 import com.gymslut.app.core.designsystem.components.GymSlutConfirmDialog
@@ -106,6 +108,7 @@ internal fun PlansScreenContent(
     val spacing = GymSlutTheme.spacing
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
+    val promptClipboardLabel = stringResource(R.string.plans_ai_prompt_clipboard_label)
 
     var showPlanDialog by remember { mutableStateOf(false) }
     var showImportDialog by remember { mutableStateOf(false) }
@@ -132,7 +135,7 @@ internal fun PlansScreenContent(
                     showPlanDialog = true
                 }
             ) {
-                Icon(Icons.Outlined.Add, contentDescription = "Novo plano")
+                Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.plans_new_plan_cd))
             }
         }
     ) { innerPadding ->
@@ -157,26 +160,26 @@ internal fun PlansScreenContent(
                 ) {
                     Icon(Icons.Outlined.FileUpload, contentDescription = null)
                     Spacer(modifier = Modifier.width(spacing.xs))
-                    Text("Importar JSON")
+                    Text(stringResource(R.string.plans_action_import_json))
                 }
                 GymSlutSecondaryButton(
                     onClick = {
                         val prompt = onBuildAiPrompt()
                         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        clipboard.setPrimaryClip(ClipData.newPlainText("Prompt Gym Slut", prompt))
+                        clipboard.setPrimaryClip(ClipData.newPlainText(promptClipboardLabel, prompt))
                         onNotifyPromptCopied()
                     },
                     modifier = Modifier.weight(1f)
                 ) {
                     Icon(Icons.Outlined.AutoAwesome, contentDescription = null)
                     Spacer(modifier = Modifier.width(spacing.xs))
-                    Text("Prompt para IA")
+                    Text(stringResource(R.string.plans_action_ai_prompt))
                 }
             }
             if (state.plans.isEmpty()) {
                 GymSlutEmptyState(
-                    title = "Nenhum plano cadastrado",
-                    description = "Toque em + para criar sua primeira divisão de treinos ou importe um JSON.",
+                    title = stringResource(R.string.plans_empty_title),
+                    description = stringResource(R.string.plans_empty_description),
                     modifier = Modifier
                         .fillMaxSize()
                         .background(GymSlutTheme.colors.background)
@@ -210,7 +213,13 @@ internal fun PlansScreenContent(
                                     } else {
                                         Icons.Outlined.RadioButtonUnchecked
                                     },
-                                    contentDescription = if (plan.isActive) "Plano ativo" else "Ativar plano",
+                                    contentDescription = stringResource(
+                                        if (plan.isActive) {
+                                            R.string.plans_active_plan_cd
+                                        } else {
+                                            R.string.plans_activate_plan_cd
+                                        }
+                                    ),
                                     tint = if (plan.isActive) {
                                         GymSlutTheme.colors.primary
                                     } else {
@@ -230,7 +239,7 @@ internal fun PlansScreenContent(
                                 )
                                 if (plan.isActive) {
                                     Spacer(modifier = Modifier.height(spacing.xs))
-                                    GymSlutStatusBadge(text = "PLANO ATIVO")
+                                    GymSlutStatusBadge(text = stringResource(R.string.plans_active_badge))
                                 }
                             }
                             IconButton(
@@ -242,14 +251,14 @@ internal fun PlansScreenContent(
                             ) {
                                 Icon(
                                     Icons.Outlined.Edit,
-                                    contentDescription = "Renomear plano",
+                                    contentDescription = stringResource(R.string.plans_rename_plan_cd),
                                     tint = GymSlutTheme.colors.onSurfaceVariant
                                 )
                             }
                             IconButton(onClick = { deletingPlan = plan }) {
                                 Icon(
                                     Icons.Outlined.Delete,
-                                    contentDescription = "Excluir plano",
+                                    contentDescription = stringResource(R.string.plans_delete_plan_cd),
                                     tint = GymSlutTheme.colors.onSurfaceVariant
                                 )
                             }
@@ -286,7 +295,9 @@ internal fun PlansScreenContent(
     if (showPlanDialog) {
         PlanNameDialog(
             initialName = editingPlan?.name ?: "",
-            title = if (editingPlan == null) "Novo plano de treino" else "Renomear plano",
+            title = stringResource(
+                if (editingPlan == null) R.string.plans_new_plan_title else R.string.plans_rename_plan_title
+            ),
             errorText = state.formError,
             onDismiss = {
                 onClearFormError()
@@ -303,9 +314,9 @@ internal fun PlansScreenContent(
     deletingPlan?.let { target ->
         GymSlutConfirmDialog(
             onDismissRequest = { deletingPlan = null },
-            title = "Excluir plano",
-            message = "Deseja excluir \"${target.name}\" e todas as suas fichas?",
-            confirmLabel = "Excluir",
+            title = stringResource(R.string.plans_delete_plan_title),
+            message = stringResource(R.string.plans_delete_plan_message, target.name),
+            confirmLabel = stringResource(R.string.action_delete),
             isDestructive = true,
             onConfirm = {
                 onDeletePlan(target)
@@ -332,7 +343,7 @@ internal fun PlanNameDialog(
             GymSlutTextField(
                 value = name,
                 onValueChange = { name = it },
-                label = { Text("Nome") },
+                label = { Text(stringResource(R.string.label_name)) },
                 errorText = errorText,
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
@@ -340,12 +351,12 @@ internal fun PlanNameDialog(
         },
         confirmButton = {
             GymSlutTextButton(onClick = { onConfirm(name) }) {
-                Text("Salvar")
+                Text(stringResource(R.string.action_save))
             }
         },
         dismissButton = {
             GymSlutTextButton(onClick = onDismiss) {
-                Text("Cancelar", color = GymSlutTheme.colors.onSurfaceVariant)
+                Text(stringResource(R.string.action_cancel), color = GymSlutTheme.colors.onSurfaceVariant)
             }
         }
     )

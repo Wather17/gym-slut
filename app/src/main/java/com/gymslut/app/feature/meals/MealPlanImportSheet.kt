@@ -33,9 +33,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import com.gymslut.app.R
 import com.gymslut.app.core.designsystem.GymSlutTheme
 import com.gymslut.app.core.designsystem.components.GymSlutCard
 import com.gymslut.app.core.designsystem.components.GymSlutDialog
@@ -44,7 +47,11 @@ import com.gymslut.app.core.designsystem.components.GymSlutSecondaryButton
 import com.gymslut.app.core.designsystem.components.GymSlutStatusBadge
 import com.gymslut.app.core.designsystem.components.GymSlutTextButton
 import com.gymslut.app.core.designsystem.components.GymSlutTextField
+import com.gymslut.app.core.locale.rememberAppLocale
 import com.gymslut.app.data.local.entity.FoodItemEntity
+import com.gymslut.app.data.local.localization.FoodLocalization
+import com.gymslut.app.data.local.localization.localizedLabel
+import com.gymslut.app.data.local.localization.localizedSymbol
 import com.gymslut.app.data.model.MealPlanTransferFoodDto
 import com.gymslut.app.data.model.normalizePtBrSearch
 import com.gymslut.app.data.repository.FoodCatalogMatcher
@@ -64,10 +71,7 @@ internal fun filterLocalFoodsForPicker(
 ): List<FoodItemEntity> {
     val normalizedQuery = query.trim().normalizePtBrSearch()
     if (normalizedQuery.isEmpty()) return foods
-    return foods.filter { food ->
-        food.name.normalizePtBrSearch().contains(normalizedQuery) ||
-            food.variant.normalizePtBrSearch().contains(normalizedQuery)
-    }
+    return foods.filter { food -> food.matchesSearchQuery(normalizedQuery) }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -89,12 +93,16 @@ internal fun MealPlanImportDialog(
     onDismiss: () -> Unit
 ) {
     val spacing = GymSlutTheme.spacing
+    val locale = rememberAppLocale()
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     var rawJsonText by remember { mutableStateOf("") }
     var fileReadError by remember { mutableStateOf<String?>(null) }
     var pickingItemKey by remember { mutableStateOf<String?>(null) }
     var pickerSearch by remember { mutableStateOf("") }
+    val fileTooLargeError = stringResource(R.string.meals_import_file_too_large)
+    val fileReadErrorMsg = stringResource(R.string.meals_import_file_read_error)
+    val fileOpenErrorMsg = stringResource(R.string.meals_import_file_open_error)
 
     val openDocumentLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -112,7 +120,7 @@ internal fun MealPlanImportDialog(
                                 if (read <= 0) break
                                 total += read
                                 if (total > MealPlanTransferManager.MAX_IMPORT_BYTES) {
-                                    throw IllegalArgumentException("Arquivo muito grande (limite de 1 MB).")
+                                    throw IllegalArgumentException(fileTooLargeError)
                                 }
                                 out.write(buffer, 0, read)
                             }
@@ -126,20 +134,21 @@ internal fun MealPlanImportDialog(
                         fileReadError = null
                         onAnalyzeJson(content)
                     } else {
-                        fileReadError = "Não foi possível ler o arquivo selecionado."
+                        fileReadError = fileReadErrorMsg
                     }
                 }.onFailure { err ->
-                    fileReadError = (err as? IllegalArgumentException)?.message
-                        ?: "Erro ao abrir o arquivo .json."
+                    fileReadError = (err as? IllegalArgumentException)?.message ?: fileOpenErrorMsg
                 }
             }
         }
     }
 
+    val resolvedImportError = importError?.let { resolveMealMessage(it) }
+
     if (importPreview == null) {
         GymSlutDialog(
             onDismissRequest = onDismiss,
-            title = "Importar plano alimentar (JSON)",
+            title = stringResource(R.string.meals_import_dialog_title),
             text = {
                 Column(
                     modifier = Modifier
@@ -149,7 +158,7 @@ internal fun MealPlanImportDialog(
                     verticalArrangement = Arrangement.spacedBy(spacing.sm)
                 ) {
                     Text(
-                        text = "Cole o JSON do plano alimentar (aceita blocos ```json```) ou abra um arquivo .json.",
+                        text = stringResource(R.string.meals_import_dialog_hint),
                         style = MaterialTheme.typography.bodySmall,
                         color = GymSlutTheme.colors.onSurfaceVariant
                     )
@@ -161,7 +170,7 @@ internal fun MealPlanImportDialog(
                     ) {
                         Icon(Icons.Outlined.FolderOpen, contentDescription = null)
                         Spacer(modifier = Modifier.width(spacing.xs))
-                        Text("Abrir arquivo .json")
+                        Text(stringResource(R.string.meals_import_open_file))
                     }
                     GymSlutTextField(
                         value = rawJsonText,
@@ -169,29 +178,29 @@ internal fun MealPlanImportDialog(
                             rawJsonText = it
                             fileReadError = null
                         },
-                        label = { Text("JSON do plano alimentar") },
+                        label = { Text(stringResource(R.string.meals_import_json_label)) },
                         singleLine = false,
                         maxLines = 8,
-                        errorText = fileReadError ?: importError,
+                        errorText = fileReadError ?: resolvedImportError,
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
             },
             confirmButton = {
                 GymSlutPrimaryButton(onClick = { onAnalyzeJson(rawJsonText) }) {
-                    Text("Analisar plano")
+                    Text(stringResource(R.string.meals_import_analyze))
                 }
             },
             dismissButton = {
                 GymSlutTextButton(onClick = onDismiss) {
-                    Text("Cancelar", color = GymSlutTheme.colors.onSurfaceVariant)
+                    Text(stringResource(R.string.action_cancel), color = GymSlutTheme.colors.onSurfaceVariant)
                 }
             }
         )
     } else {
         GymSlutDialog(
             onDismissRequest = onDismiss,
-            title = "Prévia do plano alimentar",
+            title = stringResource(R.string.meals_import_preview_title),
             text = {
                 Column(
                     modifier = Modifier
@@ -203,7 +212,7 @@ internal fun MealPlanImportDialog(
                     GymSlutTextField(
                         value = importPreview.planName,
                         onValueChange = onUpdatePlanName,
-                        label = { Text("Nome do plano") },
+                        label = { Text(stringResource(R.string.meals_field_plan_name)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -214,7 +223,11 @@ internal fun MealPlanImportDialog(
                     ) {
                         if (importPreview.unresolvedCount > 0) {
                             GymSlutStatusBadge(
-                                text = "${importPreview.unresolvedCount} PENDÊNCIA(S)",
+                                text = pluralStringResource(
+                                    R.plurals.meals_import_badge_pending,
+                                    importPreview.unresolvedCount,
+                                    importPreview.unresolvedCount
+                                ),
                                 containerColor = GymSlutTheme.colors.errorContainer,
                                 contentColor = GymSlutTheme.colors.onErrorContainer,
                                 borderColor = GymSlutTheme.colors.error
@@ -222,25 +235,33 @@ internal fun MealPlanImportDialog(
                         }
                         if (importPreview.newFoodCount > 0) {
                             GymSlutStatusBadge(
-                                text = "${importPreview.newFoodCount} NOVO(S) ALIMENTO(S)"
+                                text = pluralStringResource(
+                                    R.plurals.meals_import_badge_new_foods,
+                                    importPreview.newFoodCount,
+                                    importPreview.newFoodCount
+                                )
                             )
                         }
                         if (importPreview.matchedLocalCount > 0) {
                             GymSlutStatusBadge(
-                                text = "${importPreview.matchedLocalCount} VINCULADO(S)"
+                                text = pluralStringResource(
+                                    R.plurals.meals_import_badge_linked,
+                                    importPreview.matchedLocalCount,
+                                    importPreview.matchedLocalCount
+                                )
                             )
                         }
                     }
 
                     if (importPreview.unresolvedCount == 0 && importPreview.hasEmptyOption) {
                         Text(
-                            text = "Toda combinação precisa manter ao menos 1 alimento válido.",
+                            text = stringResource(R.string.meals_import_empty_option_error),
                             style = MaterialTheme.typography.bodySmall,
                             color = GymSlutTheme.colors.error
                         )
                     }
 
-                    importError?.let { err ->
+                    resolvedImportError?.let { err ->
                         Text(
                             text = err,
                             style = MaterialTheme.typography.bodySmall,
@@ -257,7 +278,7 @@ internal fun MealPlanImportDialog(
                                 verticalArrangement = Arrangement.spacedBy(spacing.xs)
                             ) {
                                 Text(
-                                    text = "${meal.label} (${meal.mealType.labelPtBr})",
+                                    text = "${meal.label} (${meal.mealType.localizedLabel(locale)})",
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.SemiBold
                                 )
@@ -267,7 +288,11 @@ internal fun MealPlanImportDialog(
                                         color = GymSlutTheme.colors.outlineVariant
                                     )
                                     Text(
-                                        text = "${option.name} • ${option.occurrencesPerWeek}x/sem",
+                                        text = stringResource(
+                                            R.string.meals_import_option_line,
+                                            option.name,
+                                            option.occurrencesPerWeek
+                                        ),
                                         style = MaterialTheme.typography.labelLarge
                                     )
                                     option.items.forEach { item ->
@@ -294,7 +319,7 @@ internal fun MealPlanImportDialog(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Ativar plano ao importar",
+                            text = stringResource(R.string.meals_import_activate_on_import),
                             style = MaterialTheme.typography.bodyMedium
                         )
                         Switch(
@@ -309,16 +334,21 @@ internal fun MealPlanImportDialog(
                     onClick = onConfirmImport,
                     enabled = importPreview.canConfirm && !isImporting
                 ) {
-                    Text(if (isImporting) "Importando..." else "Importar plano")
+                    Text(
+                        stringResource(
+                            if (isImporting) R.string.meals_import_confirm_loading
+                            else R.string.meals_import_confirm_button
+                        )
+                    )
                 }
             },
             dismissButton = {
                 Row(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
                     GymSlutTextButton(onClick = onBackToInput, enabled = !isImporting) {
-                        Text("Voltar", color = GymSlutTheme.colors.onSurfaceVariant)
+                        Text(stringResource(R.string.meals_action_back), color = GymSlutTheme.colors.onSurfaceVariant)
                     }
                     GymSlutTextButton(onClick = onDismiss, enabled = !isImporting) {
-                        Text("Cancelar", color = GymSlutTheme.colors.onSurfaceVariant)
+                        Text(stringResource(R.string.action_cancel), color = GymSlutTheme.colors.onSurfaceVariant)
                     }
                 }
             }
@@ -336,7 +366,7 @@ internal fun MealPlanImportDialog(
         }
         GymSlutDialog(
             onDismissRequest = { pickingItemKey = null },
-            title = "Vincular alimento local",
+            title = stringResource(R.string.meals_import_link_dialog_title),
             text = {
                 Column(
                     modifier = Modifier
@@ -346,7 +376,10 @@ internal fun MealPlanImportDialog(
                 ) {
                     if (suggestedCandidates.isNotEmpty()) {
                         Text(
-                            text = "Múltiplas variantes encontradas para \"${targetItem?.sourceFoodName}\":",
+                            text = stringResource(
+                                R.string.meals_import_ambiguous_candidates,
+                                targetItem?.sourceFoodName.orEmpty()
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = GymSlutTheme.colors.onSurfaceVariant
                         )
@@ -354,7 +387,7 @@ internal fun MealPlanImportDialog(
                     GymSlutTextField(
                         value = pickerSearch,
                         onValueChange = { pickerSearch = it },
-                        label = { Text("Buscar alimento no catálogo") },
+                        label = { Text(stringResource(R.string.meals_import_search_catalog_label)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -376,12 +409,18 @@ internal fun MealPlanImportDialog(
                                     verticalArrangement = Arrangement.spacedBy(spacing.xs)
                                 ) {
                                     Text(
-                                        text = if (food.variant.isBlank()) food.name else "${food.name} (${food.variant})",
+                                        text = FoodLocalization.localizedDisplayLabel(food, locale),
                                         style = MaterialTheme.typography.bodyMedium,
                                         fontWeight = FontWeight.Medium
                                     )
                                     Text(
-                                        text = "${food.category.labelPtBr} • ${food.kcal.toInt()} kcal / ${formatImportQty(food.referenceQuantity)}${food.referenceUnit.symbolPtBr}",
+                                        text = stringResource(
+                                            R.string.meals_import_local_food_meta,
+                                            food.category.localizedLabel(locale),
+                                            food.kcal.toInt(),
+                                            formatImportQty(food.referenceQuantity),
+                                            food.referenceUnit.localizedSymbol(locale)
+                                        ),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = GymSlutTheme.colors.onSurfaceVariant
                                     )
@@ -394,7 +433,7 @@ internal fun MealPlanImportDialog(
             confirmButton = {},
             dismissButton = {
                 GymSlutTextButton(onClick = { pickingItemKey = null }) {
-                    Text("Fechar", color = GymSlutTheme.colors.onSurfaceVariant)
+                    Text(stringResource(R.string.action_close), color = GymSlutTheme.colors.onSurfaceVariant)
                 }
             }
         )
@@ -410,12 +449,13 @@ private fun MealPlanImportItemRow(
     onIgnore: () -> Unit
 ) {
     val spacing = GymSlutTheme.spacing
+    val locale = rememberAppLocale()
     val sourceLabel = if (item.sourceFoodVariant.isNullOrBlank()) {
         item.sourceFoodName
     } else {
         "${item.sourceFoodName} (${item.sourceFoodVariant})"
     }
-    val portionLabel = "${formatImportQty(item.quantity)}${item.unit.symbolPtBr} (${item.prepState.labelPtBr})"
+    val portionLabel = "${formatImportQty(item.quantity)}${item.unit.localizedSymbol(locale)} (${item.prepState.localizedLabel(locale)})"
     val embeddedFood = (item.resolution as? FoodCatalogMatcher.FoodResolution.Missing)?.embeddedFood
 
     Column(
@@ -435,20 +475,21 @@ private fun MealPlanImportItemRow(
         )
         when (val action = item.action) {
             is MealPlanImportItemAction.UseLocalFood -> {
-                val localLabel = if (action.food.variant.isBlank()) {
-                    action.food.name
-                } else {
-                    "${action.food.name} (${action.food.variant})"
-                }
+                val localLabel = FoodLocalization.localizedDisplayLabel(action.food, locale)
                 Text(
-                    text = "Vinculado localmente: $localLabel",
+                    text = stringResource(R.string.meals_import_linked_local, localLabel),
                     style = MaterialTheme.typography.bodySmall,
                     color = GymSlutTheme.colors.primary
                 )
             }
             is MealPlanImportItemAction.CreateNewFood -> {
                 Text(
-                    text = "Novo alimento a cadastrar: ${action.foodDto.name} (${action.foodDto.category.labelPtBr}, ${action.foodDto.kcal.toInt()} kcal)",
+                    text = stringResource(
+                        R.string.meals_import_new_food_to_create,
+                        action.foodDto.name,
+                        action.foodDto.category.localizedLabel(locale),
+                        action.foodDto.kcal.toInt()
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = GymSlutTheme.colors.secondary
                 )
@@ -456,8 +497,12 @@ private fun MealPlanImportItemRow(
             MealPlanImportItemAction.PendingResolution -> {
                 val msg = when (item.resolution) {
                     is FoodCatalogMatcher.FoodResolution.Ambiguous ->
-                        "Ambíguo: ${item.resolution.candidates.size} variantes no catálogo local"
-                    else -> "Alimento ausente no catálogo e sem definição em foods[]"
+                        pluralStringResource(
+                            R.plurals.meals_import_ambiguous_variants,
+                            item.resolution.candidates.size,
+                            item.resolution.candidates.size
+                        )
+                    else -> stringResource(R.string.meals_import_missing_food)
                 }
                 Text(
                     text = msg,
@@ -467,7 +512,7 @@ private fun MealPlanImportItemRow(
             }
             MealPlanImportItemAction.IgnoreItem -> {
                 Text(
-                    text = "Item ignorado na importação",
+                    text = stringResource(R.string.meals_import_item_ignored),
                     style = MaterialTheme.typography.bodySmall,
                     color = GymSlutTheme.colors.onSurfaceVariant
                 )
@@ -478,16 +523,16 @@ private fun MealPlanImportItemRow(
             verticalArrangement = Arrangement.spacedBy(spacing.xs)
         ) {
             GymSlutTextButton(onClick = onOpenPicker) {
-                Text("Vincular local")
+                Text(stringResource(R.string.meals_import_action_link))
             }
             if (embeddedFood != null && item.action !is MealPlanImportItemAction.CreateNewFood) {
                 GymSlutTextButton(onClick = { onCreateNewFood(embeddedFood) }) {
-                    Text("Cadastrar novo")
+                    Text(stringResource(R.string.meals_import_action_create_new))
                 }
             }
             if (item.action !is MealPlanImportItemAction.IgnoreItem) {
                 GymSlutTextButton(onClick = onIgnore) {
-                    Text("Ignorar", color = GymSlutTheme.colors.onSurfaceVariant)
+                    Text(stringResource(R.string.meals_import_action_ignore), color = GymSlutTheme.colors.onSurfaceVariant)
                 }
             }
         }

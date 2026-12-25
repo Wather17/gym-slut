@@ -46,9 +46,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gymslut.app.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -64,7 +66,6 @@ import com.gymslut.app.core.designsystem.components.GymSlutPrimaryButton
 import com.gymslut.app.core.designsystem.components.GymSlutSecondaryButton
 import com.gymslut.app.core.designsystem.components.GymSlutSectionHeader
 import com.gymslut.app.core.designsystem.components.GymSlutStatusBadge
-import com.gymslut.app.core.time.WeekdayLabels
 import com.gymslut.app.data.local.entity.WorkoutTemplateEntity
 
 @Composable
@@ -115,6 +116,10 @@ internal fun PlanDetailScreenContent(
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
+    val exportUnavailableMessage = stringResource(R.string.plan_detail_error_export_unavailable)
+    val openDestinationErrorMessage = stringResource(R.string.plan_detail_error_open_destination)
+    val saveJsonErrorMessage = stringResource(R.string.plan_detail_error_save_json)
+    val exportClipboardLabel = stringResource(R.string.plan_detail_export_clipboard_label)
 
     var showTemplateDialog by remember { mutableStateOf(false) }
     var showExportDialog by remember { mutableStateOf(false) }
@@ -130,19 +135,19 @@ internal fun PlanDetailScreenContent(
             return@rememberLauncherForActivityResult
         }
         if (json == null) {
-            onNotifyJsonSaveFailed("Conteúdo de exportação indisponível.")
+            onNotifyJsonSaveFailed(exportUnavailableMessage)
             return@rememberLauncherForActivityResult
         }
         coroutineScope.launch {
             try {
                 withContext(Dispatchers.IO) {
                     val stream = context.contentResolver.openOutputStream(uri)
-                        ?: throw IOException("Não foi possível abrir o arquivo de destino.")
+                        ?: throw IOException(openDestinationErrorMessage)
                     stream.use { it.write(json.toByteArray(Charsets.UTF_8)) }
                 }
                 onNotifyJsonSaved()
             } catch (e: Exception) {
-                onNotifyJsonSaveFailed(e.message ?: "Não foi possível salvar o arquivo JSON.")
+                onNotifyJsonSaveFailed(e.message ?: saveJsonErrorMessage)
             }
         }
     }
@@ -168,7 +173,7 @@ internal fun PlanDetailScreenContent(
                         showTemplateDialog = true
                     }
                 ) {
-                    Icon(Icons.Outlined.Add, contentDescription = "Adicionar treino")
+                    Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.plan_detail_add_workout_cd))
                 }
             }
         }
@@ -183,12 +188,12 @@ internal fun PlanDetailScreenContent(
             ) {
                 GymSlutLoadingState(
                     rows = 3,
-                    contentDescription = "Carregando plano"
+                    contentDescription = stringResource(R.string.plan_detail_loading_cd)
                 )
             }
         } else if (plan == null) {
             GymSlutEmptyState(
-                title = "Plano não encontrado.",
+                title = stringResource(R.string.plan_detail_not_found),
                 modifier = Modifier.padding(innerPadding)
             )
         } else {
@@ -225,10 +230,10 @@ internal fun PlanDetailScreenContent(
                                     color = GymSlutTheme.colors.onSurface
                                 )
                                 if (plan.isActive) {
-                                    GymSlutStatusBadge(text = "PLANO ATIVO")
+                                    GymSlutStatusBadge(text = stringResource(R.string.plans_active_badge))
                                 } else {
                                     Text(
-                                        text = "Plano inativo",
+                                        text = stringResource(R.string.plan_detail_inactive_label),
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = GymSlutTheme.colors.onSurfaceVariant
                                     )
@@ -236,7 +241,7 @@ internal fun PlanDetailScreenContent(
                             }
                             if (!plan.isActive) {
                                 GymSlutPrimaryButton(onClick = onActivatePlan) {
-                                    Text("Ativar")
+                                    Text(stringResource(R.string.plan_detail_activate_action))
                                 }
                             }
                         }
@@ -248,17 +253,17 @@ internal fun PlanDetailScreenContent(
                     ) {
                         Icon(Icons.Outlined.FileDownload, contentDescription = null)
                         Spacer(modifier = Modifier.padding(horizontal = 4.dp))
-                        Text("Exportar JSON")
+                        Text(stringResource(R.string.plan_detail_export_json_action))
                     }
                     Spacer(modifier = Modifier.height(spacing.md))
-                    GymSlutSectionHeader(title = "Treinos da divisão")
+                    GymSlutSectionHeader(title = stringResource(R.string.plan_detail_section_workouts))
                 }
 
                 if (state.templates.isEmpty()) {
                     item {
                         GymSlutCard(modifier = Modifier.fillMaxWidth()) {
                             Text(
-                                text = "Nenhum treino cadastrado neste plano. Toque em + para criar (ex.: Treino A).",
+                                text = stringResource(R.string.plan_detail_empty_workouts),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = GymSlutTheme.colors.onSurfaceVariant,
                                 modifier = Modifier.padding(spacing.lg)
@@ -291,7 +296,7 @@ internal fun PlanDetailScreenContent(
                                         modifier = Modifier.weight(1f)
                                     )
                                     Text(
-                                        text = "Editar ficha",
+                                        text = stringResource(R.string.plan_detail_edit_template_label),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = GymSlutTheme.colors.primary
                                     )
@@ -311,13 +316,19 @@ internal fun PlanDetailScreenContent(
                                         enabled = index > 0,
                                         onClick = { onMoveWorkoutTemplate(template, true) }
                                     ) {
-                                        Icon(Icons.Outlined.ArrowUpward, contentDescription = "Subir treino")
+                                        Icon(
+                                            Icons.Outlined.ArrowUpward,
+                                            contentDescription = stringResource(R.string.plan_detail_move_up_cd)
+                                        )
                                     }
                                     IconButton(
                                         enabled = index < state.templates.lastIndex,
                                         onClick = { onMoveWorkoutTemplate(template, false) }
                                     ) {
-                                        Icon(Icons.Outlined.ArrowDownward, contentDescription = "Descer treino")
+                                        Icon(
+                                            Icons.Outlined.ArrowDownward,
+                                            contentDescription = stringResource(R.string.plan_detail_move_down_cd)
+                                        )
                                     }
                                     IconButton(
                                         onClick = {
@@ -326,10 +337,16 @@ internal fun PlanDetailScreenContent(
                                             showTemplateDialog = true
                                         }
                                     ) {
-                                        Icon(Icons.Outlined.Edit, contentDescription = "Renomear treino")
+                                        Icon(
+                                            Icons.Outlined.Edit,
+                                            contentDescription = stringResource(R.string.plan_detail_rename_workout_cd)
+                                        )
                                     }
                                     IconButton(onClick = { deletingTemplate = template }) {
-                                        Icon(Icons.Outlined.Delete, contentDescription = "Excluir treino")
+                                        Icon(
+                                            Icons.Outlined.Delete,
+                                            contentDescription = stringResource(R.string.plan_detail_delete_workout_cd)
+                                        )
                                     }
                                 }
                             }
@@ -339,14 +356,15 @@ internal fun PlanDetailScreenContent(
 
                 item {
                     Spacer(modifier = Modifier.height(spacing.md))
-                    GymSlutSectionHeader(title = "Cronograma semanal")
+                    GymSlutSectionHeader(title = stringResource(R.string.plan_detail_section_schedule))
                 }
 
                 items((1..7).toList(), key = { day -> "schedule_$day" }) { day ->
                     val assignedId = state.scheduleByDay[day]
-                    val assignedName = state.templates.firstOrNull { it.id == assignedId }?.name ?: "Descanso"
+                    val assignedName = state.templates.firstOrNull { it.id == assignedId }?.name
+                        ?: stringResource(R.string.plan_detail_rest_day)
                     ScheduleDayRow(
-                        dayLabel = WeekdayLabels.fullName(day),
+                        dayLabel = localizedWeekdayFullName(day),
                         assignedLabel = assignedName,
                         hasWorkout = assignedId != null,
                         templates = state.templates,
@@ -362,11 +380,11 @@ internal fun PlanDetailScreenContent(
     if (showExportDialog) {
         GymSlutDialog(
             onDismissRequest = { showExportDialog = false },
-            title = "Exportar plano em JSON",
+            title = stringResource(R.string.plan_detail_export_dialog_title),
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
                     Text(
-                        text = "Copie o JSON para pedir ajustes a uma IA ou salve um arquivo .json portátil.",
+                        text = stringResource(R.string.plan_detail_export_dialog_description),
                         style = MaterialTheme.typography.bodySmall,
                         color = GymSlutTheme.colors.onSurfaceVariant
                     )
@@ -374,14 +392,14 @@ internal fun PlanDetailScreenContent(
                         onClick = {
                             onRequestExportJson { json, _ ->
                                 val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                clipboard.setPrimaryClip(ClipData.newPlainText("Plano Gym Slut JSON", json))
+                                clipboard.setPrimaryClip(ClipData.newPlainText(exportClipboardLabel, json))
                                 onNotifyJsonCopied()
                                 showExportDialog = false
                             }
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("Copiar JSON")
+                        Text(stringResource(R.string.plan_detail_export_copy_action))
                     }
                     GymSlutSecondaryButton(
                         onClick = {
@@ -392,7 +410,7 @@ internal fun PlanDetailScreenContent(
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("Salvar arquivo .json")
+                        Text(stringResource(R.string.plan_detail_export_save_file_action))
                     }
                 }
             },
@@ -401,7 +419,7 @@ internal fun PlanDetailScreenContent(
                 com.gymslut.app.core.designsystem.components.GymSlutTextButton(
                     onClick = { showExportDialog = false }
                 ) {
-                    Text("Fechar", color = GymSlutTheme.colors.onSurfaceVariant)
+                    Text(stringResource(R.string.action_close), color = GymSlutTheme.colors.onSurfaceVariant)
                 }
             }
         )
@@ -410,7 +428,13 @@ internal fun PlanDetailScreenContent(
     if (showTemplateDialog) {
         PlanNameDialog(
             initialName = editingTemplate?.name ?: "",
-            title = if (editingTemplate == null) "Novo treino" else "Renomear treino",
+            title = stringResource(
+                if (editingTemplate == null) {
+                    R.string.plan_detail_new_workout_title
+                } else {
+                    R.string.plan_detail_rename_workout_title
+                }
+            ),
             errorText = state.formError,
             onDismiss = {
                 onClearFormError()
@@ -427,9 +451,9 @@ internal fun PlanDetailScreenContent(
     deletingTemplate?.let { target ->
         GymSlutConfirmDialog(
             onDismissRequest = { deletingTemplate = null },
-            title = "Excluir treino",
-            message = "Deseja excluir \"${target.name}\"?",
-            confirmLabel = "Excluir",
+            title = stringResource(R.string.plan_detail_delete_workout_title),
+            message = stringResource(R.string.plan_detail_delete_workout_message, target.name),
+            confirmLabel = stringResource(R.string.action_delete),
             isDestructive = true,
             onConfirm = {
                 onDeleteWorkoutTemplate(target)
@@ -437,6 +461,18 @@ internal fun PlanDetailScreenContent(
             }
         )
     }
+}
+
+@Composable
+private fun localizedWeekdayFullName(dayOfWeek: Int): String = when (dayOfWeek) {
+    1 -> stringResource(R.string.weekday_full_1)
+    2 -> stringResource(R.string.weekday_full_2)
+    3 -> stringResource(R.string.weekday_full_3)
+    4 -> stringResource(R.string.weekday_full_4)
+    5 -> stringResource(R.string.weekday_full_5)
+    6 -> stringResource(R.string.weekday_full_6)
+    7 -> stringResource(R.string.weekday_full_7)
+    else -> stringResource(R.string.weekday_full_fallback, dayOfWeek)
 }
 
 @Composable
@@ -483,7 +519,7 @@ private fun ScheduleDayRow(
                     onDismissRequest = { expanded = false }
                 ) {
                     DropdownMenuItem(
-                        text = { Text("Descanso") },
+                        text = { Text(stringResource(R.string.plan_detail_rest_day)) },
                         onClick = {
                             onSelectTemplate(null)
                             expanded = false

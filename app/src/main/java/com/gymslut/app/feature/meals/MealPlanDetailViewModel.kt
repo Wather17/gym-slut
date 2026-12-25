@@ -3,6 +3,7 @@ package com.gymslut.app.feature.meals
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gymslut.app.R
 import com.gymslut.app.core.telemetry.NoOpUsageTelemetry
 import com.gymslut.app.core.telemetry.UsageEventType
 import com.gymslut.app.core.telemetry.UsageTelemetry
@@ -208,12 +209,12 @@ class MealPlanDetailViewModel @Inject constructor(
                     targetKcal == null && targetProteinGrams == null &&
                     targetCarbsGrams == null && targetFatGrams == null
                 ) {
-                    "Metas removidas do plano."
+                    encodeMealRes(R.string.meals_msg_targets_removed)
                 } else {
-                    "Metas nutricionais atualizadas."
+                    encodeMealRes(R.string.meals_msg_targets_updated)
                 }
             }.onFailure {
-                bannerMessage.value = it.message ?: "Não foi possível salvar as metas."
+                bannerMessage.value = it.message ?: encodeMealRes(R.string.meals_err_targets_save_failed)
             }
         }
     }
@@ -226,9 +227,9 @@ class MealPlanDetailViewModel @Inject constructor(
                 )
             }.onSuccess {
                 usageTelemetry.record(UsageEventType.MEAL_PLAN_SAVED)
-                bannerMessage.value = "Perfil metabólico salvo."
+                bannerMessage.value = encodeMealRes(R.string.meals_msg_profile_saved)
             }.onFailure {
-                bannerMessage.value = it.message ?: "Não foi possível salvar o perfil metabólico."
+                bannerMessage.value = it.message ?: encodeMealRes(R.string.meals_err_profile_save_failed)
             }
         }
     }
@@ -242,7 +243,7 @@ class MealPlanDetailViewModel @Inject constructor(
                     onReady(json, MealPlanTransferManager.suggestExportFileName(planName))
                 }
                 .onFailure {
-                    bannerMessage.value = it.message ?: "Não foi possível exportar o plano alimentar."
+                    bannerMessage.value = it.message ?: encodeMealRes(R.string.meals_err_export_failed)
                 }
         }
     }
@@ -259,16 +260,16 @@ class MealPlanDetailViewModel @Inject constructor(
 
     fun notifyJsonCopied() {
         pendingExportJson = null
-        bannerMessage.value = "JSON do plano alimentar copiado para a área de transferência."
+        bannerMessage.value = encodeMealRes(R.string.meals_msg_json_copied)
     }
 
     fun notifyJsonSaved() {
-        bannerMessage.value = "Plano alimentar exportado em JSON."
+        bannerMessage.value = encodeMealRes(R.string.meals_msg_json_saved)
     }
 
     fun notifyJsonSaveFailed(errorMessage: String?) {
         bannerMessage.value = errorMessage?.takeIf { it.isNotBlank() }
-            ?: "Não foi possível salvar o arquivo JSON."
+            ?: encodeMealRes(R.string.meals_err_json_save_failed)
     }
 
     fun selectDay(dayOfWeek: Int) {
@@ -279,7 +280,7 @@ class MealPlanDetailViewModel @Inject constructor(
         viewModelScope.launch {
             runCatching { mealPlanRepository.assignOptionToDay(slotId, selectedDay.value, optionId) }
                 .onSuccess { usageTelemetry.record(UsageEventType.MEAL_PLAN_SAVED) }
-                .onFailure { bannerMessage.value = it.message ?: "Não foi possível atualizar o cardápio." }
+                .onFailure { bannerMessage.value = it.message ?: encodeMealRes(R.string.meals_err_menu_update_failed) }
         }
     }
 
@@ -287,7 +288,7 @@ class MealPlanDetailViewModel @Inject constructor(
         viewModelScope.launch {
             runCatching { mealPlanRepository.autoDistributeSlotOptions(slotId) }
                 .onSuccess { usageTelemetry.record(UsageEventType.MEAL_PLAN_SAVED) }
-                .onFailure { bannerMessage.value = it.message ?: "Não foi possível distribuir a semana." }
+                .onFailure { bannerMessage.value = it.message ?: encodeMealRes(R.string.meals_err_distribute_failed) }
         }
     }
 
@@ -297,9 +298,9 @@ class MealPlanDetailViewModel @Inject constructor(
                 mealPlanRepository.addSlot(mealPlanId, mealType, label)
             }.onSuccess {
                 usageTelemetry.record(UsageEventType.MEAL_PLAN_SAVED)
-                bannerMessage.value = "Refeição adicionada."
+                bannerMessage.value = encodeMealRes(R.string.meals_msg_slot_added)
             }.onFailure { err ->
-                bannerMessage.value = err.message ?: "Não foi possível adicionar a refeição."
+                bannerMessage.value = err.message ?: encodeMealRes(R.string.meals_err_slot_add_failed)
             }
         }
     }
@@ -308,7 +309,7 @@ class MealPlanDetailViewModel @Inject constructor(
         viewModelScope.launch {
             mealPlanRepository.deleteSlot(slotId)
             usageTelemetry.record(UsageEventType.MEAL_OPTION_DELETED)
-            bannerMessage.value = "Refeição removida."
+            bannerMessage.value = encodeMealRes(R.string.meals_msg_slot_removed)
         }
     }
 
@@ -318,7 +319,7 @@ class MealPlanDetailViewModel @Inject constructor(
         viewModelScope.launch {
             runCatching { mealPlanRepository.updateOptionOccurrences(option.id, next) }
                 .onSuccess { usageTelemetry.record(UsageEventType.MEAL_OPTION_SAVED) }
-                .onFailure { bannerMessage.value = it.message ?: "Não foi possível atualizar a frequência." }
+                .onFailure { bannerMessage.value = it.message ?: encodeMealRes(R.string.meals_err_frequency_update_failed) }
         }
     }
 
@@ -328,9 +329,9 @@ class MealPlanDetailViewModel @Inject constructor(
                 mealPlanRepository.swapOptionOccurrences(fromOptionId, toOptionId, count)
             }.onSuccess {
                 usageTelemetry.record(UsageEventType.MEAL_OPTION_SAVED)
-                bannerMessage.value = "Ocorrência transferida sem alterar ingredientes."
+                bannerMessage.value = encodeMealRes(R.string.meals_msg_occurrence_swapped)
             }.onFailure { err ->
-                bannerMessage.value = err.message ?: "Não foi possível trocar ocorrência."
+                bannerMessage.value = err.message ?: encodeMealRes(R.string.meals_err_occurrence_swap_failed)
             }
         }
     }
@@ -341,9 +342,9 @@ class MealPlanDetailViewModel @Inject constructor(
                 mealPlanRepository.duplicateOptionToSlot(sourceOptionId, targetSlotId)
             }.onSuccess {
                 usageTelemetry.record(UsageEventType.MEAL_OPTION_SAVED)
-                bannerMessage.value = "Combinação duplicada com 0×/semana."
+                bannerMessage.value = encodeMealRes(R.string.meals_msg_option_duplicated)
             }.onFailure { err ->
-                bannerMessage.value = err.message ?: "Não foi possível duplicar a combinação."
+                bannerMessage.value = err.message ?: encodeMealRes(R.string.meals_err_option_duplicate_failed)
             }
         }
     }
@@ -352,7 +353,7 @@ class MealPlanDetailViewModel @Inject constructor(
         viewModelScope.launch {
             mealPlanRepository.deleteOption(optionId)
             usageTelemetry.record(UsageEventType.MEAL_OPTION_DELETED)
-            bannerMessage.value = "Combinação removida."
+            bannerMessage.value = encodeMealRes(R.string.meals_msg_option_removed)
         }
     }
 }

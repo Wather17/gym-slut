@@ -1,0 +1,33 @@
+<resources>
+    <string name="rest_finished_next_set">Próxima série: %1$s</string>
+    <string name="workout_notif_rest_paused">Descanso pausado</string>
+    <string name="workout_notif_rest">Descanso</string>
+    <string name="workout_notif_next_set_suffix"> • Próx: Série %1$d/%2$d (%3$s)</string>
+    <plurals name="workout_notif_sets_progress">
+        <item quantity="one">%1$d/%2$d série</item>
+        <item quantity="other">%1$d/%2$d séries</item>
+    </plurals>
+    <string name="workout_notif_action_add_15s">+15s</string>
+    <string name="workout_notif_action_skip">Pular</string>
+    <string name="workout_notif_action_complete">Concluir</string>
+    <string name="workout_notif_action_next_exercise">Próx. exerc.</string>
+    <string name="workout_notif_action_edit">Editar</string>
+    <string name="workout_notif_pending_title">%1$s • Série %2$d/%3$d</string>
+    <string name="workout_notif_completed_title">%1$s • Concluído</string>
+    <plurals name="workout_notif_completed_body">
+        <item quantity="one">%1$d série concluída. Toque para revisar e finalizar.</item>
+        <item quantity="other">Todas as %1$d séries concluídas. Toque para revisar e finalizar.</item>
+    </plurals>
+    <string name="workout_notif_reply_weight_reps">Carga x reps (ex: 80x10 ou 12)</string>
+    <string name="workout_notif_reply_bodyweight_reps">Repetições (ex: 12)</string>
+    <string name="workout_notif_reply_duration">Duração (ex: 45s ou 1m30s)</string>
+    <string name="workout_notif_reply_cardio">Min e km (ex: 20 ou 20 3,5)</string>
+    <string name="workout_notif_syncing_title">Treino ativo</string>
+    <string name="workout_notif_syncing_body">Sincronizando treino ativo...</string>
+    <string name="reminder_body_weight_title">Hora de registrar o peso</string>
+    <string name="reminder_body_weight_message">Registre sua pesagem de hoje.</string>
+    <string name="reminder_waist_title">Hora de registrar a cintura</string>
+    <string name="reminder_waist_message">Registre sua medida de cintura de hoje.</string>
+    <string name="reminder_academy_title">Hora de revisar na Gym Academy</string>
+    <string name="reminder_academy_message">Você tem cartões pendentes para estudar hoje.</string>
+</resources>

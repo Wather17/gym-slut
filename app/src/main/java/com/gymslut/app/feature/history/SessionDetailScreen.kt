@@ -22,14 +22,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gymslut.app.R
 import com.gymslut.app.core.designsystem.GymSlutTheme
 import com.gymslut.app.core.designsystem.components.GymSlutCard
 import com.gymslut.app.core.designsystem.components.GymSlutConfirmDialog
 import com.gymslut.app.core.designsystem.components.GymSlutDestructiveButton
 import com.gymslut.app.core.designsystem.components.GymSlutEmptyState
+import com.gymslut.app.core.locale.rememberAppLocale
+import com.gymslut.app.data.local.localization.CatalogLocalization
 
 @Composable
 fun SessionDetailScreen(
@@ -55,12 +60,13 @@ internal fun SessionDetailScreenContent(
 ) {
     val spacing = GymSlutTheme.spacing
     val numeric = GymSlutTheme.numericTypography
+    val locale = rememberAppLocale()
     var showDeleteDialog by remember { mutableStateOf(false) }
 
     val session = state.session
     if (session == null) {
         GymSlutEmptyState(
-            title = "Sessão não encontrada.",
+            title = stringResource(R.string.history_session_not_found),
             modifier = Modifier.background(GymSlutTheme.colors.background)
         )
         return
@@ -87,7 +93,7 @@ internal fun SessionDetailScreenContent(
                         color = GymSlutTheme.colors.onSurface
                     )
                     Text(
-                        text = HistoryFormatters.formatEpochMs(session.startedAtEpochMs),
+                        text = HistoryFormatters.formatEpochMs(session.startedAtEpochMs, locale = locale),
                         style = MaterialTheme.typography.bodySmall,
                         color = GymSlutTheme.colors.onSurfaceVariant
                     )
@@ -103,23 +109,26 @@ internal fun SessionDetailScreenContent(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalArrangement = Arrangement.spacedBy(spacing.sm)
                     ) {
-                        MetricCell(label = "DURAÇÃO", value = duration)
+                        MetricCell(
+                            label = stringResource(R.string.history_metric_duration),
+                            value = duration
+                        )
                         if (state.hasWeightedVolume) {
                             MetricCell(
-                                label = "VOLUME TOTAL",
-                                value = HistoryFormatters.formatKg(state.totalVolumeKg),
+                                label = stringResource(R.string.history_metric_total_volume),
+                                value = HistoryFormatters.formatKg(state.totalVolumeKg, locale),
                                 accent = true
                             )
                         } else if (state.cardioSummary == null) {
                             MetricCell(
-                                label = "SÉRIES",
+                                label = stringResource(R.string.history_metric_sets),
                                 value = "${state.completedSetsCount}",
                                 accent = true
                             )
                         }
-                    state.cardioSummary?.let { cardio ->
+                        state.cardioSummary?.let { cardio ->
                             MetricCell(
-                                label = "CARDIO",
+                                label = stringResource(R.string.history_metric_cardio),
                                 value = cardio,
                                 accent = !state.hasWeightedVolume
                             )
@@ -127,16 +136,24 @@ internal fun SessionDetailScreenContent(
                     }
                     state.comparison?.let { comparison ->
                         Text(
-                            "Vs. sessão anterior da ficha: " +
-                                "${if (comparison.volumeDeltaKg >= 0) "+" else ""}${HistoryFormatters.formatKg(comparison.volumeDeltaKg)} · " +
-                                "${if (comparison.completedSetsDelta >= 0) "+" else ""}${comparison.completedSetsDelta} séries",
+                            stringResource(
+                                R.string.history_session_comparison,
+                                if (comparison.volumeDeltaKg >= 0) "+" else "",
+                                HistoryFormatters.formatKg(comparison.volumeDeltaKg, locale),
+                                if (comparison.completedSetsDelta >= 0) "+" else "",
+                                comparison.completedSetsDelta
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = GymSlutTheme.colors.primary
                         )
                     }
                     if (state.prCount > 0) {
                         Text(
-                            "${state.prCount} PR${if (state.prCount == 1) "" else "s"} nesta sessão",
+                            pluralStringResource(
+                                R.plurals.history_session_pr_count,
+                                state.prCount,
+                                state.prCount
+                            ),
                             style = MaterialTheme.typography.labelLarge,
                             color = GymSlutTheme.colors.primary
                         )
@@ -146,6 +163,14 @@ internal fun SessionDetailScreenContent(
         }
 
         items(state.groups, key = { it.exerciseOrderIndex }) { group ->
+            val localizedExerciseName = CatalogLocalization.localizeExerciseSnapshotName(
+                name = group.exerciseName,
+                locale = locale
+            )
+            val localizedEquipmentName = CatalogLocalization.localizeEquipmentSnapshotName(
+                name = group.equipmentName,
+                locale = locale
+            )
             val cardContent: @Composable () -> Unit = {
                 Column(
                     modifier = Modifier
@@ -155,15 +180,19 @@ internal fun SessionDetailScreenContent(
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
-                            text = group.exerciseName,
+                            text = localizedExerciseName,
                             style = MaterialTheme.typography.titleMedium,
                             color = GymSlutTheme.colors.onSurface
                         )
                         if (group.exerciseId in state.prExerciseIds) {
-                            Text("PR nesta sessão", style = MaterialTheme.typography.labelMedium, color = GymSlutTheme.colors.primary)
+                            Text(
+                                stringResource(R.string.history_session_pr_badge),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = GymSlutTheme.colors.primary
+                            )
                         }
                         Text(
-                            text = group.equipmentName,
+                            text = localizedEquipmentName,
                             style = MaterialTheme.typography.bodySmall,
                             color = GymSlutTheme.colors.onSurfaceVariant
                         )
@@ -183,9 +212,13 @@ internal fun SessionDetailScreenContent(
                                 style = numeric.metricSmall,
                                 color = GymSlutTheme.colors.onSurfaceVariant
                             )
+                            val incompleteSuffix = if (set.completed) {
+                                ""
+                            } else {
+                                stringResource(R.string.history_session_set_incomplete)
+                            }
                             Text(
-                                text = HistoryFormatters.formatSetSummary(set) +
-                                    if (set.completed) "" else " (não concluída)",
+                                text = HistoryFormatters.formatSetSummary(set, locale) + incompleteSuffix,
                                 style = numeric.metricMedium,
                                 color = if (set.completed) {
                                     GymSlutTheme.colors.onSurface
@@ -197,7 +230,7 @@ internal fun SessionDetailScreenContent(
                     }
                     if (group.exerciseId != null) {
                         Text(
-                            text = "Ver evolução deste exercício →",
+                            text = stringResource(R.string.history_session_open_exercise_history),
                             style = MaterialTheme.typography.labelMedium,
                             color = GymSlutTheme.colors.primary
                         )
@@ -224,7 +257,7 @@ internal fun SessionDetailScreenContent(
                 onClick = { showDeleteDialog = true },
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Excluir sessão do histórico")
+                Text(stringResource(R.string.history_session_delete_button))
             }
         }
     }
@@ -232,9 +265,9 @@ internal fun SessionDetailScreenContent(
     if (showDeleteDialog) {
         GymSlutConfirmDialog(
             onDismissRequest = { showDeleteDialog = false },
-            title = "Excluir sessão",
-            message = "Deseja remover esta sessão concluída do histórico?",
-            confirmLabel = "Excluir",
+            title = stringResource(R.string.history_session_delete_dialog_title),
+            message = stringResource(R.string.history_session_delete_dialog_message),
+            confirmLabel = stringResource(R.string.action_delete),
             isDestructive = true,
             onConfirm = {
                 showDeleteDialog = false
