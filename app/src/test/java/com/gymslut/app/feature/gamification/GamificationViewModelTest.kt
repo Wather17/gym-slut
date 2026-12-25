@@ -6,6 +6,7 @@ import com.gymslut.app.core.gamification.GamificationAchievement
 import com.gymslut.app.core.gamification.GamificationAchievementCategory
 import com.gymslut.app.core.gamification.GamificationAchievementId
 import com.gymslut.app.core.gamification.GamificationDomain
+import com.gymslut.app.core.gamification.GamificationRankTier
 import com.gymslut.app.core.preferences.PreferencesRepository
 import com.gymslut.app.core.preferences.ThemeMode
 import com.gymslut.app.core.preferences.WorkoutPreferences
@@ -184,6 +185,24 @@ class GamificationViewModelTest {
         assertEquals("Nível 5 • Consistente", GamificationSummaryFormatter.formatLevelTitle(5, "Consistente"))
         assertEquals("Atual 2 • Recorde 4 • Total 5", GamificationSummaryFormatter.formatWeekStreakSummary(2, 4, 5))
         assertEquals("10 reg. • 8 ader.", GamificationSummaryFormatter.formatDietDaysSummary(10, 8))
+    }
+
+    @Test
+    fun nextRankTier_andUnlockedPercentage_coverBoundaries() {
+        assertEquals(GamificationRankTier.CONSISTENT, GamificationSummaryFormatter.nextRankTier(1))
+        assertEquals(GamificationRankTier.CONSISTENT, GamificationSummaryFormatter.nextRankTier(4))
+        assertEquals(GamificationRankTier.DISCIPLINED, GamificationSummaryFormatter.nextRankTier(5))
+        assertEquals(GamificationRankTier.VETERAN, GamificationSummaryFormatter.nextRankTier(19))
+        assertEquals(GamificationRankTier.REFERENCE, GamificationSummaryFormatter.nextRankTier(20))
+        assertEquals(GamificationRankTier.LEGEND, GamificationSummaryFormatter.nextRankTier(49))
+        assertEquals(null, GamificationSummaryFormatter.nextRankTier(50))
+        assertEquals(null, GamificationSummaryFormatter.nextRankTier(100))
+
+        assertEquals(0, GamificationSummaryFormatter.unlockedPercentage(0, 0))
+        assertEquals(0, GamificationSummaryFormatter.unlockedPercentage(0, 35))
+        assertEquals(34, GamificationSummaryFormatter.unlockedPercentage(12, 35))
+        assertEquals(100, GamificationSummaryFormatter.unlockedPercentage(35, 35))
+        assertEquals(100, GamificationSummaryFormatter.unlockedPercentage(50, 35))
     }
 
     @Test
