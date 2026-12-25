@@ -79,6 +79,7 @@ class ComponentsScreenshotTest {
         composeRule.onNodeWithText("Treino").assertIsDisplayed()
         composeRule.onNodeWithText("Dieta").assertIsDisplayed()
         composeRule.onNodeWithText("Progresso").assertIsDisplayed()
+        composeRule.onNodeWithText("Nv 12").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
         composeRule.onRoot().captureRoboImage()
     }
 
@@ -116,7 +117,11 @@ private fun ShellPreviewScaffold(activeRoute: String) {
                 onBackClick = {},
                 showSettingsAction = true,
                 settingsContentDescription = "Configurações",
-                onSettingsClick = {}
+                onSettingsClick = {},
+                gamificationLevel = 12,
+                gamificationLabel = "Nv 12",
+                gamificationContentDescription = "XP e gamificação, nível 12. Toque para abrir.",
+                onGamificationClick = {}
             )
         },
         bottomBar = {

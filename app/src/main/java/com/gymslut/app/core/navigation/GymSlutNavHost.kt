@@ -58,6 +58,15 @@ internal fun shouldNavigateToActiveWorkout(
     requestedSessionId: Long
 ): Boolean = currentRoute != AppDestination.ActiveWorkout.route || currentSessionId != requestedSessionId
 
+internal fun shouldShowSettingsAction(route: String?, isTopLevelTab: Boolean): Boolean =
+    isTopLevelTab || route == AppDestination.Gamification.route
+
+internal fun resolveTopBarGamificationLevel(
+    isLoading: Boolean,
+    isEnabled: Boolean,
+    level: Int?
+): Int? = if (!isLoading && isEnabled) level else null
+
 internal fun usageEventForRoute(route: String?): UsageEventType? = when (route) {
     AppDestination.Today.route -> UsageEventType.SCREEN_TODAY_OPENED
     AppDestination.Training.route,
@@ -91,6 +100,7 @@ internal fun usageEventForRoute(route: String?): UsageEventType? = when (route) 
 fun GymSlutAppShell(
     debugToolsEntry: DebugToolsEntry = NoOpDebugToolsEntry,
     usageTelemetry: UsageTelemetry = NoOpUsageTelemetry,
+    gamificationLevel: Int? = null,
     openActiveWorkoutSessionId: Long? = null,
     onActiveWorkoutNavigationConsumed: (Long) -> Unit = {},
     openReminderRoute: String? = null,
@@ -176,10 +186,22 @@ fun GymSlutAppShell(
                 showBackButton = !isTopLevelTab,
                 backContentDescription = stringResource(R.string.action_back),
                 onBackClick = { backDispatcher?.onBackPressed() ?: navController.popBackStack() },
-                showSettingsAction = isTopLevelTab,
+                showSettingsAction = shouldShowSettingsAction(currentRoute, isTopLevelTab),
                 settingsContentDescription = stringResource(R.string.nav_settings),
                 onSettingsClick = {
                     navController.navigate(AppDestination.Settings.route) {
+                        launchSingleTop = true
+                    }
+                },
+                gamificationLevel = if (isTopLevelTab) gamificationLevel else null,
+                gamificationLabel = gamificationLevel?.let {
+                    stringResource(R.string.topbar_gamification_level, it)
+                }.orEmpty(),
+                gamificationContentDescription = gamificationLevel?.let {
+                    stringResource(R.string.topbar_gamification_cd, it)
+                }.orEmpty(),
+                onGamificationClick = {
+                    navController.navigate(AppDestination.Gamification.route) {
                         launchSingleTop = true
                     }
                 }

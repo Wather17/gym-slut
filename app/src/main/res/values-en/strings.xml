@@ -24,6 +24,8 @@
     <string name="nav_academy_study">Study</string>
     <string name="nav_academy_settings">Academy settings</string>
     <string name="nav_gamification">Progress &amp; achievements</string>
+    <string name="topbar_gamification_level">Lv %1$d</string>
+    <string name="topbar_gamification_cd">XP and gamification, level %1$d. Tap to open.</string>
     <string name="nav_health">Health</string>
     <string name="nav_debug_tools">Debug tools</string>
     <string name="nav_debug_ui_showcase">Design System Lab</string>

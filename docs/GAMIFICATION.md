@@ -14,7 +14,7 @@ Este documento é a referência canônica da **Gamificação v2** do **Gym Slut*
 - **Zero XP bônus por conquista:** conquistas são marcos puros e não somam XP em `totalXp`.
 - **Anti-farming:** deduplicação por data civil local e chave natural, com tetos diários explícitos por domínio. Editar registros, dar replay em eventos ou restaurar o mesmo backup produz exatamente o mesmo resultado.
 - **Tempo injetável:** `today: LocalDate` e `zoneId: ZoneId` são sempre injetados via `CurrentDateProvider` (compatível com testes determinísticos e Debug Time Travel), sem acesso direto a `LocalDate.now()`.
-- **Opt-out discreto:** controlada por `PreferencesRepository.gamificationEnabled` (default `true`, incluída no backup `schemaVersion = 19`). A rota secundária `AppDestination.Gamification` mantém a barra inferior com 5 abas.
+- **Opt-out discreto:** controlada por `PreferencesRepository.gamificationEnabled` (default `true`, incluída no backup `schemaVersion = 19`). O acesso global fica no pill compacto de nível (`Nv X` / `Lv X`) na `TopBar` das 4 abas principais — oculto durante carregamento inicial ou quando desativado — além do card discreto em `Hoje`. A rota secundária `AppDestination.Gamification` mantém `←` e `⚙` (atalho para `Configurações`).
 
 ---
 

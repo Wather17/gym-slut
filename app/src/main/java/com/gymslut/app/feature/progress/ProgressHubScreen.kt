@@ -26,7 +26,6 @@ import com.gymslut.app.core.designsystem.GymSlutTheme
 import com.gymslut.app.core.designsystem.components.gymSlutSegmentedButtonColors
 import com.gymslut.app.core.telemetry.UsageEventType
 import com.gymslut.app.feature.bodyweight.BodyWeightScreen
-import com.gymslut.app.feature.gamification.GamificationScreen
 import com.gymslut.app.feature.health.HealthScreen
 import com.gymslut.app.feature.history.HistoryScreen
 
@@ -57,21 +56,15 @@ enum class ProgressHubTab(
         R.string.progress_tab_health,
         R.string.progress_tab_health_cd,
         UsageEventType.SCREEN_HEALTH_OPENED
-    ),
-    GAMIFICATION(
-        "Nível", // i18n-ignore: legacy labelPtBr property
-        "Gamificação e conquistas", // i18n-ignore: legacy labelPtBr property
-        R.string.progress_tab_gamification,
-        R.string.progress_tab_gamification_cd,
-        UsageEventType.SCREEN_GAMIFICATION_OPENED
     )
 }
 
 /**
  * Hub fino da aba **Progresso** ("Estou evoluindo?").
  *
- * Reúne Histórico, Medidas, Saúde e Gamificação reutilizando as telas existentes
+ * Reúne Histórico, Medidas e Saúde reutilizando as telas existentes
  * sem duplicar estado de domínio nem criar NavHost aninhado.
+ * A seção de XP & Gamificação é acessada pelo pill da TopBar e pelo card discreto em Hoje.
  */
 @Composable
 fun ProgressHubScreen(
@@ -112,7 +105,7 @@ fun ProgressHubScreen(
                 ) {
                     Text(
                         text = stringResource(tab.labelRes),
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.labelMedium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -129,7 +122,6 @@ fun ProgressHubScreen(
             )
             ProgressHubTab.BODY_WEIGHT -> BodyWeightScreen()
             ProgressHubTab.HEALTH -> HealthScreen(onOpenSettings = onOpenSettings)
-            ProgressHubTab.GAMIFICATION -> GamificationScreen(onOpenSettings = onOpenSettings)
         }
     }
 }

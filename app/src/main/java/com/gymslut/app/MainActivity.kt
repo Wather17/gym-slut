@@ -12,16 +12,20 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gymslut.app.core.debug.DebugToolsEntry
 import com.gymslut.app.core.designsystem.GymSlutTheme
 import com.gymslut.app.core.navigation.GymSlutAppShell
+import com.gymslut.app.core.navigation.resolveTopBarGamificationLevel
 import com.gymslut.app.core.notification.ActiveWorkoutNotificationController
 import com.gymslut.app.core.notification.WorkoutNotificationIntentContract
 import com.gymslut.app.core.notification.AlarmManagerReminderScheduler
 import com.gymslut.app.core.preferences.PreferencesRepository
 import com.gymslut.app.core.preferences.ThemeMode
 import com.gymslut.app.core.telemetry.UsageTelemetry
+import com.gymslut.app.feature.gamification.GamificationViewModel
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 
@@ -79,10 +83,22 @@ class MainActivity : AppCompatActivity() {
                 )
                 onDispose {}
             }
+            val gamificationViewModel: GamificationViewModel = hiltViewModel()
+            val gamificationState by gamificationViewModel.uiState.collectAsStateWithLifecycle()
+            LifecycleResumeEffect(gamificationViewModel) {
+                gamificationViewModel.refreshDate()
+                onPauseOrDispose {}
+            }
+            val topBarGamificationLevel = resolveTopBarGamificationLevel(
+                isLoading = gamificationState.isLoading,
+                isEnabled = gamificationState.isEnabled,
+                level = gamificationState.snapshot?.levelProgress?.level
+            )
             GymSlutTheme(themeMode = themeMode) {
                 GymSlutAppShell(
                     debugToolsEntry = debugToolsEntry,
                     usageTelemetry = usageTelemetry,
+                    gamificationLevel = topBarGamificationLevel,
                     openActiveWorkoutSessionId = notificationSessionId,
                     onActiveWorkoutNavigationConsumed = ::consumeNotificationNavigation,
                     openReminderRoute = reminderRoute,

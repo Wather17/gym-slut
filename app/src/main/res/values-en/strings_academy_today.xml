@@ -315,8 +315,6 @@
     <string name="progress_tab_body_weight_cd">Body measurements</string>
     <string name="progress_tab_health">Health</string>
     <string name="progress_tab_health_cd">Health</string>
-    <string name="progress_tab_gamification">Level</string>
-    <string name="progress_tab_gamification_cd">Gamification and achievements</string>
 
     <!-- Today -->
     <string name="today_loading_cd">Loading today\'s workout</string>
