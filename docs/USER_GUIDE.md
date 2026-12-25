@@ -21,9 +21,9 @@ O menu inferior do Gym Slut é organizado em **4 abas lógicas** conforme o que 
 | **Hoje** | *"O que eu faço agora?"* | Treino do dia (ou sessão ativa), resumo rápido da dieta, saúde, revisões vencidas da Academy e atalho da sequência. |
 | **Treino** | *"Meus treinos e biblioteca"* | **Planos** (ativo, divisões, editor, import JSON), **Biblioteca** (Exercícios & Aparelhos) e **Academy**. |
 | **Dieta** | *"Minha alimentação"* | **Planos**, **Compras**, **Orçamento** e **Alimentos**. |
-| **Progresso** | *"Estou evoluindo?"* | **Histórico** (sessões, PRs e cargas), **Medidas** (peso e cintura), **Saúde** (sono, passos e hidratação) e **Nível** (XP e conquistas). |
+| **Progresso** | *"Estou evoluindo?"* | **Histórico** (sessões, PRs e cargas), **Medidas** (peso e cintura) e **Saúde** (sono, passos e hidratação). |
 
-As **Configurações** (tema, lembretes, backup local `.zip`, Cloudflare R2 e privacidade) ficam no ícone `⚙` no topo da tela.
+No topo das 4 abas principais ficam o pill de **XP & Gamificação** (ex.: `Nv 12`, oculto quando desativado) e as **Configurações** (`⚙` — tema, lembretes, backup local `.zip`, Cloudflare R2 e privacidade).
 
 ---
 

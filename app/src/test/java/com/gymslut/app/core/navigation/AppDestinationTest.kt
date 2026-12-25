@@ -2,7 +2,11 @@ package com.gymslut.app.core.navigation
 
 import com.gymslut.app.R
 import com.gymslut.app.feature.bodyweight.BodyMeasurementTab
+import com.gymslut.app.feature.progress.ProgressHubTab
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AppDestinationTest {
@@ -55,5 +59,33 @@ class AppDestinationTest {
         assertEquals("academy_settings", AppDestination.AcademySettings.route)
         assertEquals("debug_tools", AppDestination.DebugTools.route)
         assertEquals("debug_ui_showcase", AppDestination.DebugUiShowcase.route)
+    }
+
+    @Test
+    fun progressHubTab_containsHistoryBodyWeightAndHealthWithoutGamification() {
+        assertEquals(
+            listOf(
+                ProgressHubTab.HISTORY,
+                ProgressHubTab.BODY_WEIGHT,
+                ProgressHubTab.HEALTH
+            ),
+            ProgressHubTab.entries
+        )
+    }
+
+    @Test
+    fun shouldShowSettingsAction_allowsTopLevelTabsAndGamificationOnly() {
+        assertTrue(shouldShowSettingsAction(AppDestination.Today.route, isTopLevelTab = true))
+        assertTrue(shouldShowSettingsAction(AppDestination.Gamification.route, isTopLevelTab = false))
+        assertFalse(shouldShowSettingsAction(AppDestination.Settings.route, isTopLevelTab = false))
+        assertFalse(shouldShowSettingsAction(AppDestination.PlanDetail.route, isTopLevelTab = false))
+    }
+
+    @Test
+    fun resolveTopBarGamificationLevel_hidesWhileLoadingOrDisabled() {
+        assertNull(resolveTopBarGamificationLevel(isLoading = true, isEnabled = true, level = 12))
+        assertNull(resolveTopBarGamificationLevel(isLoading = false, isEnabled = false, level = 12))
+        assertNull(resolveTopBarGamificationLevel(isLoading = false, isEnabled = true, level = null))
+        assertEquals(12, resolveTopBarGamificationLevel(isLoading = false, isEnabled = true, level = 12))
     }
 }

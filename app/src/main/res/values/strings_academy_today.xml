@@ -315,8 +315,6 @@
     <string name="progress_tab_body_weight_cd">Medidas corporais</string>
     <string name="progress_tab_health">Saúde</string>
     <string name="progress_tab_health_cd">Saúde</string>
-    <string name="progress_tab_gamification">Nível</string>
-    <string name="progress_tab_gamification_cd">Gamificação e conquistas</string>
 
     <!-- Today -->
     <string name="today_loading_cd">Carregando treino de hoje</string>

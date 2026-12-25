@@ -73,9 +73,10 @@ O shell principal (`GymSlutAppShell`) expõe exatamente **4 abas lógicas** orie
 | **Hoje** (`today`) | *"O que eu faço agora?"* | Hero do treino do dia (ou sessão ativa), resumo rápido de dieta, saúde, cards vencidos da Academy e atalho discreto de sequência. | Cadastros, listas completas ou configurações. |
 | **Treino** (`training`) | *"Meus treinos e biblioteca"* | `TrainingHubScreen`: Planos (ativo, divisões, editor, import JSON), Biblioteca (antigo Catálogo) e Gym Academy. | Métricas de saúde, medidas corporais ou dieta. |
 | **Dieta** (`meals`) | *"Minha alimentação"* | `MealsHubScreen`: Planos, Compras, Orçamento e Alimentos. | Treinos, fichas ou histórico de cargas. |
-| **Progresso** (`progress`) | *"Estou evoluindo?"* | `ProgressHubScreen`: Histórico (sessões, PRs, evolução por exercício), Medidas (peso/cintura), Saúde (sono/passos/hidratação) e Gamificação (nível/XP/conquistas). | Edição de fichas ou cadastros de dieta. |
+| **Progresso** (`progress`) | *"Estou evoluindo?"* | `ProgressHubScreen`: Histórico (sessões, PRs, evolução por exercício), Medidas (peso/cintura) e Saúde (sono/passos/hidratação). | Edição de fichas ou cadastros de dieta. |
 
-- `Configurações` (`settings`) permanece no ícone `⚙` da `TopBar`.
+- `Configurações` (`settings`) permanece no ícone `⚙` da `TopBar` (e também fica acessível na `TopBar` de `Gamification`).
+- **XP & Gamificação** (`gamification`) é exposto como pill compacto de nível (`Nv X` / `Lv X`) ao lado de `⚙` na `TopBar` das 4 abas principais (oculto enquanto carrega ou quando `gamificationEnabled = false`), além do card discreto opcional em `Hoje`.
 - **Regra para novas features:** toda funcionalidade visível deve declarar explicitamente a qual das 4 abas (ou `Configurações`) pertence, evitando telas soltas ou abas extras.
 - **Telemetria:** `TrainingHubScreen` e `ProgressHubScreen` preservam os eventos `UsageEventType` originais ao alternar sub-abas.
 
