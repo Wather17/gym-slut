@@ -2,7 +2,7 @@
     <string name="rest_finished_next_set">Next set: %1$s</string>
     <string name="workout_notif_rest_paused">Rest paused</string>
     <string name="workout_notif_rest">Rest</string>
-    <string name="workout_notif_next_set_suffix"> • Next: Set %1$d/%2$d (%3$s)</string>
+    <string name="workout_notif_next_set_suffix">" • Next: Set %1$d/%2$d (%3$s)"</string>
     <plurals name="workout_notif_sets_progress">
         <item quantity="one">%1$d/%2$d set</item>
         <item quantity="other">%1$d/%2$d sets</item>

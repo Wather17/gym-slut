@@ -30,17 +30,17 @@
     <string name="meals_today_no_active_plan">No active meal plan</string>
     <string name="meals_today_activate_hint">Activate a plan in the Diet tab.</string>
     <string name="meals_today_no_meals">No meals scheduled for today.</string>
-    <string name="meals_today_performed_suffix"> • logged: %1$s</string>
+    <string name="meals_today_performed_suffix">" • logged: %1$s"</string>
     <string name="meals_checkin_followed">Followed</string>
     <string name="meals_checkin_swapped">Swapped</string>
     <string name="meals_checkin_off_plan">Off plan</string>
     <string name="meals_today_status_label">Log: %1$s</string>
     <string name="meals_today_status_pending">pending</string>
     <string name="meals_today_actual_kcal">Actual: %1$s kcal</string>
-    <string name="meals_today_target_kcal_suffix"> • target %1$s kcal</string>
+    <string name="meals_today_target_kcal_suffix">" • target %1$s kcal"</string>
     <string name="meals_today_actual_macros">P %1$s g%2$s • C %3$s g%4$s • F %5$s g%6$s%7$s</string>
-    <string name="meals_today_macro_target_suffix"> / %1$s g target</string>
-    <string name="meals_today_macros_partial_suffix"> • partial macros</string>
+    <string name="meals_today_macro_target_suffix">" / %1$s g target"</string>
+    <string name="meals_today_macros_partial_suffix">" • partial macros"</string>
     <string name="meals_swap_dialog_title">Choose another option</string>
     <string name="meals_swap_dialog_empty">Add another option for this meal before swapping.</string>
     <string name="meals_adherence_title">Adherence &amp; Review</string>
@@ -70,7 +70,7 @@
     <string name="meals_budget_open_foods">Open Foods</string>
     <string name="meals_budget_slot_weekly">%1$s/wk</string>
     <string name="meals_budget_option_line">%1$s (%2$d×/wk): %3$s%4$s</string>
-    <string name="meals_budget_option_partial_suffix"> (partial)</string>
+    <string name="meals_budget_option_partial_suffix">" (partial)"</string>
     <string name="meals_budget_missing_price">No price</string>
     <string name="meals_budget_conversion_unavailable">Conversion unavailable</string>
 
@@ -147,7 +147,7 @@
     <string name="meals_detail_loading">Loading meal plan...</string>
     <string name="meals_detail_export_json_cd">Export JSON</string>
     <string name="meals_detail_weekly_avg">Planned daily average%1$s: %2$s</string>
-    <string name="meals_detail_partial_suffix"> (partial)</string>
+    <string name="meals_detail_partial_suffix">" (partial)"</string>
     <string name="meals_detail_view_menu">Menu</string>
     <string name="meals_detail_view_meals">Meals</string>
     <string name="meals_detail_free_unassigned">Free / Unassigned</string>
@@ -167,7 +167,7 @@
     <string name="meals_detail_partial_totals">Partial totals (%1$s kcal) — no conversion for: %2$s</string>
     <string name="meals_detail_cost_partial">Partial cost: %1$s</string>
     <string name="meals_detail_cost_estimated">Estimated cost: %1$s</string>
-    <string name="meals_detail_item_unavailable_suffix"> (unavailable)</string>
+    <string name="meals_detail_item_unavailable_suffix">" (unavailable)"</string>
     <string name="meals_detail_item_line">• %1$s: %2$s %3$s (%4$s)%5$s</string>
     <string name="meals_detail_swap_occurrence_cd">Swap occurrence</string>
     <string name="meals_detail_duplicate_option_cd">Duplicate option</string>
@@ -204,7 +204,7 @@
     <string name="meals_targets_no_options">Targets are saved. Add meal options to compare against your plan.</string>
     <string name="meals_targets_subtitle_menu">%1$s menu</string>
     <string name="meals_targets_subtitle_avg">Weekly daily average</string>
-    <string name="meals_targets_partial_dot"> • partial</string>
+    <string name="meals_targets_partial_dot">" • partial"</string>
     <string name="meals_targets_progress_line">%1$s: %2$s / %3$s %4$s (%5$s)</string>
     <string name="meals_targets_dialog_title">Nutrition targets • %1$s</string>
     <string name="meals_targets_dialog_hint">Daily plan targets (leave blank to skip comparing that nutrient).</string>

@@ -8,7 +8,7 @@
     <string name="bodyweight_subtitle_weight_and_waist">Weight: %1$s\nWaist: %2$s</string>
     <string name="bodyweight_subtitle_weight_only">Weight: %1$s</string>
     <string name="bodyweight_subtitle_waist_only">Waist: %1$s</string>
-    <string name="bodyweight_summary_trend_suffix"> • 7d trend: %1$s</string>
+    <string name="bodyweight_summary_trend_suffix">" • 7d trend: %1$s"</string>
 
     <string name="bodyweight_summary_eyebrow">CURRENT SUMMARY</string>
     <string name="bodyweight_no_records">No records</string>
@@ -250,13 +250,13 @@
     <string name="health_corr_sleep_weight_body">Avg change ≥ 7h: %1$s (%2$d pairs) • &lt; 6h: %3$s (%4$d pairs).</string>
     <string name="health_corr_steps_weight_title">Steps (NEAT) × Weight</string>
     <string name="health_corr_steps_weight_body">Last 7d: %1$s/day vs %2$s/day (%3$s)%4$s.</string>
-    <string name="health_corr_weight_weekly_suffix"> • weight %1$s/wk</string>
+    <string name="health_corr_weight_weekly_suffix">" • weight %1$s/wk"</string>
     <string name="health_corr_hydration_title">Hydration × Routine</string>
     <string name="health_corr_hydration_body">Workouts (≥ %1$s): %2$s vs low: %3$s.%4$s%5$s</string>
-    <string name="health_corr_hydration_diet_part"> Diet: %1$s vs %2$s.</string>
+    <string name="health_corr_hydration_diet_part">" Diet: %1$s vs %2$s."</string>
     <plurals name="health_corr_hydration_stale_suffix">
-        <item quantity="one"> • Note: hydration data is outdated (last record %1$d day ago).</item>
-        <item quantity="other"> • Note: hydration data is outdated (last record %1$d days ago).</item>
+        <item quantity="one">" • Note: hydration data is outdated (last record %1$d day ago)."</item>
+        <item quantity="other">" • Note: hydration data is outdated (last record %1$d days ago)."</item>
     </plurals>
     <string name="health_corr_energy_weight_title">Estimated energy × Weight trend</string>
     <string name="health_corr_energy_weight_body">Last 7d: %1$s/day vs %2$s/day (%3$s)%4$s. Educational context (estimated expenditure).</string>
@@ -282,8 +282,8 @@
     <string name="health_sync_success_full">Synced (%1$d days: %2$s).</string>
     <string name="health_sync_success_partial_data">Synced (%1$d days: %2$s; no %3$s records in Health Connect).</string>
     <string name="health_sync_success_generic">Synced (%1$d days updated).</string>
-    <string name="health_sync_partial_data_prefix">%1$d days: %2$s; </string>
-    <string name="health_sync_partial_days_prefix">%1$d days; </string>
+    <string name="health_sync_partial_data_prefix">"%1$d days: %2$s; "</string>
+    <string name="health_sync_partial_days_prefix">"%1$d days; "</string>
     <string name="health_sync_partial_failure_domains">failed to read %1$s</string>
     <string name="health_sync_partial_failure_generic">partial failure</string>
     <string name="health_sync_partial_wrapper">Partial sync (%1$s%2$s).</string>
@@ -325,12 +325,12 @@
     <string name="samsung_import_summary_activity">Energy/Activity: %1$d days</string>
     <string name="samsung_import_summary_heart_rate">Daily HR: %1$d days</string>
     <plurals name="samsung_import_summary_replaced">
-        <item quantity="one"> %1$d manual day replaced.</item>
-        <item quantity="other"> %1$d manual days replaced.</item>
+        <item quantity="one">" %1$d manual day replaced."</item>
+        <item quantity="other">" %1$d manual days replaced."</item>
     </plurals>
     <plurals name="samsung_import_summary_skipped">
-        <item quantity="one"> %1$d row skipped.</item>
-        <item quantity="other"> %1$d rows skipped.</item>
+        <item quantity="one">" %1$d row skipped."</item>
+        <item quantity="other">" %1$d rows skipped."</item>
     </plurals>
 
     <!-- ==================== HISTORY ==================== -->
@@ -375,7 +375,7 @@
         <item quantity="other">%1$d PRs in this session</item>
     </plurals>
     <string name="history_session_pr_badge">PR in this session</string>
-    <string name="history_session_set_incomplete"> (incomplete)</string>
+    <string name="history_session_set_incomplete">" (incomplete)"</string>
     <string name="history_session_open_exercise_history">View progress for this exercise →</string>
     <string name="history_session_delete_button">Delete session from history</string>
     <string name="history_session_delete_dialog_title">Delete session</string>
@@ -390,7 +390,7 @@
     <string name="exercise_history_evolution_empty">Complete one more session to compare progress.</string>
     <string name="exercise_history_pr_badge">PR</string>
     <string name="exercise_history_pr_achieved">Achieved on %1$s</string>
-    <string name="exercise_history_chart_a11y_prefix">%1$s chart: </string>
+    <string name="exercise_history_chart_a11y_prefix">"%1$s chart: "</string>
 
     <!-- ==================== SETTINGS ==================== -->
     <string name="settings_telemetry_title">Usage telemetry</string>
@@ -453,9 +453,9 @@
     <string name="settings_body_reminders_action">Configure measurements</string>
 
     <string name="settings_about_title">About</string>
-    <string name="settings_about_debug_suffix"> • Debug</string>
+    <string name="settings_about_debug_suffix">" • Debug"</string>
     <string name="settings_about_version">v%1$s (%2$d)%3$s</string>
-    <string name="settings_about_footer">100% offline • MIT License</string>
+    <string name="settings_about_footer" formatted="false">100% offline • MIT License</string>
 
     <string name="settings_debug_badge">DEBUG ONLY</string>
     <string name="settings_debug_title">Debug Tools</string>
@@ -468,7 +468,7 @@
     <string name="settings_cloud_badge_syncing">SYNCING</string>
     <string name="settings_cloud_badge_error">ERROR</string>
     <string name="settings_cloud_badge_connected">CONNECTED</string>
-    <string name="settings_cloud_description">Automatically upload your .zip backups (data and photos) to your own Cloudflare R2 bucket, 100% under your control.</string>
+    <string name="settings_cloud_description" formatted="false">Automatically upload your .zip backups (data and photos) to your own Cloudflare R2 bucket, 100% under your control.</string>
     <string name="settings_cloud_configure">Configure Cloudflare R2</string>
     <string name="settings_cloud_last_backup">Last backup: %1$s%2$s</string>
     <string name="settings_cloud_auto_title">Auto backup</string>

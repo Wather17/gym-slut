@@ -30,17 +30,17 @@
     <string name="meals_today_no_active_plan">Nenhum plano alimentar ativo</string>
     <string name="meals_today_activate_hint">Ative um plano na aba Dieta.</string>
     <string name="meals_today_no_meals">Nenhuma refeição definida para hoje.</string>
-    <string name="meals_today_performed_suffix"> • realizado: %1$s</string>
+    <string name="meals_today_performed_suffix">" • realizado: %1$s"</string>
     <string name="meals_checkin_followed">Segui</string>
     <string name="meals_checkin_swapped">Troquei</string>
     <string name="meals_checkin_off_plan">Fora</string>
     <string name="meals_today_status_label">Registro: %1$s</string>
     <string name="meals_today_status_pending">pendente</string>
     <string name="meals_today_actual_kcal">Realizado: %1$s kcal</string>
-    <string name="meals_today_target_kcal_suffix"> • meta %1$s kcal</string>
+    <string name="meals_today_target_kcal_suffix">" • meta %1$s kcal"</string>
     <string name="meals_today_actual_macros">P %1$s g%2$s • C %3$s g%4$s • G %5$s g%6$s%7$s</string>
-    <string name="meals_today_macro_target_suffix"> / %1$s g meta</string>
-    <string name="meals_today_macros_partial_suffix"> • macros parciais</string>
+    <string name="meals_today_macro_target_suffix">" / %1$s g meta"</string>
+    <string name="meals_today_macros_partial_suffix">" • macros parciais"</string>
     <string name="meals_swap_dialog_title">Escolher outra combinação</string>
     <string name="meals_swap_dialog_empty">Cadastre outra combinação para esta refeição antes de trocar.</string>
     <string name="meals_adherence_title">Aderência &amp; Reavaliação</string>
@@ -70,7 +70,7 @@
     <string name="meals_budget_open_foods">Abrir Alimentos</string>
     <string name="meals_budget_slot_weekly">%1$s/sem</string>
     <string name="meals_budget_option_line">%1$s (%2$d×/sem): %3$s%4$s</string>
-    <string name="meals_budget_option_partial_suffix"> (parcial)</string>
+    <string name="meals_budget_option_partial_suffix">" (parcial)"</string>
     <string name="meals_budget_missing_price">Sem preço</string>
     <string name="meals_budget_conversion_unavailable">Conversão indisponível</string>
 
@@ -147,7 +147,7 @@
     <string name="meals_detail_loading">Carregando plano alimentar...</string>
     <string name="meals_detail_export_json_cd">Exportar JSON</string>
     <string name="meals_detail_weekly_avg">Média diária planejada%1$s: %2$s</string>
-    <string name="meals_detail_partial_suffix"> (parcial)</string>
+    <string name="meals_detail_partial_suffix">" (parcial)"</string>
     <string name="meals_detail_view_menu">Cardápio</string>
     <string name="meals_detail_view_meals">Refeições</string>
     <string name="meals_detail_free_unassigned">Livre / Não definido</string>
@@ -167,7 +167,7 @@
     <string name="meals_detail_partial_totals">Totais parciais (%1$s kcal) — sem conversão para: %2$s</string>
     <string name="meals_detail_cost_partial">Custo parcial: %1$s</string>
     <string name="meals_detail_cost_estimated">Custo estimado: %1$s</string>
-    <string name="meals_detail_item_unavailable_suffix"> (indisponível)</string>
+    <string name="meals_detail_item_unavailable_suffix">" (indisponível)"</string>
     <string name="meals_detail_item_line">• %1$s: %2$s %3$s (%4$s)%5$s</string>
     <string name="meals_detail_swap_occurrence_cd">Trocar ocorrência</string>
     <string name="meals_detail_duplicate_option_cd">Duplicar combinação</string>
@@ -204,7 +204,7 @@
     <string name="meals_targets_no_options">As metas estão salvas. Monte combinações para comparar o planejado.</string>
     <string name="meals_targets_subtitle_menu">Cardápio de %1$s</string>
     <string name="meals_targets_subtitle_avg">Média diária semanal</string>
-    <string name="meals_targets_partial_dot"> • parcial</string>
+    <string name="meals_targets_partial_dot">" • parcial"</string>
     <string name="meals_targets_progress_line">%1$s: %2$s / %3$s %4$s (%5$s)</string>
     <string name="meals_targets_dialog_title">Metas nutricionais • %1$s</string>
     <string name="meals_targets_dialog_hint">Metas diárias do plano (deixe em branco para não comparar esse nutriente).</string>

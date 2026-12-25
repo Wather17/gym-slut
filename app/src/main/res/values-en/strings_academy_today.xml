@@ -48,7 +48,7 @@
     <string name="academy_settings_retention_decrease_cd">Decrease desired retention</string>
     <string name="academy_settings_retention_increase_cd">Increase desired retention</string>
     <string name="academy_settings_retention_slider_cd">Desired retention: %1$d%%</string>
-    <string name="academy_settings_reset_defaults">Restore defaults (5 new/day • 90%)</string>
+    <string name="academy_settings_reset_defaults" formatted="false">Restore defaults (5 new/day • 90%)</string>
     <string name="academy_settings_error_save_daily_limit">Could not save the daily limit.</string>
     <string name="academy_settings_error_save_retention">Could not save the desired retention.</string>
     <string name="academy_settings_error_update_reminder">Could not update the Gym Academy reminder.</string>

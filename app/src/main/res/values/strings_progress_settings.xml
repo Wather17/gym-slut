@@ -8,7 +8,7 @@
     <string name="bodyweight_subtitle_weight_and_waist">Peso: %1$s\nCintura: %2$s</string>
     <string name="bodyweight_subtitle_weight_only">Peso: %1$s</string>
     <string name="bodyweight_subtitle_waist_only">Cintura: %1$s</string>
-    <string name="bodyweight_summary_trend_suffix"> • Tendência 7d: %1$s</string>
+    <string name="bodyweight_summary_trend_suffix">" • Tendência 7d: %1$s"</string>
 
     <string name="bodyweight_summary_eyebrow">RESUMO ATUAL</string>
     <string name="bodyweight_no_records">Sem registros</string>
@@ -250,13 +250,13 @@
     <string name="health_corr_sleep_weight_body">Variação média ≥ 7h: %1$s (%2$d pares) • &lt; 6h: %3$s (%4$d pares).</string>
     <string name="health_corr_steps_weight_title">Passos (NEAT) × Peso</string>
     <string name="health_corr_steps_weight_body">Últimos 7d: %1$s/dia vs %2$s/dia (%3$s)%4$s.</string>
-    <string name="health_corr_weight_weekly_suffix"> • peso %1$s/sem</string>
+    <string name="health_corr_weight_weekly_suffix">" • peso %1$s/sem"</string>
     <string name="health_corr_hydration_title">Hidratação × Rotina</string>
     <string name="health_corr_hydration_body">Treinos (≥ %1$s): %2$s vs baixa: %3$s.%4$s%5$s</string>
-    <string name="health_corr_hydration_diet_part"> Dieta: %1$s vs %2$s.</string>
+    <string name="health_corr_hydration_diet_part">" Dieta: %1$s vs %2$s."</string>
     <plurals name="health_corr_hydration_stale_suffix">
-        <item quantity="one"> • Atenção: dados de hidratação defasados (último registro há %1$d dia).</item>
-        <item quantity="other"> • Atenção: dados de hidratação defasados (último registro há %1$d dias).</item>
+        <item quantity="one">" • Atenção: dados de hidratação defasados (último registro há %1$d dia)."</item>
+        <item quantity="other">" • Atenção: dados de hidratação defasados (último registro há %1$d dias)."</item>
     </plurals>
     <string name="health_corr_energy_weight_title">Gasto estimado × Tendência de peso</string>
     <string name="health_corr_energy_weight_body">Últimos 7d: %1$s/dia vs %2$s/dia (%3$s)%4$s. Contexto educativo (gasto estimado).</string>
@@ -282,8 +282,8 @@
     <string name="health_sync_success_full">Sincronizado (%1$d dias: %2$s).</string>
     <string name="health_sync_success_partial_data">Sincronizado (%1$d dias: %2$s; sem registros de %3$s no Health Connect).</string>
     <string name="health_sync_success_generic">Sincronizado (%1$d dias atualizados).</string>
-    <string name="health_sync_partial_data_prefix">%1$d dias: %2$s; </string>
-    <string name="health_sync_partial_days_prefix">%1$d dias; </string>
+    <string name="health_sync_partial_data_prefix">"%1$d dias: %2$s; "</string>
+    <string name="health_sync_partial_days_prefix">"%1$d dias; "</string>
     <string name="health_sync_partial_failure_domains">falha ao ler %1$s</string>
     <string name="health_sync_partial_failure_generic">falha parcial</string>
     <string name="health_sync_partial_wrapper">Sincronização parcial (%1$s%2$s).</string>
@@ -325,12 +325,12 @@
     <string name="samsung_import_summary_activity">Gasto/Atividade: %1$d dias</string>
     <string name="samsung_import_summary_heart_rate">FC diária: %1$d dias</string>
     <plurals name="samsung_import_summary_replaced">
-        <item quantity="one"> %1$d dia manual substituído.</item>
-        <item quantity="other"> %1$d dias manuais substituídos.</item>
+        <item quantity="one">" %1$d dia manual substituído."</item>
+        <item quantity="other">" %1$d dias manuais substituídos."</item>
     </plurals>
     <plurals name="samsung_import_summary_skipped">
-        <item quantity="one"> %1$d linha ignorada.</item>
-        <item quantity="other"> %1$d linhas ignoradas.</item>
+        <item quantity="one">" %1$d linha ignorada."</item>
+        <item quantity="other">" %1$d linhas ignoradas."</item>
     </plurals>
 
     <!-- ==================== HISTORY ==================== -->
@@ -375,7 +375,7 @@
         <item quantity="other">%1$d PRs nesta sessão</item>
     </plurals>
     <string name="history_session_pr_badge">PR nesta sessão</string>
-    <string name="history_session_set_incomplete"> (não concluída)</string>
+    <string name="history_session_set_incomplete">" (não concluída)"</string>
     <string name="history_session_open_exercise_history">Ver evolução deste exercício →</string>
     <string name="history_session_delete_button">Excluir sessão do histórico</string>
     <string name="history_session_delete_dialog_title">Excluir sessão</string>
@@ -390,7 +390,7 @@
     <string name="exercise_history_evolution_empty">Registre mais uma sessão concluída para comparar a evolução.</string>
     <string name="exercise_history_pr_badge">PR</string>
     <string name="exercise_history_pr_achieved">Alcançado em %1$s</string>
-    <string name="exercise_history_chart_a11y_prefix">Gráfico de %1$s: </string>
+    <string name="exercise_history_chart_a11y_prefix">"Gráfico de %1$s: "</string>
 
     <!-- ==================== SETTINGS ==================== -->
     <string name="settings_telemetry_title">Telemetria de uso</string>
@@ -453,9 +453,9 @@
     <string name="settings_body_reminders_action">Configurar medidas</string>
 
     <string name="settings_about_title">Sobre</string>
-    <string name="settings_about_debug_suffix"> • Debug</string>
+    <string name="settings_about_debug_suffix">" • Debug"</string>
     <string name="settings_about_version">v%1$s (%2$d)%3$s</string>
-    <string name="settings_about_footer">100% offline • Licença MIT</string>
+    <string name="settings_about_footer" formatted="false">100% offline • Licença MIT</string>
 
     <string name="settings_debug_badge">DEBUG ONLY</string>
     <string name="settings_debug_title">Ferramentas de Debug</string>
@@ -468,7 +468,7 @@
     <string name="settings_cloud_badge_syncing">SINCRONIZANDO</string>
     <string name="settings_cloud_badge_error">ERRO</string>
     <string name="settings_cloud_badge_connected">CONECTADO</string>
-    <string name="settings_cloud_description">Envie seus backups .zip (dados e fotos) automaticamente para o seu próprio bucket Cloudflare R2, 100% sob seu controle.</string>
+    <string name="settings_cloud_description" formatted="false">Envie seus backups .zip (dados e fotos) automaticamente para o seu próprio bucket Cloudflare R2, 100% sob seu controle.</string>
     <string name="settings_cloud_configure">Configurar Cloudflare R2</string>
     <string name="settings_cloud_last_backup">Último backup: %1$s%2$s</string>
     <string name="settings_cloud_auto_title">Backup automático</string>

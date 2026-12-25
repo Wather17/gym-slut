@@ -2,7 +2,7 @@
     <string name="rest_finished_next_set">Próxima série: %1$s</string>
     <string name="workout_notif_rest_paused">Descanso pausado</string>
     <string name="workout_notif_rest">Descanso</string>
-    <string name="workout_notif_next_set_suffix"> • Próx: Série %1$d/%2$d (%3$s)</string>
+    <string name="workout_notif_next_set_suffix">" • Próx: Série %1$d/%2$d (%3$s)"</string>
     <plurals name="workout_notif_sets_progress">
         <item quantity="one">%1$d/%2$d série</item>
         <item quantity="other">%1$d/%2$d séries</item>
