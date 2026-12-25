@@ -259,4 +259,14 @@ object GamificationSummaryFormatter {
     } else {
         "$registeredDays reg. • $adherentDays ader."
     }
+
+    fun nextRankTier(level: Int): GamificationRankTier? =
+        GamificationRankTier.entries.firstOrNull { it.minLevel > level }
+
+    fun unlockedPercentage(unlockedCount: Int, totalCount: Int): Int =
+        if (totalCount <= 0) {
+            0
+        } else {
+            ((unlockedCount.coerceIn(0, totalCount) * 100.0) / totalCount.toDouble()).toInt()
+        }
 }

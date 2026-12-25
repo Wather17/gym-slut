@@ -66,6 +66,7 @@ import com.gymslut.app.core.gamification.GamificationEngine
 import com.gymslut.app.core.gamification.GamificationInput
 import com.gymslut.app.feature.gamification.GamificationScreenContent
 import com.gymslut.app.feature.gamification.GamificationSummaryFormatter
+import com.gymslut.app.feature.gamification.GamificationTab
 import com.gymslut.app.feature.gamification.GamificationUiState
 import com.gymslut.app.core.health.HealthConnectAvailability
 import com.gymslut.app.core.health.HealthInsightsCalculator
@@ -309,10 +310,22 @@ class ScreensScreenshotTest {
 
     // 14. Gamificação (Progresso & Conquistas e card em Hoje)
     @Test
-    fun gamificationScreenDark() = renderGamification(ThemeMode.DARK)
+    fun gamificationScreenDark() = renderGamification(ThemeMode.DARK, GamificationTab.OVERVIEW)
 
     @Test
-    fun gamificationScreenLight() = renderGamification(ThemeMode.LIGHT)
+    fun gamificationScreenLight() = renderGamification(ThemeMode.LIGHT, GamificationTab.OVERVIEW)
+
+    @Test
+    fun gamificationConsistencyDark() = renderGamification(ThemeMode.DARK, GamificationTab.CONSISTENCY)
+
+    @Test
+    fun gamificationConsistencyLight() = renderGamification(ThemeMode.LIGHT, GamificationTab.CONSISTENCY)
+
+    @Test
+    fun gamificationAchievementsDark() = renderGamification(ThemeMode.DARK, GamificationTab.ACHIEVEMENTS)
+
+    @Test
+    fun gamificationAchievementsLight() = renderGamification(ThemeMode.LIGHT, GamificationTab.ACHIEVEMENTS)
 
     @Test
     fun todayWithGamificationDark() = renderTodayWithGamification(ThemeMode.DARK)
@@ -424,7 +437,7 @@ class ScreensScreenshotTest {
         composeRule.onRoot().captureRoboImage()
     }
 
-    private fun renderGamification(mode: ThemeMode) {
+    private fun renderGamification(mode: ThemeMode, tab: GamificationTab) {
         val sampleDate = java.time.LocalDate.of(2026, 12, 19)
         val zone = java.time.ZoneId.of("America/Sao_Paulo")
         val dayMs = { daysAgo: Long ->
@@ -456,16 +469,27 @@ class ScreensScreenshotTest {
                         isLoading = false,
                         today = sampleDate,
                         snapshot = snapshot
-                    )
+                    ),
+                    initialTab = tab
                 )
             }
         }
-        composeRule.onNodeWithText("Nível ${snapshot.levelProgress.level}").assertIsDisplayed()
-        composeRule.onNodeWithText(snapshot.levelProgress.rankTier.labelPtBr).assertIsDisplayed()
-        composeRule.onNodeWithText("Sequência & Constância").assertIsDisplayed()
-        composeRule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
-            .performScrollToNode(hasText("Conquistas"))
-        composeRule.onNodeWithText("Conquistas").assertIsDisplayed()
+        when (tab) {
+            GamificationTab.OVERVIEW -> {
+                composeRule.onNodeWithText("Nível ${snapshot.levelProgress.level}").assertIsDisplayed()
+                composeRule.onNodeWithText(snapshot.levelProgress.rankTier.labelPtBr).assertIsDisplayed()
+                composeRule.onNodeWithText("Próximos marcos").assertIsDisplayed()
+            }
+            GamificationTab.CONSISTENCY -> {
+                composeRule.onNodeWithText("Sequência diária").assertIsDisplayed()
+                composeRule.onNodeWithText("Semanas consistentes (Seg–Dom)").assertIsDisplayed()
+                composeRule.onNodeWithText("XP por domínio (hoje vs teto diário)").assertIsDisplayed()
+            }
+            GamificationTab.ACHIEVEMENTS -> {
+                composeRule.onNodeWithText("Em progresso").assertIsDisplayed()
+                composeRule.onNodeWithText("Desbloqueadas").assertIsDisplayed()
+            }
+        }
         composeRule.onRoot().captureRoboImage()
     }
 

@@ -15,6 +15,10 @@ Este documento é a referência canônica da **Gamificação v2** do **Gym Slut*
 - **Anti-farming:** deduplicação por data civil local e chave natural, com tetos diários explícitos por domínio. Editar registros, dar replay em eventos ou restaurar o mesmo backup produz exatamente o mesmo resultado.
 - **Tempo injetável:** `today: LocalDate` e `zoneId: ZoneId` são sempre injetados via `CurrentDateProvider` (compatível com testes determinísticos e Debug Time Travel), sem acesso direto a `LocalDate.now()`.
 - **Opt-out discreto:** controlada por `PreferencesRepository.gamificationEnabled` (default `true`, incluída no backup `schemaVersion = 19`). O acesso global fica no pill compacto de nível (`Nv X` / `Lv X`) na `TopBar` das 4 abas principais — oculto durante carregamento inicial ou quando desativado — além do card discreto em `Hoje`. A rota secundária `AppDestination.Gamification` mantém `←` e `⚙` (atalho para `Configurações`).
+- **Organização interna em 3 sub-abas (`GamificationTab`):**
+  - **Resumo (`OVERVIEW`):** `LevelHeroCard` (nível, patente atual, próxima patente, XP total/hoje e progresso), faixa de 3 métricas rápidas clicáveis (Sequência, Recorde e Conquistas), até 3 `Próximos marcos` (`Ver todas →`) e atalho para `Constância`.
+  - **Constância (`CONSISTENCY`):** 4 cards independentes — *Sequência diária*, *Semanas consistentes (Seg–Dom)*, *XP por domínio (hoje vs teto diário)* e *Dias por domínio* (destacando *Dias completos*).
+  - **Conquistas (`ACHIEVEMENTS`):** card de progresso total (`X de Y`, percentual e barra), filtros de status/categoria (`GymSlutFilterChip`) e lista agrupada por categoria (ou estado vazio quando o filtro não retornar itens).
 
 ---
 
