@@ -7,6 +7,7 @@ import com.gymslut.app.core.workout.ExercisePrRecord
 import com.gymslut.app.data.local.entity.ExerciseTrackingType
 import com.gymslut.app.data.local.entity.SessionSetEntity
 import com.gymslut.app.data.model.ExerciseHistoryRow
+import java.text.NumberFormat
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -126,10 +127,13 @@ object HistoryFormatters {
     fun formatKg(value: Double): String = formatKg(value, ptBrLocale)
 
     fun formatKg(value: Double, locale: Locale): String {
-        return if (value % 1.0 == 0.0) {
-            "${value.toLong()} kg"
-        } else {
-            String.format(resolveLocale(locale), "%.1f kg", value)
+        val normalized = if (value == 0.0) 0.0 else value
+        val isWhole = normalized % 1.0 == 0.0
+        val formatter = NumberFormat.getNumberInstance(resolveLocale(locale)).apply {
+            isGroupingUsed = true
+            minimumFractionDigits = if (isWhole) 0 else 1
+            maximumFractionDigits = if (isWhole) 0 else 1
         }
+        return "${formatter.format(normalized)} kg"
     }
 }

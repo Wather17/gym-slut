@@ -116,9 +116,7 @@ fun ProgressHubScreen(
         when (selectedTab) {
             ProgressHubTab.HISTORY -> HistoryScreen(
                 onOpenSessionDetail = onOpenSessionDetail,
-                onOpenExerciseHistory = onOpenExerciseHistory,
-                onOpenBodyWeight = { selectedTab = ProgressHubTab.BODY_WEIGHT },
-                onOpenHealth = { selectedTab = ProgressHubTab.HEALTH }
+                onOpenExerciseHistory = onOpenExerciseHistory
             )
             ProgressHubTab.BODY_WEIGHT -> BodyWeightScreen()
             ProgressHubTab.HEALTH -> HealthScreen(onOpenSettings = onOpenSettings)

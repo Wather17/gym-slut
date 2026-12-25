@@ -833,8 +833,7 @@ class ScreensScreenshotTest {
                         muscleDistribution30d = mapOf(MuscleGroup.CHEST to 28, MuscleGroup.BACK to 16)
                     ),
                     onOpenSessionDetail = {},
-                    onOpenExerciseHistory = {},
-                    onOpenBodyWeight = {}
+                    onOpenExerciseHistory = {}
                 )
             }
         }
