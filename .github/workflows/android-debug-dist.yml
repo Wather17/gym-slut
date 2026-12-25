@@ -1,0 +1,141 @@
+name: Android Debug Distribution
+
+on:
+  workflow_dispatch:
+    inputs:
+      reason:
+        description: 'Motivo ou fase da verificação (opcional)'
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: debug-dist-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-debug-dist:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Validate debug distribution signing secrets
+        env:
+          DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
+          DEBUG_KEYSTORE_PASSWORD: ${{ secrets.DEBUG_KEYSTORE_PASSWORD }}
+          DEBUG_KEY_ALIAS: ${{ secrets.DEBUG_KEY_ALIAS }}
+          DEBUG_KEY_PASSWORD: ${{ secrets.DEBUG_KEY_PASSWORD }}
+        run: |
+          missing=0
+          for var_name in \
+            DEBUG_KEYSTORE_BASE64 DEBUG_KEYSTORE_PASSWORD DEBUG_KEY_ALIAS DEBUG_KEY_PASSWORD; do
+            if [[ -z "${!var_name:-}" ]]; then
+              printf 'Erro: secret obrigatório "%s" não está configurado. Consulte docs/RELEASE.md.\n' "$var_name" >&2
+              missing=1
+            fi
+          done
+          exit "$missing"
+
+      - name: Resolve independent Debug version metadata
+        id: version
+        run: ./scripts/resolve-debug-version.sh >> "$GITHUB_OUTPUT"
+
+      - name: Decode debug distribution keystore
+        env:
+          DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
+        run: |
+          umask 077
+          printf '%s' "$DEBUG_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > "${RUNNER_TEMP}/debug-dist.jks"
+          chmod 600 "${RUNNER_TEMP}/debug-dist.jks"
+          test -s "${RUNNER_TEMP}/debug-dist.jks"
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: true
+
+      - name: Build signed Debug distribution APK
+        env:
+          DEBUG_KEYSTORE_PATH: ${{ runner.temp }}/debug-dist.jks
+          DEBUG_KEYSTORE_PASSWORD: ${{ secrets.DEBUG_KEYSTORE_PASSWORD }}
+          DEBUG_KEY_ALIAS: ${{ secrets.DEBUG_KEY_ALIAS }}
+          DEBUG_KEY_PASSWORD: ${{ secrets.DEBUG_KEY_PASSWORD }}
+        run: |
+          bash scripts/run-gradle-with-network-retry.sh ./gradlew assembleDebug \
+            -PversionName="${{ steps.version.outputs.VERSION_NAME }}" \
+            -PversionCode="${{ steps.version.outputs.VERSION_CODE }}" \
+            --stacktrace \
+            '-Dorg.gradle.jvmargs=-Xmx3584m -Dfile.encoding=UTF-8'
+
+      - name: Verify Debug APK signature, metadata and package assets
+        env:
+          DEBUG_KEYSTORE_PASSWORD: ${{ secrets.DEBUG_KEYSTORE_PASSWORD }}
+          DEBUG_KEY_ALIAS: ${{ secrets.DEBUG_KEY_ALIAS }}
+        run: |
+          ./scripts/verify-and-package-debug.sh \
+            "${{ steps.version.outputs.VERSION_NAME }}" \
+            "${{ steps.version.outputs.VERSION_CODE }}" \
+            "app/build/outputs/apk/debug/app-debug.apk" \
+            "${RUNNER_TEMP}/debug-dist.jks" \
+            "${DEBUG_KEY_ALIAS}" \
+            "debug-assets"
+
+      - name: Upload signed Debug distribution APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-debug-dist-apk
+          path: |
+            debug-assets/gym-slut-${{ steps.version.outputs.VERSION_NAME }}.apk
+            debug-assets/gym-slut-${{ steps.version.outputs.VERSION_NAME }}.apk.sha256
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Write download instructions to job summary
+        env:
+          VERSION_NAME: ${{ steps.version.outputs.VERSION_NAME }}
+          VERSION_CODE: ${{ steps.version.outputs.VERSION_CODE }}
+          RUN_ID: ${{ github.run_id }}
+          REF_NAME: ${{ github.ref_name }}
+          COMMIT_SHA: ${{ github.sha }}
+          REASON: ${{ inputs.reason }}
+        run: |
+          {
+            echo "## Gym Slut (Debug) — APK Assinado de Distribuição"
+            echo ""
+            echo "| Campo | Valor |"
+            echo "| :--- | :--- |"
+            echo "| \`applicationId\` | \`com.gymslut.app.debug\` |"
+            echo "| \`versionName\` | \`${VERSION_NAME}\` |"
+            echo "| \`versionCode\` | \`${VERSION_CODE}\` |"
+            echo "| Ref | \`${REF_NAME}\` |"
+            echo "| Commit | \`${COMMIT_SHA}\` |"
+            if [[ -n "${REASON}" ]]; then
+              echo "| Motivo | ${REASON} |"
+            fi
+            echo "| Artifact | \`android-debug-dist-apk\` (30 dias) |"
+            echo ""
+            echo "### Baixar, conferir e instalar via CLI"
+            echo ""
+            echo '```bash'
+            echo "gh run download ${RUN_ID} -n android-debug-dist-apk -D ./debug-apk"
+            echo "cd ./debug-apk && sha256sum -c gym-slut-${VERSION_NAME}.apk.sha256"
+            echo "adb install -r gym-slut-${VERSION_NAME}.apk"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Clean up temporary keystore
+        if: always()
+        run: rm -f "${RUNNER_TEMP}/debug-dist.jks"
