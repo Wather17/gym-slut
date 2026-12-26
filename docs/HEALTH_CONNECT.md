@@ -83,23 +83,29 @@ Este documento descreve a política de privacidade, o passo a passo de configura
 
 ---
 
-## 5. Regras dos 5 Cruzamentos Educativos e Notas na Dieta
+## 5. Regras dos 6 Cruzamentos Educativos e Notas na Dieta
 
-Todos os cálculos ficam em `core/health/HealthInsightsCalculator.kt` (função pura determinística, sem I/O e sem acesso direto ao relógio do sistema). Os cruzamentos **nunca** alteram metas, porções ou cronograma automaticamente.
+Todos os cálculos ficam em `core/health/HealthInsightsCalculator.kt` (função pura determinística, sem I/O e sem acesso direto ao relógio do sistema). Os cruzamentos são exclusivamente informativos: **nunca** alteram metas, porções, cronograma ou dados do usuário.
+
+### Leitura do Cartão de Sono (Fallback de Última Noite)
+- Quando hoje não possui `sleepDurationMinutes` registrado, `resolveLastLoggedSleepEntry` (em `feature/health/HealthSleepSection.kt`) exibe a **última noite registrada** com duração até hoje (`<= today`), indicando a data abreviada no subtítulo (ex.: `Última noite · 24/12` ou `HH:mm → HH:mm · 24/12`).
+- Quando não há nenhum registro de sono válido até hoje, o cartão exibe `—` (sem prometer valor ausente).
 
 ### Limiares e Referências
 - **Sono curto:** `< 6h` (`< 360 min`).
 - **Sono adequado:** `>= 7h` (`>= 420 min`).
 - **Amostra mínima nos cruzamentos em faixas:** `>= 3` dias válidos em **cada** faixa.
 - **Comparação semanal de passos (NEAT):** `>= 4` dias com passos nos últimos 7d **e** `>= 4` dias nos 7d anteriores; delta relevante quando `|Δ| >= 20%`.
+- **Comparação semanal de gasto estimado:** `>= 4` dias com gasto total estimado (`activeCaloriesKcal + restCaloriesKcal`, ambos presentes no dia) nos últimos 7d **e** `>= 4` dias nos 7d anteriores (`MIN_DAYS_FOR_NEAT_WEEKLY_COMPARISON = 4`).
 - **Meta de referência de hidratação:** `35 mL/kg` usando a pesagem mais recente até hoje (arredondada de 50 em 50 mL e limitada a `1.500–5.000 mL`). Sem pesagens, usa fallback **`2.000 mL`**. Baixa hidratação = `< 75%` da referência.
 
-### Os 5 Cruzamentos
+### Os 6 Cruzamentos
 1. **Sono × Dieta** (28d): compara aderência média (%) dos check-ins de dieta entre dias com sono `>= 7h` e dias com sono `< 6h` (`>= 3` dias com sono + check-in em cada faixa).
 2. **Sono × Treinos** (28d): compara a taxa (%) de dias com treino concluído entre noites `>= 7h` e `< 6h` (`>= 3` noites em cada faixa).
 3. **Sono × Oscilação de Peso** (28d): compara a variação média diária de peso (1ª pesagem cronológica do dia vs pesagem anterior) após noites `>= 7h` vs `< 6h` (`>= 3` pares em cada faixa).
 4. **Passos (NEAT) × Peso** (14d): compara a média diária de passos dos últimos 7d vs os 7d anteriores (`>= 4` dias em cada semana) junto da variação semanal da média móvel de peso quando disponível.
 5. **Hidratação × Rotina** (28d): compara taxa de treino e aderência da dieta (quando há check-ins) entre dias `>= meta` e dias `< 75% da meta` (`>= 3` dias em cada faixa).
+6. **Gasto estimado × Tendência de peso** (14d): compara a média diária de gasto total estimado (`activeCaloriesKcal + restCaloriesKcal`, ambos presentes) dos últimos 7d vs os 7d anteriores (`>= 4` dias em cada semana) lado a lado com a variação semanal da média móvel de peso quando disponível.
 
 ### Notas Educativas em `DietAdherenceAndReviewCalculator`
 `HealthInsightsCalculator.buildDietContextNotes(...)` anexa até 3 observações contextuais em PT-BR à revisão da dieta:
@@ -137,7 +143,7 @@ O simulador `DebugHealthSimulator` fica **100% isolado em `app/src/debug/`** (au
      - Dias com hidratação adequada (`2.500–3.200 mL`) e dias baixos (`1.100–1.400 mL`).
      - **`offset = 4` (4 dias atrás):** noite sem estágios (`sleepDeep/Rem/Light/Awake = null`).
      - **`offset = 3` (3 dias atrás):** registro parcial sem água (`hydrationMl = null`).
-3. Para exercitar os 5 cruzamentos na íntegra, combine o cenário de Saúde com um preset que contenha histórico de treinos, dieta e pesagens (ou carregue os simuladores de Peso/Cintura) e navegue até **Saúde** e **Dieta → Reavaliação**.
+3. Para exercitar os 6 cruzamentos na íntegra, combine o cenário de Saúde com um preset que contenha histórico de treinos, dieta e pesagens (ou carregue os simuladores de Peso/Cintura) e navegue até **Saúde** e **Dieta → Reavaliação**.
 4. Use **Debug Time Travel** (`+1 dia`, `+7 dias` ou `Hoje real`) para conferir atualização de janelas e diagnósticos.
 5. Para inspecionar o estado, use **Atualizar** / **Copiar resumo** no **Inspetor de Banco (Room)** — o relatório inclui `daily_health_metrics`, `hydration_entries` e a seção `Saúde (Health Connect):` (disponibilidade, total de dias, última noite de sono, passos de hoje, água de hoje, contagem de registros de hidratação, dias sem água, última sync, `initialBackfillCompleted`, `lastSyncOutcome` e resumo técnico sem PII).
 6. Em **Configurações → Saúde (Health Connect)**, use **Reimportar histórico** para forçar um novo backfill completo (`180d` com `READ_HEALTH_DATA_HISTORY`, `30d` sem ela).

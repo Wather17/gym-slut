@@ -193,20 +193,21 @@ A integração com o **Android Health Connect** é opcional, somente leitura e 1
 
 Na tela **Saúde**, alterne entre as janelas **7d**, **14d** e **28d**:
 
-- **Sono (destaque):** duração total atribuída ao dia em que você acordou (noites que cruzam a meia-noite contam no dia seguinte), média de dormir/acordar, contagem de noites adequadas (`>= 7h`) e curtas (`< 6h`), além da distribuição de estágios (**Profundo**, **REM**, **Leve** e **Acordado**) quando enviados pelo relógio/pulseira.
+- **Sono (destaque):** duração total atribuída ao dia em que você acordou (noites que cruzam a meia-noite contam no dia seguinte), média de dormir/acordar, contagem de noites adequadas (`>= 7h`) e curtas (`< 6h`), além da distribuição de estágios (**Profundo**, **REM**, **Leve** e **Acordado**) quando enviados pelo relógio/pulseira. Quando não há sono registrado para hoje, o cartão mostra o último registro de sono até hoje indicando a data (ex.: `Última noite · 24/12`); sem nenhum registro válido até hoje, exibe `—`.
 - **Passos (NEAT):** total diário de passos e comparação dos últimos 7 dias com os 7 dias anteriores para acompanhar variações no gasto fora do treino.
 - **Hidratação:** total diário em mL comparado à referência educativa de `35 mL/kg` (usando seu peso mais recente, entre `1,5 L` e `5,0 L`; fallback de `2,0 L` sem pesagens).
 
 ### Interpretando os cruzamentos educativos
 
-Quando há dados suficientes nas duas faixas comparadas, a seção **Cruzamentos com sua Rotina** exibe:
+Quando há dados suficientes nas duas faixas comparadas, a seção **Cruzamentos com sua Rotina** exibe os 6 cruzamentos abaixo:
 
 - **Sono × Dieta:** aderência média dos check-ins alimentares em dias com sono `>= 7h` vs `< 6h`.
 - **Sono × Treinos:** taxa de dias com treino concluído após noites `>= 7h` vs `< 6h`.
 - **Sono × Oscilação de Peso:** variação média diária na balança após noites `>= 7h` vs `< 6h` (útil para reconhecer retenção hídrica).
 - **Passos (NEAT) × Peso:** mudança semanal dos passos lado a lado com a variação da média móvel de peso.
 - **Hidratação × Rotina:** comparação de treinos e aderência da dieta entre dias na meta e dias abaixo de `75%` da referência.
+- **Gasto estimado × Tendência de peso:** em janela de 14 dias (com pelo menos `4` dias de gasto total estimado em cada semana), compara a média diária de gasto estimado dos últimos 7 dias com os 7 dias anteriores junto da variação semanal da média móvel de peso quando disponível.
 
-Os cruzamentos e as notas exibidas na revisão da dieta são apenas informativos — nunca alteram suas metas, porções ou treinos automaticamente, e na v1 não afetam XP nem streak da Gamificação.
+Os cruzamentos e as notas exibidas na revisão da dieta são apenas informativos — nunca alteram suas metas, porções, treinos ou dados automaticamente, e na v1 não afetam XP nem streak da Gamificação.
 
 - **Detalhes técnicos e troubleshooting:** consulte [HEALTH_CONNECT.md](HEALTH_CONNECT.md).
