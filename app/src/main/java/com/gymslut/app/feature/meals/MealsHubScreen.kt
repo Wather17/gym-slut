@@ -3,6 +3,7 @@ package com.gymslut.app.feature.meals
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -69,20 +70,15 @@ import com.gymslut.app.data.local.entity.FoodItemEntity
 import com.gymslut.app.data.local.entity.MealPlanEntity
 import com.gymslut.app.data.model.MealPlanTransferFoodDto
 
-enum class MealsHubTab(val labelPtBr: String) {
-    PLANS("Planos"),
-    SHOPPING("Compras"),
-    BUDGET("Orçamento"), // i18n-ignore: legacy labelPtBr property
-    FOODS("Alimentos")
+enum class MealsHubTab(@StringRes val labelRes: Int) {
+    PLANS(R.string.meals_tab_plans),
+    SHOPPING(R.string.meals_tab_shopping),
+    BUDGET(R.string.meals_tab_budget),
+    FOODS(R.string.meals_tab_foods)
 }
 
 @Composable
-private fun MealsHubTab.localizedLabel(): String = when (this) {
-    MealsHubTab.PLANS -> stringResource(R.string.meals_tab_plans)
-    MealsHubTab.SHOPPING -> stringResource(R.string.meals_tab_shopping)
-    MealsHubTab.BUDGET -> stringResource(R.string.meals_tab_budget)
-    MealsHubTab.FOODS -> stringResource(R.string.meals_tab_foods)
-}
+private fun MealsHubTab.localizedLabel(): String = stringResource(labelRes)
 
 @Composable
 internal fun MealsHubTabBar(
