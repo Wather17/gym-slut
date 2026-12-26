@@ -28,7 +28,7 @@
     <!-- Meals Today Summary -->
     <string name="meals_today_title">Today\'s diet</string>
     <string name="meals_today_no_active_plan">No active meal plan</string>
-    <string name="meals_today_activate_hint">Activate a plan in the Diet tab.</string>
+    <string name="meals_today_setup_cta">Set up ›</string>
     <string name="meals_today_no_meals">No meals scheduled for today.</string>
     <string name="meals_today_performed_suffix">" • logged: %1$s"</string>
     <string name="meals_checkin_followed">Followed</string>

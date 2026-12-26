@@ -104,7 +104,6 @@ internal fun AcademyTodayDueCard(
     val spacing = GymSlutTheme.spacing
     GymSlutCard(
         onClick = onClick,
-        borderColor = GymSlutTheme.colors.primary,
         modifier = modifier
             .fillMaxWidth()
             .semantics(mergeDescendants = true) {}
@@ -136,11 +135,12 @@ internal fun AcademyTodayDueCard(
                     color = GymSlutTheme.colors.onSurfaceVariant
                 )
             }
-            GymSlutStatusBadge(text = stringResource(R.string.academy_today_due_badge))
-            Icon(
-                imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-                contentDescription = null,
-                tint = GymSlutTheme.colors.onSurfaceVariant
+            Text(
+                text = "${stringResource(R.string.academy_today_due_badge)} ›",
+                style = MaterialTheme.typography.labelLarge,
+                color = GymSlutTheme.colors.primary,
+                maxLines = 1,
+                softWrap = false
             )
         }
     }

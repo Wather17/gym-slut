@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -15,9 +16,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gymslut.app.R
@@ -275,6 +278,38 @@ fun MealTodaySummaryCard(
 ) {
     val spacing = GymSlutTheme.spacing
     var swappingEntry by remember { mutableStateOf<MealTodayEntry?>(null) }
+    if (state.plan == null) {
+        GymSlutCard(
+            onClick = onClick,
+            modifier = modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = spacing.minTouchTarget)
+                    .padding(horizontal = spacing.lg, vertical = spacing.md),
+                horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = stringResource(R.string.meals_today_no_active_plan),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = GymSlutTheme.colors.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = stringResource(R.string.meals_today_setup_cta),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = GymSlutTheme.colors.primary,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+        }
+        return
+    }
     GymSlutCard(
         modifier = modifier.fillMaxWidth().clickable(onClick = onClick)
     ) {
@@ -283,9 +318,8 @@ fun MealTodaySummaryCard(
             verticalArrangement = Arrangement.spacedBy(spacing.xs)
         ) {
             Text(stringResource(R.string.meals_today_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            Text(state.plan?.name ?: stringResource(R.string.meals_today_no_active_plan), style = MaterialTheme.typography.bodyMedium)
+            Text(state.plan.name, style = MaterialTheme.typography.bodyMedium)
             when {
-                state.plan == null -> Text(stringResource(R.string.meals_today_activate_hint), style = MaterialTheme.typography.bodySmall)
                 state.entries.isEmpty() -> {
                     Text(stringResource(R.string.meals_today_no_meals), style = MaterialTheme.typography.bodySmall)
                     state.adherence?.let {
