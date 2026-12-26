@@ -426,14 +426,10 @@ private fun LevelHeroCard(snapshot: GamificationSnapshot) {
                 color = GymSlutTheme.colors.onSurface
             )
 
-            LinearProgressIndicator(
-                progress = { progress.progressFraction.coerceIn(0f, 1f) },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(8.dp)
-                    .clip(MaterialTheme.shapes.small),
-                color = GymSlutTheme.colors.primary,
-                trackColor = GymSlutTheme.colors.surfaceContainerHighest
+            com.gymslut.app.core.designsystem.components.GymSlutProgressBar(
+                progress = { progress.progressFraction },
+                height = GymSlutTheme.spacing.sm,
+                shape = GymSlutTheme.shapes.small
             )
 
             Row(
@@ -805,14 +801,8 @@ private fun AchievementsSummaryCard(
                     color = GymSlutTheme.colors.primary
                 )
             }
-            LinearProgressIndicator(
-                progress = { fraction },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(6.dp)
-                    .clip(MaterialTheme.shapes.extraSmall),
-                color = GymSlutTheme.colors.primary,
-                trackColor = GymSlutTheme.colors.surfaceContainerHighest
+            com.gymslut.app.core.designsystem.components.GymSlutProgressBar(
+                progress = { fraction }
             )
         }
     }
@@ -973,14 +963,9 @@ private fun DomainXpBreakdownCard(domains: List<DomainXpSummary>) {
                             color = GymSlutTheme.colors.onSurfaceVariant
                         )
                     }
-                    LinearProgressIndicator(
+                    com.gymslut.app.core.designsystem.components.GymSlutProgressBar(
                         progress = { fraction },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(6.dp)
-                            .clip(MaterialTheme.shapes.extraSmall),
-                        color = if (capReached) GymSlutTheme.colors.primary else GymSlutTheme.colors.onSurface,
-                        trackColor = GymSlutTheme.colors.surfaceContainerHighest
+                        color = if (capReached) GymSlutTheme.colors.primary else GymSlutTheme.colors.onSurface
                     )
                 }
             }
@@ -1060,18 +1045,13 @@ private fun AchievementRowCard(achievement: GamificationAchievement) {
                     }
                 )
             }
-            LinearProgressIndicator(
+            com.gymslut.app.core.designsystem.components.GymSlutProgressBar(
                 progress = { progressFraction },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(4.dp)
-                    .clip(MaterialTheme.shapes.extraSmall),
                 color = if (achievement.unlocked) {
                     GymSlutTheme.colors.primary
                 } else {
                     GymSlutTheme.colors.onSurfaceVariant
-                },
-                trackColor = GymSlutTheme.colors.surfaceContainerHighest
+                }
             )
         }
     }

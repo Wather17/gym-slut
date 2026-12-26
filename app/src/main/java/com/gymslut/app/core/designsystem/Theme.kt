@@ -221,6 +221,16 @@ object GymSlutTheme {
         @Composable
         @ReadOnlyComposable
         get() = LocalGymSlutNumericTypography.current
+
+    val shapes: androidx.compose.material3.Shapes
+        @Composable
+        @ReadOnlyComposable
+        get() = MaterialTheme.shapes
+
+    val typography: androidx.compose.material3.Typography
+        @Composable
+        @ReadOnlyComposable
+        get() = MaterialTheme.typography
 }
 
 /**

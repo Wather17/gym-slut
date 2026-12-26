@@ -167,7 +167,7 @@ internal fun MealBudgetScreenContent(
                             Text(
                                 text = stringResource(R.string.meals_budget_missing_items_title, projection.missingItems.size),
                                 style = MaterialTheme.typography.titleSmall,
-                                color = GymSlutTheme.colors.error,
+                                color = GymSlutTheme.colors.onSurface,
                                 fontWeight = FontWeight.SemiBold
                             )
                             GymSlutTextButton(

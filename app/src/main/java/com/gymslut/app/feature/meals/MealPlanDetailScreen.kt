@@ -849,15 +849,14 @@ private fun MealPlanNutritionTargetsCard(
                             ),
                             style = numeric.metricSmall
                         )
-                        LinearProgressIndicator(
+                        com.gymslut.app.core.designsystem.components.GymSlutProgressBar(
                             progress = {
                                 if (targetValue <= 0.0) {
                                     if (actual <= 0.0) 1f else 0f
                                 } else {
                                     (actual / targetValue).toFloat().coerceIn(0f, 1f)
                                 }
-                            },
-                            modifier = Modifier.fillMaxWidth()
+                            }
                         )
                     }
                 }

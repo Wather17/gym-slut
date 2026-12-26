@@ -109,14 +109,8 @@ internal fun GamificationTodayCard(
                         color = GymSlutTheme.colors.onSurfaceVariant
                     )
                 }
-                LinearProgressIndicator(
-                    progress = { state.progressFraction.coerceIn(0f, 1f) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(4.dp)
-                        .clip(MaterialTheme.shapes.extraSmall),
-                    color = GymSlutTheme.colors.primary,
-                    trackColor = GymSlutTheme.colors.surfaceContainerHighest
+                com.gymslut.app.core.designsystem.components.GymSlutProgressBar(
+                    progress = { state.progressFraction }
                 )
                 Text(
                     text = subtitle,

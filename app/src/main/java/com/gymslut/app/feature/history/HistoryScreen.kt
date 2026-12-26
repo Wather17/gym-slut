@@ -493,11 +493,8 @@ private fun MuscleDistributionCard(
                                     color = GymSlutTheme.colors.onSurfaceVariant
                                 )
                             }
-                            LinearProgressIndicator(
-                                progress = { count.toFloat() / max },
-                                modifier = Modifier.fillMaxWidth(),
-                                gapSize = 0.dp,
-                                drawStopIndicator = {}
+                            com.gymslut.app.core.designsystem.components.GymSlutProgressBar(
+                                progress = { count.toFloat() / max }
                             )
                         }
                     }

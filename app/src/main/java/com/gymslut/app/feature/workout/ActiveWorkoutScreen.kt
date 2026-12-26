@@ -280,15 +280,8 @@ internal fun ActiveWorkoutScreenContent(
                             color = GymSlutTheme.colors.primary
                         )
                     }
-                    LinearProgressIndicator(
-                        progress = { progress },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(4.dp)
-                            .clip(MaterialTheme.shapes.extraSmall),
-                        color = GymSlutTheme.colors.primary,
-                        trackColor = GymSlutTheme.colors.surfaceContainerHighest,
-                        drawStopIndicator = {}
+                    com.gymslut.app.core.designsystem.components.GymSlutProgressBar(
+                        progress = { progress }
                     )
                 }
             }
