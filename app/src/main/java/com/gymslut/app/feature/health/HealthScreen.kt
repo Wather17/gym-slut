@@ -75,6 +75,7 @@ import com.gymslut.app.data.local.entity.DailyHealthMetricEntity
 import com.gymslut.app.data.local.entity.HydrationEntryEntity
 import com.gymslut.app.data.local.entity.HydrationEntrySource
 import com.gymslut.app.data.repository.SamsungHealthDomainSelection
+import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.math.roundToInt
 
@@ -318,6 +319,7 @@ internal fun HealthScreenContent(
                 SleepSectionCard(
                     latest = insights.latestMetric,
                     summary = windowSummary,
+                    referenceToday = insights.today,
                     windowDays = state.selectedWindow.days,
                     zoneId = state.zoneId,
                     permissions = state.permissions
@@ -424,10 +426,24 @@ internal fun HealthScreenContent(
     }
 }
 
+internal fun resolveLastLoggedSleepEntry(
+    latest: DailyHealthMetricEntity?,
+    windowMetrics: List<DailyHealthMetricEntity>,
+    referenceToday: LocalDate
+): DailyHealthMetricEntity? {
+    val todayEpochDay = referenceToday.toEpochDay()
+    return latest?.takeIf { it.dateEpochDay == todayEpochDay && it.sleepDurationMinutes != null }
+        ?: windowMetrics
+            .filter { it.dateEpochDay <= todayEpochDay && it.sleepDurationMinutes != null }
+            .maxByOrNull { it.dateEpochDay }
+        ?: latest?.takeIf { it.dateEpochDay <= todayEpochDay && it.sleepDurationMinutes != null }
+}
+
 @Composable
 private fun SleepSectionCard(
     latest: DailyHealthMetricEntity?,
     summary: HealthWindowSummary,
+    referenceToday: LocalDate,
     windowDays: Int,
     zoneId: ZoneId,
     permissions: HealthPermissionsState
@@ -435,6 +451,14 @@ private fun SleepSectionCard(
     val spacing = GymSlutTheme.spacing
     val numeric = GymSlutTheme.numericTypography
     val locale = rememberAppLocale()
+    val lastLoggedSleep = resolveLastLoggedSleepEntry(
+        latest = latest,
+        windowMetrics = summary.metrics,
+        referenceToday = referenceToday
+    )
+    val shortDateSuffix = lastLoggedSleep
+        ?.takeIf { it.dateEpochDay != referenceToday.toEpochDay() }
+        ?.let { HealthFormatters.formatShortDate(it.dateEpochDay, locale) }
 
     GymSlutCard(modifier = Modifier.fillMaxWidth()) {
         Column(
@@ -455,14 +479,17 @@ private fun SleepSectionCard(
             ) {
                 Column {
                     Text(
-                        text = HealthFormatters.formatDurationMinutes(latest?.sleepDurationMinutes),
+                        text = HealthFormatters.formatDurationMinutes(lastLoggedSleep?.sleepDurationMinutes),
                         style = numeric.metricLarge,
                         color = GymSlutTheme.colors.onSurface
                     )
-                    val windowLabel = if (latest?.sleepStartEpochMs != null && latest.sleepEndEpochMs != null) {
-                        "${HealthFormatters.formatTime(latest.sleepStartEpochMs, zoneId)} → ${
-                            HealthFormatters.formatTime(latest.sleepEndEpochMs, zoneId)
+                    val windowLabel = if (lastLoggedSleep?.sleepStartEpochMs != null && lastLoggedSleep.sleepEndEpochMs != null) {
+                        val timeRange = "${HealthFormatters.formatTime(lastLoggedSleep.sleepStartEpochMs, zoneId)} → ${
+                            HealthFormatters.formatTime(lastLoggedSleep.sleepEndEpochMs, zoneId)
                         }"
+                        if (shortDateSuffix != null) "$timeRange · $shortDateSuffix" else timeRange
+                    } else if (shortDateSuffix != null) {
+                        stringResource(R.string.health_sleep_last_night_dated, shortDateSuffix)
                     } else {
                         stringResource(R.string.health_sleep_last_night)
                     }
@@ -486,18 +513,18 @@ private fun SleepSectionCard(
                 }
             }
 
-            val hasStages = latest != null && (
-                latest.sleepDeepMinutes != null ||
-                    latest.sleepRemMinutes != null ||
-                    latest.sleepLightMinutes != null ||
-                    latest.sleepAwakeMinutes != null
+            val hasStages = lastLoggedSleep != null && (
+                lastLoggedSleep.sleepDeepMinutes != null ||
+                    lastLoggedSleep.sleepRemMinutes != null ||
+                    lastLoggedSleep.sleepLightMinutes != null ||
+                    lastLoggedSleep.sleepAwakeMinutes != null
                 )
             if (hasStages) {
                 SleepStagesBar(
-                    deepMinutes = latest.sleepDeepMinutes ?: 0,
-                    remMinutes = latest.sleepRemMinutes ?: 0,
-                    lightMinutes = latest.sleepLightMinutes ?: 0,
-                    awakeMinutes = latest.sleepAwakeMinutes ?: 0
+                    deepMinutes = lastLoggedSleep.sleepDeepMinutes ?: 0,
+                    remMinutes = lastLoggedSleep.sleepRemMinutes ?: 0,
+                    lightMinutes = lastLoggedSleep.sleepLightMinutes ?: 0,
+                    awakeMinutes = lastLoggedSleep.sleepAwakeMinutes ?: 0
                 )
             } else {
                 Text(
@@ -537,7 +564,7 @@ private fun SleepSectionCard(
                     )
                 }
 
-                val efficiencyPercent = latest?.sleepEfficiencyPercent ?: summary.averageSleepEfficiencyPercent
+                val efficiencyPercent = lastLoggedSleep?.sleepEfficiencyPercent ?: summary.averageSleepEfficiencyPercent
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(spacing.sm)
@@ -560,14 +587,14 @@ private fun SleepSectionCard(
                     }
                 }
 
-                if (latest?.sleepScore != null || summary.sleepScoreDaysCount > 0) {
+                if (lastLoggedSleep?.sleepScore != null || summary.sleepScoreDaysCount > 0) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(spacing.sm)
                     ) {
                         MiniMetric(
                             label = stringResource(R.string.health_sleep_score_night),
-                            value = latest?.sleepScore?.toString() ?: "—",
+                            value = lastLoggedSleep?.sleepScore?.toString() ?: "—",
                             modifier = Modifier.weight(1f)
                         )
                         MiniMetric(

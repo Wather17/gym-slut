@@ -148,6 +148,7 @@
 
     <string name="health_sleep_title">SONO</string>
     <string name="health_sleep_last_night">Última noite registrada</string>
+    <string name="health_sleep_last_night_dated">Última noite · %1$s</string>
     <string name="health_average_window_label">MÉDIA %1$dD</string>
     <string name="health_sleep_no_stages">Sem estágios detalhados para a última noite.</string>
     <string name="health_sleep_stage_deep">Profundo</string>
