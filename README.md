@@ -136,6 +136,8 @@ A barra inferior foi desenhada pela intenção real de uso, com **Configuraçõe
 
 ## Documentação
 
+Para o mapa completo da documentação (incluindo assets de marca e licenças em `docs/licenses/`), veja [docs/README.md](docs/README.md).
+
 | Documento | Conteúdo |
 | :--- | :--- |
 | [docs/USER_GUIDE.md](docs/USER_GUIDE.md) | Guia prático de uso do app no dia a dia |
