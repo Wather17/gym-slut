@@ -7,11 +7,15 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -37,11 +41,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -506,51 +512,70 @@ private fun SleepSectionCard(
                 color = GymSlutTheme.colors.outlineVariant
             )
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                MiniMetric(
-                    stringResource(R.string.health_sleep_gte_7h),
-                    pluralStringResource(
-                        R.plurals.health_nights_count,
-                        summary.adequateNightsCount,
-                        summary.adequateNightsCount
-                    )
-                )
-                MiniMetric(
-                    stringResource(R.string.health_sleep_lt_6h),
-                    pluralStringResource(
-                        R.plurals.health_nights_count,
-                        summary.shortNightsCount,
-                        summary.shortNightsCount
-                    )
-                )
-                MiniMetric(
-                    stringResource(R.string.health_sleep_avg_schedule),
-                    "${HealthFormatters.formatMinuteOfDay(summary.averageBedtimeMinuteOfDay)} → ${
-                        HealthFormatters.formatMinuteOfDay(summary.averageWakeTimeMinuteOfDay)
-                    }"
-                )
-            }
-
-            if (latest?.sleepScore != null || latest?.sleepEfficiencyPercent != null || summary.sleepScoreDaysCount > 0) {
+            Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.spacedBy(spacing.sm)
                 ) {
                     MiniMetric(
-                        stringResource(R.string.health_sleep_score_night),
-                        latest?.sleepScore?.toString() ?: "—"
+                        label = stringResource(R.string.health_sleep_gte_7h),
+                        value = pluralStringResource(
+                            R.plurals.health_nights_count,
+                            summary.adequateNightsCount,
+                            summary.adequateNightsCount
+                        ),
+                        modifier = Modifier.weight(1f)
                     )
                     MiniMetric(
-                        stringResource(R.string.health_sleep_score_avg, windowDays),
-                        summary.averageSleepScore?.roundToInt()?.toString() ?: "—"
+                        label = stringResource(R.string.health_sleep_lt_6h),
+                        value = pluralStringResource(
+                            R.plurals.health_nights_count,
+                            summary.shortNightsCount,
+                            summary.shortNightsCount
+                        ),
+                        modifier = Modifier.weight(1f)
                     )
+                }
+
+                val efficiencyPercent = latest?.sleepEfficiencyPercent ?: summary.averageSleepEfficiencyPercent
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(spacing.sm)
+                ) {
                     MiniMetric(
-                        stringResource(R.string.health_sleep_efficiency),
-                        HealthFormatters.formatPercent(latest?.sleepEfficiencyPercent ?: summary.averageSleepEfficiencyPercent)
+                        label = stringResource(R.string.health_sleep_avg_schedule),
+                        value = "${HealthFormatters.formatMinuteOfDay(summary.averageBedtimeMinuteOfDay)} → ${
+                            HealthFormatters.formatMinuteOfDay(summary.averageWakeTimeMinuteOfDay)
+                        }",
+                        modifier = Modifier.weight(1f)
                     )
+                    if (efficiencyPercent != null) {
+                        MiniMetric(
+                            label = stringResource(R.string.health_sleep_efficiency),
+                            value = HealthFormatters.formatPercent(efficiencyPercent),
+                            modifier = Modifier.weight(1f)
+                        )
+                    } else {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
+                }
+
+                if (latest?.sleepScore != null || summary.sleepScoreDaysCount > 0) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(spacing.sm)
+                    ) {
+                        MiniMetric(
+                            label = stringResource(R.string.health_sleep_score_night),
+                            value = latest?.sleepScore?.toString() ?: "—",
+                            modifier = Modifier.weight(1f)
+                        )
+                        MiniMetric(
+                            label = stringResource(R.string.health_sleep_score_avg, windowDays),
+                            value = summary.averageSleepScore?.roundToInt()?.toString() ?: "—",
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                 }
             }
 
@@ -747,38 +772,71 @@ private fun HydrationSectionCard(
                 color = GymSlutTheme.colors.onSurfaceVariant
             )
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(spacing.sm)
-            ) {
-                GymSlutSecondaryButton(
-                    onClick = { onQuickAdd(250) },
+            Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                Row(
                     modifier = Modifier
-                        .weight(1f)
-                        .semantics { contentDescription = add250Cd }
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Max),
+                    horizontalArrangement = Arrangement.spacedBy(spacing.sm)
                 ) {
-                    Text(stringResource(R.string.health_hydration_add_250))
+                    GymSlutSecondaryButton(
+                        onClick = { onQuickAdd(250) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .testTag("hydration_btn_250")
+                            .semantics { contentDescription = add250Cd }
+                    ) {
+                        Text(
+                            text = stringResource(R.string.health_hydration_add_250),
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                    GymSlutSecondaryButton(
+                        onClick = { onQuickAdd(500) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .testTag("hydration_btn_500")
+                            .semantics { contentDescription = add500Cd }
+                    ) {
+                        Text(
+                            text = stringResource(R.string.health_hydration_add_500),
+                            textAlign = TextAlign.Center
+                        )
+                    }
                 }
-                GymSlutSecondaryButton(
-                    onClick = { onQuickAdd(500) },
+                Row(
                     modifier = Modifier
-                        .weight(1f)
-                        .semantics { contentDescription = add500Cd }
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Max),
+                    horizontalArrangement = Arrangement.spacedBy(spacing.sm)
                 ) {
-                    Text(stringResource(R.string.health_hydration_add_500))
+                    GymSlutSecondaryButton(
+                        onClick = onOpenCustomDialog,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .testTag("hydration_btn_other")
+                    ) {
+                        Text(
+                            text = stringResource(R.string.health_hydration_add_other),
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                    GymSlutSecondaryButton(
+                        onClick = onOpenDailyTotalDialog,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .testTag("hydration_btn_total")
+                    ) {
+                        Text(
+                            text = stringResource(R.string.health_hydration_close_daily_total),
+                            textAlign = TextAlign.Center
+                        )
+                    }
                 }
-                GymSlutSecondaryButton(
-                    onClick = onOpenCustomDialog,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text(stringResource(R.string.health_hydration_add_other))
-                }
-            }
-            GymSlutSecondaryButton(
-                onClick = onOpenDailyTotalDialog,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(stringResource(R.string.health_hydration_close_daily_total))
             }
 
             if (todayEntries.isNotEmpty()) {
@@ -1262,9 +1320,13 @@ private fun <T> CorrelationCard(
 }
 
 @Composable
-private fun MiniMetric(label: String, value: String) {
+private fun MiniMetric(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier
+) {
     val numeric = GymSlutTheme.numericTypography
-    Column {
+    Column(modifier = modifier) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,

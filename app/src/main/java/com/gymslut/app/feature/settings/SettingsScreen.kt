@@ -1047,13 +1047,14 @@ private fun HealthConnectSectionCard(
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(spacing.sm),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
                     text = stringResource(R.string.settings_hc_title),
                     style = MaterialTheme.typography.titleMedium,
-                    color = GymSlutTheme.colors.onSurface
+                    color = GymSlutTheme.colors.onSurface,
+                    modifier = Modifier.weight(1f)
                 )
                 GymSlutStatusBadge(
                     text = statusText.uppercase(locale),
