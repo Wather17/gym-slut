@@ -1,12 +1,12 @@
 {
   "_comment": "Ratchet limits for legacy design-system debt. Counts may only decrease; run `python3 -B scripts/verify_design_system.py --write-baseline` after paying down debt.",
   "ratchet": {
-    "alpha_literal": 6,
+    "alpha_literal": 0,
     "empty_state_for_error": 0,
     "legacy_palette_drift": 0,
     "manual_mono_tnum": 0,
     "material_color_scheme": 0,
-    "off_4dp": 6,
+    "off_4dp": 0,
     "raw_circular_progress": 0,
     "raw_dialog": 0,
     "raw_linear_progress": 0,

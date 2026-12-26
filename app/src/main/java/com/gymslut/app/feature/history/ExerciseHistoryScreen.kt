@@ -400,9 +400,9 @@ private fun ExerciseProgressChart(
                         if (index == 0) moveTo(point.x, point.y) else lineTo(point.x, point.y)
                     }
                 }
-                drawPath(path, color = lineColor, style = Stroke(width = 3.dp.toPx()))
+                drawPath(path, color = lineColor, style = Stroke(width = 3.dp.toPx())) // ds-ignore: chart line stroke width
                 coordinates.forEach { point ->
-                    drawCircle(color = pointColor, radius = 5.dp.toPx(), center = point)
+                    drawCircle(color = pointColor, radius = 5.dp.toPx(), center = point) // ds-ignore: chart data point radius
                 }
             }
             Row(
