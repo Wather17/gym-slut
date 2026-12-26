@@ -80,7 +80,7 @@ fun GymSlutErrorState(
 ) {
     val colors = GymSlutTheme.colors
     val spacing = GymSlutTheme.spacing
-    val shape = RoundedCornerShape(12.dp)
+    val shape = MaterialTheme.shapes.medium
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -134,8 +134,8 @@ fun GymSlutLoadingState(
 ) {
     val colors = GymSlutTheme.colors
     val spacing = GymSlutTheme.spacing
-    val cardShape = RoundedCornerShape(12.dp)
-    val barShape = RoundedCornerShape(4.dp)
+    val cardShape = MaterialTheme.shapes.medium
+    val barShape = RoundedCornerShape(spacing.xs)
     val rowCount = rows.coerceAtLeast(1)
 
     Column(

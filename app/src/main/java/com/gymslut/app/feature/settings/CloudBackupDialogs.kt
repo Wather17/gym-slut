@@ -22,8 +22,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -124,7 +122,7 @@ internal fun CloudBackupConfigDialog(
                     ),
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(
+                GymSlutTextField(
                     value = secretAccessKey,
                     onValueChange = { secretAccessKey = it },
                     label = { Text(stringResource(R.string.settings_cloud_secret_key_label)) },
@@ -140,13 +138,6 @@ internal fun CloudBackupConfigDialog(
                         autoCorrectEnabled = false
                     ),
                     modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.extraSmall,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = GymSlutTheme.colors.primary,
-                        unfocusedBorderColor = GymSlutTheme.colors.outlineVariant,
-                        focusedContainerColor = GymSlutTheme.colors.surfaceContainerLow,
-                        unfocusedContainerColor = GymSlutTheme.colors.surfaceContainerLow
-                    ),
                     visualTransformation = if (showSecret) {
                         VisualTransformation.None
                     } else {

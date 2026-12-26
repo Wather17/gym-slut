@@ -19,7 +19,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -46,6 +45,8 @@ import com.gymslut.app.core.designsystem.GymSlutTheme
 import com.gymslut.app.core.designsystem.components.GymSlutAccentCard
 import com.gymslut.app.core.designsystem.components.GymSlutCard
 import com.gymslut.app.core.designsystem.components.GymSlutEmptyState
+import com.gymslut.app.core.designsystem.components.GymSlutErrorState
+import com.gymslut.app.core.designsystem.components.GymSlutLoadingState
 import com.gymslut.app.core.designsystem.components.GymSlutPrimaryButton
 import com.gymslut.app.core.designsystem.components.GymSlutSecondaryButton
 import com.gymslut.app.core.designsystem.components.GymSlutSectionHeader
@@ -89,36 +90,33 @@ internal fun AcademyDashboardScreenContent(
     val resolvedError = state.errorMessageRes?.let { stringResource(it) } ?: state.errorMessage
 
     if (state.isLoading) {
-        Box(
+        GymSlutLoadingState(
+            rows = 3,
             modifier = Modifier
                 .fillMaxSize()
-                .background(GymSlutTheme.colors.background),
-            contentAlignment = Alignment.Center
-        ) {
-            CircularProgressIndicator()
-        }
+                .background(GymSlutTheme.colors.background)
+        )
         return
     }
 
     if (resolvedError != null && stats.totalActiveCards == 0) {
-        GymSlutEmptyState(
-            title = stringResource(R.string.academy_dashboard_error_title),
-            description = resolvedError,
-            modifier = Modifier.background(GymSlutTheme.colors.background),
-            action = {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(spacing.sm)
-                ) {
-                    GymSlutPrimaryButton(onClick = onRetrySync) {
-                        Text(stringResource(R.string.action_retry))
-                    }
-                    GymSlutTextButton(onClick = onOpenSettings) {
-                        Text(stringResource(R.string.academy_dashboard_open_settings))
-                    }
-                }
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(GymSlutTheme.colors.background),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            GymSlutErrorState(
+                title = stringResource(R.string.academy_dashboard_error_title),
+                description = resolvedError,
+                retryLabel = stringResource(R.string.action_retry),
+                onRetry = onRetrySync
+            )
+            GymSlutTextButton(onClick = onOpenSettings) {
+                Text(stringResource(R.string.academy_dashboard_open_settings))
             }
-        )
+        }
         return
     }
 

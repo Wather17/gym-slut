@@ -81,7 +81,6 @@ import com.gymslut.app.core.notification.ReminderRecurrence
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.gymslut.app.core.designsystem.GeistMonoFontFamily
 import com.gymslut.app.core.designsystem.GymSlutTheme
 import com.gymslut.app.core.designsystem.components.GymSlutCard
 import com.gymslut.app.core.designsystem.components.GymSlutConfirmDialog
@@ -847,10 +846,7 @@ private fun HistoryMonthHeader(
                 )
                 Text(
                     text = countLabel,
-                    style = MaterialTheme.typography.bodySmall.copy(
-                        fontFamily = GeistMonoFontFamily,
-                        fontFeatureSettings = "tnum"
-                    ),
+                    style = GymSlutTheme.numericTypography.metricSmall,
                     color = GymSlutTheme.colors.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
