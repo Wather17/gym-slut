@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -31,6 +32,7 @@ import androidx.compose.ui.res.stringResource
 import com.gymslut.app.R
 import com.gymslut.app.core.designsystem.GymSlutTheme
 import com.gymslut.app.core.designsystem.components.GymSlutBottomSheet
+import com.gymslut.app.core.designsystem.components.GymSlutDestructiveButton
 import com.gymslut.app.core.designsystem.components.GymSlutSecondaryButton
 import com.gymslut.app.core.designsystem.components.GymSlutStatusBadge
 import com.gymslut.app.core.locale.rememberAppLocale
@@ -48,7 +50,8 @@ internal fun EquipmentDetailSheet(
     linkedExercises: List<ExerciseWithEquipment>,
     fileResolver: (String?) -> File?,
     onDismiss: () -> Unit,
-    onEditEquipment: () -> Unit
+    onEditEquipment: () -> Unit,
+    onDeleteEquipment: (() -> Unit)? = null
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     GymSlutBottomSheet(
@@ -59,7 +62,8 @@ internal fun EquipmentDetailSheet(
             equipment = equipment,
             linkedExercises = linkedExercises,
             fileResolver = fileResolver,
-            onEditEquipment = onEditEquipment
+            onEditEquipment = onEditEquipment,
+            onDeleteEquipment = onDeleteEquipment
         )
     }
 }
@@ -69,7 +73,8 @@ internal fun EquipmentDetailSheetContent(
     equipment: EquipmentEntity,
     linkedExercises: List<ExerciseWithEquipment>,
     fileResolver: (String?) -> File?,
-    onEditEquipment: () -> Unit
+    onEditEquipment: () -> Unit,
+    onDeleteEquipment: (() -> Unit)? = null
 ) {
     val spacing = GymSlutTheme.spacing
     val locale = rememberAppLocale()
@@ -189,6 +194,17 @@ internal fun EquipmentDetailSheetContent(
             Icon(imageVector = Icons.Outlined.Edit, contentDescription = null)
             Spacer(modifier = Modifier.width(spacing.xs))
             Text(stringResource(R.string.equipment_detail_edit_action))
+        }
+
+        if (onDeleteEquipment != null) {
+            GymSlutDestructiveButton(
+                onClick = onDeleteEquipment,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(imageVector = Icons.Outlined.Delete, contentDescription = null)
+                Spacer(modifier = Modifier.width(spacing.xs))
+                Text(stringResource(R.string.catalog_delete_equipment_cd))
+            }
         }
     }
 

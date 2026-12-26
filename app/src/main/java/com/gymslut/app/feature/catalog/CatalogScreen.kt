@@ -7,9 +7,10 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -25,9 +27,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Clear
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -44,6 +46,7 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -55,7 +58,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -66,16 +71,18 @@ import com.gymslut.app.core.media.CatalogImageResolver
 import com.gymslut.app.core.media.YouTubeLinkHelper
 import com.gymslut.app.data.local.localization.CatalogLocalization
 import com.gymslut.app.data.local.localization.localizedLabel
-import com.gymslut.app.feature.academy.AcademyCatalogShortcutCard
 import kotlinx.coroutines.launch
 import java.io.File
 import com.gymslut.app.core.designsystem.GymSlutTheme
+import com.gymslut.app.core.designsystem.components.GymSlutBottomSheet
 import com.gymslut.app.core.designsystem.components.GymSlutCard
 import com.gymslut.app.core.designsystem.components.GymSlutConfirmDialog
 import com.gymslut.app.core.designsystem.components.GymSlutDialog
 import com.gymslut.app.core.designsystem.components.GymSlutEmptyState
 import com.gymslut.app.core.designsystem.components.GymSlutFab
 import com.gymslut.app.core.designsystem.components.GymSlutFilterChip
+import com.gymslut.app.core.designsystem.components.GymSlutPrimaryButton
+import com.gymslut.app.core.designsystem.components.GymSlutSecondaryButton
 import com.gymslut.app.core.designsystem.components.GymSlutTextButton
 import com.gymslut.app.core.designsystem.components.GymSlutTextField
 import com.gymslut.app.core.designsystem.components.gymSlutSegmentedButtonColors
@@ -184,6 +191,7 @@ internal fun CatalogScreenContent(
     }
     var deletingExercise by remember { mutableStateOf<ExerciseWithEquipment?>(null) }
     var inspectingExercise by remember { mutableStateOf<ExerciseWithEquipment?>(null) }
+    var showFiltersSheet by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(state.feedbackMessage) {
         val message = state.feedbackMessage
@@ -229,16 +237,10 @@ internal fun CatalogScreenContent(
                 .padding(innerPadding)
                 .padding(horizontal = spacing.lg)
         ) {
-            AcademyCatalogShortcutCard(
-                dueCount = state.academyDueCount,
-                onClick = onOpenAcademy,
-                modifier = Modifier.padding(top = spacing.sm)
-            )
-
             SingleChoiceSegmentedButtonRow(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = spacing.xs)
+                    .padding(top = spacing.sm)
             ) {
                 CatalogTab.entries.forEachIndexed { index, tab ->
                     SegmentedButton(
@@ -251,85 +253,108 @@ internal fun CatalogScreenContent(
                         ),
                         colors = gymSlutSegmentedButtonColors()
                     ) {
-                        Text(text = stringResource(tab.labelRes))
+                        Text(
+                            text = stringResource(tab.labelRes),
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(spacing.md))
+            Spacer(modifier = Modifier.height(spacing.sm))
 
-            GymSlutTextField(
-                value = state.searchQuery,
-                onValueChange = onUpdateSearchQuery,
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                placeholder = {
-                    Text(
-                        stringResource(
-                            if (state.activeTab == CatalogTab.EXERCISES) {
-                                R.string.catalog_search_exercise_placeholder
-                            } else {
-                                R.string.catalog_search_equipment_placeholder
-                            }
+                horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                GymSlutTextField(
+                    value = state.searchQuery,
+                    onValueChange = onUpdateSearchQuery,
+                    modifier = Modifier.weight(1f),
+                    singleLine = true,
+                    placeholder = {
+                        Text(
+                            text = stringResource(
+                                if (state.activeTab == CatalogTab.EXERCISES) {
+                                    R.string.catalog_search_exercise_placeholder
+                                } else {
+                                    R.string.catalog_search_equipment_placeholder
+                                }
+                            ),
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
                         )
-                    )
-                },
-                leadingIcon = {
-                    Icon(Icons.Outlined.Search, contentDescription = null)
-                },
-                trailingIcon = {
-                    if (state.hasActiveFilters) {
-                        IconButton(onClick = onClearFilters) {
-                            Icon(
-                                Icons.Outlined.Clear,
-                                contentDescription = stringResource(R.string.catalog_clear_filters_cd)
-                            )
+                    },
+                    leadingIcon = {
+                        Icon(Icons.Outlined.Search, contentDescription = null)
+                    },
+                    trailingIcon = {
+                        if (state.searchQuery.isNotEmpty()) {
+                            IconButton(onClick = { onUpdateSearchQuery("") }) {
+                                Icon(
+                                    Icons.Outlined.Clear,
+                                    contentDescription = stringResource(R.string.catalog_clear_search_cd)
+                                )
+                            }
                         }
                     }
+                )
+
+                val filtersLabel = if (state.activeFilterCount > 0) {
+                    stringResource(R.string.catalog_filters_button_count, state.activeFilterCount)
+                } else {
+                    stringResource(R.string.catalog_filters_button)
                 }
-            )
+                GymSlutSecondaryButton(
+                    onClick = { showFiltersSheet = true },
+                    modifier = Modifier.testTag("catalog_filters_button"),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.FilterList,
+                        contentDescription = null
+                    )
+                    Spacer(modifier = Modifier.width(spacing.xs))
+                    Text(
+                        text = filtersLabel,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
 
             Spacer(modifier = Modifier.height(spacing.sm))
 
             if (state.activeTab == CatalogTab.EXERCISES) {
-                ExerciseFilterRow(
-                    selectedMuscle = state.selectedMuscle,
-                    onSelectMuscle = onSelectMuscleFilter,
-                    selectedEquipmentId = state.selectedEquipmentId,
-                    equipmentList = state.allEquipment,
-                    onSelectEquipment = onSelectEquipmentFilter
-                )
-                Spacer(modifier = Modifier.height(spacing.sm))
                 ExerciseList(
                     items = state.exercises,
                     fileResolver = onResolveMediaFile,
-                    onInspect = { item -> inspectingExercise = item },
-                    onEdit = { item ->
-                        onClearFormError()
-                        editingExerciseId = item.exercise.id
-                        showExerciseDialog = true
-                    },
-                    onDelete = { item -> deletingExercise = item }
+                    onInspect = { item -> inspectingExercise = item }
                 )
             } else {
-                EquipmentFilterRow(
-                    selectedCategory = state.selectedCategory,
-                    onSelectCategory = onSelectCategoryFilter
-                )
-                Spacer(modifier = Modifier.height(spacing.sm))
                 EquipmentList(
                     items = state.filteredEquipment,
                     fileResolver = onResolveMediaFile,
-                    onInspect = { eq -> inspectingEquipment = eq },
-                    onEdit = { eq ->
-                        onClearFormError()
-                        editingEquipmentId = eq.id
-                        showEquipmentDialog = true
-                    },
-                    onDelete = { eq -> deletingEquipment = eq }
+                    onInspect = { eq -> inspectingEquipment = eq }
                 )
             }
         }
+    }
+
+    if (showFiltersSheet) {
+        CatalogFiltersSheet(
+            state = state,
+            onDismiss = { showFiltersSheet = false },
+            onSelectMuscle = onSelectMuscleFilter,
+            onSelectEquipment = onSelectEquipmentFilter,
+            onSelectCategory = onSelectCategoryFilter,
+            onClearFilters = onClearFilters
+        )
     }
 
     if (showEquipmentDialog) {
@@ -416,6 +441,10 @@ internal fun CatalogScreenContent(
                 onClearFormError()
                 editingEquipmentId = target.id
                 showEquipmentDialog = true
+            },
+            onDeleteEquipment = {
+                inspectingEquipment = null
+                deletingEquipment = target
             }
         )
     }
@@ -440,6 +469,11 @@ internal fun CatalogScreenContent(
                 onClearFormError()
                 editingExerciseId = target.exercise.id
                 showExerciseDialog = true
+            },
+            onDeleteExercise = {
+                referenceError = null
+                inspectingExercise = null
+                deletingExercise = target
             }
         )
     }
@@ -475,76 +509,145 @@ internal fun CatalogScreenContent(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-private fun ExerciseFilterRow(
-    selectedMuscle: MuscleGroup?,
+private fun CatalogFiltersSheet(
+    state: CatalogUiState,
+    onDismiss: () -> Unit,
     onSelectMuscle: (MuscleGroup?) -> Unit,
-    selectedEquipmentId: Long?,
-    equipmentList: List<EquipmentEntity>,
-    onSelectEquipment: (Long?) -> Unit
+    onSelectEquipment: (Long?) -> Unit,
+    onSelectCategory: (EquipmentCategory?) -> Unit,
+    onClearFilters: () -> Unit
 ) {
     val spacing = GymSlutTheme.spacing
     val locale = rememberAppLocale()
-    Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
-        Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(spacing.sm)
-        ) {
-            GymSlutFilterChip(
-                selected = selectedMuscle == null,
-                onClick = { onSelectMuscle(null) },
-                label = stringResource(R.string.catalog_filter_all_muscles)
-            )
-            MuscleGroup.entries.forEach { muscle ->
-                GymSlutFilterChip(
-                    selected = selectedMuscle == muscle,
-                    onClick = { onSelectMuscle(if (selectedMuscle == muscle) null else muscle) },
-                    label = muscle.localizedLabel(locale)
-                )
-            }
-        }
-        Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(spacing.sm)
-        ) {
-            GymSlutFilterChip(
-                selected = selectedEquipmentId == null,
-                onClick = { onSelectEquipment(null) },
-                label = stringResource(R.string.catalog_filter_all_equipment)
-            )
-            equipmentList.forEach { eq ->
-                GymSlutFilterChip(
-                    selected = selectedEquipmentId == eq.id,
-                    onClick = { onSelectEquipment(if (selectedEquipmentId == eq.id) null else eq.id) },
-                    label = CatalogLocalization.localizeEquipmentName(eq, locale)
-                )
-            }
-        }
-    }
-}
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-@Composable
-private fun EquipmentFilterRow(
-    selectedCategory: EquipmentCategory?,
-    onSelectCategory: (EquipmentCategory?) -> Unit
-) {
-    val spacing = GymSlutTheme.spacing
-    val locale = rememberAppLocale()
-    Row(
-        modifier = Modifier.horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(spacing.sm)
+    GymSlutBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState
     ) {
-        GymSlutFilterChip(
-            selected = selectedCategory == null,
-            onClick = { onSelectCategory(null) },
-            label = stringResource(R.string.catalog_filter_all_categories)
-        )
-        EquipmentCategory.entries.forEach { category ->
-            GymSlutFilterChip(
-                selected = selectedCategory == category,
-                onClick = { onSelectCategory(if (selectedCategory == category) null else category) },
-                label = category.localizedLabel(locale)
-            )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = spacing.lg)
+                .padding(bottom = spacing.xl),
+            verticalArrangement = Arrangement.spacedBy(spacing.md)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = stringResource(R.string.catalog_filters_sheet_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = GymSlutTheme.colors.onSurface
+                )
+                GymSlutTextButton(
+                    onClick = onClearFilters,
+                    enabled = state.hasActiveFilters
+                ) {
+                    Text(
+                        text = stringResource(R.string.catalog_clear_filters_cd),
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            if (state.activeTab == CatalogTab.EXERCISES) {
+                Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                    Text(
+                        text = stringResource(R.string.catalog_filters_muscle_label),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = GymSlutTheme.colors.onSurfaceVariant
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                        verticalArrangement = Arrangement.spacedBy(spacing.xs)
+                    ) {
+                        GymSlutFilterChip(
+                            selected = state.selectedMuscle == null,
+                            onClick = { onSelectMuscle(null) },
+                            label = stringResource(R.string.catalog_filter_all_muscles)
+                        )
+                        MuscleGroup.entries.forEach { muscle ->
+                            GymSlutFilterChip(
+                                selected = state.selectedMuscle == muscle,
+                                onClick = {
+                                    onSelectMuscle(if (state.selectedMuscle == muscle) null else muscle)
+                                },
+                                label = muscle.localizedLabel(locale)
+                            )
+                        }
+                    }
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                    Text(
+                        text = stringResource(R.string.catalog_filters_equipment_label),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = GymSlutTheme.colors.onSurfaceVariant
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                        verticalArrangement = Arrangement.spacedBy(spacing.xs)
+                    ) {
+                        GymSlutFilterChip(
+                            selected = state.selectedEquipmentId == null,
+                            onClick = { onSelectEquipment(null) },
+                            label = stringResource(R.string.catalog_filter_all_equipment)
+                        )
+                        state.allEquipment.forEach { eq ->
+                            GymSlutFilterChip(
+                                selected = state.selectedEquipmentId == eq.id,
+                                onClick = {
+                                    onSelectEquipment(if (state.selectedEquipmentId == eq.id) null else eq.id)
+                                },
+                                label = CatalogLocalization.localizeEquipmentName(eq, locale)
+                            )
+                        }
+                    }
+                }
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                    Text(
+                        text = stringResource(R.string.catalog_filters_category_label),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = GymSlutTheme.colors.onSurfaceVariant
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                        verticalArrangement = Arrangement.spacedBy(spacing.xs)
+                    ) {
+                        GymSlutFilterChip(
+                            selected = state.selectedCategory == null,
+                            onClick = { onSelectCategory(null) },
+                            label = stringResource(R.string.catalog_filter_all_categories)
+                        )
+                        EquipmentCategory.entries.forEach { category ->
+                            GymSlutFilterChip(
+                                selected = state.selectedCategory == category,
+                                onClick = {
+                                    onSelectCategory(if (state.selectedCategory == category) null else category)
+                                },
+                                label = category.localizedLabel(locale)
+                            )
+                        }
+                    }
+                }
+            }
+
+            GymSlutPrimaryButton(
+                onClick = onDismiss,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(text = stringResource(R.string.catalog_filters_apply))
+            }
         }
     }
 }
@@ -553,9 +656,7 @@ private fun EquipmentFilterRow(
 private fun ExerciseList(
     items: List<ExerciseWithEquipment>,
     fileResolver: (String?) -> File?,
-    onInspect: (ExerciseWithEquipment) -> Unit,
-    onEdit: (ExerciseWithEquipment) -> Unit,
-    onDelete: (ExerciseWithEquipment) -> Unit
+    onInspect: (ExerciseWithEquipment) -> Unit
 ) {
     val spacing = GymSlutTheme.spacing
     val locale = rememberAppLocale()
@@ -583,7 +684,7 @@ private fun ExerciseList(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = spacing.md, end = spacing.xs, top = spacing.md, bottom = spacing.md),
+                        .padding(horizontal = spacing.md, vertical = spacing.md),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     CatalogMediaThumbnail(
@@ -630,20 +731,12 @@ private fun ExerciseList(
                             )
                         }
                     }
-                    IconButton(onClick = { onEdit(item) }) {
-                        Icon(
-                            Icons.Outlined.Edit,
-                            contentDescription = stringResource(R.string.catalog_edit_exercise_cd),
-                            tint = GymSlutTheme.colors.onSurfaceVariant
-                        )
-                    }
-                    IconButton(onClick = { onDelete(item) }) {
-                        Icon(
-                            Icons.Outlined.Delete,
-                            contentDescription = stringResource(R.string.catalog_delete_exercise_cd),
-                            tint = GymSlutTheme.colors.onSurfaceVariant
-                        )
-                    }
+                    Spacer(modifier = Modifier.width(spacing.xs))
+                    Icon(
+                        imageVector = Icons.Outlined.ChevronRight,
+                        contentDescription = null,
+                        tint = GymSlutTheme.colors.onSurfaceVariant
+                    )
                 }
             }
         }
@@ -654,9 +747,7 @@ private fun ExerciseList(
 private fun EquipmentList(
     items: List<EquipmentEntity>,
     fileResolver: (String?) -> File?,
-    onInspect: (EquipmentEntity) -> Unit,
-    onEdit: (EquipmentEntity) -> Unit,
-    onDelete: (EquipmentEntity) -> Unit
+    onInspect: (EquipmentEntity) -> Unit
 ) {
     val spacing = GymSlutTheme.spacing
     val locale = rememberAppLocale()
@@ -678,7 +769,7 @@ private fun EquipmentList(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = spacing.md, end = spacing.xs, top = spacing.md, bottom = spacing.md),
+                        .padding(horizontal = spacing.md, vertical = spacing.md),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     CatalogMediaThumbnail(
@@ -708,20 +799,12 @@ private fun EquipmentList(
                             )
                         }
                     }
-                    IconButton(onClick = { onEdit(eq) }) {
-                        Icon(
-                            Icons.Outlined.Edit,
-                            contentDescription = stringResource(R.string.catalog_edit_equipment_cd),
-                            tint = GymSlutTheme.colors.onSurfaceVariant
-                        )
-                    }
-                    IconButton(onClick = { onDelete(eq) }) {
-                        Icon(
-                            Icons.Outlined.Delete,
-                            contentDescription = stringResource(R.string.catalog_delete_equipment_cd),
-                            tint = GymSlutTheme.colors.onSurfaceVariant
-                        )
-                    }
+                    Spacer(modifier = Modifier.width(spacing.xs))
+                    Icon(
+                        imageVector = Icons.Outlined.ChevronRight,
+                        contentDescription = null,
+                        tint = GymSlutTheme.colors.onSurfaceVariant
+                    )
                 }
             }
         }
