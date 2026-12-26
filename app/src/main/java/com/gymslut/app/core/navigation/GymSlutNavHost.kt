@@ -26,6 +26,7 @@ import com.gymslut.app.core.debug.NoOpDebugToolsEntry
 import com.gymslut.app.core.telemetry.NoOpUsageTelemetry
 import com.gymslut.app.core.telemetry.UsageEventType
 import com.gymslut.app.core.telemetry.UsageTelemetry
+import com.gymslut.app.core.designsystem.GymSlutTheme
 import com.gymslut.app.core.designsystem.components.GymSlutBottomBar
 import com.gymslut.app.core.designsystem.components.GymSlutBottomNavItem
 import com.gymslut.app.core.designsystem.components.GymSlutTopBar
@@ -170,7 +171,7 @@ fun GymSlutAppShell(
     }
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = GymSlutTheme.colors.background,
         topBar = {
             GymSlutTopBar(
                 title = {
