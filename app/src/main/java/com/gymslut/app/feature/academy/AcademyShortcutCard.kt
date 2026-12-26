@@ -122,7 +122,7 @@ internal fun AcademyTodayDueCard(
             )
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
+                verticalArrangement = Arrangement.spacedBy(GymSlutTheme.spacing.xxs)
             ) {
                 Text(
                     text = "Gym Academy",

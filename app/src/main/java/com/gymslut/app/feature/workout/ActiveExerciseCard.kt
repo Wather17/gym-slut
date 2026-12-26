@@ -115,7 +115,7 @@ internal fun ActiveExerciseCard(
             ) {
                 Column(
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                    verticalArrangement = Arrangement.spacedBy(GymSlutTheme.spacing.xxs)
                 ) {
                     Text(
                         text = displayExerciseName,
@@ -455,8 +455,8 @@ private fun ActiveSetRow(
         modifier = Modifier
             .fillMaxWidth()
             .background(rowBackground, MaterialTheme.shapes.small)
-            .padding(vertical = 2.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp)
+            .padding(vertical = GymSlutTheme.spacing.xxs),
+        verticalArrangement = Arrangement.spacedBy(GymSlutTheme.spacing.xxs)
     ) {
       Row(
           modifier = Modifier.fillMaxWidth(),
@@ -629,7 +629,7 @@ private fun ActiveSetRow(
             Row(
           modifier = Modifier
               .fillMaxWidth()
-              .padding(start = 28.dp, bottom = spacing.xs),
+              .padding(start = spacing.xl + spacing.xs, bottom = spacing.xs),
           horizontalArrangement = Arrangement.spacedBy(spacing.sm),
           verticalAlignment = Alignment.CenterVertically
       ) {

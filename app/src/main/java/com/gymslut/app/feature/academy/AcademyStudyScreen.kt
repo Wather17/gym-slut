@@ -617,7 +617,7 @@ private fun AcademyRatingButton(
             GymSlutPrimaryButton(
                 onClick = onClick,
                 enabled = enabled,
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                contentPadding = PaddingValues(horizontal = GymSlutTheme.spacing.md, vertical = GymSlutTheme.spacing.sm),
                 modifier = modifier
                     .heightIn(min = 56.dp)
                     .semantics { contentDescription = semanticLabel }
@@ -634,7 +634,7 @@ private fun AcademyRatingButton(
             GymSlutDestructiveButton(
                 onClick = onClick,
                 enabled = enabled,
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                contentPadding = PaddingValues(horizontal = GymSlutTheme.spacing.md, vertical = GymSlutTheme.spacing.sm),
                 modifier = modifier
                     .heightIn(min = 56.dp)
                     .semantics { contentDescription = semanticLabel }
@@ -652,7 +652,7 @@ private fun AcademyRatingButton(
             GymSlutSecondaryButton(
                 onClick = onClick,
                 enabled = enabled,
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                contentPadding = PaddingValues(horizontal = GymSlutTheme.spacing.md, vertical = GymSlutTheme.spacing.sm),
                 modifier = modifier
                     .heightIn(min = 56.dp)
                     .semantics { contentDescription = semanticLabel }
@@ -675,7 +675,7 @@ private fun RatingButtonLabels(
 ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(2.dp)
+        verticalArrangement = Arrangement.spacedBy(GymSlutTheme.spacing.xxs)
     ) {
         Text(
             text = label,

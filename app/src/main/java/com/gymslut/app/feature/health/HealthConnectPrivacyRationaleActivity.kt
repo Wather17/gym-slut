@@ -52,8 +52,8 @@ internal fun HealthConnectPrivacyRationaleScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .padding(horizontal = GymSlutTheme.spacing.lg, vertical = GymSlutTheme.spacing.xl),
+            verticalArrangement = Arrangement.spacedBy(GymSlutTheme.spacing.lg)
         ) {
             Text(
                 text = stringResource(R.string.health_connect_privacy_title),
@@ -103,8 +103,8 @@ private fun RationaleSectionCard(
     val colors = GymSlutTheme.colors
     GymSlutCard(modifier = Modifier.fillMaxWidth()) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = Modifier.padding(GymSlutTheme.spacing.lg),
+            verticalArrangement = Arrangement.spacedBy(GymSlutTheme.spacing.sm)
         ) {
             Text(
                 text = title,

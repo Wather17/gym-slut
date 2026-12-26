@@ -163,7 +163,7 @@ private fun ReminderSettingsDialog(
         text = {
             Column(
                 Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(GymSlutTheme.spacing.md)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
@@ -184,7 +184,7 @@ private fun ReminderSettingsDialog(
                     )
                 }
                 if (recurrence == ReminderRecurrence.WEEKLY_DAYS) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(GymSlutTheme.spacing.xs)) {
                         weekdayLabels.forEachIndexed { index, (labelRes, cdRes) ->
                             val cd = stringResource(cdRes)
                             GymSlutFilterChip(
@@ -474,7 +474,7 @@ internal fun BodyWeightScreenContent(
                         ) {
                             Column(
                                 modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                                verticalArrangement = Arrangement.spacedBy(GymSlutTheme.spacing.xxs)
                             ) {
                                 Text(
                                     text = activeRenderModel.currentValueTitle,
@@ -495,7 +495,7 @@ internal fun BodyWeightScreenContent(
                             }
                             Column(
                                 modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                                verticalArrangement = Arrangement.spacedBy(GymSlutTheme.spacing.xxs)
                             ) {
                                 Text(
                                     text = stringResource(R.string.bodyweight_trend_7d_label),

@@ -104,7 +104,7 @@ fun RestTimerBar(
                         GymSlutPrimaryButton(
                             onClick = onTogglePause,
                             modifier = Modifier.weight(1f),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
+                            contentPadding = PaddingValues(horizontal = GymSlutTheme.spacing.md, vertical = GymSlutTheme.spacing.sm)
                         ) {
                             Text(
                                 text = stringResource(
@@ -119,7 +119,7 @@ fun RestTimerBar(
                         }
                         GymSlutTextButton(
                             onClick = onSkip,
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
+                            contentPadding = PaddingValues(horizontal = GymSlutTheme.spacing.md, vertical = GymSlutTheme.spacing.sm)
                         ) {
                             Text(
                                 text = stringResource(R.string.rest_timer_action_skip),
@@ -135,7 +135,7 @@ fun RestTimerBar(
                         GymSlutSecondaryButton(
                             onClick = onSubtract15s,
                             modifier = Modifier.weight(1f),
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp)
+                            contentPadding = PaddingValues(GymSlutTheme.spacing.sm)
                         ) {
                             Text(
                                 text = stringResource(R.string.rest_timer_subtract_15s),
@@ -146,7 +146,7 @@ fun RestTimerBar(
                         GymSlutSecondaryButton(
                             onClick = onAdd15s,
                             modifier = Modifier.weight(1f),
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp)
+                            contentPadding = PaddingValues(GymSlutTheme.spacing.sm)
                         ) {
                             Text(
                                 text = stringResource(R.string.rest_timer_add_15s),
@@ -164,7 +164,7 @@ fun RestTimerBar(
                 ) {
                     GymSlutSecondaryButton(
                         onClick = onSubtract15s,
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp)
+                        contentPadding = PaddingValues(GymSlutTheme.spacing.sm)
                     ) {
                         Text(
                             text = stringResource(R.string.rest_timer_subtract_15s),
@@ -174,7 +174,7 @@ fun RestTimerBar(
                     }
                     GymSlutSecondaryButton(
                         onClick = onAdd15s,
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp)
+                        contentPadding = PaddingValues(GymSlutTheme.spacing.sm)
                     ) {
                         Text(
                             text = stringResource(R.string.rest_timer_add_15s),
@@ -185,7 +185,7 @@ fun RestTimerBar(
                     GymSlutPrimaryButton(
                         onClick = onTogglePause,
                         modifier = Modifier.weight(1f),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
+                        contentPadding = PaddingValues(horizontal = GymSlutTheme.spacing.md, vertical = GymSlutTheme.spacing.sm)
                     ) {
                         Text(
                             text = stringResource(
@@ -201,7 +201,7 @@ fun RestTimerBar(
                     }
                     GymSlutTextButton(
                         onClick = onSkip,
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp)
+                        contentPadding = PaddingValues(GymSlutTheme.spacing.sm)
                     ) {
                         Text(
                             text = stringResource(R.string.rest_timer_action_skip),

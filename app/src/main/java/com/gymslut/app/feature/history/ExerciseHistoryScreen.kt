@@ -103,7 +103,7 @@ internal fun ExerciseHistoryScreenContent(
         item {
             Column(
                 modifier = Modifier.padding(bottom = spacing.xs),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
+                verticalArrangement = Arrangement.spacedBy(GymSlutTheme.spacing.xxs)
             ) {
                 Text(
                     text = localizedExerciseName,

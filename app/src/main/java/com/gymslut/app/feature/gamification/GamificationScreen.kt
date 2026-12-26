@@ -564,7 +564,7 @@ private fun ConsistencyShortcutCard(onClick: () -> Unit) {
         ) {
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
+                verticalArrangement = Arrangement.spacedBy(GymSlutTheme.spacing.xxs)
             ) {
                 Text(
                     text = stringResource(R.string.gamification_link_consistency_title),
@@ -816,7 +816,7 @@ private fun ConsistencyStackedMetricRow(
     val numeric = GymSlutTheme.numericTypography
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(2.dp)
+        verticalArrangement = Arrangement.spacedBy(GymSlutTheme.spacing.xxs)
     ) {
         Text(
             text = label,
@@ -864,7 +864,7 @@ private fun StreakMetric(
     value: String,
     numericStyle: TextStyle
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(GymSlutTheme.spacing.xxs)) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
@@ -1014,7 +1014,7 @@ private fun AchievementRowCard(achievement: GamificationAchievement) {
                 )
                 Column(
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                    verticalArrangement = Arrangement.spacedBy(GymSlutTheme.spacing.xxs)
                 ) {
                     Text(
                         text = stringResource(achievement.id.titleRes()),

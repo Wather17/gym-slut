@@ -297,9 +297,9 @@ internal fun TodayScreenContent(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(vertical = spacing.sm, horizontal = 2.dp),
+                                .padding(vertical = spacing.sm, horizontal = spacing.xxs),
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                            verticalArrangement = Arrangement.spacedBy(GymSlutTheme.spacing.xxs)
                         ) {
                             Text(
                                 text = shortDayLabel,
@@ -635,7 +635,7 @@ internal fun TodayScreenContent(
                         ) {
                             Column(
                                 modifier = Modifier.padding(spacing.md),
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                                verticalArrangement = Arrangement.spacedBy(GymSlutTheme.spacing.xxs)
                             ) {
                                 Text(
                                     text = template.name,

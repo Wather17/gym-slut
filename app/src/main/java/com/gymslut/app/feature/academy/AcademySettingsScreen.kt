@@ -193,7 +193,7 @@ internal fun AcademySettingsScreenContent(
                         ) {
                             Column(
                                 modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                                verticalArrangement = Arrangement.spacedBy(GymSlutTheme.spacing.xxs)
                             ) {
                                 Text(
                                     text = stringResource(R.string.academy_settings_daily_new_title),
@@ -284,7 +284,7 @@ internal fun AcademySettingsScreenContent(
                         ) {
                             Column(
                                 modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                                verticalArrangement = Arrangement.spacedBy(GymSlutTheme.spacing.xxs)
                             ) {
                                 Text(
                                     text = stringResource(R.string.academy_settings_retention_title),
@@ -386,7 +386,7 @@ internal fun AcademySettingsScreenContent(
                         ) {
                             Column(
                                 modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                                verticalArrangement = Arrangement.spacedBy(GymSlutTheme.spacing.xxs)
                             ) {
                                 Text(
                                     text = stringResource(R.string.academy_reminder_toggle_title),
@@ -415,7 +415,7 @@ internal fun AcademySettingsScreenContent(
                         ) {
                             Column(
                                 modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                                verticalArrangement = Arrangement.spacedBy(GymSlutTheme.spacing.xxs)
                             ) {
                                 Text(
                                     text = stringResource(R.string.academy_reminder_time_label),

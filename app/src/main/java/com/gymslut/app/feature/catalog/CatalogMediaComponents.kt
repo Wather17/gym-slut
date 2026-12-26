@@ -368,7 +368,7 @@ internal fun FullScreenMediaDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .align(Alignment.TopCenter)
-                        .padding(16.dp),
+                        .padding(GymSlutTheme.spacing.lg),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -443,7 +443,7 @@ internal fun MediaFormPickerSection(
                     GymSlutSecondaryButton(
                         onClick = onPickGallery,
                         modifier = Modifier.weight(1f),
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)
+                        contentPadding = PaddingValues(GymSlutTheme.spacing.sm)
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.PhotoLibrary,
@@ -454,7 +454,7 @@ internal fun MediaFormPickerSection(
                     GymSlutSecondaryButton(
                         onClick = onTakeCamera,
                         modifier = Modifier.weight(1f),
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)
+                        contentPadding = PaddingValues(GymSlutTheme.spacing.sm)
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.PhotoCamera,
@@ -466,7 +466,7 @@ internal fun MediaFormPickerSection(
                         onClick = onRemovePhoto,
                         enabled = hasCustomPhoto,
                         modifier = Modifier.weight(1f),
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)
+                        contentPadding = PaddingValues(GymSlutTheme.spacing.sm)
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.DeleteOutline,
