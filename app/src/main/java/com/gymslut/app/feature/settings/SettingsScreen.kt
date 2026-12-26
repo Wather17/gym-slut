@@ -9,7 +9,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -46,23 +45,16 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gymslut.app.BuildConfig
 import com.gymslut.app.R
-import com.gymslut.app.core.cloud.CloudBackupSettings
-import com.gymslut.app.core.cloud.CloudSyncStatus
 import com.gymslut.app.core.designsystem.GymSlutTheme
-import com.gymslut.app.core.health.HealthConnectAvailability
 import com.gymslut.app.core.locale.AppLanguage
-import com.gymslut.app.core.locale.rememberAppLocale
-import com.gymslut.app.feature.health.HealthFormatters
 import com.gymslut.app.feature.health.SamsungHealthImportSheet
 import com.gymslut.app.data.repository.SamsungHealthDomainSelection
 import com.gymslut.app.core.designsystem.components.GymSlutAccentCard
 import com.gymslut.app.core.designsystem.components.GymSlutCard
 import com.gymslut.app.core.designsystem.components.GymSlutConfirmDialog
-import com.gymslut.app.core.designsystem.components.GymSlutFilterChip
 import com.gymslut.app.core.designsystem.components.GymSlutPrimaryButton
 import com.gymslut.app.core.designsystem.components.GymSlutSecondaryButton
 import com.gymslut.app.core.designsystem.components.GymSlutStatusBadge
-import com.gymslut.app.core.designsystem.components.GymSlutTextButton
 import com.gymslut.app.core.designsystem.components.GymSlutWordmark
 import com.gymslut.app.core.preferences.ThemeMode
 import kotlinx.coroutines.Dispatchers
@@ -775,200 +767,14 @@ internal fun SettingsScreenContent(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun CloudBackupSectionCard(
-    cloudState: CloudBackupUiState,
-    onOpenCloudConfig: () -> Unit,
-    onSetAutoBackupEnabled: (Boolean) -> Unit,
-    onSetWifiOnly: (Boolean) -> Unit,
-    onSetRetentionCount: (Int) -> Unit,
-    onTriggerManualCloudBackup: () -> Unit,
-    onOpenCloudRestore: () -> Unit
-) {
-    val spacing = GymSlutTheme.spacing
-    val numeric = GymSlutTheme.numericTypography
-    val locale = rememberAppLocale()
-
-    val (badgeText, badgeContainer, badgeContent, badgeBorder) = when {
-        !cloudState.isConfigured -> Tuple4(
-            stringResource(R.string.settings_cloud_badge_unconfigured),
-            GymSlutTheme.colors.surfaceVariant,
-            GymSlutTheme.colors.onSurfaceVariant,
-            GymSlutTheme.colors.outlineVariant
-        )
-        cloudState.isSyncing -> Tuple4(
-            stringResource(R.string.settings_cloud_badge_syncing),
-            GymSlutTheme.colors.secondaryContainer,
-            GymSlutTheme.colors.onSecondaryContainer,
-            GymSlutTheme.colors.secondary
-        )
-        cloudState.status.lastStatus == CloudSyncStatus.ERROR -> Tuple4(
-            stringResource(R.string.settings_cloud_badge_error),
-            GymSlutTheme.colors.errorContainer,
-            GymSlutTheme.colors.onErrorContainer,
-            GymSlutTheme.colors.error
-        )
-        else -> Tuple4(
-            stringResource(R.string.settings_cloud_badge_connected),
-            GymSlutTheme.colors.primaryContainer,
-            GymSlutTheme.colors.onPrimaryContainer,
-            GymSlutTheme.colors.primary
-        )
-    }
-
-    GymSlutCard(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(spacing.lg),
-            verticalArrangement = Arrangement.spacedBy(spacing.sm)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = stringResource(R.string.settings_cloud_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = GymSlutTheme.colors.onSurface,
-                    modifier = Modifier.weight(1f)
-                )
-                GymSlutStatusBadge(
-                    text = badgeText,
-                    containerColor = badgeContainer,
-                    contentColor = badgeContent,
-                    borderColor = badgeBorder
-                )
-            }
-
-            if (!cloudState.isConfigured) {
-                Text(
-                    text = stringResource(R.string.settings_cloud_description),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = GymSlutTheme.colors.onSurfaceVariant
-                )
-                Spacer(modifier = Modifier.height(spacing.xs))
-                GymSlutPrimaryButton(
-                    onClick = onOpenCloudConfig,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(stringResource(R.string.settings_cloud_configure))
-                }
-            } else {
-                Text(
-                    text = "${cloudState.bucketName} • ${cloudState.keyPrefix.ifEmpty { "/" }}",
-                    style = numeric.metricSmall,
-                    color = GymSlutTheme.colors.onSurfaceVariant
-                )
-
-                val lastSuccessMs = cloudState.status.lastSuccessEpochMs
-                val lastBytes = cloudState.status.lastUploadedBytes
-                if (lastSuccessMs != null) {
-                    val sizeLabel = lastBytes?.let { " (${formatBytes(it)})" }.orEmpty()
-                    Text(
-                        text = stringResource(
-                            R.string.settings_cloud_last_backup,
-                            formatEpochTimestamp(lastSuccessMs, locale),
-                            sizeLabel
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = GymSlutTheme.colors.onSurfaceVariant
-                    )
-                }
-
-                cloudState.status.lastErrorMessage?.let { errorMsg ->
-                    Text(
-                        text = errorMsg,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = GymSlutTheme.colors.error
-                    )
-                }
-
-                HorizontalDivider(color = GymSlutTheme.colors.outlineVariant.copy(alpha = 0.5f))
-
-                PreferenceSwitchRow(
-                    title = stringResource(R.string.settings_cloud_auto_title),
-                    subtitle = stringResource(R.string.settings_cloud_auto_subtitle),
-                    checked = cloudState.settings.autoBackupEnabled,
-                    onCheckedChange = onSetAutoBackupEnabled
-                )
-                HorizontalDivider(color = GymSlutTheme.colors.outlineVariant.copy(alpha = 0.5f))
-                PreferenceSwitchRow(
-                    title = stringResource(R.string.settings_cloud_wifi_title),
-                    subtitle = stringResource(R.string.settings_cloud_wifi_subtitle),
-                    checked = cloudState.settings.wifiOnly,
-                    onCheckedChange = onSetWifiOnly
-                )
-                HorizontalDivider(color = GymSlutTheme.colors.outlineVariant.copy(alpha = 0.5f))
-
-                Text(
-                    text = stringResource(R.string.settings_cloud_retention_title),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = GymSlutTheme.colors.onSurface
-                )
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(spacing.sm),
-                    verticalArrangement = Arrangement.spacedBy(spacing.xs)
-                ) {
-                    CloudBackupSettings.RETENTION_OPTIONS.forEach { option ->
-                        GymSlutFilterChip(
-                            selected = cloudState.settings.retentionCount == option,
-                            onClick = { onSetRetentionCount(option) },
-                            label = "$option"
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(spacing.xs))
-                val isSyncing = cloudState.isSyncing
-                GymSlutPrimaryButton(
-                    onClick = onTriggerManualCloudBackup,
-                    enabled = !isSyncing,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        stringResource(
-                            if (isSyncing) R.string.health_syncing_ellipsis
-                            else R.string.settings_cloud_backup_now
-                        )
-                    )
-                }
-                GymSlutSecondaryButton(
-                    onClick = onOpenCloudRestore,
-                    enabled = !isSyncing,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(stringResource(R.string.settings_cloud_restore))
-                }
-                GymSlutTextButton(
-                    onClick = onOpenCloudConfig,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(stringResource(R.string.settings_cloud_manage))
-                }
-            }
-        }
-    }
-}
-
 private fun ThemeMode.labelRes(): Int = when (this) {
     ThemeMode.DARK -> R.string.settings_theme_dark
     ThemeMode.LIGHT -> R.string.settings_theme_light
     ThemeMode.SYSTEM -> R.string.settings_theme_system
 }
 
-private data class Tuple4<A, B, C, D>(
-    val first: A,
-    val second: B,
-    val third: C,
-    val fourth: D
-)
-
 @Composable
-private fun PreferenceSwitchRow(
+internal fun PreferenceSwitchRow(
     title: String,
     subtitle: String,
     checked: Boolean,
@@ -1003,190 +809,5 @@ private fun PreferenceSwitchRow(
             checked = checked,
             onCheckedChange = onCheckedChange
         )
-    }
-}
-
-@Composable
-private fun HealthConnectSectionCard(
-    healthState: HealthConnectSettingsUiState,
-    isImportingSamsungHealth: Boolean,
-    onRequestPermissions: () -> Unit,
-    onSyncNow: () -> Unit,
-    onReimportHistory: () -> Unit,
-    onImportSamsungHealthFile: () -> Unit,
-    onImportSamsungHealthFolder: () -> Unit,
-    onOpenHealth: () -> Unit,
-    onOpenHealthConnectApp: () -> Unit
-) {
-    val spacing = GymSlutTheme.spacing
-    val numeric = GymSlutTheme.numericTypography
-    val locale = rememberAppLocale()
-
-    val statusText = when {
-        healthState.availability == HealthConnectAvailability.NOT_INSTALLED ->
-            stringResource(R.string.settings_hc_status_not_installed)
-        healthState.availability == HealthConnectAvailability.NOT_SUPPORTED ->
-            stringResource(R.string.settings_hc_status_not_supported)
-        healthState.permissions.allDataPermissionsGranted ->
-            stringResource(R.string.settings_hc_status_connected)
-        healthState.permissions.hasAnyDataPermission ->
-            stringResource(R.string.settings_hc_status_partial)
-        else ->
-            stringResource(R.string.settings_hc_status_pending)
-    }
-
-    val sleepLabel = stringResource(R.string.health_domain_sleep)
-    val stepsLabel = stringResource(R.string.health_domain_steps)
-    val hydrationLabel = stringResource(R.string.health_domain_hydration)
-    val historyLabel = stringResource(R.string.settings_hc_perm_history)
-    val activePermissionsSummary = buildList {
-        if (healthState.permissions.sleepGranted) add(sleepLabel)
-        if (healthState.permissions.stepsGranted) add(stepsLabel)
-        if (healthState.permissions.hydrationGranted) add(hydrationLabel)
-        if (healthState.permissions.historyGranted) add(historyLabel)
-    }.takeIf { it.isNotEmpty() }?.joinToString(" • ")
-        ?: stringResource(R.string.settings_hc_perm_none)
-
-    GymSlutCard(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(spacing.lg),
-            verticalArrangement = Arrangement.spacedBy(spacing.sm)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(spacing.sm),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = stringResource(R.string.settings_hc_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = GymSlutTheme.colors.onSurface,
-                    modifier = Modifier.weight(1f)
-                )
-                GymSlutStatusBadge(
-                    text = statusText.uppercase(locale),
-                    containerColor = if (healthState.permissions.hasAnyDataPermission) {
-                        GymSlutTheme.colors.primaryContainer
-                    } else {
-                        GymSlutTheme.colors.surfaceContainerHighest
-                    },
-                    contentColor = if (healthState.permissions.hasAnyDataPermission) {
-                        GymSlutTheme.colors.onPrimaryContainer
-                    } else {
-                        GymSlutTheme.colors.onSurfaceVariant
-                    },
-                    borderColor = if (healthState.permissions.hasAnyDataPermission) {
-                        GymSlutTheme.colors.primary
-                    } else {
-                        GymSlutTheme.colors.outlineVariant
-                    }
-                )
-            }
-
-            Text(
-                text = stringResource(R.string.settings_hc_active_permissions, activePermissionsSummary),
-                style = MaterialTheme.typography.bodySmall,
-                color = GymSlutTheme.colors.onSurfaceVariant
-            )
-            Text(
-                text = stringResource(
-                    R.string.settings_hc_last_sync,
-                    HealthFormatters.formatLastSync(healthState.lastSyncEpochMs, locale = locale)
-                ),
-                style = numeric.metricSmall,
-                color = GymSlutTheme.colors.onSurfaceVariant
-            )
-            Text(
-                text = stringResource(R.string.settings_hc_samsung_tip),
-                style = MaterialTheme.typography.bodySmall,
-                color = GymSlutTheme.colors.onSurfaceVariant
-            )
-
-            Spacer(modifier = Modifier.height(spacing.xs))
-
-            when (healthState.availability) {
-                HealthConnectAvailability.AVAILABLE -> {
-                    GymSlutPrimaryButton(
-                        onClick = onRequestPermissions,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            stringResource(
-                                if (healthState.permissions.hasAnyDataPermission) {
-                                    R.string.settings_hc_manage_permissions
-                                } else {
-                                    R.string.settings_hc_connect
-                                }
-                            )
-                        )
-                    }
-                    if (healthState.permissions.hasAnyDataPermission) {
-                        GymSlutSecondaryButton(
-                            onClick = onSyncNow,
-                            enabled = !healthState.isSyncing,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(
-                                stringResource(
-                                    if (healthState.isSyncing) R.string.health_syncing_ellipsis
-                                    else R.string.health_sync_now
-                                )
-                            )
-                        }
-                        GymSlutSecondaryButton(
-                            onClick = onReimportHistory,
-                            enabled = !healthState.isSyncing,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(stringResource(R.string.settings_hc_reimport_history))
-                        }
-                    }
-                }
-                HealthConnectAvailability.NOT_INSTALLED -> {
-                    GymSlutSecondaryButton(
-                        onClick = onOpenHealthConnectApp,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(stringResource(R.string.health_install_hc))
-                    }
-                }
-                HealthConnectAvailability.NOT_SUPPORTED -> {
-                    Text(
-                        text = stringResource(R.string.settings_hc_not_supported_description),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = GymSlutTheme.colors.onSurfaceVariant
-                    )
-                }
-            }
-
-            GymSlutSecondaryButton(
-                onClick = onImportSamsungHealthFile,
-                enabled = !isImportingSamsungHealth,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
-                    stringResource(
-                        if (isImportingSamsungHealth) R.string.settings_hc_reading_export
-                        else R.string.settings_hc_import_samsung_file
-                    )
-                )
-            }
-            GymSlutTextButton(
-                onClick = onImportSamsungHealthFolder,
-                enabled = !isImportingSamsungHealth,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(stringResource(R.string.settings_hc_import_samsung_folder))
-            }
-
-            GymSlutTextButton(
-                onClick = onOpenHealth,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(stringResource(R.string.settings_hc_open_health))
-            }
-        }
     }
 }
