@@ -63,6 +63,9 @@ import com.gymslut.app.core.designsystem.components.GymSlutFab
 import com.gymslut.app.core.designsystem.components.GymSlutFilterChip
 import com.gymslut.app.core.designsystem.components.GymSlutSecondaryButton
 import com.gymslut.app.core.designsystem.components.GymSlutStatusBadge
+import com.gymslut.app.core.designsystem.components.GymSlutSubTabBar
+import com.gymslut.app.core.designsystem.components.GymSlutSubTabBarMode
+import com.gymslut.app.core.designsystem.components.GymSlutSubTabItem
 import com.gymslut.app.core.designsystem.components.GymSlutTextButton
 import com.gymslut.app.core.designsystem.components.GymSlutTextField
 import com.gymslut.app.core.locale.rememberAppLocale
@@ -87,21 +90,18 @@ internal fun MealsHubTabBar(
     modifier: Modifier = Modifier
 ) {
     val spacing = GymSlutTheme.spacing
-    LazyRow(
-        modifier = modifier
-            .fillMaxWidth()
-            .testTag("meals_tab_bar"),
-        contentPadding = PaddingValues(horizontal = spacing.lg, vertical = spacing.sm),
-        horizontalArrangement = Arrangement.spacedBy(spacing.sm)
-    ) {
-        items(MealsHubTab.entries, key = { it.name }) { tab ->
-            GymSlutFilterChip(
-                selected = selectedTab == tab,
-                onClick = { onSelectTab(tab) },
-                label = tab.localizedLabel()
-            )
-        }
+    val tabs = MealsHubTab.entries.map { tab ->
+        GymSlutSubTabItem(id = tab.name, label = tab.localizedLabel())
     }
+    GymSlutSubTabBar(
+        items = tabs,
+        selectedId = selectedTab.name,
+        onSelect = { id -> MealsHubTab.entries.firstOrNull { it.name == id }?.let(onSelectTab) },
+        mode = GymSlutSubTabBarMode.SCROLLABLE_CHIPS,
+        contentPadding = PaddingValues(horizontal = spacing.lg, vertical = spacing.sm),
+        modifier = modifier,
+        barTestTag = "meals_tab_bar"
+    )
 }
 
 @Composable
