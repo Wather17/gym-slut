@@ -112,8 +112,8 @@ class HistoryViewModelTest {
         waistRepo.addMeasurement(94.0, day1Ms)
         waistRepo.addMeasurement(93.5, day2Ms)
         advanceUntilIdle()
-        assertEquals("79,6 kg • Tendência 7d: 79,80 kg", historyVm.uiState.value.bodyWeightSummary)
-        assertEquals("93,5 cm • Tendência 7d: 93,75 cm", historyVm.uiState.value.waistSummary)
+        assertEquals("79,6 kg • Tendência 7d: 79,8 kg", historyVm.uiState.value.bodyWeightSummary)
+        assertEquals("93,5 cm • Tendência 7d: 93,8 cm", historyVm.uiState.value.waistSummary)
 
         fixedDate = LocalDate.of(2026, 12, 5)
         historyVm.refreshDate()

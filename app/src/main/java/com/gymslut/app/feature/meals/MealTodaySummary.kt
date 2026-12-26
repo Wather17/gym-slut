@@ -27,6 +27,7 @@ import com.gymslut.app.core.designsystem.components.GymSlutDialog
 import com.gymslut.app.core.designsystem.components.GymSlutFilterChip
 import com.gymslut.app.core.designsystem.components.GymSlutSecondaryButton
 import com.gymslut.app.core.designsystem.components.GymSlutTextButton
+import com.gymslut.app.core.locale.rememberAppLocale
 import com.gymslut.app.core.meals.DietAdherenceAndReview
 import com.gymslut.app.core.meals.DietAdherenceAndReviewCalculator
 import com.gymslut.app.core.meals.MealDailyMenuCalculator
@@ -340,11 +341,12 @@ fun MealTodaySummaryCard(
                         }
                     }
                     if (state.actualNutrition != null) {
+                        val locale = rememberAppLocale()
                         val targetKcalSuffix = state.plan?.targetKcal
-                            ?.let { stringResource(R.string.meals_today_target_kcal_suffix, formatMealNumber(it)) }
+                            ?.let { stringResource(R.string.meals_today_target_kcal_suffix, formatMealNumber(it, locale)) }
                             ?: ""
                         Text(
-                            stringResource(R.string.meals_today_actual_kcal, formatNutrition(state.actualNutrition)) + targetKcalSuffix,
+                            stringResource(R.string.meals_today_actual_kcal, formatNutrition(state.actualNutrition, locale)) + targetKcalSuffix,
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -352,12 +354,12 @@ fun MealTodaySummaryCard(
                         Text(
                             stringResource(
                                 R.string.meals_today_actual_macros,
-                                formatMealNumber(state.actualNutrition.proteinGrams),
-                                targetSuffix(state.plan?.targetProteinGrams),
-                                formatMealNumber(state.actualNutrition.carbsGrams),
-                                targetSuffix(state.plan?.targetCarbsGrams),
-                                formatMealNumber(state.actualNutrition.fatGrams),
-                                targetSuffix(state.plan?.targetFatGrams),
+                                formatMealNumber(state.actualNutrition.proteinGrams, locale),
+                                targetSuffix(state.plan?.targetProteinGrams, locale),
+                                formatMealNumber(state.actualNutrition.carbsGrams, locale),
+                                targetSuffix(state.plan?.targetCarbsGrams, locale),
+                                formatMealNumber(state.actualNutrition.fatGrams, locale),
+                                targetSuffix(state.plan?.targetFatGrams, locale),
                                 partialSuffix
                             ),
                             style = MaterialTheme.typography.bodySmall
@@ -407,6 +409,7 @@ fun MealTodaySummaryCard(
 
 @Composable
 private fun MealAdherenceSummary(adherence: DietAdherenceAndReview, showOpenDietHint: Boolean) {
+    val locale = rememberAppLocale()
     Column(verticalArrangement = Arrangement.spacedBy(GymSlutTheme.spacing.xs)) {
         Text(
             stringResource(R.string.meals_adherence_title),
@@ -414,10 +417,10 @@ private fun MealAdherenceSummary(adherence: DietAdherenceAndReview, showOpenDiet
             fontWeight = FontWeight.SemiBold
         )
         val pct7d = adherence.last7Days.adherencePercent
-            ?.let { stringResource(R.string.meals_adherence_7d_value, formatMealNumber(it)) }
+            ?.let { stringResource(R.string.meals_adherence_7d_value, formatMealNumber(it, locale)) }
             ?: stringResource(R.string.meals_adherence_7d_empty)
         val pct14d = adherence.last14Days.adherencePercent
-            ?.let { stringResource(R.string.meals_adherence_14d_value, formatMealNumber(it)) }
+            ?.let { stringResource(R.string.meals_adherence_14d_value, formatMealNumber(it, locale)) }
             ?: stringResource(R.string.meals_adherence_14d_empty)
         Text(
             stringResource(R.string.meals_adherence_summary, pct7d, pct14d),
@@ -425,9 +428,9 @@ private fun MealAdherenceSummary(adherence: DietAdherenceAndReview, showOpenDiet
             fontWeight = FontWeight.SemiBold
         )
         val weight = adherence.review.weightChangePercentPerWeek
-            ?.let { stringResource(R.string.meals_adherence_trend_weight, formatSigned(it)) }
+            ?.let { stringResource(R.string.meals_adherence_trend_weight, formatSigned(it, locale)) }
         val waist = adherence.review.waistChangeCmPerWeek
-            ?.let { stringResource(R.string.meals_adherence_trend_waist, formatSigned(it)) }
+            ?.let { stringResource(R.string.meals_adherence_trend_waist, formatSigned(it, locale)) }
         if (weight != null || waist != null) {
             Text(
                 stringResource(R.string.meals_adherence_trend_label, listOfNotNull(weight, waist).joinToString(" • ")),
@@ -450,14 +453,14 @@ private fun MealAdherenceSummary(adherence: DietAdherenceAndReview, showOpenDiet
     }
 }
 
-private fun formatNutrition(value: NutritionSummary): String = formatMealNumber(value.kcal)
+private fun formatNutrition(value: NutritionSummary, locale: Locale): String = formatMealNumber(value.kcal, locale)
 
 @Composable
-private fun targetSuffix(target: Double?): String =
-    target?.let { stringResource(R.string.meals_today_macro_target_suffix, formatMealNumber(it)) }.orEmpty()
+private fun targetSuffix(target: Double?, locale: Locale): String =
+    target?.let { stringResource(R.string.meals_today_macro_target_suffix, formatMealNumber(it, locale)) }.orEmpty()
 
-private fun formatMealNumber(value: Double): String =
-    String.format(Locale.forLanguageTag("pt-BR"), "%.0f", value)
+private fun formatMealNumber(value: Double, locale: Locale): String =
+    MealDisplayFormatters.formatWhole(value, locale)
 
-private fun formatSigned(value: Double): String =
-    String.format(Locale.forLanguageTag("pt-BR"), "%+.1f", value)
+private fun formatSigned(value: Double, locale: Locale): String =
+    MealDisplayFormatters.formatSignedOneDecimal(value, locale)

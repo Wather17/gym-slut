@@ -178,7 +178,7 @@ internal fun IngredientSubstituteSheet(
                                 }
                                 when (quickResult) {
                                     is EquivalenceResult.Success -> GymSlutStatusBadge(
-                                        text = "${formatEqNum(quickResult.practicalQuantity)} ${quickResult.targetUnit.localizedSymbol(locale)}"
+                                        text = "${formatEqNum(quickResult.practicalQuantity, locale)} ${quickResult.targetUnit.localizedSymbol(locale)}"
                                     )
                                     is EquivalenceResult.Unavailable -> GymSlutStatusBadge(text = stringResource(R.string.meals_substitute_unavailable))
                                 }
@@ -230,7 +230,7 @@ internal fun IngredientSubstituteSheet(
                             Text(
                                 text = stringResource(
                                     R.string.meals_substitute_equivalent_portion,
-                                    formatEqNum(previewResult.practicalQuantity),
+                                    formatEqNum(previewResult.practicalQuantity, locale),
                                     previewResult.targetUnit.localizedSymbol(locale),
                                     previewResult.targetPrepState.localizedLabel(locale)
                                 ),
@@ -243,10 +243,10 @@ internal fun IngredientSubstituteSheet(
                                     R.string.meals_substitute_before,
                                     stringResource(
                                         R.string.meals_macros_compact,
-                                        formatEqNum(previewResult.sourceSummary.kcal),
-                                        formatEqNum(previewResult.sourceSummary.proteinGrams),
-                                        formatEqNum(previewResult.sourceSummary.carbsGrams),
-                                        formatEqNum(previewResult.sourceSummary.fatGrams)
+                                        formatEqNum(previewResult.sourceSummary.kcal, locale),
+                                        formatEqNum(previewResult.sourceSummary.proteinGrams, locale),
+                                        formatEqNum(previewResult.sourceSummary.carbsGrams, locale),
+                                        formatEqNum(previewResult.sourceSummary.fatGrams, locale)
                                     )
                                 ),
                                 style = MaterialTheme.typography.bodySmall
@@ -256,10 +256,10 @@ internal fun IngredientSubstituteSheet(
                                     R.string.meals_substitute_after,
                                     stringResource(
                                         R.string.meals_macros_compact,
-                                        formatEqNum(previewResult.candidateSummary.kcal),
-                                        formatEqNum(previewResult.candidateSummary.proteinGrams),
-                                        formatEqNum(previewResult.candidateSummary.carbsGrams),
-                                        formatEqNum(previewResult.candidateSummary.fatGrams)
+                                        formatEqNum(previewResult.candidateSummary.kcal, locale),
+                                        formatEqNum(previewResult.candidateSummary.proteinGrams, locale),
+                                        formatEqNum(previewResult.candidateSummary.carbsGrams, locale),
+                                        formatEqNum(previewResult.candidateSummary.fatGrams, locale)
                                     )
                                 ),
                                 style = MaterialTheme.typography.bodySmall
@@ -328,11 +328,5 @@ internal fun IngredientSubstituteSheet(
     )
 }
 
-private fun formatEqNum(value: Double): String {
-    val rounded = round(value * 10.0) / 10.0
-    return if (rounded % 1.0 == 0.0) {
-        rounded.toLong().toString()
-    } else {
-        String.format(Locale.forLanguageTag("pt-BR"), "%.1f", rounded)
-    }
-}
+private fun formatEqNum(value: Double, locale: Locale): String =
+    MealDisplayFormatters.formatOneDecimalOrInt(value, locale)

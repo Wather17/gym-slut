@@ -190,6 +190,11 @@ object BodyWeightFormatters {
     private fun formatTrendWithUnit(movingAverage: Double, unit: String, locale: Locale): String =
         String.format(resolveLocale(locale), "%.2f %s", movingAverage, unit)
 
+    private fun formatCompactTrendWithUnit(movingAverage: Double, unit: String, locale: Locale): String {
+        val decimalFormat = DecimalFormat("0.#", symbolsFor(locale))
+        return "${decimalFormat.format(movingAverage)} $unit"
+    }
+
     private fun formatDeltaWithUnit(delta: Double, unit: String, locale: Locale): String {
         val decimalFormat = DecimalFormat("0.##", symbolsFor(locale))
         val formatted = decimalFormat.format(abs(delta))
@@ -257,7 +262,7 @@ object BodyWeightFormatters {
             ?: return null
         return formatMetricSummary(
             valueText = formatWeightKg(latest.weightKg, locale),
-            trendText = latest.movingAverageKg?.let { formatTrendKg(it, locale) },
+            trendText = latest.movingAverageKg?.let { formatCompactTrendWithUnit(it, "kg", locale) },
             locale = locale
         )
     }
@@ -278,7 +283,7 @@ object BodyWeightFormatters {
         ).latestDailyPoint ?: return null
         return formatMetricSummary(
             valueText = formatWaistCm(latest.value, locale),
-            trendText = latest.movingAverage?.let { formatTrendCm(it, locale) },
+            trendText = latest.movingAverage?.let { formatCompactTrendWithUnit(it, "cm", locale) },
             locale = locale
         )
     }

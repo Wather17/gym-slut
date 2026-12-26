@@ -266,7 +266,7 @@ internal fun ShoppingListScreenContent(
                                 val unitLabel = entry.manualItem.unit?.localizedSymbol(locale) ?: ""
                                 val prepLabel = entry.manualItem.prepState?.localizedLabel(locale)?.let { " ($it)" } ?: ""
                                 Text(
-                                    text = "${formatShopNum(qty)} $unitLabel$prepLabel",
+                                    text = "${formatShopNum(qty, locale)} $unitLabel$prepLabel",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = GymSlutTheme.colors.onSurfaceVariant
                                 )
@@ -398,7 +398,7 @@ private fun ShoppingPlannedRow(
     val numeric = GymSlutTheme.numericTypography
     val locale = rememberAppLocale()
     val qtyText = item.portions.joinToString(" + ") { portion ->
-        "${formatShopNum(portion.quantity)} ${portion.unit.localizedSymbol(locale)} (${portion.prepState.localizedLabel(locale)})"
+        "${formatShopNum(portion.quantity, locale)} ${portion.unit.localizedSymbol(locale)} (${portion.prepState.localizedLabel(locale)})"
     }
 
     GymSlutCard(modifier = Modifier.fillMaxWidth()) {
@@ -444,11 +444,5 @@ private fun ShoppingPlannedRow(
     }
 }
 
-private fun formatShopNum(value: Double): String {
-    val rounded = round(value * 10.0) / 10.0
-    return if (rounded % 1.0 == 0.0) {
-        rounded.toLong().toString()
-    } else {
-        String.format(Locale.forLanguageTag("pt-BR"), "%.1f", rounded)
-    }
-}
+private fun formatShopNum(value: Double, locale: Locale): String =
+    MealDisplayFormatters.formatOneDecimalOrInt(value, locale)
