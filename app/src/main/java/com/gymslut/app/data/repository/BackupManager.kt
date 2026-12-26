@@ -247,7 +247,7 @@ class RoomBackupRepository internal constructor(
 
                 val buffer = ByteArray(BackupZipArchive.IO_BUFFER_SIZE)
                 mediaFilesToPack.forEach { (relativePath, file) ->
-                    zipOut.putNextEntry(ZipEntry("$BackupZipArchive.MEDIA_ENTRY_PREFIX$relativePath"))
+                    zipOut.putNextEntry(ZipEntry("${BackupZipArchive.MEDIA_ENTRY_PREFIX}$relativePath"))
                     FileInputStream(file).use { input ->
                         while (true) {
                             val read = input.read(buffer)
