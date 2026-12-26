@@ -350,92 +350,7 @@ internal fun SettingsScreenContent(
                 .padding(spacing.lg),
             verticalArrangement = Arrangement.spacedBy(spacing.md)
         ) {
-            GymSlutCard(modifier = Modifier.fillMaxWidth()) {
-                val currentLanguage = AppLanguage.fromLanguageTags(selectedAppLanguage)
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(spacing.lg)
-                        .selectableGroup(),
-                    verticalArrangement = Arrangement.spacedBy(spacing.xs)
-                ) {
-                    Text(
-                        stringResource(R.string.settings_language_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = GymSlutTheme.colors.onSurface
-                    )
-                    Spacer(modifier = Modifier.height(spacing.xs))
-                    AppLanguage.entries.forEach { language ->
-                        val selected = currentLanguage == language
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = spacing.minTouchTarget)
-                                .selectable(
-                                    selected = selected,
-                                    role = Role.RadioButton,
-                                    onClick = { onSelectAppLanguage(language.languageTag) }
-                                ),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            RadioButton(
-                                selected = selected,
-                                onClick = null
-                            )
-                            Text(
-                                stringResource(language.labelRes),
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = GymSlutTheme.colors.onSurface,
-                                modifier = Modifier.padding(start = spacing.sm)
-                            )
-                        }
-                    }
-                }
-            }
-            GymSlutCard(modifier = Modifier.fillMaxWidth()) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(spacing.lg),
-                    verticalArrangement = Arrangement.spacedBy(spacing.sm)
-                ) {
-                    Text(
-                        text = stringResource(R.string.settings_telemetry_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = GymSlutTheme.colors.onSurface
-                    )
-                    Text(
-                        text = stringResource(R.string.settings_telemetry_subtitle),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = GymSlutTheme.colors.onSurfaceVariant
-                    )
-                    PreferenceSwitchRow(
-                        title = stringResource(R.string.settings_telemetry_collect_title),
-                        subtitle = stringResource(R.string.settings_telemetry_collect_subtitle),
-                        checked = state.telemetryCollectionEnabled,
-                        onCheckedChange = onSetTelemetryCollectionEnabled
-                    )
-                    PreferenceSwitchRow(
-                        title = stringResource(R.string.settings_telemetry_backup_title),
-                        subtitle = stringResource(R.string.settings_telemetry_backup_subtitle),
-                        checked = state.includeTelemetryInBackup,
-                        onCheckedChange = onSetIncludeTelemetryInBackup
-                    )
-                    GymSlutSecondaryButton(
-                        onClick = onExportTelemetryCsvClick,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(stringResource(R.string.settings_telemetry_export_csv))
-                    }
-                    GymSlutSecondaryButton(
-                        onClick = onExportTelemetryJsonClick,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(stringResource(R.string.settings_telemetry_export_json))
-                    }
-                }
-            }
-
+            // 1. Appearance & Language
             GymSlutCard(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier
@@ -478,6 +393,50 @@ internal fun SettingsScreenContent(
                 }
             }
 
+            GymSlutCard(modifier = Modifier.fillMaxWidth()) {
+                val currentLanguage = AppLanguage.fromLanguageTags(selectedAppLanguage)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(spacing.lg)
+                        .selectableGroup(),
+                    verticalArrangement = Arrangement.spacedBy(spacing.xs)
+                ) {
+                    Text(
+                        stringResource(R.string.settings_language_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = GymSlutTheme.colors.onSurface
+                    )
+                    Spacer(modifier = Modifier.height(spacing.xs))
+                    AppLanguage.entries.forEach { language ->
+                        val selected = currentLanguage == language
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = spacing.minTouchTarget)
+                                .selectable(
+                                    selected = selected,
+                                    role = Role.RadioButton,
+                                    onClick = { onSelectAppLanguage(language.languageTag) }
+                                ),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(
+                                selected = selected,
+                                onClick = null
+                            )
+                            Text(
+                                stringResource(language.labelRes),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = GymSlutTheme.colors.onSurface,
+                                modifier = Modifier.padding(start = spacing.sm)
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 2. Workout & Rest
             GymSlutCard(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier
@@ -536,6 +495,34 @@ internal fun SettingsScreenContent(
                         checked = state.workoutPreferences.workoutNotificationControlEnabled,
                         onCheckedChange = onSetWorkoutNotificationControlEnabled
                     )
+                }
+            }
+
+            // 3. Reminders & Gamification
+            GymSlutCard(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(spacing.lg),
+                    verticalArrangement = Arrangement.spacedBy(spacing.sm)
+                ) {
+                    Text(
+                        stringResource(R.string.settings_body_reminders_title),
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    val weight = state.bodyMeasurementReminders.firstOrNull { it.id == "body_weight" }
+                    val waist = state.bodyMeasurementReminders.firstOrNull { it.id == "waist_measurement" }
+                    val enabledText = stringResource(R.string.bodyweight_reminder_enabled)
+                    val disabledText = stringResource(R.string.bodyweight_reminder_disabled)
+                    Text(
+                        stringResource(
+                            R.string.settings_body_reminders_status,
+                            if (weight?.enabled == true) enabledText else disabledText,
+                            if (waist?.enabled == true) enabledText else disabledText
+                        ),
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    GymSlutSecondaryButton(onClick = onOpenBodyMeasurementReminders) {
+                        Text(stringResource(R.string.settings_body_reminders_action))
+                    }
                     HorizontalDivider(
                         thickness = spacing.hairline,
                         color = GymSlutTheme.colors.outlineVariant
@@ -549,6 +536,20 @@ internal fun SettingsScreenContent(
                 }
             }
 
+            // 4. Health Connect
+            HealthConnectSectionCard(
+                healthState = state.healthConnect,
+                isImportingSamsungHealth = state.isImportingSamsungHealth,
+                onRequestPermissions = onRequestHealthPermissions,
+                onSyncNow = onSyncHealthNow,
+                onReimportHistory = onReimportHealthHistory,
+                onImportSamsungHealthFile = onImportSamsungHealthFile,
+                onImportSamsungHealthFolder = onImportSamsungHealthFolder,
+                onOpenHealth = onOpenHealth,
+                onOpenHealthConnectApp = onOpenHealthConnectApp
+            )
+
+            // 5. Backup & Cloud (R2)
             GymSlutCard(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier
@@ -582,33 +583,6 @@ internal fun SettingsScreenContent(
                 }
             }
 
-            GymSlutCard(modifier = Modifier.fillMaxWidth()) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(spacing.lg),
-                    verticalArrangement = Arrangement.spacedBy(spacing.sm)
-                ) {
-                    Text(
-                        stringResource(R.string.settings_body_reminders_title),
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                    val weight = state.bodyMeasurementReminders.firstOrNull { it.id == "body_weight" }
-                    val waist = state.bodyMeasurementReminders.firstOrNull { it.id == "waist_measurement" }
-                    val enabledText = stringResource(R.string.bodyweight_reminder_enabled)
-                    val disabledText = stringResource(R.string.bodyweight_reminder_disabled)
-                    Text(
-                        stringResource(
-                            R.string.settings_body_reminders_status,
-                            if (weight?.enabled == true) enabledText else disabledText,
-                            if (waist?.enabled == true) enabledText else disabledText
-                        ),
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                    GymSlutSecondaryButton(onClick = onOpenBodyMeasurementReminders) {
-                        Text(stringResource(R.string.settings_body_reminders_action))
-                    }
-                }
-            }
-
             CloudBackupSectionCard(
                 cloudState = state.cloudBackup,
                 onOpenCloudConfig = onOpenCloudConfig,
@@ -619,17 +593,52 @@ internal fun SettingsScreenContent(
                 onOpenCloudRestore = onOpenCloudRestore
             )
 
-            HealthConnectSectionCard(
-                healthState = state.healthConnect,
-                isImportingSamsungHealth = state.isImportingSamsungHealth,
-                onRequestPermissions = onRequestHealthPermissions,
-                onSyncNow = onSyncHealthNow,
-                onReimportHistory = onReimportHealthHistory,
-                onImportSamsungHealthFile = onImportSamsungHealthFile,
-                onImportSamsungHealthFolder = onImportSamsungHealthFolder,
-                onOpenHealth = onOpenHealth,
-                onOpenHealthConnectApp = onOpenHealthConnectApp
-            )
+            // 6. Privacy & Telemetry
+            GymSlutCard(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(spacing.lg),
+                    verticalArrangement = Arrangement.spacedBy(spacing.sm)
+                ) {
+                    Text(
+                        text = stringResource(R.string.settings_telemetry_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = GymSlutTheme.colors.onSurface
+                    )
+                    Text(
+                        text = stringResource(R.string.settings_telemetry_subtitle),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = GymSlutTheme.colors.onSurfaceVariant
+                    )
+                    PreferenceSwitchRow(
+                        title = stringResource(R.string.settings_telemetry_collect_title),
+                        subtitle = stringResource(R.string.settings_telemetry_collect_subtitle),
+                        checked = state.telemetryCollectionEnabled,
+                        onCheckedChange = onSetTelemetryCollectionEnabled
+                    )
+                    PreferenceSwitchRow(
+                        title = stringResource(R.string.settings_telemetry_backup_title),
+                        subtitle = stringResource(R.string.settings_telemetry_backup_subtitle),
+                        checked = state.includeTelemetryInBackup,
+                        onCheckedChange = onSetIncludeTelemetryInBackup
+                    )
+                    GymSlutSecondaryButton(
+                        onClick = onExportTelemetryCsvClick,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(stringResource(R.string.settings_telemetry_export_csv))
+                    }
+                    GymSlutSecondaryButton(
+                        onClick = onExportTelemetryJsonClick,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(stringResource(R.string.settings_telemetry_export_json))
+                    }
+                }
+            }
+
+            // 7. About
 
             GymSlutCard(modifier = Modifier.fillMaxWidth()) {
                 Column(

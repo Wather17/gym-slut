@@ -185,11 +185,21 @@ internal fun TodayScreenContent(
                     GymSlutPrimaryButton(onClick = onNavigateToPlans) {
                         Text(stringResource(R.string.today_go_to_plans))
                     }
+                    state.healthCardState?.let { healthCard ->
+                        HealthTodayCard(
+                            state = healthCard,
+                            onClick = onOpenHealth,
+                            onQuickAddHydration = onQuickAddHydration
+                        )
+                    }
                     if (state.academyDueCount > 0) {
                         AcademyTodayDueCard(
                             dueCount = state.academyDueCount,
                             onClick = onOpenAcademy
                         )
+                    }
+                    if (todayDietState.plan != null) {
+                        MealTodaySummaryCard(todayDietState, onOpenMeals)
                     }
                     val gamificationCard = state.gamificationCardState
                     if (state.gamificationEnabled && gamificationCard != null) {
@@ -198,14 +208,9 @@ internal fun TodayScreenContent(
                             onClick = onOpenGamification
                         )
                     }
-                    state.healthCardState?.let { healthCard ->
-                        HealthTodayCard(
-                            state = healthCard,
-                            onClick = onOpenHealth,
-                            onQuickAddHydration = onQuickAddHydration
-                        )
+                    if (todayDietState.plan == null) {
+                        MealTodaySummaryCard(todayDietState, onOpenMeals)
                     }
-                    MealTodaySummaryCard(todayDietState, onOpenMeals)
                 }
             }
         )
@@ -543,6 +548,16 @@ internal fun TodayScreenContent(
             }
         }
 
+        state.healthCardState?.let { healthCard ->
+            item {
+                HealthTodayCard(
+                    state = healthCard,
+                    onClick = onOpenHealth,
+                    onQuickAddHydration = onQuickAddHydration
+                )
+            }
+        }
+
         if (state.academyDueCount > 0) {
             item {
                 AcademyTodayDueCard(
@@ -569,8 +584,11 @@ internal fun TodayScreenContent(
                 onClick = onOpenBodyWeight
             )
         }
-        item {
-            MealTodaySummaryCard(todayDietState, onOpenMeals)
+
+        if (todayDietState.plan != null) {
+            item {
+                MealTodaySummaryCard(todayDietState, onOpenMeals)
+            }
         }
 
         val gamificationCard = state.gamificationCardState
@@ -582,13 +600,10 @@ internal fun TodayScreenContent(
                 )
             }
         }
-        state.healthCardState?.let { healthCard ->
+
+        if (todayDietState.plan == null) {
             item {
-                HealthTodayCard(
-                    state = healthCard,
-                    onClick = onOpenHealth,
-                    onQuickAddHydration = onQuickAddHydration
-                )
+                MealTodaySummaryCard(todayDietState, onOpenMeals)
             }
         }
     }

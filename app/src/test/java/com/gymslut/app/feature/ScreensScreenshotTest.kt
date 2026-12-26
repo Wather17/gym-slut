@@ -963,9 +963,11 @@ class ScreensScreenshotTest {
                 )
             }
         }
-        composeRule.onNodeWithText("Telemetria de uso").assertIsDisplayed()
+        composeRule.onNodeWithText("Aparência").assertIsDisplayed()
         composeRule.onNodeWithText("Gamificação (XP, níveis e streaks)").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Exportar backup (.zip)").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Telemetria de uso").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Local-first • sync R2 opcional • MIT License").performScrollTo().assertIsDisplayed()
         composeRule.onRoot().captureRoboImage()
     }
 
