@@ -553,11 +553,18 @@ internal fun TodayScreenContent(
         }
 
         item {
+            val localizedWeightSummary = state.effectiveToday?.let { today ->
+                BodyWeightFormatters.formatCompactSummary(state.bodyWeights, today, locale = locale)
+            } ?: state.bodyWeightSummary
+            val localizedWaistSummary = state.effectiveToday?.let { today ->
+                BodyWeightFormatters.formatCompactWaistSummary(state.waistMeasurements, today, locale = locale)
+            } ?: state.waistSummary
             BodyWeightShortcutCard(
                 subtitle = BodyWeightFormatters.formatBodyMeasurementsSubtitle(
-                    weightSummary = state.bodyWeightSummary,
-                    waistSummary = state.waistSummary,
-                    emptyFallback = stringResource(R.string.today_body_measurements_empty)
+                    weightSummary = localizedWeightSummary,
+                    waistSummary = localizedWaistSummary,
+                    emptyFallback = stringResource(R.string.today_body_measurements_empty),
+                    locale = locale
                 ),
                 onClick = onOpenBodyWeight
             )

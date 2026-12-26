@@ -387,7 +387,7 @@ private fun FoodItemCard(
             Text(
                 text = stringResource(
                     R.string.meals_food_base_info,
-                    formatNumber(food.referenceQuantity),
+                    MealDisplayFormatters.formatNumber(food.referenceQuantity, locale),
                     food.referenceUnit.localizedSymbol(locale),
                     food.referencePrepState.localizedLabel(locale)
                 ),
@@ -398,10 +398,10 @@ private fun FoodItemCard(
             Text(
                 text = stringResource(
                     R.string.meals_macros_line,
-                    formatNumber(food.kcal),
-                    formatNumber(food.proteinGrams),
-                    formatNumber(food.carbsGrams),
-                    formatNumber(food.fatGrams)
+                    MealDisplayFormatters.formatNumber(food.kcal, locale),
+                    MealDisplayFormatters.formatNumber(food.proteinGrams, locale),
+                    MealDisplayFormatters.formatNumber(food.carbsGrams, locale),
+                    MealDisplayFormatters.formatNumber(food.fatGrams, locale)
                 ),
                 style = numeric.metricMedium,
                 color = GymSlutTheme.colors.onSurface
@@ -412,13 +412,13 @@ private fun FoodItemCard(
                 verticalArrangement = Arrangement.spacedBy(spacing.xs)
             ) {
                 food.gramsPerUnit?.let { gUnit ->
-                    GymSlutStatusBadge(text = stringResource(R.string.meals_food_badge_g_per_unit, formatNumber(gUnit)))
+                    GymSlutStatusBadge(text = stringResource(R.string.meals_food_badge_g_per_unit, MealDisplayFormatters.formatNumber(gUnit, locale)))
                 }
                 food.gramsPerMl?.let { gMl ->
-                    GymSlutStatusBadge(text = stringResource(R.string.meals_food_badge_g_per_ml, formatNumber(gMl)))
+                    GymSlutStatusBadge(text = stringResource(R.string.meals_food_badge_g_per_ml, MealDisplayFormatters.formatNumber(gMl, locale)))
                 }
                 food.preparedPerRawFactor?.let { factor ->
-                    GymSlutStatusBadge(text = stringResource(R.string.meals_food_badge_yield, formatNumber(factor)))
+                    GymSlutStatusBadge(text = stringResource(R.string.meals_food_badge_yield, MealDisplayFormatters.formatNumber(factor, locale)))
                 }
             }
 
@@ -429,7 +429,7 @@ private fun FoodItemCard(
                     text = stringResource(
                         R.string.meals_food_price_line,
                         BrlCurrencyFormatter.formatCents(price.priceCents),
-                        formatNumber(price.packageQuantity),
+                        MealDisplayFormatters.formatNumber(price.packageQuantity, locale),
                         pkgUnitSymbol,
                         BrlCurrencyFormatter.formatBrl(unitCost),
                         pkgUnitSymbol
@@ -476,7 +476,7 @@ private fun FoodDetailDialog(
                     text = stringResource(
                         R.string.meals_food_detail_meta,
                         food.category.localizedLabel(locale),
-                        formatNumber(food.referenceQuantity),
+                        MealDisplayFormatters.formatNumber(food.referenceQuantity, locale),
                         food.referenceUnit.localizedSymbol(locale),
                         food.referencePrepState.localizedLabel(locale)
                     ),
@@ -540,10 +540,10 @@ private fun FoodDetailDialog(
                         Text(
                             text = stringResource(
                                 R.string.meals_macros_compact,
-                                formatNumber(s.kcal),
-                                formatNumber(s.proteinGrams),
-                                formatNumber(s.carbsGrams),
-                                formatNumber(s.fatGrams)
+                                MealDisplayFormatters.formatNumber(s.kcal, locale),
+                                MealDisplayFormatters.formatNumber(s.proteinGrams, locale),
+                                MealDisplayFormatters.formatNumber(s.carbsGrams, locale),
+                                MealDisplayFormatters.formatNumber(s.fatGrams, locale)
                             ),
                             style = numeric.metricMedium,
                             color = GymSlutTheme.colors.primary
@@ -696,7 +696,7 @@ private fun FoodPriceEditorDialog(
                         text = stringResource(
                             R.string.meals_food_price_preview,
                             BrlCurrencyFormatter.formatCents(previewCents),
-                            formatNumber(previewQty),
+                            MealDisplayFormatters.formatNumber(previewQty, locale),
                             unitSymbol,
                             BrlCurrencyFormatter.formatBrl(previewUnitCost),
                             unitSymbol

@@ -64,6 +64,7 @@ import com.gymslut.app.core.designsystem.components.GymSlutSecondaryButton
 import com.gymslut.app.core.designsystem.components.GymSlutStatusBadge
 import com.gymslut.app.core.designsystem.components.GymSlutTextButton
 import com.gymslut.app.core.designsystem.components.GymSlutTextField
+import com.gymslut.app.core.locale.rememberAppLocale
 import com.gymslut.app.data.local.entity.FoodItemEntity
 import com.gymslut.app.data.local.entity.MealPlanEntity
 import com.gymslut.app.data.model.MealPlanTransferFoodDto
@@ -211,6 +212,7 @@ internal fun MealPlansListContent(
 ) {
     val spacing = GymSlutTheme.spacing
     val context = LocalContext.current
+    val locale = rememberAppLocale()
     val snackbarHostState = remember { SnackbarHostState() }
     var editingPlan by remember { mutableStateOf<MealPlanEntity?>(null) }
     var showEditor by remember { mutableStateOf(false) }
@@ -399,8 +401,12 @@ internal fun MealPlansListContent(
                                 )
                             }
                             val targetSummary = buildList {
-                                plan.targetKcal?.let { add(stringResource(R.string.meals_plan_target_kcal, formatMealNum(it))) }
-                                plan.targetProteinGrams?.let { add(stringResource(R.string.meals_plan_target_protein, formatMealNum(it))) }
+                                plan.targetKcal?.let {
+                                    add(stringResource(R.string.meals_plan_target_kcal, MealDisplayFormatters.formatOneDecimalOrInt(it, locale)))
+                                }
+                                plan.targetProteinGrams?.let {
+                                    add(stringResource(R.string.meals_plan_target_protein, MealDisplayFormatters.formatOneDecimalOrInt(it, locale)))
+                                }
                             }
                             if (targetSummary.isNotEmpty()) {
                                 Text(

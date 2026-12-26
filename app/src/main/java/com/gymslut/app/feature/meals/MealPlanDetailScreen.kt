@@ -238,10 +238,10 @@ internal fun MealPlanDetailScreenContent(
                             val suffix = if (avg.isComplete) "" else stringResource(R.string.meals_detail_partial_suffix)
                             val macros = stringResource(
                                 R.string.meals_macros_compact,
-                                formatMealNum(avg.dailyAverageSummary.kcal),
-                                formatMealNum(avg.dailyAverageSummary.proteinGrams),
-                                formatMealNum(avg.dailyAverageSummary.carbsGrams),
-                                formatMealNum(avg.dailyAverageSummary.fatGrams)
+                                formatMealDisplayNum(avg.dailyAverageSummary.kcal, locale),
+                                formatMealDisplayNum(avg.dailyAverageSummary.proteinGrams, locale),
+                                formatMealDisplayNum(avg.dailyAverageSummary.carbsGrams, locale),
+                                formatMealDisplayNum(avg.dailyAverageSummary.fatGrams, locale)
                             )
                             Text(
                                 text = stringResource(R.string.meals_detail_weekly_avg, suffix, macros),
@@ -292,10 +292,10 @@ internal fun MealPlanDetailScreenContent(
                             val partialSuffix = if (menu.isComplete) "" else stringResource(R.string.meals_detail_partial_suffix)
                             val macros = stringResource(
                                 R.string.meals_macros_compact,
-                                formatMealNum(menu.total.kcal),
-                                formatMealNum(menu.total.proteinGrams),
-                                formatMealNum(menu.total.carbsGrams),
-                                formatMealNum(menu.total.fatGrams)
+                                formatMealDisplayNum(menu.total.kcal, locale),
+                                formatMealDisplayNum(menu.total.proteinGrams, locale),
+                                formatMealDisplayNum(menu.total.carbsGrams, locale),
+                                formatMealDisplayNum(menu.total.fatGrams, locale)
                             )
                             Text(
                                 text = "${WeekdayLabels.fullName(menu.dayOfWeek, locale)} • $macros$partialSuffix",
@@ -335,10 +335,10 @@ internal fun MealPlanDetailScreenContent(
                                             Text(
                                                 text = stringResource(
                                                     R.string.meals_macros_compact,
-                                                    formatMealNum(nutrition.totalSummary.kcal),
-                                                    formatMealNum(nutrition.totalSummary.proteinGrams),
-                                                    formatMealNum(nutrition.totalSummary.carbsGrams),
-                                                    formatMealNum(nutrition.totalSummary.fatGrams)
+                                                    formatMealDisplayNum(nutrition.totalSummary.kcal, locale),
+                                                    formatMealDisplayNum(nutrition.totalSummary.proteinGrams, locale),
+                                                    formatMealDisplayNum(nutrition.totalSummary.carbsGrams, locale),
+                                                    formatMealDisplayNum(nutrition.totalSummary.fatGrams, locale)
                                                 ),
                                                 style = numeric.metricSmall
                                             )
@@ -432,7 +432,7 @@ internal fun MealPlanDetailScreenContent(
                                                 text = pluralStringResource(
                                                     R.plurals.meals_option_yield_servings,
                                                     kotlin.math.ceil(yield).toInt().coerceAtLeast(1),
-                                                    formatMealNum(yield)
+                                                    formatMealDisplayNum(yield, locale)
                                                 )
                                             )
                                         }
@@ -445,15 +445,15 @@ internal fun MealPlanDetailScreenContent(
                                         text = if (nut.isComplete) {
                                             stringResource(
                                                 R.string.meals_macros_compact,
-                                                formatMealNum(nut.totalSummary.kcal),
-                                                formatMealNum(nut.totalSummary.proteinGrams),
-                                                formatMealNum(nut.totalSummary.carbsGrams),
-                                                formatMealNum(nut.totalSummary.fatGrams)
+                                                formatMealDisplayNum(nut.totalSummary.kcal, locale),
+                                                formatMealDisplayNum(nut.totalSummary.proteinGrams, locale),
+                                                formatMealDisplayNum(nut.totalSummary.carbsGrams, locale),
+                                                formatMealDisplayNum(nut.totalSummary.fatGrams, locale)
                                             )
                                         } else {
                                             stringResource(
                                                 R.string.meals_detail_partial_totals,
-                                                formatMealNum(nut.totalSummary.kcal),
+                                                formatMealDisplayNum(nut.totalSummary.kcal, locale),
                                                 nut.unavailableItems.joinToString { FoodLocalization.localizedName(it.food, locale) }
                                             )
                                         },
@@ -484,7 +484,7 @@ internal fun MealPlanDetailScreenContent(
                                             text = stringResource(
                                                 R.string.meals_detail_item_line,
                                                 FoodLocalization.localizedName(entry.food, locale),
-                                                formatMealNum(entry.item.quantity),
+                                                formatMealDisplayNum(entry.item.quantity, locale),
                                                 entry.item.unit.localizedSymbol(locale),
                                                 entry.item.prepState.localizedLabel(locale),
                                                 warn
@@ -836,14 +836,14 @@ private fun MealPlanNutritionTargetsCard(
                     val actual = rawActual ?: 0.0
                     val targetValue = checkNotNull(target)
                     val difference = actual - targetValue
-                    val delta = (if (difference > 0.0) "+" else "") + formatMealNum(difference)
+                    val delta = (if (difference > 0.0) "+" else "") + formatMealDisplayNum(difference, locale)
                     Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
                         Text(
                             stringResource(
                                 R.string.meals_targets_progress_line,
                                 label,
-                                formatMealNum(actual),
-                                formatMealNum(targetValue),
+                                formatMealDisplayNum(actual, locale),
+                                formatMealDisplayNum(targetValue, locale),
                                 unit,
                                 delta
                             ),
@@ -877,6 +877,7 @@ private fun MealPlanTargetsDialog(
     onSaveProfile: (MetabolicProfileEntity) -> Unit
 ) {
     val spacing = GymSlutTheme.spacing
+    val locale = rememberAppLocale()
     var kcalText by remember(plan.id) {
         mutableStateOf(plan.targetKcal?.let(::formatMealNum).orEmpty())
     }
@@ -1076,8 +1077,8 @@ private fun MealPlanTargetsDialog(
                                 fatText = formatMealNum(result.fatGrams)
                                 calculatorWarnings = result.warnings
                                 calculationPreview = previewTemplate
-                                    .replace("__BMR__", formatMealNum(result.basalMetabolicRateKcal))
-                                    .replace("__TDEE__", formatMealNum(result.maintenanceKcal))
+                                    .replace("__BMR__", formatMealDisplayNum(result.basalMetabolicRateKcal, locale))
+                                    .replace("__TDEE__", formatMealDisplayNum(result.maintenanceKcal, locale))
                                 formError = null
                             }.onFailure { error ->
                                 formError = error.message ?: calcErrorMsg
@@ -1134,11 +1135,8 @@ private fun MealPlanTargetsDialog(
     )
 }
 
-internal fun formatMealNum(value: Double): String {
-    val rounded = kotlin.math.round(value * 10.0) / 10.0
-    return if (rounded % 1.0 == 0.0) {
-        rounded.toLong().toString()
-    } else {
-        String.format(Locale.forLanguageTag("pt-BR"), "%.1f", rounded)
-    }
-}
+internal fun formatMealNum(value: Double): String =
+    MealDisplayFormatters.formatOneDecimalOrInt(value, Locale.forLanguageTag("pt-BR"))
+
+internal fun formatMealDisplayNum(value: Double, locale: Locale): String =
+    MealDisplayFormatters.formatOneDecimalOrInt(value, locale)

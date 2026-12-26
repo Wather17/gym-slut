@@ -239,10 +239,10 @@ internal fun MealOptionEditorScreenContent(
                         Text(
                             text = stringResource(
                                 R.string.meals_macros_compact,
-                                formatEditorNum(nut.totalSummary.kcal),
-                                formatEditorNum(nut.totalSummary.proteinGrams),
-                                formatEditorNum(nut.totalSummary.carbsGrams),
-                                formatEditorNum(nut.totalSummary.fatGrams)
+                                formatEditorNum(nut.totalSummary.kcal, locale),
+                                formatEditorNum(nut.totalSummary.proteinGrams, locale),
+                                formatEditorNum(nut.totalSummary.carbsGrams, locale),
+                                formatEditorNum(nut.totalSummary.fatGrams, locale)
                             ),
                             style = numeric.metricMedium,
                             color = if (nut.isComplete) GymSlutTheme.colors.primary else GymSlutTheme.colors.onSurfaceVariant
@@ -330,10 +330,10 @@ internal fun MealOptionEditorScreenContent(
                         is FoodNutritionResult.Success -> Text(
                             text = stringResource(
                                 R.string.meals_macros_compact,
-                                formatEditorNum(res.summary.kcal),
-                                formatEditorNum(res.summary.proteinGrams),
-                                formatEditorNum(res.summary.carbsGrams),
-                                formatEditorNum(res.summary.fatGrams)
+                                formatEditorNum(res.summary.kcal, locale),
+                                formatEditorNum(res.summary.proteinGrams, locale),
+                                formatEditorNum(res.summary.carbsGrams, locale),
+                                formatEditorNum(res.summary.fatGrams, locale)
                             ),
                             style = numeric.metricSmall,
                             color = GymSlutTheme.colors.onSurfaceVariant
@@ -458,11 +458,5 @@ internal fun MealOptionEditorScreenContent(
     }
 }
 
-private fun formatEditorNum(value: Double): String {
-    val rounded = kotlin.math.round(value * 10.0) / 10.0
-    return if (rounded % 1.0 == 0.0) {
-        rounded.toLong().toString()
-    } else {
-        String.format(Locale.forLanguageTag("pt-BR"), "%.1f", rounded)
-    }
-}
+private fun formatEditorNum(value: Double, locale: Locale): String =
+    MealDisplayFormatters.formatOneDecimalOrInt(value, locale)
