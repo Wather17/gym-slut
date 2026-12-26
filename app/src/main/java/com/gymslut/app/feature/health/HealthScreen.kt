@@ -253,10 +253,7 @@ internal fun HealthScreenContent(
                             enabled = !state.isSyncing && state.availability == HealthConnectAvailability.AVAILABLE
                         ) {
                             if (state.isSyncing) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(16.dp),
-                                    strokeWidth = 2.dp
-                                )
+                                com.gymslut.app.core.designsystem.components.GymSlutInlineSpinner()
                             } else {
                                 Icon(
                                     imageVector = Icons.Outlined.Sync,

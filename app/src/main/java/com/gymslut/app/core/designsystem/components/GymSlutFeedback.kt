@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -67,5 +69,22 @@ fun GymSlutProgressBar(
         trackColor = trackColor,
         gapSize = 0.dp,
         drawStopIndicator = {}
+    )
+}
+
+/**
+ * Indicador de carregamento compacto para ações inline (ex.: botões durante sincronização ou teste de conexão).
+ */
+@Composable
+fun GymSlutInlineSpinner(
+    modifier: Modifier = Modifier,
+    size: Dp = GymSlutTheme.spacing.lg,
+    strokeWidth: Dp = GymSlutTheme.spacing.xxs,
+    color: Color = GymSlutTheme.colors.primary
+) {
+    CircularProgressIndicator(
+        modifier = modifier.size(size),
+        strokeWidth = strokeWidth,
+        color = color
     )
 }
