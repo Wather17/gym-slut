@@ -7,13 +7,13 @@
     "manual_mono_tnum": 0,
     "material_color_scheme": 0,
     "off_4dp": 6,
-    "raw_circular_progress": 2,
-    "raw_dialog": 1,
+    "raw_circular_progress": 0,
+    "raw_dialog": 0,
     "raw_linear_progress": 0,
     "raw_outlined_textfield": 0,
     "raw_padding_dp": 0,
     "raw_segmented_button": 0,
     "raw_spaced_by_dp": 0,
-    "raw_surface": 15
+    "raw_surface": 0
   }
 }

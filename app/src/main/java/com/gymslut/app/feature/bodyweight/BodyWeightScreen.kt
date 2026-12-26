@@ -797,7 +797,7 @@ private fun HistoryMonthHeader(
     val expandedStateText = stringResource(
         if (isExpanded) R.string.bodyweight_month_expanded else R.string.bodyweight_month_collapsed
     )
-    Surface(
+    com.gymslut.app.core.designsystem.components.GymSlutInsetSurface(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
@@ -806,9 +806,7 @@ private fun HistoryMonthHeader(
                 role = Role.Button
                 stateDescription = expandedStateText
             },
-        shape = MaterialTheme.shapes.medium,
-        color = GymSlutTheme.colors.surfaceContainerLow,
-        border = BorderStroke(GymSlutTheme.spacing.hairline, GymSlutTheme.colors.outlineVariant)
+        shape = MaterialTheme.shapes.medium
     ) {
         Row(
             modifier = Modifier
@@ -1033,11 +1031,7 @@ private fun MeasurementFormDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(spacing.sm)
             ) {
-                Surface(
-                    shape = MaterialTheme.shapes.small,
-                    color = GymSlutTheme.colors.surfaceContainerLow,
-                    border = BorderStroke(spacing.hairline, GymSlutTheme.colors.outlineVariant)
-                ) {
+                com.gymslut.app.core.designsystem.components.GymSlutInsetSurface {
                     Text(
                         text = guideText,
                         style = MaterialTheme.typography.bodySmall,

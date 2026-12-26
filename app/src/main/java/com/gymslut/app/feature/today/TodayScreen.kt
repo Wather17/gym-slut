@@ -274,7 +274,7 @@ internal fun TodayScreenContent(
                         append(", ")
                         append(day.workoutName ?: restLabel)
                     }
-                    Surface(
+                    com.gymslut.app.core.designsystem.components.GymSlutInsetSurface(
                         modifier = Modifier
                             .weight(1f)
                             .heightIn(min = 48.dp)
@@ -290,9 +290,8 @@ internal fun TodayScreenContent(
                                     true
                                 }
                             },
-                        shape = MaterialTheme.shapes.small,
-                        color = containerColor,
-                        border = BorderStroke(spacing.hairline, borderColor)
+                        containerColor = containerColor,
+                        borderColor = borderColor
                     ) {
                         Column(
                             modifier = Modifier

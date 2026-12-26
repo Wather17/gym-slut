@@ -111,3 +111,25 @@ fun GymSlutStatusBadge(
         )
     }
 }
+
+/**
+ * Superfície plana de baixo destaque (nested/inset) para sub-seções, molduras de mídia e células.
+ */
+@Composable
+fun GymSlutInsetSurface(
+    modifier: Modifier = Modifier,
+    shape: androidx.compose.ui.graphics.Shape = GymSlutTheme.shapes.small,
+    containerColor: Color = GymSlutTheme.colors.surfaceContainerLow,
+    borderColor: Color = GymSlutTheme.colors.outlineVariant,
+    borderWidth: androidx.compose.ui.unit.Dp = GymSlutTheme.spacing.hairline,
+    content: @Composable () -> Unit
+) {
+    Surface(
+        modifier = modifier,
+        shape = shape,
+        color = containerColor,
+        contentColor = GymSlutTheme.colors.onSurface,
+        border = BorderStroke(borderWidth, borderColor),
+        content = content
+    )
+}

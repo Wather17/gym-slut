@@ -687,14 +687,11 @@ private fun CompactNumericInput(
         GymSlutTheme.colors.outlineVariant
     }
 
-    Surface(
+    com.gymslut.app.core.designsystem.components.GymSlutInsetSurface(
         modifier = modifier.heightIn(min = spacing.minTouchTarget),
         shape = MaterialTheme.shapes.extraSmall,
-        color = GymSlutTheme.colors.surfaceContainerLow,
-        border = BorderStroke(
-            width = if (isFocused) 1.5.dp else spacing.hairline,
-            color = borderColor
-        )
+        borderColor = borderColor,
+        borderWidth = if (isFocused) 1.5.dp else spacing.hairline
     ) {
         Box(
             modifier = Modifier

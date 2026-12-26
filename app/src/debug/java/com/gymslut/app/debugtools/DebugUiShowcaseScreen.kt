@@ -123,6 +123,24 @@ fun DebugUiShowcaseScreen() {
                 onRetry = {}
             )
             GymSlutLoadingState(rows = 2)
+            com.gymslut.app.core.designsystem.components.GymSlutInsetSurface(
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(spacing.md),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(spacing.sm)
+                ) {
+                    com.gymslut.app.core.designsystem.components.GymSlutInlineSpinner()
+                    Text(
+                        text = "GymSlutInsetSurface + GymSlutInlineSpinner",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.onSurfaceVariant
+                    )
+                }
+            }
             com.gymslut.app.core.designsystem.components.GymSlutSubTabBar(
                 items = listOf(
                     com.gymslut.app.core.designsystem.components.GymSlutSubTabItem("a", "Planos"),

@@ -296,11 +296,8 @@ internal fun ExerciseReferenceSheetContent(
             }
         }
 
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.small,
-            color = GymSlutTheme.colors.surfaceContainerLow,
-            border = BorderStroke(spacing.hairline, GymSlutTheme.colors.outlineVariant)
+        com.gymslut.app.core.designsystem.components.GymSlutInsetSurface(
+            modifier = Modifier.fillMaxWidth()
         ) {
             Column(
                 modifier = Modifier.padding(spacing.md),
@@ -344,11 +341,8 @@ internal fun ExerciseReferenceSheetContent(
         }
 
         if (displayExerciseNotes.isNotBlank()) {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.small,
-                color = GymSlutTheme.colors.surfaceContainerLow,
-                border = BorderStroke(spacing.hairline, GymSlutTheme.colors.outlineVariant)
+            com.gymslut.app.core.designsystem.components.GymSlutInsetSurface(
+                modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
                     modifier = Modifier.padding(spacing.md),

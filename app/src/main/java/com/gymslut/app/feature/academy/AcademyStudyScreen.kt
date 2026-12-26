@@ -425,10 +425,7 @@ private fun StudyFlashcardSurface(
             }
 
             if (content.fallbackClues.isNotEmpty()) {
-                Surface(
-                    shape = MaterialTheme.shapes.small,
-                    color = GymSlutTheme.colors.surfaceContainerLow,
-                    border = BorderStroke(spacing.hairline, GymSlutTheme.colors.outlineVariant),
+                com.gymslut.app.core.designsystem.components.GymSlutInsetSurface(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -505,14 +502,12 @@ private fun StudyCardMediaImage(
     contentDescription: String
 ) {
     val spacing = GymSlutTheme.spacing
-    Surface(
+    com.gymslut.app.core.designsystem.components.GymSlutInsetSurface(
         modifier = Modifier
             .fillMaxWidth()
             .aspectRatio(16f / 9f)
             .clip(MaterialTheme.shapes.medium),
-        shape = MaterialTheme.shapes.medium,
-        color = GymSlutTheme.colors.surfaceContainerLow,
-        border = BorderStroke(spacing.hairline, GymSlutTheme.colors.outlineVariant)
+        shape = MaterialTheme.shapes.medium
     ) {
         when (resolvedImage) {
             is ResolvedCatalogImage.LocalFile -> {

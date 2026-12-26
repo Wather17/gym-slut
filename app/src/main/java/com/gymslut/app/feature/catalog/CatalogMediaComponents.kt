@@ -186,11 +186,8 @@ internal fun CatalogMediaThumbnail(
     modifier: Modifier = Modifier
 ) {
     val spacing = GymSlutTheme.spacing
-    Surface(
-        modifier = modifier.size(56.dp),
-        shape = MaterialTheme.shapes.small,
-        color = GymSlutTheme.colors.surfaceContainerLow,
-        border = BorderStroke(spacing.hairline, GymSlutTheme.colors.outlineVariant)
+    com.gymslut.app.core.designsystem.components.GymSlutInsetSurface(
+        modifier = modifier.size(56.dp)
     ) {
         when (resolvedImage) {
             is ResolvedCatalogImage.LocalFile -> {
@@ -236,14 +233,12 @@ internal fun CatalogMediaHero(
     val spacing = GymSlutTheme.spacing
     val locale = rememberAppLocale()
     val canExpand = resolvedImage.isRealOrEmbedded && onClickExpand != null
-    Surface(
+    com.gymslut.app.core.designsystem.components.GymSlutInsetSurface(
         modifier = modifier
             .fillMaxWidth()
             .aspectRatio(16f / 9f)
             .clip(MaterialTheme.shapes.medium),
-        shape = MaterialTheme.shapes.medium,
-        color = GymSlutTheme.colors.surfaceContainerLow,
-        border = BorderStroke(spacing.hairline, GymSlutTheme.colors.outlineVariant)
+        shape = MaterialTheme.shapes.medium
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             Box(
@@ -304,10 +299,8 @@ internal fun CatalogMediaHero(
             }
 
             if (canExpand) {
-                Surface(
-                    shape = MaterialTheme.shapes.small,
-                    color = GymSlutTheme.colors.surface.copy(alpha = 0.85f),
-                    border = BorderStroke(spacing.hairline, GymSlutTheme.colors.outlineVariant),
+                com.gymslut.app.core.designsystem.components.GymSlutInsetSurface(
+                    containerColor = GymSlutTheme.colors.surface.copy(alpha = 0.85f),
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
                         .padding(spacing.sm)
@@ -332,13 +325,14 @@ internal fun FullScreenMediaDialog(
     title: String,
     onDismiss: () -> Unit
 ) {
-    Dialog(
+    Dialog( // ds-ignore: fullscreen media viewer
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        Surface(
-            modifier = Modifier.fillMaxSize(),
-            color = GymSlutTheme.colors.background
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(GymSlutTheme.colors.background)
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
                 when (resolvedImage) {
@@ -415,11 +409,8 @@ internal fun MediaFormPickerSection(
             horizontalArrangement = Arrangement.spacedBy(spacing.sm)
         ) {
             if (pendingBitmap != null) {
-                Surface(
-                    modifier = Modifier.size(56.dp),
-                    shape = MaterialTheme.shapes.small,
-                    color = GymSlutTheme.colors.surfaceContainerLow,
-                    border = BorderStroke(spacing.hairline, GymSlutTheme.colors.outlineVariant)
+                com.gymslut.app.core.designsystem.components.GymSlutInsetSurface(
+                    modifier = Modifier.size(56.dp)
                 ) {
                     Image(
                         bitmap = pendingBitmap,

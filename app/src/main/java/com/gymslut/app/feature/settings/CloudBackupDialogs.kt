@@ -203,9 +203,7 @@ internal fun CloudBackupConfigDialog(
                 enabled = !state.isTestingConnection
             ) {
                 if (state.isTestingConnection) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(GymSlutTheme.spacing.lg),
-                        strokeWidth = 2.dp,
+                    com.gymslut.app.core.designsystem.components.GymSlutInlineSpinner(
                         color = GymSlutTheme.colors.onPrimary
                     )
                 } else {
