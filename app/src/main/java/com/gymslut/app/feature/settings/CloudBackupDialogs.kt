@@ -204,7 +204,7 @@ internal fun CloudBackupConfigDialog(
             ) {
                 if (state.isTestingConnection) {
                     CircularProgressIndicator(
-                        modifier = Modifier.size(18.dp),
+                        modifier = Modifier.size(GymSlutTheme.spacing.lg),
                         strokeWidth = 2.dp,
                         color = GymSlutTheme.colors.onPrimary
                     )
@@ -327,7 +327,7 @@ internal fun CloudRestoreListDialog(
                                     )
                                 }
                                 HorizontalDivider(
-                                    color = GymSlutTheme.colors.outlineVariant.copy(alpha = 0.5f)
+                                    color = GymSlutTheme.colors.outlineVariant
                                 )
                             }
                         }

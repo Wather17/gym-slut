@@ -186,7 +186,7 @@ internal fun MeasurementTrendChart(
                     return plotBottom - fraction * plotHeight
                 }
 
-                val hairlineWidth = 1.dp.toPx()
+                val hairlineWidth = spacing.hairline.toPx()
                 val yMidPx = (plotTop + plotBottom) / 2f
                 listOf(plotTop, yMidPx, plotBottom).forEach { y ->
                     drawLine(

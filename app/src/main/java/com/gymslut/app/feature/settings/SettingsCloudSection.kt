@@ -139,7 +139,7 @@ internal fun CloudBackupSectionCard(
                     )
                 }
 
-                HorizontalDivider(color = GymSlutTheme.colors.outlineVariant.copy(alpha = 0.5f))
+                HorizontalDivider(color = GymSlutTheme.colors.outlineVariant)
 
                 PreferenceSwitchRow(
                     title = stringResource(R.string.settings_cloud_auto_title),
@@ -147,14 +147,14 @@ internal fun CloudBackupSectionCard(
                     checked = cloudState.settings.autoBackupEnabled,
                     onCheckedChange = onSetAutoBackupEnabled
                 )
-                HorizontalDivider(color = GymSlutTheme.colors.outlineVariant.copy(alpha = 0.5f))
+                HorizontalDivider(color = GymSlutTheme.colors.outlineVariant)
                 PreferenceSwitchRow(
                     title = stringResource(R.string.settings_cloud_wifi_title),
                     subtitle = stringResource(R.string.settings_cloud_wifi_subtitle),
                     checked = cloudState.settings.wifiOnly,
                     onCheckedChange = onSetWifiOnly
                 )
-                HorizontalDivider(color = GymSlutTheme.colors.outlineVariant.copy(alpha = 0.5f))
+                HorizontalDivider(color = GymSlutTheme.colors.outlineVariant)
 
                 Text(
                     text = stringResource(R.string.settings_cloud_retention_title),

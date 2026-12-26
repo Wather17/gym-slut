@@ -448,7 +448,7 @@ internal fun MediaFormPickerSection(
                         Icon(
                             imageVector = Icons.Outlined.PhotoLibrary,
                             contentDescription = stringResource(R.string.catalog_media_pick_gallery_cd),
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(GymSlutTheme.spacing.lg)
                         )
                     }
                     GymSlutSecondaryButton(
@@ -459,7 +459,7 @@ internal fun MediaFormPickerSection(
                         Icon(
                             imageVector = Icons.Outlined.PhotoCamera,
                             contentDescription = stringResource(R.string.catalog_media_take_photo_cd),
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(GymSlutTheme.spacing.lg)
                         )
                     }
                     GymSlutSecondaryButton(
@@ -471,7 +471,7 @@ internal fun MediaFormPickerSection(
                         Icon(
                             imageVector = Icons.Outlined.DeleteOutline,
                             contentDescription = stringResource(R.string.catalog_media_remove_photo_cd),
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(GymSlutTheme.spacing.lg)
                         )
                     }
                 }

@@ -167,7 +167,7 @@ internal fun HealthBarTrendChart(
                     color = gridColor,
                     start = Offset(0f, y),
                     end = Offset(w, y),
-                    strokeWidth = 1.dp.toPx()
+                    strokeWidth = spacing.hairline.toPx()
                 )
             }
 
