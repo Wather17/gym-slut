@@ -423,30 +423,20 @@ internal fun BodyWeightScreenContent(
                 .background(GymSlutTheme.colors.background)
                 .padding(innerPadding)
         ) {
-            SingleChoiceSegmentedButtonRow(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = spacing.lg, vertical = spacing.sm)
-            ) {
-                BodyMeasurementTab.entries.forEachIndexed { index, tab ->
-                    SegmentedButton(
-                        selected = state.selectedTab == tab,
-                        onClick = { onSelectTab(tab) },
-                        shape = SegmentedButtonDefaults.itemShape(
-                            index = index,
-                            count = BodyMeasurementTab.entries.size,
-                            baseShape = MaterialTheme.shapes.small
-                        ),
-                        colors = gymSlutSegmentedButtonColors()
-                    ) {
-                        Text(
-                            text = stringResource(tab.labelRes),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
+            val measurementTabs = BodyMeasurementTab.entries.map { tab ->
+                com.gymslut.app.core.designsystem.components.GymSlutSubTabItem(
+                    id = tab.name,
+                    label = stringResource(tab.labelRes)
+                )
             }
+            com.gymslut.app.core.designsystem.components.GymSlutSubTabBar(
+                items = measurementTabs,
+                selectedId = state.selectedTab.name,
+                onSelect = { id -> onSelectTab(BodyMeasurementTab.valueOf(id)) },
+                mode = com.gymslut.app.core.designsystem.components.GymSlutSubTabBarMode.SEGMENTED,
+                labelStyle = null,
+                modifier = Modifier.padding(horizontal = spacing.lg, vertical = spacing.sm)
+            )
 
             LazyColumn(
                 modifier = Modifier

@@ -134,30 +134,19 @@ internal fun GamificationScreenContent(
             .fillMaxSize()
             .background(GymSlutTheme.colors.background)
     ) {
-        SingleChoiceSegmentedButtonRow(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = spacing.lg, vertical = spacing.sm)
-        ) {
-            GamificationTab.entries.forEachIndexed { index, tab ->
-                SegmentedButton(
-                    selected = selectedTab == tab,
-                    onClick = { selectedTab = tab },
-                    shape = SegmentedButtonDefaults.itemShape(
-                        index = index,
-                        count = GamificationTab.entries.size
-                    ),
-                    colors = gymSlutSegmentedButtonColors()
-                ) {
-                    Text(
-                        text = stringResource(tab.labelRes),
-                        style = MaterialTheme.typography.labelMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
+        val gamificationTabs = GamificationTab.entries.map { tab ->
+            com.gymslut.app.core.designsystem.components.GymSlutSubTabItem(
+                id = tab.name,
+                label = stringResource(tab.labelRes)
+            )
         }
+        com.gymslut.app.core.designsystem.components.GymSlutSubTabBar(
+            items = gamificationTabs,
+            selectedId = selectedTab.name,
+            onSelect = { id -> selectedTab = GamificationTab.valueOf(id) },
+            mode = com.gymslut.app.core.designsystem.components.GymSlutSubTabBarMode.SEGMENTED,
+            modifier = Modifier.padding(horizontal = spacing.lg, vertical = spacing.sm)
+        )
 
         when (selectedTab) {
             GamificationTab.OVERVIEW -> GamificationOverviewTab(

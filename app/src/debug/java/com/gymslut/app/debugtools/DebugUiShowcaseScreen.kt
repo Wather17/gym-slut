@@ -123,6 +123,28 @@ fun DebugUiShowcaseScreen() {
                 onRetry = {}
             )
             GymSlutLoadingState(rows = 2)
+            com.gymslut.app.core.designsystem.components.GymSlutSubTabBar(
+                items = listOf(
+                    com.gymslut.app.core.designsystem.components.GymSlutSubTabItem("a", "Planos"),
+                    com.gymslut.app.core.designsystem.components.GymSlutSubTabItem("b", "Biblioteca"),
+                    com.gymslut.app.core.designsystem.components.GymSlutSubTabItem("c", "Academy")
+                ),
+                selectedId = "a",
+                onSelect = {},
+                mode = com.gymslut.app.core.designsystem.components.GymSlutSubTabBarMode.SEGMENTED
+            )
+            com.gymslut.app.core.designsystem.components.GymSlutSubTabBar(
+                items = listOf(
+                    com.gymslut.app.core.designsystem.components.GymSlutSubTabItem("p", "Planos"),
+                    com.gymslut.app.core.designsystem.components.GymSlutSubTabItem("s", "Compras"),
+                    com.gymslut.app.core.designsystem.components.GymSlutSubTabItem("b", "Orçamento"),
+                    com.gymslut.app.core.designsystem.components.GymSlutSubTabItem("f", "Alimentos")
+                ),
+                selectedId = "p",
+                onSelect = {},
+                mode = com.gymslut.app.core.designsystem.components.GymSlutSubTabBarMode.SCROLLABLE_CHIPS,
+                contentPadding = androidx.compose.foundation.layout.PaddingValues()
+            )
         }
 
         Column(

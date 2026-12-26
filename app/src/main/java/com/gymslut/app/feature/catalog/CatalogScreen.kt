@@ -237,31 +237,20 @@ internal fun CatalogScreenContent(
                 .padding(innerPadding)
                 .padding(horizontal = spacing.lg)
         ) {
-            SingleChoiceSegmentedButtonRow(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = spacing.sm)
-            ) {
-                CatalogTab.entries.forEachIndexed { index, tab ->
-                    SegmentedButton(
-                        selected = state.activeTab == tab,
-                        onClick = { onSelectTab(tab) },
-                        shape = SegmentedButtonDefaults.itemShape(
-                            index = index,
-                            count = CatalogTab.entries.size,
-                            baseShape = MaterialTheme.shapes.small
-                        ),
-                        colors = gymSlutSegmentedButtonColors()
-                    ) {
-                        Text(
-                            text = stringResource(tab.labelRes),
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
+            val catalogTabs = CatalogTab.entries.map { tab ->
+                com.gymslut.app.core.designsystem.components.GymSlutSubTabItem(
+                    id = tab.name,
+                    label = stringResource(tab.labelRes)
+                )
             }
+            com.gymslut.app.core.designsystem.components.GymSlutSubTabBar(
+                items = catalogTabs,
+                selectedId = state.activeTab.name,
+                onSelect = { id -> onSelectTab(CatalogTab.valueOf(id)) },
+                mode = com.gymslut.app.core.designsystem.components.GymSlutSubTabBarMode.SEGMENTED,
+                labelStyle = null,
+                modifier = Modifier.padding(top = spacing.sm)
+            )
 
             Spacer(modifier = Modifier.height(spacing.sm))
 

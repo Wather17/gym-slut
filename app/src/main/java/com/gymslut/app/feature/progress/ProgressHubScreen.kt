@@ -2,13 +2,7 @@ package com.gymslut.app.feature.progress
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -18,12 +12,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.annotation.StringRes
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import com.gymslut.app.R
 import com.gymslut.app.core.designsystem.GymSlutTheme
-import com.gymslut.app.core.designsystem.components.gymSlutSegmentedButtonColors
+import com.gymslut.app.core.designsystem.components.GymSlutSubTabBar
+import com.gymslut.app.core.designsystem.components.GymSlutSubTabBarMode
+import com.gymslut.app.core.designsystem.components.GymSlutSubTabItem
 import com.gymslut.app.core.telemetry.UsageEventType
 import com.gymslut.app.feature.bodyweight.BodyWeightScreen
 import com.gymslut.app.feature.health.HealthScreen
@@ -75,35 +68,22 @@ fun ProgressHubScreen(
         }
     }
 
+    val tabs = ProgressHubTab.entries.map { tab ->
+        GymSlutSubTabItem(
+            id = tab.name,
+            label = stringResource(tab.labelRes),
+            contentDescription = stringResource(tab.accessibleLabelRes)
+        )
+    }
+
     Column(modifier = Modifier.fillMaxSize()) {
-        SingleChoiceSegmentedButtonRow(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = spacing.lg, vertical = spacing.sm)
-        ) {
-            ProgressHubTab.entries.forEachIndexed { index, tab ->
-                val accessibleLabel = stringResource(tab.accessibleLabelRes)
-                SegmentedButton(
-                    selected = selectedTab == tab,
-                    onClick = { selectedTab = tab },
-                    modifier = Modifier.semantics {
-                        contentDescription = accessibleLabel
-                    },
-                    shape = SegmentedButtonDefaults.itemShape(
-                        index = index,
-                        count = ProgressHubTab.entries.size
-                    ),
-                    colors = gymSlutSegmentedButtonColors()
-                ) {
-                    Text(
-                        text = stringResource(tab.labelRes),
-                        style = MaterialTheme.typography.labelMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-        }
+        GymSlutSubTabBar(
+            items = tabs,
+            selectedId = selectedTab.name,
+            onSelect = { id -> selectedTab = ProgressHubTab.valueOf(id) },
+            mode = GymSlutSubTabBarMode.SEGMENTED,
+            modifier = Modifier.padding(horizontal = spacing.lg, vertical = spacing.sm)
+        )
 
         when (selectedTab) {
             ProgressHubTab.HISTORY -> HistoryScreen(
