@@ -96,7 +96,7 @@ internal fun MealsHubTabBar(
     GymSlutSubTabBar(
         items = tabs,
         selectedId = selectedTab.name,
-        onSelect = { id -> onSelectTab(MealsHubTab.valueOf(id)) },
+        onSelect = { id -> MealsHubTab.entries.firstOrNull { it.name == id }?.let(onSelectTab) },
         mode = GymSlutSubTabBarMode.SCROLLABLE_CHIPS,
         contentPadding = PaddingValues(horizontal = spacing.lg, vertical = spacing.sm),
         modifier = modifier,

@@ -62,7 +62,7 @@ fun TrainingHubScreen(
         GymSlutSubTabBar(
             items = tabs,
             selectedId = selectedTab.name,
-            onSelect = { id -> selectedTab = TrainingHubTab.valueOf(id) },
+            onSelect = { id -> TrainingHubTab.entries.firstOrNull { it.name == id }?.let { selectedTab = it } },
             mode = GymSlutSubTabBarMode.SEGMENTED,
             modifier = Modifier.padding(horizontal = spacing.lg, vertical = spacing.sm)
         )

@@ -432,7 +432,7 @@ internal fun BodyWeightScreenContent(
             com.gymslut.app.core.designsystem.components.GymSlutSubTabBar(
                 items = measurementTabs,
                 selectedId = state.selectedTab.name,
-                onSelect = { id -> onSelectTab(BodyMeasurementTab.valueOf(id)) },
+                onSelect = { id -> BodyMeasurementTab.entries.firstOrNull { it.name == id }?.let(onSelectTab) },
                 mode = com.gymslut.app.core.designsystem.components.GymSlutSubTabBarMode.SEGMENTED,
                 labelStyle = null,
                 modifier = Modifier.padding(horizontal = spacing.lg, vertical = spacing.sm)

@@ -246,7 +246,7 @@ internal fun CatalogScreenContent(
             com.gymslut.app.core.designsystem.components.GymSlutSubTabBar(
                 items = catalogTabs,
                 selectedId = state.activeTab.name,
-                onSelect = { id -> onSelectTab(CatalogTab.valueOf(id)) },
+                onSelect = { id -> CatalogTab.entries.firstOrNull { it.name == id }?.let(onSelectTab) },
                 mode = com.gymslut.app.core.designsystem.components.GymSlutSubTabBarMode.SEGMENTED,
                 labelStyle = null,
                 modifier = Modifier.padding(top = spacing.sm)

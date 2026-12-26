@@ -143,7 +143,7 @@ internal fun GamificationScreenContent(
         com.gymslut.app.core.designsystem.components.GymSlutSubTabBar(
             items = gamificationTabs,
             selectedId = selectedTab.name,
-            onSelect = { id -> selectedTab = GamificationTab.valueOf(id) },
+            onSelect = { id -> GamificationTab.entries.firstOrNull { it.name == id }?.let { selectedTab = it } },
             mode = com.gymslut.app.core.designsystem.components.GymSlutSubTabBarMode.SEGMENTED,
             modifier = Modifier.padding(horizontal = spacing.lg, vertical = spacing.sm)
         )

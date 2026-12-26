@@ -80,7 +80,7 @@ fun ProgressHubScreen(
         GymSlutSubTabBar(
             items = tabs,
             selectedId = selectedTab.name,
-            onSelect = { id -> selectedTab = ProgressHubTab.valueOf(id) },
+            onSelect = { id -> ProgressHubTab.entries.firstOrNull { it.name == id }?.let { selectedTab = it } },
             mode = GymSlutSubTabBarMode.SEGMENTED,
             modifier = Modifier.padding(horizontal = spacing.lg, vertical = spacing.sm)
         )
