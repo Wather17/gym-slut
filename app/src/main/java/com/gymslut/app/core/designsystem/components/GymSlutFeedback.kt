@@ -12,6 +12,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.gymslut.app.core.designsystem.GymSlutTheme
@@ -30,7 +32,8 @@ fun GymSlutSectionHeader(
         Text(
             text = title,
             style = MaterialTheme.typography.titleMedium,
-            color = colors.onBackground
+            color = colors.onBackground,
+            modifier = Modifier.semantics { heading() }
         )
         if (subtitle != null) {
             Text(

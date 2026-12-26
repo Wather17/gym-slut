@@ -62,7 +62,7 @@ internal fun AcademyCatalogShortcutCard(
             )
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(1.dp)
+                verticalArrangement = Arrangement.spacedBy(GymSlutTheme.spacing.hairline)
             ) {
                 Text(
                     text = "Gym Academy",

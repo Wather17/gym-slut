@@ -808,7 +808,7 @@ private fun HistoryMonthHeader(
             },
         shape = MaterialTheme.shapes.medium,
         color = GymSlutTheme.colors.surfaceContainerLow,
-        border = BorderStroke(1.dp, GymSlutTheme.colors.outlineVariant)
+        border = BorderStroke(GymSlutTheme.spacing.hairline, GymSlutTheme.colors.outlineVariant)
     ) {
         Row(
             modifier = Modifier

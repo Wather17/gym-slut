@@ -130,7 +130,7 @@ internal fun AcademyDashboardScreenContent(
                     Icon(
                         imageVector = Icons.Outlined.Settings,
                         contentDescription = null,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(spacing.lg)
                     )
                     Spacer(modifier = Modifier.width(spacing.sm))
                     Text(stringResource(R.string.nav_academy_settings))
@@ -259,7 +259,7 @@ internal fun AcademyDashboardScreenContent(
                             Icon(
                                 imageVector = Icons.Outlined.Settings,
                                 contentDescription = null,
-                                modifier = Modifier.size(18.dp)
+                                modifier = Modifier.size(spacing.lg)
                             )
                             Spacer(modifier = Modifier.width(spacing.sm))
                             Text(stringResource(R.string.nav_settings))
