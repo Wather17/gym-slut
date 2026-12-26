@@ -145,6 +145,7 @@ fun DebugUiShowcaseScreen() {
                 mode = com.gymslut.app.core.designsystem.components.GymSlutSubTabBarMode.SCROLLABLE_CHIPS,
                 contentPadding = androidx.compose.foundation.layout.PaddingValues()
             )
+            com.gymslut.app.core.designsystem.components.GymSlutProgressBar(progress = { 0.65f })
         }
 
         Column(

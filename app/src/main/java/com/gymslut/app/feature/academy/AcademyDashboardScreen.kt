@@ -505,15 +505,8 @@ private fun CategoryProgressCard(
                     color = GymSlutTheme.colors.onSurfaceVariant
                 )
             }
-            LinearProgressIndicator(
-                progress = { item.progressFraction },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(6.dp),
-                color = GymSlutTheme.colors.primary,
-                trackColor = GymSlutTheme.colors.surfaceContainerHighest,
-                gapSize = 0.dp,
-                drawStopIndicator = {}
+            com.gymslut.app.core.designsystem.components.GymSlutProgressBar(
+                progress = { item.progressFraction }
             )
             Text(
                 text = stringResource(

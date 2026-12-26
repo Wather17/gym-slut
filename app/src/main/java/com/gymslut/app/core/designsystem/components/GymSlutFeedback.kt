@@ -2,10 +2,18 @@ package com.gymslut.app.core.designsystem.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.gymslut.app.core.designsystem.GymSlutTheme
 
 @Composable
@@ -32,4 +40,29 @@ fun GymSlutSectionHeader(
             )
         }
     }
+}
+
+/**
+ * Barra de progresso linear flat do Gym Slut (sem gap nem stop-indicator decorativo do M3).
+ */
+@Composable
+fun GymSlutProgressBar(
+    progress: () -> Float,
+    modifier: Modifier = Modifier,
+    color: Color = GymSlutTheme.colors.primary,
+    trackColor: Color = GymSlutTheme.colors.surfaceContainerHighest,
+    height: Dp = GymSlutTheme.spacing.xs,
+    shape: Shape = GymSlutTheme.shapes.extraSmall
+) {
+    LinearProgressIndicator(
+        progress = { progress().coerceIn(0f, 1f) },
+        modifier = modifier
+            .fillMaxWidth()
+            .height(height)
+            .clip(shape),
+        color = color,
+        trackColor = trackColor,
+        gapSize = 0.dp,
+        drawStopIndicator = {}
+    )
 }
