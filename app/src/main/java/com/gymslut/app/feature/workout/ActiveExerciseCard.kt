@@ -446,7 +446,7 @@ private fun ActiveSetRow(
     }
 
     val rowBackground = if (set.completed) {
-        GymSlutTheme.colors.primaryContainer.copy(alpha = 0.35f)
+        GymSlutTheme.colors.primaryContainer.copy(alpha = 0.35f) // ds-ignore: subtle completed set row tint
     } else {
         GymSlutTheme.colors.surface
     }

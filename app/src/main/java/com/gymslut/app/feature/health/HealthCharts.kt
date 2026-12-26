@@ -51,7 +51,7 @@ internal fun SleepStagesBar(
 
     val deepColor = GymSlutTheme.colors.secondary
     val remColor = GymSlutTheme.colors.primary
-    val lightColor = GymSlutTheme.colors.primary.copy(alpha = 0.45f)
+    val lightColor = GymSlutTheme.colors.primary.copy(alpha = 0.45f) // ds-ignore: chart secondary series tint
     val awakeColor = GymSlutTheme.colors.outline
 
     val segments = listOf(
@@ -181,7 +181,7 @@ internal fun HealthBarTrendChart(
                 val color = if (referenceValue != null && point.value >= referenceValue) {
                     barColor
                 } else if (referenceValue != null) {
-                    barColor.copy(alpha = 0.45f)
+                    barColor.copy(alpha = 0.45f) // ds-ignore: chart secondary series tint
                 } else {
                     barColor
                 }
@@ -189,7 +189,7 @@ internal fun HealthBarTrendChart(
                     color = color,
                     topLeft = Offset(left, h - barH),
                     size = Size(barW, barH.coerceAtLeast(2.dp.toPx())),
-                    cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx())
+                    cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx()) // ds-ignore: chart bar corner radius
                 )
             }
 

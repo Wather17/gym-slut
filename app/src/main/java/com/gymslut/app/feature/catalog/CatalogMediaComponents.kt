@@ -289,7 +289,7 @@ internal fun CatalogMediaHero(
             if (!badgeText.isNullOrBlank()) {
                 GymSlutStatusBadge(
                     text = badgeText,
-                    containerColor = GymSlutTheme.colors.surface.copy(alpha = 0.9f),
+                    containerColor = GymSlutTheme.colors.surface.copy(alpha = 0.9f), // ds-ignore: translucent photo overlay badge
                     contentColor = GymSlutTheme.colors.onSurface,
                     borderColor = GymSlutTheme.colors.outlineVariant,
                     modifier = Modifier
@@ -300,7 +300,7 @@ internal fun CatalogMediaHero(
 
             if (canExpand) {
                 com.gymslut.app.core.designsystem.components.GymSlutInsetSurface(
-                    containerColor = GymSlutTheme.colors.surface.copy(alpha = 0.85f),
+                    containerColor = GymSlutTheme.colors.surface.copy(alpha = 0.85f), // ds-ignore: translucent photo zoom overlay
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
                         .padding(spacing.sm)

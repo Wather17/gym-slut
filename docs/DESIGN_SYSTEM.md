@@ -66,7 +66,8 @@ Fontes empacotadas localmente em `app/src/main/res/font/` a partir de [vercel/ge
   - Diálogos e topo de BottomSheet: `16.dp` (`extraLarge`)
 - **Espaçamento (`GymSlutTheme.spacing`) — múltiplos de 4 dp**:
   - `xs = 4.dp`, `sm = 8.dp`, `md = 12.dp`, `lg = 16.dp`, `xl = 24.dp`, `xxl = 32.dp`
-  - `hairline = 1.dp`, `minTouchTarget = 48.dp`
+  - Exceções estruturais: `xxs = 2.dp` (pares título/subtítulo internos), `hairline = 1.dp` (bordas/divisores), `minTouchTarget = 48.dp`
+- **Acesso aos demais tokens via `GymSlutTheme`**: `colors`, `numericTypography`, `spacing`, `shapes`, `typography`.
 
 ---
 
@@ -82,22 +83,26 @@ Pacote: `com.gymslut.app.core.designsystem.components`.
 | `GymSlutTextButton` | Ação leve / diálogo | `8.dp`, `primary` ou `error`, `≥ 48.dp` |
 | `GymSlutFab` | Ação de criação | `12.dp`, `primary`/`onPrimary`, elevação `0.dp` |
 | `GymSlutCard` / `GymSlutAccentCard` | Superfície padrão / destaque | `12.dp`, borda `1.dp`, elevação `0.dp` |
+| `GymSlutInsetSurface` | Superfície plana de baixo destaque (sub-seções, mídia, células) | `surfaceContainerLow`, borda `outlineVariant` (`hairline`) |
 | `GymSlutStatusBadge` | Status não interativo | `8.dp`, sem semântica de botão |
-| `GymSlutTextField` | Entrada e busca | `8.dp`, `surfaceContainerLow`, foco `primary`, `errorText` |
+| `GymSlutTextField` | Entrada e busca | `8.dp`, `surfaceContainerLow`, foco `primary`, `errorText`, `visualTransformation` |
 | `GymSlutFilterChip` | Filtros de lista | `8.dp`, borda `1.5.dp` `primary` + `SemiBold` ativo |
-| `gymSlutSegmentedButtonColors()` | Alternância segmentada | `primaryContainer`/`primary` ativo + `outlineVariant` inativo |
+| `GymSlutSubTabBar` | Sub-abas de hubs (`Treino`, `Progresso`, `Dieta`) e telas segmentadas | Modo `SEGMENTED` (2–3 abas curtas) ou `SCROLLABLE_CHIPS` (4+ abas / `fontScale = 1.5f`) |
+| `GymSlutProgressBar` | Barra de progresso linear flat | Altura padrão `spacing.xs` (`4.dp`), sem gap nem stop indicator do M3 |
+| `GymSlutInlineSpinner` | Indicador compacto inline em botões | `size = spacing.lg`, `strokeWidth = spacing.xxs` |
+| `gymSlutSegmentedButtonColors()` | Cores para controles segmentados | `primaryContainer`/`primary` ativo + `outlineVariant` inativo |
 | `GymSlutDialog` / `GymSlutConfirmDialog` | Modais | `16.dp`, `surfaceContainerHigh`, `tonalElevation = 0.dp` |
 | `GymSlutBottomSheet` | Sheets modais | `surfaceContainerHigh`, raio topo `16.dp`, handle `36×4.dp`, `tonalElevation = 0.dp` |
-| `GymSlutEmptyState` / `GymSlutErrorState` / `GymSlutLoadingState` | Estados padrão (`GymSlutStates.kt`) | Compose Foundation, skeleton flat (`colors.skeleton`) sem shimmer neon |
+| `GymSlutEmptyState` / `GymSlutErrorState` / `GymSlutLoadingState` | Estados padrão (`GymSlutStates.kt`) | Compose Foundation, skeleton flat (`colors.skeleton`) sem shimmer neon; títulos com `heading()` |
 | `GymSlutTopBar` / `GymSlutBottomBar` | Shell principal | Fundo `background`, divisor hairline `1.dp`, ativo `primary` + `SemiBold` |
 
 ### Guarda anti-widget Material 3 cru & verificação estática
 
-- `DesignSystemGuardTest` impede novos usos de `Button(`, `OutlinedButton(`, `TextButton(`, `AlertDialog(`, `FilterChip(` e `ModalBottomSheet(` dentro de `app/src/main/java/com/gymslut/app/feature/**` (allowlist zerada).
-- `scripts/verify_design_system.py` (+ `scripts/design_system_baseline.json`) aplica regras `hard = 0` e ratchet na CI (`lint-and-debug-apk`) e publica resumo de impacto visual no `GITHUB_STEP_SUMMARY` em PRs. Exceções pontuais exigem `// ds-ignore: <motivo>` (Kotlin) ou `<!-- ds-ignore: <motivo> -->` (Markdown).
+- `DesignSystemGuardTest` impede novos usos de `Button(`, `OutlinedButton(`, `TextButton(`, `AlertDialog(`, `FilterChip(`, `ModalBottomSheet(` e demais padrões bloqueados dentro de `app/src/main/java/com/gymslut/app/feature/**` e `core/navigation/**` (allowlist zerada).
+- `scripts/verify_design_system.py` (+ `scripts/design_system_baseline.json`) aplica regras `hard = 0` e **14/14 regras ratchet em `0`** na CI (`lint-and-debug-apk`), publicando resumo de impacto visual no `GITHUB_STEP_SUMMARY` em PRs. Exceções pontuais genuínas (ex.: geometria de gráfico, viewer fullscreen, overlays translúcidos sobre foto) exigem `// ds-ignore: <motivo>` (Kotlin) ou `<!-- ds-ignore: <motivo> -->` (Markdown).
 - **Decisões de evolução registradas:**
   - **Alertas não-destrutivos / estados incompletos** (ex.: itens sem preço): manter rigor **Cold Monochrome** usando `secondaryContainer` + borda `outline` (não usar `colors.error` nem criar token `warning` novo).
-  - **Sub-abas de hubs (`Treino`, `Progresso`, `Dieta`):** padrão alvo unificado é `GymSlutSubTabBar` (modo *segmented* para 2–3 abas curtas; modo *scrollable chips* para 4+ abas / `fontScale = 1.5f`).
+  - **Sub-abas de hubs (`Treino`, `Progresso`, `Dieta`):** usar `GymSlutSubTabBar` unificado (modo `SEGMENTED` para 2–3 abas curtas; modo `SCROLLABLE_CHIPS` para 4+ abas / `fontScale = 1.5f`).
 
 ---
 
@@ -117,7 +122,8 @@ Pacote: `com.gymslut.app.core.designsystem.components`.
 ## 7. Acessibilidade e Verificação
 
 - Contraste WCAG AA e ausência de cores legadas verificados em `ColorContrastTest`.
-- Guarda de wrappers em `DesignSystemGuardTest` e verificador completo com ratchet em `python3 -B scripts/verify_design_system.py`.
+- Semântica `heading()` em cabeçalhos de seção e estados (`GymSlutSectionHeader`, `GymSlutEmptyState`, `GymSlutErrorState`) validada em `GymSlutSemanticsHeadingTest`.
+- Guarda de wrappers em `DesignSystemGuardTest` e verificador completo com ratchet zerado (`14/14`) em `python3 -B scripts/verify_design_system.py`.
 - Checklist obrigatório de pré-implementação e pós-código para mudanças de UI em `.agents/skills/design-quality-gates/SKILL.md`.
-- Baselines visuais automatizadas via Roborazzi em `app/src/test/snapshots/` (`./gradlew verifyRoborazziDebug`).
+- Baselines visuais automatizadas via Roborazzi em `app/src/test/snapshots/` (**87 PNGs** cobrindo Dark/Light, estados `empty`/`loading`/`error`/`noPermission`, hubs completos, `en-rUS` e `fontScale = 1.5f`) — `./gradlew verifyRoborazziDebug --tests '*ScreenshotTest'`.
 - Showcase visual disponível em `DebugUiShowcaseScreen` (variante `debug`).

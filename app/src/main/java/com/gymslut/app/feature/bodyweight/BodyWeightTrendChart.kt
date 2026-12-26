@@ -207,7 +207,7 @@ internal fun MeasurementTrendChart(
                     }
                     drawPath(
                         path = dailyPath,
-                        color = dailyColor.copy(alpha = 0.45f),
+                        color = dailyColor.copy(alpha = 0.45f), // ds-ignore: chart secondary series tint
                         style = Stroke(
                             width = 1.5.dp.toPx(),
                             cap = StrokeCap.Round,
@@ -318,8 +318,8 @@ private fun ChartLegendItem(
         if (isLine) {
             Box(
                 modifier = Modifier
-                    .width(14.dp)
-                    .height(3.dp)
+                    .width(14.dp) // ds-ignore: chart legend swatch width
+                    .height(3.dp) // ds-ignore: chart legend stroke height
                     .background(color, shape = MaterialTheme.shapes.extraSmall)
             )
         } else {
