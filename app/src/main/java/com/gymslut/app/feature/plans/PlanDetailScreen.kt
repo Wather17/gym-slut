@@ -26,6 +26,7 @@ import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FileDownload
+import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -308,10 +309,22 @@ internal fun PlanDetailScreenContent(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = spacing.xs),
-                                    horizontalArrangement = Arrangement.End,
+                                        .padding(start = spacing.lg, end = spacing.xs),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
+                                    val summary = state.templateSummaries[template.id]
+                                    Text(
+                                        text = summary?.let {
+                                            stringResource(
+                                                R.string.plan_detail_template_summary,
+                                                it.exerciseCount,
+                                                it.totalSets
+                                            )
+                                        }.orEmpty(),
+                                        style = GymSlutTheme.numericTypography.metricSmall,
+                                        color = GymSlutTheme.colors.onSurfaceVariant,
+                                        modifier = Modifier.weight(1f)
+                                    )
                                     IconButton(
                                         enabled = index > 0,
                                         onClick = { onMoveWorkoutTemplate(template, true) }
@@ -330,23 +343,53 @@ internal fun PlanDetailScreenContent(
                                             contentDescription = stringResource(R.string.plan_detail_move_down_cd)
                                         )
                                     }
-                                    IconButton(
-                                        onClick = {
-                                            onClearFormError()
-                                            editingTemplate = template
-                                            showTemplateDialog = true
+                                    Box {
+                                        var menuExpanded by remember { mutableStateOf(false) }
+                                        IconButton(onClick = { menuExpanded = true }) {
+                                            Icon(
+                                                Icons.Outlined.MoreVert,
+                                                contentDescription = stringResource(R.string.plan_detail_more_options_cd)
+                                            )
                                         }
-                                    ) {
-                                        Icon(
-                                            Icons.Outlined.Edit,
-                                            contentDescription = stringResource(R.string.plan_detail_rename_workout_cd)
-                                        )
-                                    }
-                                    IconButton(onClick = { deletingTemplate = template }) {
-                                        Icon(
-                                            Icons.Outlined.Delete,
-                                            contentDescription = stringResource(R.string.plan_detail_delete_workout_cd)
-                                        )
+                                        DropdownMenu(
+                                            expanded = menuExpanded,
+                                            onDismissRequest = { menuExpanded = false },
+                                            containerColor = GymSlutTheme.colors.surfaceContainerHigh,
+                                            border = androidx.compose.foundation.BorderStroke(
+                                                spacing.hairline,
+                                                GymSlutTheme.colors.outlineVariant
+                                            )
+                                        ) {
+                                            DropdownMenuItem(
+                                                text = { Text(stringResource(R.string.plan_detail_rename_workout_cd)) },
+                                                leadingIcon = { Icon(Icons.Outlined.Edit, contentDescription = null) },
+                                                onClick = {
+                                                    menuExpanded = false
+                                                    onClearFormError()
+                                                    editingTemplate = template
+                                                    showTemplateDialog = true
+                                                }
+                                            )
+                                            DropdownMenuItem(
+                                                text = {
+                                                    Text(
+                                                        text = stringResource(R.string.plan_detail_delete_workout_cd),
+                                                        color = GymSlutTheme.colors.error
+                                                    )
+                                                },
+                                                leadingIcon = {
+                                                    Icon(
+                                                        Icons.Outlined.Delete,
+                                                        contentDescription = null,
+                                                        tint = GymSlutTheme.colors.error
+                                                    )
+                                                },
+                                                onClick = {
+                                                    menuExpanded = false
+                                                    deletingTemplate = template
+                                                }
+                                            )
+                                        }
                                     }
                                 }
                             }

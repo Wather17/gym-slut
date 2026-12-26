@@ -94,7 +94,7 @@
     <string name="exercise_reference_secondary_muscle">Secundário: %1$s</string>
     <string name="exercise_reference_technical_notes_title">Observações técnicas</string>
     <string name="exercise_reference_saved_video_badge">Vídeo salvo</string>
-    <string name="exercise_reference_watch_youtube">Assistir execução no YouTube</string>
+    <string name="exercise_reference_watch_youtube">Ver no YouTube</string>
     <string name="exercise_reference_search_youtube">Buscar execução no YouTube</string>
 
     <!-- Plans screen -->
@@ -190,7 +190,9 @@
     <string name="plan_detail_export_json_action">Exportar JSON</string>
     <string name="plan_detail_section_workouts">Treinos da divisão</string>
     <string name="plan_detail_empty_workouts">Nenhum treino cadastrado neste plano. Toque em + para criar (ex.: Treino A).</string>
-    <string name="plan_detail_edit_template_label">Editar ficha</string>
+    <string name="plan_detail_edit_template_label">Abrir ›</string>
+    <string name="plan_detail_template_summary">%1$d ex. · %2$d séries</string>
+    <string name="plan_detail_more_options_cd">Mais opções da ficha</string>
     <string name="plan_detail_move_up_cd">Subir treino</string>
     <string name="plan_detail_move_down_cd">Descer treino</string>
     <string name="plan_detail_rename_workout_cd">Renomear treino</string>

@@ -64,7 +64,7 @@ class ExerciseReferenceSheetTest {
         composeRule.onNodeWithText("Descer a barra até tocar o peito.").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Vídeo salvo").performScrollTo().assertIsDisplayed()
 
-        composeRule.onNodeWithText("Assistir execução no YouTube").performScrollTo().performClick()
+        composeRule.onNodeWithText("Ver no YouTube").performScrollTo().performClick()
         assertEquals("https://youtu.be/abc123", openedUrl)
 
         composeRule.onNodeWithText("Editar exercício").performScrollTo().performClick()

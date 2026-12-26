@@ -513,7 +513,9 @@ private fun CategoryProgressCard(
                     .fillMaxWidth()
                     .height(6.dp),
                 color = GymSlutTheme.colors.primary,
-                trackColor = GymSlutTheme.colors.surfaceContainerHighest
+                trackColor = GymSlutTheme.colors.surfaceContainerHighest,
+                gapSize = 0.dp,
+                drawStopIndicator = {}
             )
             Text(
                 text = stringResource(
