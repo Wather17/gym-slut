@@ -55,7 +55,9 @@
     <string name="meals_adherence_open_diet_hint">Toque para abrir Dieta e registrar refeições.</string>
 
     <!-- Meal Budget -->
+    <string name="meals_budget_empty_title">Sem orçamento ativo</string>
     <string name="meals_budget_no_plan">Ative um plano alimentar para projetar o orçamento.</string>
+    <string name="meals_budget_go_to_plans">Ir para Planos</string>
     <string name="meals_budget_badge_partial">Total parcial</string>
     <string name="meals_budget_description">Custo proporcional das porções planejadas (não arredonda para embalagens fechadas).</string>
     <string name="meals_budget_weekly_total">Semanal (7d): %1$s</string>
@@ -81,8 +83,10 @@
         <item quantity="one">%1$d semana</item>
         <item quantity="other">%1$d semanas</item>
     </plurals>
-    <string name="meals_shopping_add_manual">+ Opcional manual</string>
+    <string name="meals_shopping_add_manual">+ Manual</string>
     <string name="meals_shopping_new_trip">Nova compra</string>
+    <string name="meals_shopping_empty_title">Lista de compras vazia</string>
+    <string name="meals_shopping_empty_description">Adicione um item manual acima ou ative um plano alimentar com frequências definidas.</string>
     <string name="meals_shopping_no_frequencies">Nenhuma frequência planejada nas combinações do plano ativo (defina ocorrências &gt; 0×/sem).</string>
     <string name="meals_shopping_essentials_header">Essenciais (%1$d)</string>
     <string name="meals_shopping_optionals_header">Opcionais (%1$d)</string>
