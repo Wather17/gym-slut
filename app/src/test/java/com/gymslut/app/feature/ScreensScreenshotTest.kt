@@ -1,7 +1,13 @@
 package com.gymslut.app.feature
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
@@ -16,12 +22,16 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.Density
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.gymslut.app.R
 import com.gymslut.app.core.academy.AcademyCardContent
 import com.gymslut.app.core.academy.AcademyCategoryProgress
 import com.gymslut.app.core.academy.AcademyDashboardStats
 import com.gymslut.app.core.academy.fsrs.AcademyCardState
 import com.gymslut.app.core.academy.fsrs.AcademyRating
 import com.gymslut.app.core.designsystem.GymSlutTheme
+import com.gymslut.app.core.designsystem.components.GymSlutSubTabBar
+import com.gymslut.app.core.designsystem.components.GymSlutSubTabBarMode
+import com.gymslut.app.core.designsystem.components.GymSlutSubTabItem
 import com.gymslut.app.data.local.entity.AcademyCardCategory
 import com.gymslut.app.core.meals.DietAdherenceAndReview
 import com.gymslut.app.core.meals.DietAdherenceWindow
@@ -107,11 +117,13 @@ import com.gymslut.app.feature.plans.PlansScreenContent
 import com.gymslut.app.feature.plans.PlansUiState
 import com.gymslut.app.feature.plans.WorkoutEditorScreenContent
 import com.gymslut.app.feature.plans.WorkoutEditorUiState
+import com.gymslut.app.feature.progress.ProgressHubTab
 import com.gymslut.app.feature.settings.SettingsScreenContent
 import com.gymslut.app.feature.settings.SettingsUiState
 import com.gymslut.app.feature.today.TodayScreenContent
 import com.gymslut.app.feature.today.TodayUiState
 import com.gymslut.app.feature.today.WeekDaySummary
+import com.gymslut.app.feature.training.TrainingHubTab
 import com.gymslut.app.feature.workout.ActiveExerciseGroup
 import com.gymslut.app.feature.workout.ActiveWorkoutScreenContent
 import com.gymslut.app.feature.workout.ActiveWorkoutUiState
@@ -351,6 +363,241 @@ class ScreensScreenshotTest {
     @Test
     fun healthConnectPrivacyRationaleLight() = renderHealthConnectPrivacyRationale(ThemeMode.LIGHT)
 
+    // 13. Estados transversais (Dark)
+    @Test
+    fun todayEmptyDark() {
+        composeRule.setContent {
+            GymSlutTheme(themeMode = ThemeMode.DARK) {
+                TodayScreenContent(
+                    state = TodayUiState(activePlan = null, isLoading = false),
+                    todayDietState = MealTodaySummaryState(),
+                    onNavigateToPlans = {},
+                    onOpenActiveSession = {},
+                    onStartWorkout = {},
+                    onDiscardAndStartWorkout = { _, _ -> },
+                    onDiscardInProgressSession = {}
+                )
+            }
+        }
+        composeRule.onNodeWithText("Nenhum plano de treino ativo").assertIsDisplayed()
+        composeRule.onRoot().captureRoboImage()
+    }
+
+    @Test
+    fun todayLoadingDark() {
+        composeRule.setContent {
+            GymSlutTheme(themeMode = ThemeMode.DARK) {
+                TodayScreenContent(
+                    state = TodayUiState(activePlan = null, isLoading = true),
+                    todayDietState = MealTodaySummaryState(),
+                    onNavigateToPlans = {},
+                    onOpenActiveSession = {},
+                    onStartWorkout = {},
+                    onDiscardAndStartWorkout = { _, _ -> },
+                    onDiscardInProgressSession = {}
+                )
+            }
+        }
+        composeRule.onNodeWithContentDescription("Carregando treino de hoje").assertIsDisplayed()
+        composeRule.onRoot().captureRoboImage()
+    }
+
+    @Test
+    fun academyDashboardLoadingDark() {
+        composeRule.setContent {
+            GymSlutTheme(themeMode = ThemeMode.DARK) {
+                AcademyDashboardScreenContent(
+                    state = AcademyDashboardUiState(isLoading = true),
+                    onStartStudy = {},
+                    onOpenSettings = {}
+                )
+            }
+        }
+        composeRule.onNodeWithContentDescription("Carregando conteúdo").assertIsDisplayed()
+        composeRule.onRoot().captureRoboImage()
+    }
+
+    @Test
+    fun academyDashboardErrorDark() {
+        composeRule.setContent {
+            GymSlutTheme(themeMode = ThemeMode.DARK) {
+                AcademyDashboardScreenContent(
+                    state = AcademyDashboardUiState(
+                        isLoading = false,
+                        stats = AcademyDashboardStats.EMPTY,
+                        errorMessage = "Falha ao sincronizar o catálogo da Academy."
+                    ),
+                    onStartStudy = {},
+                    onOpenSettings = {}
+                )
+            }
+        }
+        composeRule.onNodeWithText("Não foi possível carregar a Gym Academy").assertIsDisplayed()
+        composeRule.onNodeWithText("Tentar novamente").assertIsDisplayed()
+        composeRule.onRoot().captureRoboImage()
+    }
+
+    @Test
+    fun plansEmptyDark() {
+        composeRule.setContent {
+            GymSlutTheme(themeMode = ThemeMode.DARK) {
+                PlansScreenContent(
+                    state = PlansUiState(plans = emptyList()),
+                    onOpenPlan = {},
+                    onActivatePlan = {},
+                    onSavePlan = { _, _, _ -> },
+                    onDeletePlan = {},
+                    onClearFormError = {},
+                    onClearFeedbackMessage = {}
+                )
+            }
+        }
+        composeRule.onNodeWithText("Nenhum plano cadastrado").assertIsDisplayed()
+        composeRule.onRoot().captureRoboImage()
+    }
+
+    @Test
+    fun healthNoPermissionDark() {
+        composeRule.setContent {
+            GymSlutTheme(themeMode = ThemeMode.DARK) {
+                HealthScreenContent(
+                    state = HealthUiState(
+                        isLoading = false,
+                        availability = HealthConnectAvailability.AVAILABLE,
+                        permissions = HealthPermissionsState(false, false, false, false),
+                        hasAnyMetrics = false
+                    )
+                )
+            }
+        }
+        composeRule.onNodeWithText("Nenhum dado de saúde ainda").assertIsDisplayed()
+        composeRule.onNodeWithText("Conectar em Configurações").assertIsDisplayed()
+        composeRule.onRoot().captureRoboImage()
+    }
+
+    // 14. Hubs completos com GymSlutSubTabBar (Dark + Light)
+    @Test
+    fun trainingHubDark() = renderTrainingHub(ThemeMode.DARK)
+
+    @Test
+    fun trainingHubLight() = renderTrainingHub(ThemeMode.LIGHT)
+
+    @Test
+    fun progressHubDark() = renderProgressHub(ThemeMode.DARK)
+
+    @Test
+    fun progressHubLight() = renderProgressHub(ThemeMode.LIGHT)
+
+    // 15. Locale EN (en-rUS, Dark)
+    @Test
+    @Config(sdk = [34], qualifiers = "en-rUS-w390dp-h844dp-xhdpi")
+    fun todayScreenEnDark() = renderToday(
+        mode = ThemeMode.DARK,
+        adherenceTitle = "Adherence & Review"
+    )
+
+    @Test
+    @Config(sdk = [34], qualifiers = "en-rUS-w390dp-h844dp-xhdpi")
+    fun activeWorkoutScreenEnDark() = renderActiveWorkout(ThemeMode.DARK)
+
+    @Test
+    @Config(sdk = [34], qualifiers = "en-rUS-w390dp-h844dp-xhdpi")
+    fun mealsHubPlansEnDark() = renderMealsHubPlansWithTargets(
+        mode = ThemeMode.DARK,
+        targetSummaryText = "Target: 2100 kcal • 165g P",
+        adherenceTitle = "Adherence & Review"
+    )
+
+    @Test
+    @Config(sdk = [34], qualifiers = "en-rUS-w390dp-h844dp-xhdpi")
+    fun settingsScreenEnDark() = renderSettings(
+        mode = ThemeMode.DARK,
+        appearanceTitle = "Appearance",
+        gamificationTitle = "Gamification (XP, levels & streaks)",
+        exportBackupTitle = "Export backup (.zip)",
+        telemetryTitle = "Usage telemetry",
+        footerText = "Local-first • optional R2 sync • MIT License"
+    )
+
+    // 16. Escala grande (fontScale = 1.5f, Dark)
+    @Test
+    @Config(sdk = [34], qualifiers = "pt-rBR-w360dp-h800dp-xhdpi", fontScale = 1.5f)
+    fun todayScreenLargeFontDark() = renderToday(ThemeMode.DARK, scrollViaLazyList = true)
+
+    @Test
+    @Config(sdk = [34], qualifiers = "pt-rBR-w360dp-h800dp-xhdpi", fontScale = 1.5f)
+    fun settingsScreenLargeFontDark() = renderSettings(ThemeMode.DARK)
+
+    private fun renderTrainingHub(mode: ThemeMode) {
+        composeRule.setContent {
+            GymSlutTheme(themeMode = mode) {
+                val spacing = GymSlutTheme.spacing
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(GymSlutTheme.colors.background)
+                ) {
+                    GymSlutSubTabBar(
+                        items = TrainingHubTab.entries.map { tab ->
+                            GymSlutSubTabItem(id = tab.name, label = stringResource(tab.labelRes))
+                        },
+                        selectedId = TrainingHubTab.PLANS.name,
+                        onSelect = {},
+                        mode = GymSlutSubTabBarMode.SEGMENTED,
+                        modifier = Modifier.padding(horizontal = spacing.lg, vertical = spacing.sm)
+                    )
+                    PlansScreenContent(
+                        state = samplePlansState(),
+                        onOpenPlan = {},
+                        onActivatePlan = {},
+                        onSavePlan = { _, _, _ -> },
+                        onDeletePlan = {},
+                        onClearFormError = {},
+                        onClearFeedbackMessage = {}
+                    )
+                }
+            }
+        }
+        composeRule.onNodeWithText("Planos").assertIsDisplayed()
+        composeRule.onNodeWithText("ABC Hipertrofia").assertIsDisplayed()
+        composeRule.onRoot().captureRoboImage()
+    }
+
+    private fun renderProgressHub(mode: ThemeMode) {
+        composeRule.setContent {
+            GymSlutTheme(themeMode = mode) {
+                val spacing = GymSlutTheme.spacing
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(GymSlutTheme.colors.background)
+                ) {
+                    GymSlutSubTabBar(
+                        items = ProgressHubTab.entries.map { tab ->
+                            GymSlutSubTabItem(
+                                id = tab.name,
+                                label = stringResource(tab.labelRes),
+                                contentDescription = stringResource(tab.accessibleLabelRes)
+                            )
+                        },
+                        selectedId = ProgressHubTab.HISTORY.name,
+                        onSelect = {},
+                        mode = GymSlutSubTabBarMode.SEGMENTED,
+                        modifier = Modifier.padding(horizontal = spacing.lg, vertical = spacing.sm)
+                    )
+                    HistoryScreenContent(
+                        state = sampleHistoryState(),
+                        onOpenSessionDetail = {},
+                        onOpenExerciseHistory = {}
+                    )
+                }
+            }
+        }
+        composeRule.onNodeWithText("Histórico").assertIsDisplayed()
+        composeRule.onNodeWithText("Treino A — Peito e Tríceps").assertIsDisplayed()
+        composeRule.onRoot().captureRoboImage()
+    }
+
     private fun renderHealthConnectPrivacyRationale(mode: ThemeMode) {
         composeRule.setContent {
             GymSlutTheme(themeMode = mode) {
@@ -562,7 +809,11 @@ class ScreensScreenshotTest {
         composeRule.onRoot().captureRoboImage()
     }
 
-    private fun renderToday(mode: ThemeMode) {
+    private fun renderToday(
+        mode: ThemeMode,
+        adherenceTitle: String = "Aderência & Reavaliação",
+        scrollViaLazyList: Boolean = false
+    ) {
         composeRule.setContent {
             GymSlutTheme(themeMode = mode) {
                 TodayScreenContent(
@@ -577,8 +828,12 @@ class ScreensScreenshotTest {
             }
         }
         composeRule.onNodeWithText("ABC Hipertrofia").assertIsDisplayed()
-        composeRule.onNodeWithText("Aderência & Reavaliação").performScrollTo()
-        composeRule.onNodeWithText("Aderência & Reavaliação").assertIsDisplayed()
+        if (scrollViaLazyList) {
+            composeRule.onNode(hasScrollAction()).performScrollToNode(hasText(adherenceTitle))
+        } else {
+            composeRule.onNodeWithText(adherenceTitle).performScrollTo()
+        }
+        composeRule.onNodeWithText(adherenceTitle).assertIsDisplayed()
         composeRule.onRoot().captureRoboImage()
     }
 
@@ -611,16 +866,18 @@ class ScreensScreenshotTest {
         composeRule.onRoot().captureRoboImage()
     }
 
+    private fun samplePlansState(): PlansUiState = PlansUiState(
+        plans = listOf(
+            TrainingPlanEntity(1L, "ABC Hipertrofia", isActive = true, createdAtEpochMs = 1_730_000_000_000L),
+            TrainingPlanEntity(2L, "Upper / Lower Força", isActive = false, createdAtEpochMs = 1_729_000_000_000L)
+        )
+    )
+
     private fun renderPlans(mode: ThemeMode) {
         composeRule.setContent {
             GymSlutTheme(themeMode = mode) {
                 PlansScreenContent(
-                    state = PlansUiState(
-                        plans = listOf(
-                            TrainingPlanEntity(1L, "ABC Hipertrofia", isActive = true, createdAtEpochMs = 1_730_000_000_000L),
-                            TrainingPlanEntity(2L, "Upper / Lower Força", isActive = false, createdAtEpochMs = 1_729_000_000_000L)
-                        )
-                    ),
+                    state = samplePlansState(),
                     onOpenPlan = {},
                     onActivatePlan = {},
                     onSavePlan = { _, _, _ -> },
@@ -785,53 +1042,57 @@ class ScreensScreenshotTest {
         composeRule.onRoot().captureRoboImage()
     }
 
-    private fun renderHistory(mode: ThemeMode) {
+    private fun sampleHistoryState(): HistoryUiState {
         val eq1 = EquipmentEntity(1L, "Banco reto + Barra", EquipmentCategory.FREE_WEIGHT)
+        return HistoryUiState(
+            sessions = listOf(
+                CompletedSessionCard(
+                    sessionId = 1L,
+                    workoutName = "Treino A — Peito e Tríceps",
+                    startedAtEpochMs = 1_730_000_000_000L,
+                    finishedAtEpochMs = 1_730_003_240_000L,
+                    formattedDate = "27/10/2024 • 03:33",
+                    formattedDuration = "54 min",
+                    completedSetsCount = 12,
+                    totalVolumeKg = 4820.5
+                ),
+                CompletedSessionCard(
+                    sessionId = 2L,
+                    workoutName = "Treino B — Costas e Bíceps",
+                    startedAtEpochMs = 1_729_800_000_000L,
+                    finishedAtEpochMs = 1_729_802_880_000L,
+                    formattedDate = "24/10/2024 • 20:00",
+                    formattedDuration = "48 min",
+                    completedSetsCount = 14,
+                    totalVolumeKg = 5310.0
+                )
+            ),
+            catalogExercises = listOf(
+                ExerciseWithEquipment(
+                    exercise = ExerciseEntity(100L, "Supino reto com barra", MuscleGroup.CHEST, null, 1L),
+                    equipmentName = eq1.name,
+                    equipmentCategory = eq1.category
+                )
+            ),
+            bodyWeightSummary = "98,8 kg • Tendência 7d: 99,40 kg",
+            waistSummary = "93,0 cm • Tendência 7d: 93,50 cm",
+            analytics = WorkoutAnalyticsSummary(
+                currentWeek = WorkoutPeriodSummary(2, 12, 3_240, 4_820.5),
+                previousWeek = WorkoutPeriodSummary(1, 10, 2_880, 4_370.5),
+                last30DaysSessions = 8,
+                activeWeekStreak = 3,
+                setsByMuscle = mapOf(MuscleGroup.CHEST to 12)
+            ),
+            muscleDistribution7d = mapOf(MuscleGroup.CHEST to 12),
+            muscleDistribution30d = mapOf(MuscleGroup.CHEST to 28, MuscleGroup.BACK to 16)
+        )
+    }
+
+    private fun renderHistory(mode: ThemeMode) {
         composeRule.setContent {
             GymSlutTheme(themeMode = mode) {
                 HistoryScreenContent(
-                    state = HistoryUiState(
-                        sessions = listOf(
-                            CompletedSessionCard(
-                                sessionId = 1L,
-                                workoutName = "Treino A — Peito e Tríceps",
-                                startedAtEpochMs = 1_730_000_000_000L,
-                                finishedAtEpochMs = 1_730_003_240_000L,
-                                formattedDate = "27/10/2024 • 03:33",
-                                formattedDuration = "54 min",
-                                completedSetsCount = 12,
-                                totalVolumeKg = 4820.5
-                            ),
-                            CompletedSessionCard(
-                                sessionId = 2L,
-                                workoutName = "Treino B — Costas e Bíceps",
-                                startedAtEpochMs = 1_729_800_000_000L,
-                                finishedAtEpochMs = 1_729_802_880_000L,
-                                formattedDate = "24/10/2024 • 20:00",
-                                formattedDuration = "48 min",
-                                completedSetsCount = 14,
-                                totalVolumeKg = 5310.0
-                            )
-                        ),
-                        catalogExercises = listOf(
-                            ExerciseWithEquipment(
-                                exercise = ExerciseEntity(100L, "Supino reto com barra", MuscleGroup.CHEST, null, 1L),
-                                equipmentName = eq1.name,
-                                equipmentCategory = eq1.category
-                            )
-                        ),
-                        bodyWeightSummary = "98,8 kg • Tendência 7d: 99,40 kg",
-                        waistSummary = "93,0 cm • Tendência 7d: 93,50 cm",
-                        analytics = WorkoutAnalyticsSummary(
-                            currentWeek = WorkoutPeriodSummary(2, 12, 3_240, 4_820.5),
-                            previousWeek = WorkoutPeriodSummary(1, 10, 2_880, 4_370.5),
-                            last30DaysSessions = 8,
-                            activeWeekStreak = 3,
-                            setsByMuscle = mapOf(MuscleGroup.CHEST to 12)
-                        ),
-                        muscleDistribution7d = mapOf(MuscleGroup.CHEST to 12),
-                        muscleDistribution30d = mapOf(MuscleGroup.CHEST to 28, MuscleGroup.BACK to 16)
-                    ),
+                    state = sampleHistoryState(),
                     onOpenSessionDetail = {},
                     onOpenExerciseHistory = {}
                 )
@@ -937,7 +1198,14 @@ class ScreensScreenshotTest {
         composeRule.onRoot().captureRoboImage()
     }
 
-    private fun renderSettings(mode: ThemeMode) {
+    private fun renderSettings(
+        mode: ThemeMode,
+        appearanceTitle: String = "Aparência",
+        gamificationTitle: String = "Gamificação (XP, níveis e streaks)",
+        exportBackupTitle: String = "Exportar backup (.zip)",
+        telemetryTitle: String = "Telemetria de uso",
+        footerText: String = "Local-first • sync R2 opcional • MIT License"
+    ) {
         composeRule.setContent {
             GymSlutTheme(themeMode = mode) {
                 SettingsScreenContent(
@@ -963,11 +1231,11 @@ class ScreensScreenshotTest {
                 )
             }
         }
-        composeRule.onNodeWithText("Aparência").assertIsDisplayed()
-        composeRule.onNodeWithText("Gamificação (XP, níveis e streaks)").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Exportar backup (.zip)").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Telemetria de uso").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Local-first • sync R2 opcional • MIT License").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(appearanceTitle).assertIsDisplayed()
+        composeRule.onNodeWithText(gamificationTitle).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(exportBackupTitle).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(telemetryTitle).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(footerText).performScrollTo().assertIsDisplayed()
         composeRule.onRoot().captureRoboImage()
     }
 
@@ -1141,7 +1409,11 @@ class ScreensScreenshotTest {
         composeRule.onRoot().captureRoboImage()
     }
 
-    private fun renderMealsHubPlansWithTargets(mode: ThemeMode) {
+    private fun renderMealsHubPlansWithTargets(
+        mode: ThemeMode,
+        targetSummaryText: String = "Meta: 2100 kcal • 165g P",
+        adherenceTitle: String = "Aderência & Reavaliação"
+    ) {
         composeRule.setContent {
             GymSlutTheme(themeMode = mode) {
                 androidx.compose.foundation.layout.Column {
@@ -1175,8 +1447,8 @@ class ScreensScreenshotTest {
                 }
             }
         }
-        composeRule.onNodeWithText("Meta: 2100 kcal • 165g P").assertIsDisplayed()
-        composeRule.onNodeWithText("Aderência & Reavaliação").assertIsDisplayed()
+        composeRule.onNodeWithText(targetSummaryText).assertIsDisplayed()
+        composeRule.onNodeWithText(adherenceTitle).assertIsDisplayed()
         composeRule.onRoot().captureRoboImage()
     }
 
