@@ -148,6 +148,7 @@
 
     <string name="health_sleep_title">SLEEP</string>
     <string name="health_sleep_last_night">Last logged night</string>
+    <string name="health_sleep_last_night_dated">Last logged night · %1$s</string>
     <string name="health_average_window_label">%1$dD AVG</string>
     <string name="health_sleep_no_stages">No detailed stages for last night.</string>
     <string name="health_sleep_stage_deep">Deep</string>
