@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.PlayCircleOutline
 import androidx.compose.material.icons.outlined.Search
@@ -35,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.gymslut.app.R
 import com.gymslut.app.core.designsystem.GymSlutTheme
+import com.gymslut.app.core.designsystem.components.GymSlutDestructiveButton
 import com.gymslut.app.core.designsystem.components.GymSlutFilterChip
 import com.gymslut.app.core.designsystem.components.GymSlutPrimaryButton
 import com.gymslut.app.core.designsystem.components.GymSlutSecondaryButton
@@ -111,7 +113,8 @@ internal fun ExerciseReferenceSheet(
     externalErrorMessage: String? = null,
     onDismiss: () -> Unit,
     onOpenYouTubeUrl: (String) -> Unit,
-    onEditExercise: (() -> Unit)? = null
+    onEditExercise: (() -> Unit)? = null,
+    onDeleteExercise: (() -> Unit)? = null
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
@@ -124,7 +127,8 @@ internal fun ExerciseReferenceSheet(
             fileResolver = fileResolver,
             externalErrorMessage = externalErrorMessage,
             onOpenYouTubeUrl = onOpenYouTubeUrl,
-            onEditExercise = onEditExercise
+            onEditExercise = onEditExercise,
+            onDeleteExercise = onDeleteExercise
         )
     }
 }
@@ -136,7 +140,8 @@ internal fun ExerciseReferenceSheetContent(
     fileResolver: (String?) -> File? = { null },
     externalErrorMessage: String? = null,
     onOpenYouTubeUrl: (String) -> Unit,
-    onEditExercise: (() -> Unit)? = null
+    onEditExercise: (() -> Unit)? = null,
+    onDeleteExercise: (() -> Unit)? = null
 ) {
     val spacing = GymSlutTheme.spacing
     val locale = rememberAppLocale()
@@ -414,6 +419,20 @@ internal fun ExerciseReferenceSheetContent(
                     )
                     Spacer(modifier = Modifier.width(spacing.xs))
                     Text(stringResource(R.string.catalog_edit_exercise_cd))
+                }
+            }
+
+            if (onDeleteExercise != null) {
+                GymSlutDestructiveButton(
+                    onClick = onDeleteExercise,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Delete,
+                        contentDescription = null
+                    )
+                    Spacer(modifier = Modifier.width(spacing.xs))
+                    Text(stringResource(R.string.catalog_delete_exercise_cd))
                 }
             }
         }

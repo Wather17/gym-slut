@@ -27,7 +27,11 @@ data class CatalogUiState(
     val formError: String? = null
 ) {
     val hasActiveFilters: Boolean
-        get() = searchQuery.isNotBlank() ||
-            (activeTab == CatalogTab.EXERCISES && (selectedMuscle != null || selectedEquipmentId != null)) ||
-            (activeTab == CatalogTab.EQUIPMENT && selectedCategory != null)
+        get() = searchQuery.isNotBlank() || activeFilterCount > 0
+
+    val activeFilterCount: Int
+        get() = when (activeTab) {
+            CatalogTab.EXERCISES -> listOfNotNull(selectedMuscle, selectedEquipmentId).size
+            CatalogTab.EQUIPMENT -> if (selectedCategory != null) 1 else 0
+        }
 }
