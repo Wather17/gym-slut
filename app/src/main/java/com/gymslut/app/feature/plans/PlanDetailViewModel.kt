@@ -22,20 +22,30 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+data class TemplateSummary(
+    val exerciseCount: Int,
+    val totalSets: Int
+)
+
 data class PlanDetailUiState(
     val plan: TrainingPlanEntity? = null,
     val templates: List<WorkoutTemplateEntity> = emptyList(),
+    val templateSummaries: Map<Long, TemplateSummary> = emptyMap(),
     val scheduleByDay: Map<Int, Long?> = (1..7).associateWith { null },
     val isLoading: Boolean = true,
     val formError: String? = null,
     val feedbackMessage: String? = null
 )
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class PlanDetailViewModel internal constructor(
     savedStateHandle: SavedStateHandle,
@@ -66,19 +76,38 @@ class PlanDetailViewModel internal constructor(
     private var pendingExportJson: String? = null
     private var isSavingTemplate = false
 
+    private val templatesFlow = planRepository.observeTemplatesForPlan(planId)
+    private val templateSummariesFlow = templatesFlow.flatMapLatest { templates ->
+        if (templates.isEmpty()) {
+            flowOf(emptyMap())
+        } else {
+            combine(
+                templates.map { template ->
+                    planRepository.observeWorkoutExercises(template.id).map { items ->
+                        template.id to TemplateSummary(
+                            exerciseCount = items.size,
+                            totalSets = items.sumOf { it.targetSets }
+                        )
+                    }
+                }
+            ) { pairs -> pairs.toMap() }
+        }
+    }
+
     val uiState: StateFlow<PlanDetailUiState> = combine(
         planRepository.observeAllPlans().map { plans -> plans.firstOrNull { it.id == planId } },
-        planRepository.observeTemplatesForPlan(planId),
+        templatesFlow,
+        templateSummariesFlow,
         planRepository.observeScheduleForPlan(planId),
-        formError,
-        feedbackMessage
-    ) { plan, templates, schedule, error, feedback ->
+        combine(formError, feedbackMessage) { err, fb -> err to fb }
+    ) { plan, templates, summaries, schedule, (error, feedback) ->
         val scheduleMap = (1..7).associateWith { day ->
             schedule.firstOrNull { it.dayOfWeek == day }?.workoutTemplateId
         }
         PlanDetailUiState(
             plan = plan,
             templates = templates,
+            templateSummaries = summaries,
             scheduleByDay = scheduleMap,
             isLoading = false,
             formError = error,

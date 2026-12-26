@@ -240,7 +240,7 @@ internal fun WorkoutEditorScreenContent(
                                     )
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        horizontalArrangement = Arrangement.spacedBy(spacing.sm),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Text(

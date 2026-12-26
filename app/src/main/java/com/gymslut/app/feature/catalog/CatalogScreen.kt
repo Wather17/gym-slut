@@ -1,5 +1,7 @@
 package com.gymslut.app.feature.catalog
 
+import com.gymslut.app.data.model.normalizePtBrSearch
+
 import android.content.ActivityNotFoundException
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -608,8 +610,11 @@ private fun ExerciseList(
                         val subtitle = buildString {
                             append("$muscles • $displayEquipmentName")
                             if (item.exercise.trackingType != ExerciseTrackingType.WEIGHT_REPS) {
-                                append(" • ")
-                                append(item.exercise.trackingType.localizedLabel(locale))
+                                val trackingLabel = item.exercise.trackingType.localizedLabel(locale)
+                                if (trackingLabel.normalizePtBrSearch() != displayEquipmentName.normalizePtBrSearch()) {
+                                    append(" • ")
+                                    append(trackingLabel)
+                                }
                             }
                         }
                         Text(

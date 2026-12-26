@@ -47,6 +47,7 @@ import com.gymslut.app.data.local.entity.EquipmentCategory
 import com.gymslut.app.data.local.entity.MuscleGroup
 import com.gymslut.app.data.local.localization.CatalogLocalization
 import com.gymslut.app.data.local.localization.localizedLabel
+import com.gymslut.app.data.model.normalizePtBrSearch
 import com.gymslut.app.data.model.ExerciseWithEquipment
 import java.io.File
 
@@ -316,12 +317,15 @@ internal fun ExerciseReferenceSheetContent(
                         modifier = Modifier.weight(1f, fill = false)
                     )
                     data.equipmentCategory?.let { category ->
-                        GymSlutStatusBadge(
-                            text = category.localizedLabel(locale),
-                            containerColor = GymSlutTheme.colors.surfaceContainerHigh,
-                            contentColor = GymSlutTheme.colors.onSurfaceVariant,
-                            borderColor = GymSlutTheme.colors.outlineVariant
-                        )
+                        val categoryLabel = category.localizedLabel(locale)
+                        if (categoryLabel.normalizePtBrSearch() != displayEquipmentName.normalizePtBrSearch()) {
+                            GymSlutStatusBadge(
+                                text = categoryLabel,
+                                containerColor = GymSlutTheme.colors.surfaceContainerHigh,
+                                contentColor = GymSlutTheme.colors.onSurfaceVariant,
+                                borderColor = GymSlutTheme.colors.outlineVariant
+                            )
+                        }
                     }
                 }
                 if (displayEquipmentNotes.isNotBlank()) {
@@ -394,7 +398,8 @@ internal fun ExerciseReferenceSheetContent(
                         } else {
                             R.string.exercise_reference_search_youtube
                         }
-                    )
+                    ),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
                 )
             }
 

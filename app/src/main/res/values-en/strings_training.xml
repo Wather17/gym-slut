@@ -94,7 +94,7 @@
     <string name="exercise_reference_secondary_muscle">Secondary: %1$s</string>
     <string name="exercise_reference_technical_notes_title">Technical notes</string>
     <string name="exercise_reference_saved_video_badge">Saved video</string>
-    <string name="exercise_reference_watch_youtube">Watch execution on YouTube</string>
+    <string name="exercise_reference_watch_youtube">Watch on YouTube</string>
     <string name="exercise_reference_search_youtube">Search execution on YouTube</string>
 
     <!-- Plans screen -->
@@ -190,7 +190,9 @@
     <string name="plan_detail_export_json_action">Export JSON</string>
     <string name="plan_detail_section_workouts">Plan workouts</string>
     <string name="plan_detail_empty_workouts">No workouts added to this plan yet. Tap + to create one (e.g., Workout A).</string>
-    <string name="plan_detail_edit_template_label">Edit workout</string>
+    <string name="plan_detail_edit_template_label">Open ›</string>
+    <string name="plan_detail_template_summary">%1$d ex. · %2$d sets</string>
+    <string name="plan_detail_more_options_cd">More workout options</string>
     <string name="plan_detail_move_up_cd">Move workout up</string>
     <string name="plan_detail_move_down_cd">Move workout down</string>
     <string name="plan_detail_rename_workout_cd">Rename workout</string>

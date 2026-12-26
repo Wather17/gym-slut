@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -41,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -148,6 +150,7 @@ internal fun PlansScreenContent(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .height(androidx.compose.foundation.layout.IntrinsicSize.Max)
                     .padding(horizontal = spacing.lg, vertical = spacing.sm),
                 horizontalArrangement = Arrangement.spacedBy(spacing.sm)
             ) {
@@ -156,11 +159,17 @@ internal fun PlansScreenContent(
                         onClearImportSession()
                         showImportDialog = true
                     },
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .testTag("plans_import_json_button")
                 ) {
                     Icon(Icons.Outlined.FileUpload, contentDescription = null)
                     Spacer(modifier = Modifier.width(spacing.xs))
-                    Text(stringResource(R.string.plans_action_import_json))
+                    Text(
+                        text = stringResource(R.string.plans_action_import_json),
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    )
                 }
                 GymSlutSecondaryButton(
                     onClick = {
@@ -169,11 +178,17 @@ internal fun PlansScreenContent(
                         clipboard.setPrimaryClip(ClipData.newPlainText(promptClipboardLabel, prompt))
                         onNotifyPromptCopied()
                     },
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .testTag("plans_ai_prompt_button")
                 ) {
                     Icon(Icons.Outlined.AutoAwesome, contentDescription = null)
                     Spacer(modifier = Modifier.width(spacing.xs))
-                    Text(stringResource(R.string.plans_action_ai_prompt))
+                    Text(
+                        text = stringResource(R.string.plans_action_ai_prompt),
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    )
                 }
             }
             if (state.plans.isEmpty()) {
