@@ -5,10 +5,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -34,10 +37,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -45,6 +50,7 @@ import com.gymslut.app.R
 import com.gymslut.app.core.designsystem.GymSlutTheme
 import com.gymslut.app.core.designsystem.components.GymSlutCard
 import com.gymslut.app.core.designsystem.components.GymSlutDialog
+import com.gymslut.app.core.designsystem.components.GymSlutEmptyState
 import com.gymslut.app.core.designsystem.components.GymSlutFilterChip
 import com.gymslut.app.core.designsystem.components.GymSlutSecondaryButton
 import com.gymslut.app.core.designsystem.components.GymSlutStatusBadge
@@ -113,6 +119,10 @@ internal fun ShoppingListScreenContent(
         }
     }
 
+    val isCompletelyEmpty = state.listResult.essentialItems.isEmpty() &&
+        state.listResult.optionalPlannedItems.isEmpty() &&
+        state.listResult.manualOptionalItems.isEmpty()
+
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { innerPadding ->
@@ -143,7 +153,9 @@ internal fun ShoppingListScreenContent(
                         }
                     }
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Max),
                         horizontalArrangement = Arrangement.spacedBy(spacing.sm)
                     ) {
                         GymSlutSecondaryButton(
@@ -151,62 +163,83 @@ internal fun ShoppingListScreenContent(
                                 onResetPickerFilters()
                                 showManualPicker = true
                             },
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .testTag("shopping_add_manual_button")
                         ) {
-                            Text(stringResource(R.string.meals_shopping_add_manual))
+                            Text(
+                                text = stringResource(R.string.meals_shopping_add_manual),
+                                textAlign = TextAlign.Center
+                            )
                         }
                         GymSlutSecondaryButton(
                             onClick = onStartNewTrip,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .testTag("shopping_new_trip_button")
                         ) {
-                            Text(stringResource(R.string.meals_shopping_new_trip))
+                            Text(
+                                text = stringResource(R.string.meals_shopping_new_trip),
+                                textAlign = TextAlign.Center
+                            )
                         }
                     }
                 }
             }
 
-            if (!state.listResult.hasPlannedFrequencies) {
-                item {
-                    GymSlutCard(modifier = Modifier.fillMaxWidth()) {
-                        Text(
-                            text = stringResource(R.string.meals_shopping_no_frequencies),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = GymSlutTheme.colors.onSurfaceVariant,
-                            modifier = Modifier.padding(spacing.lg)
-                        )
+            if (isCompletelyEmpty) {
+                item(key = "shopping_empty_state") {
+                    GymSlutEmptyState(
+                        title = stringResource(R.string.meals_shopping_empty_title),
+                        description = stringResource(R.string.meals_shopping_empty_description)
+                    )
+                }
+            } else {
+                if (!state.listResult.hasPlannedFrequencies) {
+                    item {
+                        GymSlutCard(modifier = Modifier.fillMaxWidth()) {
+                            Text(
+                                text = stringResource(R.string.meals_shopping_no_frequencies),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = GymSlutTheme.colors.onSurfaceVariant,
+                                modifier = Modifier.padding(spacing.lg)
+                            )
+                        }
                     }
                 }
-            }
 
-            item {
-                Text(
-                    text = stringResource(R.string.meals_shopping_essentials_header, state.listResult.essentialItems.size),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
-            }
-            items(state.listResult.essentialItems, key = { it.entryKey }) { item ->
-                ShoppingPlannedRow(
-                    item = item,
-                    onCheckedChange = { onTogglePlannedChecked(item.entryKey, it) },
-                    onTogglePriority = { onTogglePriority(item.food.id, item.priority) }
-                )
-            }
+                item {
+                    Text(
+                        text = stringResource(R.string.meals_shopping_essentials_header, state.listResult.essentialItems.size),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+                items(state.listResult.essentialItems, key = { it.entryKey }) { item ->
+                    ShoppingPlannedRow(
+                        item = item,
+                        onCheckedChange = { onTogglePlannedChecked(item.entryKey, it) },
+                        onTogglePriority = { onTogglePriority(item.food.id, item.priority) }
+                    )
+                }
 
-            item {
-                val totalOpt = state.listResult.optionalPlannedItems.size + state.listResult.manualOptionalItems.size
-                Text(
-                    text = stringResource(R.string.meals_shopping_optionals_header, totalOpt),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
-            }
-            items(state.listResult.optionalPlannedItems, key = { it.entryKey }) { item ->
-                ShoppingPlannedRow(
-                    item = item,
-                    onCheckedChange = { onTogglePlannedChecked(item.entryKey, it) },
-                    onTogglePriority = { onTogglePriority(item.food.id, item.priority) }
-                )
+                item {
+                    val totalOpt = state.listResult.optionalPlannedItems.size + state.listResult.manualOptionalItems.size
+                    Text(
+                        text = stringResource(R.string.meals_shopping_optionals_header, totalOpt),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+                items(state.listResult.optionalPlannedItems, key = { it.entryKey }) { item ->
+                    ShoppingPlannedRow(
+                        item = item,
+                        onCheckedChange = { onTogglePlannedChecked(item.entryKey, it) },
+                        onTogglePriority = { onTogglePriority(item.food.id, item.priority) }
+                    )
+                }
             }
             items(state.listResult.manualOptionalItems, key = { "manual_${it.manualItem.id}" }) { entry ->
                 GymSlutCard(modifier = Modifier.fillMaxWidth()) {

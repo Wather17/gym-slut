@@ -55,7 +55,9 @@
     <string name="meals_adherence_open_diet_hint">Tap to open Diet and log meals.</string>
 
     <!-- Meal Budget -->
+    <string name="meals_budget_empty_title">No active budget</string>
     <string name="meals_budget_no_plan">Activate a meal plan to project the budget.</string>
+    <string name="meals_budget_go_to_plans">Go to Plans</string>
     <string name="meals_budget_badge_partial">Partial total</string>
     <string name="meals_budget_description">Proportional cost of planned portions (does not round up to full packages).</string>
     <string name="meals_budget_weekly_total">Weekly (7d): %1$s</string>
@@ -81,8 +83,10 @@
         <item quantity="one">%1$d week</item>
         <item quantity="other">%1$d weeks</item>
     </plurals>
-    <string name="meals_shopping_add_manual">+ Manual optional</string>
+    <string name="meals_shopping_add_manual">+ Manual</string>
     <string name="meals_shopping_new_trip">New trip</string>
+    <string name="meals_shopping_empty_title">Shopping list is empty</string>
+    <string name="meals_shopping_empty_description">Add a manual item above or activate a meal plan with planned frequencies.</string>
     <string name="meals_shopping_no_frequencies">No planned frequencies in the active plan\'s options (set occurrences &gt; 0×/wk).</string>
     <string name="meals_shopping_essentials_header">Essentials (%1$d)</string>
     <string name="meals_shopping_optionals_header">Optionals (%1$d)</string>

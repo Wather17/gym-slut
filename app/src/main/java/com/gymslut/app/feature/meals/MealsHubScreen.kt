@@ -7,15 +7,18 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
@@ -30,9 +33,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -46,8 +46,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -57,11 +59,11 @@ import com.gymslut.app.core.designsystem.components.GymSlutCard
 import com.gymslut.app.core.designsystem.components.GymSlutConfirmDialog
 import com.gymslut.app.core.designsystem.components.GymSlutDialog
 import com.gymslut.app.core.designsystem.components.GymSlutFab
+import com.gymslut.app.core.designsystem.components.GymSlutFilterChip
 import com.gymslut.app.core.designsystem.components.GymSlutSecondaryButton
 import com.gymslut.app.core.designsystem.components.GymSlutStatusBadge
 import com.gymslut.app.core.designsystem.components.GymSlutTextButton
 import com.gymslut.app.core.designsystem.components.GymSlutTextField
-import com.gymslut.app.core.designsystem.components.gymSlutSegmentedButtonColors
 import com.gymslut.app.data.local.entity.FoodItemEntity
 import com.gymslut.app.data.local.entity.MealPlanEntity
 import com.gymslut.app.data.model.MealPlanTransferFoodDto
@@ -79,6 +81,30 @@ private fun MealsHubTab.localizedLabel(): String = when (this) {
     MealsHubTab.SHOPPING -> stringResource(R.string.meals_tab_shopping)
     MealsHubTab.BUDGET -> stringResource(R.string.meals_tab_budget)
     MealsHubTab.FOODS -> stringResource(R.string.meals_tab_foods)
+}
+
+@Composable
+internal fun MealsHubTabBar(
+    selectedTab: MealsHubTab,
+    onSelectTab: (MealsHubTab) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val spacing = GymSlutTheme.spacing
+    LazyRow(
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("meals_tab_bar"),
+        contentPadding = PaddingValues(horizontal = spacing.lg, vertical = spacing.sm),
+        horizontalArrangement = Arrangement.spacedBy(spacing.sm)
+    ) {
+        items(MealsHubTab.entries, key = { it.name }) { tab ->
+            GymSlutFilterChip(
+                selected = selectedTab == tab,
+                onClick = { onSelectTab(tab) },
+                label = tab.localizedLabel()
+            )
+        }
+    }
 }
 
 @Composable
@@ -101,25 +127,10 @@ fun MealsHubScreen(
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        SingleChoiceSegmentedButtonRow(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = spacing.lg, vertical = spacing.sm)
-        ) {
-            MealsHubTab.entries.forEachIndexed { index, tab ->
-                SegmentedButton(
-                    selected = selectedTab == tab,
-                    onClick = { selectedTab = tab },
-                    shape = SegmentedButtonDefaults.itemShape(
-                        index = index,
-                        count = MealsHubTab.entries.size
-                    ),
-                    colors = gymSlutSegmentedButtonColors()
-                ) {
-                    Text(tab.localizedLabel())
-                }
-            }
-        }
+        MealsHubTabBar(
+            selectedTab = selectedTab,
+            onSelectTab = { selectedTab = it }
+        )
 
         when (selectedTab) {
             MealsHubTab.PLANS -> Column(Modifier.weight(1f)) {
@@ -132,30 +143,30 @@ fun MealsHubScreen(
                     )
                 }
                 MealPlansListContent(
-                state = plansState,
-                onOpenMealPlan = onOpenMealPlan,
-                onClearEditorError = mealPlansViewModel::clearEditorError,
-                onConsumeBanner = mealPlansViewModel::consumeBannerMessage,
-                onSavePlan = mealPlansViewModel::savePlan,
-                onActivatePlan = mealPlansViewModel::activatePlan,
-                onDeletePlan = mealPlansViewModel::deletePlan,
-                onAnalyzeImportJson = mealPlansViewModel::analyzeImportJson,
-                onUpdateImportPlanName = mealPlansViewModel::updateImportPlanName,
-                onLinkImportFood = mealPlansViewModel::linkImportItemToLocalFood,
-                onCreateImportFood = mealPlansViewModel::createImportItemNewFood,
-                onIgnoreImportItem = mealPlansViewModel::ignoreImportItem,
-                onToggleActivateOnImport = mealPlansViewModel::toggleActivateOnImport,
-                onBackToImportInput = mealPlansViewModel::clearImportPreview,
-                onConfirmImport = { onSuccess ->
-                    mealPlansViewModel.confirmImport { importedPlanId ->
-                        onSuccess()
-                        onOpenMealPlan(importedPlanId)
-                    }
-                },
-                onClearImportState = mealPlansViewModel::clearImportState,
-                onBuildAiPrompt = mealPlansViewModel::buildAiPrompt,
-                onNotifyPromptCopied = mealPlansViewModel::notifyPromptCopied,
-                modifier = Modifier.weight(1f)
+                    state = plansState,
+                    onOpenMealPlan = onOpenMealPlan,
+                    onClearEditorError = mealPlansViewModel::clearEditorError,
+                    onConsumeBanner = mealPlansViewModel::consumeBannerMessage,
+                    onSavePlan = mealPlansViewModel::savePlan,
+                    onActivatePlan = mealPlansViewModel::activatePlan,
+                    onDeletePlan = mealPlansViewModel::deletePlan,
+                    onAnalyzeImportJson = mealPlansViewModel::analyzeImportJson,
+                    onUpdateImportPlanName = mealPlansViewModel::updateImportPlanName,
+                    onLinkImportFood = mealPlansViewModel::linkImportItemToLocalFood,
+                    onCreateImportFood = mealPlansViewModel::createImportItemNewFood,
+                    onIgnoreImportItem = mealPlansViewModel::ignoreImportItem,
+                    onToggleActivateOnImport = mealPlansViewModel::toggleActivateOnImport,
+                    onBackToImportInput = mealPlansViewModel::clearImportPreview,
+                    onConfirmImport = { onSuccess ->
+                        mealPlansViewModel.confirmImport { importedPlanId ->
+                            onSuccess()
+                            onOpenMealPlan(importedPlanId)
+                        }
+                    },
+                    onClearImportState = mealPlansViewModel::clearImportState,
+                    onBuildAiPrompt = mealPlansViewModel::buildAiPrompt,
+                    onNotifyPromptCopied = mealPlansViewModel::notifyPromptCopied,
+                    modifier = Modifier.weight(1f)
                 )
             }
             MealsHubTab.SHOPPING -> ShoppingListScreen(viewModel = shoppingListViewModel)
@@ -164,6 +175,7 @@ fun MealsHubScreen(
                     pendingFoodId = foodId
                     selectedTab = MealsHubTab.FOODS
                 },
+                onGoToPlans = { selectedTab = MealsHubTab.PLANS },
                 viewModel = mealBudgetViewModel
             )
             MealsHubTab.FOODS -> FoodCatalogScreen(
@@ -265,24 +277,42 @@ internal fun MealPlansListContent(
                         color = GymSlutTheme.colors.onSurfaceVariant
                     )
                     Spacer(modifier = Modifier.height(spacing.sm))
-                    Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Max),
+                        horizontalArrangement = Arrangement.spacedBy(spacing.sm)
+                    ) {
                         GymSlutSecondaryButton(
                             onClick = {
                                 onClearImportState()
                                 showImportDialog = true
                             },
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .testTag("meals_import_json_button")
                         ) {
                             Icon(Icons.Outlined.FileUpload, contentDescription = null)
-                            Text(" " + stringResource(R.string.meals_action_import_json))
+                            Spacer(modifier = Modifier.width(spacing.xs))
+                            Text(
+                                text = stringResource(R.string.meals_action_import_json),
+                                textAlign = TextAlign.Center
+                            )
                         }
                         GymSlutSecondaryButton(
                             onClick = ::copyAiPrompt,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .testTag("meals_ai_prompt_button")
                         ) {
-                            Icon(Icons.Outlined.AutoAwesome, contentDescription = stringResource(R.string.meals_action_ai_prompt))
+                            Icon(Icons.Outlined.AutoAwesome, contentDescription = null)
                             Spacer(modifier = Modifier.width(spacing.xs))
-                            Text(stringResource(R.string.meals_action_ai_prompt))
+                            Text(
+                                text = stringResource(R.string.meals_action_ai_prompt),
+                                textAlign = TextAlign.Center
+                            )
                         }
                     }
                 }
@@ -298,7 +328,9 @@ internal fun MealPlansListContent(
             ) {
                 item(key = "import_header") {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Max),
                         horizontalArrangement = Arrangement.spacedBy(spacing.sm)
                     ) {
                         GymSlutSecondaryButton(
@@ -306,18 +338,31 @@ internal fun MealPlansListContent(
                                 onClearImportState()
                                 showImportDialog = true
                             },
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .testTag("meals_import_json_button")
                         ) {
                             Icon(Icons.Outlined.FileUpload, contentDescription = null)
-                            Text(" " + stringResource(R.string.meals_action_import_json))
+                            Spacer(modifier = Modifier.width(spacing.xs))
+                            Text(
+                                text = stringResource(R.string.meals_action_import_json),
+                                textAlign = TextAlign.Center
+                            )
                         }
                         GymSlutSecondaryButton(
                             onClick = ::copyAiPrompt,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .testTag("meals_ai_prompt_button")
                         ) {
-                            Icon(Icons.Outlined.AutoAwesome, contentDescription = stringResource(R.string.meals_action_ai_prompt))
+                            Icon(Icons.Outlined.AutoAwesome, contentDescription = null)
                             Spacer(modifier = Modifier.width(spacing.xs))
-                            Text(stringResource(R.string.meals_action_ai_prompt))
+                            Text(
+                                text = stringResource(R.string.meals_action_ai_prompt),
+                                textAlign = TextAlign.Center
+                            )
                         }
                     }
                 }

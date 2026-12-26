@@ -204,7 +204,7 @@ class ShoppingListUiAndViewModelTest {
         composeRule.onNodeWithText("Nova compra").performClick()
         assertEquals(1, newTripCalls)
 
-        composeRule.onNodeWithText("+ Opcional manual").performClick()
+        composeRule.onNodeWithText("+ Manual").performClick()
         composeRule.onNodeWithText("Adicionar opcional manual").assertIsDisplayed()
         composeRule.onNodeWithText("Arroz").performClick()
         composeRule.onNodeWithText("Adicionar").performClick()

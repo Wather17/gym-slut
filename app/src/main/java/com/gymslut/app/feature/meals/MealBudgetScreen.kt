@@ -1,7 +1,6 @@
 package com.gymslut.app.feature.meals
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -28,7 +27,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gymslut.app.R
 import com.gymslut.app.core.designsystem.GymSlutTheme
 import com.gymslut.app.core.designsystem.components.GymSlutCard
+import com.gymslut.app.core.designsystem.components.GymSlutEmptyState
 import com.gymslut.app.core.designsystem.components.GymSlutFilterChip
+import com.gymslut.app.core.designsystem.components.GymSlutPrimaryButton
 import com.gymslut.app.core.designsystem.components.GymSlutStatusBadge
 import com.gymslut.app.core.designsystem.components.GymSlutTextButton
 import com.gymslut.app.core.designsystem.components.GymSlutTextField
@@ -40,6 +41,7 @@ import com.gymslut.app.data.local.localization.FoodLocalization
 @Composable
 fun MealBudgetScreen(
     onOpenFood: (Long) -> Unit,
+    onGoToPlans: () -> Unit = {},
     viewModel: MealBudgetViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -47,7 +49,8 @@ fun MealBudgetScreen(
         state = state,
         onMonthlyDaysChange = viewModel::updateMonthlyDaysInput,
         onSelectDaysPreset = viewModel::selectMonthlyDaysPreset,
-        onOpenFood = onOpenFood
+        onOpenFood = onOpenFood,
+        onGoToPlans = onGoToPlans
     )
 }
 
@@ -57,7 +60,8 @@ internal fun MealBudgetScreenContent(
     state: MealBudgetUiState,
     onMonthlyDaysChange: (String) -> Unit,
     onSelectDaysPreset: (Int) -> Unit,
-    onOpenFood: (Long) -> Unit
+    onOpenFood: (Long) -> Unit,
+    onGoToPlans: () -> Unit = {}
 ) {
     val spacing = GymSlutTheme.spacing
     val numeric = GymSlutTheme.numericTypography
@@ -65,18 +69,15 @@ internal fun MealBudgetScreenContent(
     val projection = state.projection
 
     if (projection == null) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = spacing.lg),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = stringResource(R.string.meals_budget_no_plan),
-                style = MaterialTheme.typography.bodyMedium,
-                color = GymSlutTheme.colors.onSurfaceVariant
-            )
-        }
+        GymSlutEmptyState(
+            title = stringResource(R.string.meals_budget_empty_title),
+            description = stringResource(R.string.meals_budget_no_plan),
+            action = {
+                GymSlutPrimaryButton(onClick = onGoToPlans) {
+                    Text(stringResource(R.string.meals_budget_go_to_plans))
+                }
+            }
+        )
         return
     }
 

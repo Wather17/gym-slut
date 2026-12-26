@@ -246,7 +246,7 @@ class MealPlanUiAndViewModelTest {
         composeRule.onNodeWithText("Plano Hipertrofia").assertIsDisplayed()
         composeRule.onNodeWithText("Ativo").assertIsDisplayed()
         composeRule.onNodeWithText("Meta: 2300 kcal • 165g P").assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("Prompt para IA").performClick()
+        composeRule.onNodeWithText("Prompt para IA").performClick()
         assertEquals(true, promptCopied)
         composeRule.onNodeWithContentDescription("Novo plano alimentar").performClick()
         composeRule.onNodeWithText("Novo plano alimentar").assertIsDisplayed()
