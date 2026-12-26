@@ -28,13 +28,12 @@ import com.gymslut.app.feature.catalog.CatalogScreen
 import com.gymslut.app.feature.plans.PlansScreen
 
 enum class TrainingHubTab(
-    val labelPtBr: String,
     val usageEvent: UsageEventType,
     @StringRes val labelRes: Int
 ) {
-    PLANS("Planos", UsageEventType.SCREEN_PLANS_OPENED, R.string.training_hub_tab_plans),
-    LIBRARY("Biblioteca", UsageEventType.SCREEN_CATALOG_OPENED, R.string.training_hub_tab_library),
-    ACADEMY("Academy", UsageEventType.SCREEN_ACADEMY_OPENED, R.string.training_hub_tab_academy)
+    PLANS(UsageEventType.SCREEN_PLANS_OPENED, R.string.training_hub_tab_plans),
+    LIBRARY(UsageEventType.SCREEN_CATALOG_OPENED, R.string.training_hub_tab_library),
+    ACADEMY(UsageEventType.SCREEN_ACADEMY_OPENED, R.string.training_hub_tab_academy)
 }
 
 /**

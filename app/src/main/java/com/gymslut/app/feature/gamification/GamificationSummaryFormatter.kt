@@ -26,12 +26,11 @@ data class GamificationTodayCardState(
 )
 
 enum class AchievementStatusFilter(
-    val labelPtBr: String,
     @StringRes val labelRes: Int
 ) {
-    ALL("Todas", R.string.gamification_filter_status_all),
-    IN_PROGRESS("Em progresso", R.string.gamification_filter_status_in_progress),
-    UNLOCKED("Desbloqueadas", R.string.gamification_filter_status_unlocked)
+    ALL(R.string.gamification_filter_status_all),
+    IN_PROGRESS(R.string.gamification_filter_status_in_progress),
+    UNLOCKED(R.string.gamification_filter_status_unlocked)
 }
 
 @StringRes

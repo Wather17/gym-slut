@@ -30,29 +30,21 @@ import com.gymslut.app.feature.health.HealthScreen
 import com.gymslut.app.feature.history.HistoryScreen
 
 enum class ProgressHubTab(
-    val labelPtBr: String,
-    val accessibleLabelPtBr: String,
     @StringRes val labelRes: Int,
     @StringRes val accessibleLabelRes: Int,
     val usageEvent: UsageEventType
 ) {
     HISTORY(
-        "Histórico", // i18n-ignore: legacy labelPtBr property
-        "Histórico", // i18n-ignore: legacy labelPtBr property
         R.string.progress_tab_history,
         R.string.progress_tab_history_cd,
         UsageEventType.SCREEN_HISTORY_OPENED
     ),
     BODY_WEIGHT(
-        "Medidas",
-        "Medidas corporais",
         R.string.progress_tab_body_weight,
         R.string.progress_tab_body_weight_cd,
         UsageEventType.SCREEN_BODY_MEASUREMENTS_OPENED
     ),
     HEALTH(
-        "Saúde", // i18n-ignore: legacy labelPtBr property
-        "Saúde", // i18n-ignore: legacy labelPtBr property
         R.string.progress_tab_health,
         R.string.progress_tab_health_cd,
         UsageEventType.SCREEN_HEALTH_OPENED

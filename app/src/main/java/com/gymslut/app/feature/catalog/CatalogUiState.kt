@@ -7,9 +7,9 @@ import com.gymslut.app.data.local.entity.EquipmentEntity
 import com.gymslut.app.data.local.entity.MuscleGroup
 import com.gymslut.app.data.model.ExerciseWithEquipment
 
-enum class CatalogTab(val labelPtBr: String, @StringRes val labelRes: Int) {
-    EXERCISES("Exercícios", R.string.catalog_tab_exercises), // i18n-ignore: legacy labelPtBr property
-    EQUIPMENT("Aparelhos", R.string.catalog_tab_equipment)
+enum class CatalogTab(@StringRes val labelRes: Int) {
+    EXERCISES(R.string.catalog_tab_exercises),
+    EQUIPMENT(R.string.catalog_tab_equipment)
 }
 
 data class CatalogUiState(
