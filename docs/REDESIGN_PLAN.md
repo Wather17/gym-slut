@@ -3,7 +3,7 @@
 > **Issue de referência:** `#289` (`[Design] Planejar a reestruturação visual completa do Gym Slut`)
 > **Commit base:** `3d0becb` (`v1.14.0`, `main...origin/main`)
 > **Arquivo Penpot oficial:** [`gym-slut-development`](https://design.penpot.app/?screen=workspace&team-id=8c927302-d076-8020-8007-fecfe71c4aed&file-id=8c927302-d076-8020-8007-fed16be7696b&page-id=8c927302-d076-8020-8007-fed16be7696c&layout=layers) (`id: 8c927302-d076-8020-8007-fed16be7696b`)
-> **Identidade visual:** [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) — **Industrial Neon** (Dark AMOLED `#000000` padrão + Light AA, `Geist Sans` + `Geist Mono` com `tnum`, sem dynamic color, sem `#C8FF3D`).
+> **Identidade visual vigente:** [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) — **Cold Monochrome + Razor Pink** (`#050608`, `#0E1116`, `#FF1F7D`, `#64748B`). *Nota histórica:* na data da issue `#289`, este plano citava a paleta anterior **Industrial Neon**, posteriormente substituída no commit `6a59c57`.
 
 Este documento consolida o planejamento da reestruturação visual do Gym Slut com foco na **jornada real do usuário** (em vez de apenas espelhar telas atuais isoladas), definindo inspirações de UX, arquitetura de páginas no Penpot, inventário rastreável de rotas/estados, achados técnicos no código, avaliação de acessibilidade e Debug Tools, e o roadmap de implementação em **Ondas 0–6**.
 
@@ -13,7 +13,7 @@ Este documento consolida o planejamento da reestruturação visual do Gym Slut c
 
 ## 1. Inspirações & Direção do Novo Redesign
 
-A reestruturação mantém a identidade **Industrial Neon** (`#000000`, `#121212`, `#F5F2F4`, `#FF0A78`, `#8A3FFC`) e evolui a ergonomia e hierarquia com base em referências complementares:
+A reestruturação original da `#289` partiu da identidade anterior **Industrial Neon** (`#000000`, `#121212`, `#F5F2F4`, `#FF0A78`, `#8A3FFC`) — *substituída por **Cold Monochrome + Razor Pink** na Onda 0* — e evoluiu a ergonomia e hierarquia com base em referências complementares:
 
 | Referência | Domínio Principal | Princípios Adotados no Redesign |
 |---|---|---|
@@ -30,18 +30,18 @@ O app permanece **exclusivamente Android** (Jetpack Compose), mas adota uma arqu
 - **Tokens próprios via `CompositionLocal`:** expor `GymSlutTheme.colors`, `GymSlutTheme.typography`, `GymSlutTheme.shapes` e `GymSlutTheme.spacing` como API principal das telas, mantendo `MaterialTheme(...)` alimentado por baixo apenas como ponte de compatibilidade durante a transição.
 - **Componentes visuais em Compose Foundation:** priorizar `Box`/`Row`/`Column` + `border` + `clip` + `clickable` para botões (`GymSlutButtons`), cards (`GymSlutCard` / `GymSlutAccentCard`), `GymSlutTopBar` / `GymSlutBottomBar`, `GymSlutSegmentedTabs`, `GymSlutFilterChip`, `GymSlutStatusBadge` e estados (`Empty` / `Error` / `Loading`).
 - **M3 / Foundation restrito à infraestrutura:** manter física de overlays/acessibilidade de `Dialog` e `ModalBottomSheet` (foco TalkBack, gesto de arraste, scrim, `BackHandler`, `imePadding`), `BasicTextField` em `GymSlutTextField` (IME, seleção, autofill) e wrappers finos para `SnackbarHost`, `Switch` e `Checkbox`.
-- **Guarda automatizada anti-regressão:** adicionar na Onda 0 um teste de verificação estática (no estilo da checagem de `#C8FF3D` em `ColorContrastTest.kt`) bloqueando uso de widgets M3 crus (`Button`, `OutlinedButton`, `TextButton`, `AlertDialog`, `FilterChip`, `ModalBottomSheet`) fora de `core/designsystem/`.
+- **Guarda automatizada anti-regressão:** adicionar na Onda 0 um teste de verificação estática (no estilo da checagem de `#C8FF3D` em `ColorContrastTest.kt`) bloqueando uso de widgets M3 crus (`Button`, `OutlinedButton`, `TextButton`, `AlertDialog`, `FilterChip`, `ModalBottomSheet`) fora de `core/designsystem/`. <!-- ds-ignore: histórico #289 -->
 
 ---
 
 ## 2. Organização do Arquivo Penpot (`gym-slut-development`)
 
-O arquivo contém **51 Design Tokens** na biblioteca local (`Industrial Neon`), **11 Library Colors** e **9 páginas** estruturadas com fontes nativas `Geist` e `Geist Mono`:
+O arquivo contém **51 Design Tokens** na biblioteca local (originalmente `Industrial Neon`, atualizada para **Cold Monochrome + Razor Pink**), **11 Library Colors** e **9 páginas** estruturadas com fontes nativas `Geist` e `Geist Mono`: <!-- ds-ignore: histórico #289 -->
 
 | Página Penpot | Conteúdo | Relação com Ondas |
 |---|---|---|
 | `00 · Jornadas & Mapa de Rotas` | Visão geral, 5 inspirações, mapa das 6 jornadas, achados do código e matriz completa das rotas | Geral |
-| `01 · Fundamentos (Industrial Neon)` | Swatches das 5 cores-base, regras WCAG AA (`DO` / `DO NOT`), tipografia, wordmark `gymslut.` / `gs.`, grid `4 dp` e paridade Light AA | Onda 0 |
+| `01 · Fundamentos (Industrial Neon)` <!-- ds-ignore: nome histórico da página Penpot #289 --> | Swatches das 5 cores-base, regras WCAG AA (`DO` / `DO NOT`), tipografia, wordmark `gymslut.` / `gs.`, grid `4 dp` e paridade Light AA | Onda 0 |
 | `02 · Componentes & Padrões` | Componentes existentes (`GymSlut*`), novos wrappers propostos (`GymSlutBottomSheet`, `Empty/Error/LoadingState`) e shell (`TopBar` + 5 abas) | Onda 0 |
 | `03 · J1 — Hoje & Treino Ativo` | Jornada *Chegar e Treinar* + telas conceituais `Hoje` (hero dominante), `Treino Ativo + RestTimer`, estados `Retomar/Vazio/Erro` e modais | Onda 1 |
 | `04 · J2 — Planejar & Editar Treino` | Jornada *Planejar e Evoluir Ficha* + `plans`, `plan_detail`, `workout_editor` e `PlanImportSheet` / erros | Onda 2 |
@@ -56,7 +56,7 @@ O arquivo contém **51 Design Tokens** na biblioteca local (`Industrial Neon`), 
 
 ### Pontos Positivos Confirmados
 - **Zero cores hardcoded** (`Color(0x...)`) em `app/src/main/java/com/gymslut/app/feature/**`.
-- **Zero resquício do verde-lima legado (`#C8FF3D`)** fora do próprio teste de regressão `ColorContrastTest.kt`.
+- **Zero resquício do verde-lima legado (`#C8FF3D`)** fora do próprio teste de regressão `ColorContrastTest.kt`. <!-- ds-ignore: histórico #289 -->
 - Todos os destinos de `AppDestination.kt` estão concentrados em `GymSlutNavHost.kt` com telemetria mapeada por rota.
 
 ### Inconsistências & Lacunas a Resolver nas Ondas

@@ -5,7 +5,7 @@ import androidx.compose.material3.Shapes
 import androidx.compose.ui.unit.dp
 
 /**
- * Geometria discreta Industrial Neon:
+ * Geometria discreta Cold Monochrome + Razor Pink:
  * - Botões, inputs e chips: 8 dp
  * - Cards e containers de destaque: 12 dp
  * - Diálogos: 16 dp

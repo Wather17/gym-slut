@@ -3,7 +3,7 @@
   "ratchet": {
     "alpha_literal": 10,
     "empty_state_for_error": 1,
-    "legacy_palette_drift": 6,
+    "legacy_palette_drift": 0,
     "manual_mono_tnum": 2,
     "material_color_scheme": 1,
     "off_4dp": 38,

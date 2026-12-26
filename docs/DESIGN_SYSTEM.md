@@ -91,9 +91,13 @@ Pacote: `com.gymslut.app.core.designsystem.components`.
 | `GymSlutEmptyState` / `GymSlutErrorState` / `GymSlutLoadingState` | Estados padrão (`GymSlutStates.kt`) | Compose Foundation, skeleton flat (`colors.skeleton`) sem shimmer neon |
 | `GymSlutTopBar` / `GymSlutBottomBar` | Shell principal | Fundo `background`, divisor hairline `1.dp`, ativo `primary` + `SemiBold` |
 
-### Guarda anti-widget Material 3 cru
+### Guarda anti-widget Material 3 cru & verificação estática
 
-`DesignSystemGuardTest` impede novos usos de `Button(`, `OutlinedButton(`, `TextButton(`, `AlertDialog(`, `FilterChip(` e `ModalBottomSheet(` dentro de `app/src/main/java/com/gymslut/app/feature/**`. A allowlist temporária da Onda 0 cobre apenas os 7 arquivos pré-existentes, que são removidos pelas Ondas 1, 4 e 5.
+- `DesignSystemGuardTest` impede novos usos de `Button(`, `OutlinedButton(`, `TextButton(`, `AlertDialog(`, `FilterChip(` e `ModalBottomSheet(` dentro de `app/src/main/java/com/gymslut/app/feature/**` (allowlist zerada).
+- `scripts/verify_design_system.py` (+ `scripts/design_system_baseline.json`) aplica regras `hard = 0` e ratchet na CI (`lint-and-debug-apk`) e publica resumo de impacto visual no `GITHUB_STEP_SUMMARY` em PRs. Exceções pontuais exigem `// ds-ignore: <motivo>` (Kotlin) ou `<!-- ds-ignore: <motivo> -->` (Markdown).
+- **Decisões de evolução registradas:**
+  - **Alertas não-destrutivos / estados incompletos** (ex.: itens sem preço): manter rigor **Cold Monochrome** usando `secondaryContainer` + borda `outline` (não usar `colors.error` nem criar token `warning` novo).
+  - **Sub-abas de hubs (`Treino`, `Progresso`, `Dieta`):** padrão alvo unificado é `GymSlutSubTabBar` (modo *segmented* para 2–3 abas curtas; modo *scrollable chips* para 4+ abas / `fontScale = 1.5f`).
 
 ---
 
@@ -113,6 +117,7 @@ Pacote: `com.gymslut.app.core.designsystem.components`.
 ## 7. Acessibilidade e Verificação
 
 - Contraste WCAG AA e ausência de cores legadas verificados em `ColorContrastTest`.
-- Guarda de wrappers em `DesignSystemGuardTest`.
+- Guarda de wrappers em `DesignSystemGuardTest` e verificador completo com ratchet em `python3 -B scripts/verify_design_system.py`.
+- Checklist obrigatório de pré-implementação e pós-código para mudanças de UI em `.agents/skills/design-quality-gates/SKILL.md`.
 - Baselines visuais automatizadas via Roborazzi em `app/src/test/snapshots/` (`./gradlew verifyRoborazziDebug`).
 - Showcase visual disponível em `DebugUiShowcaseScreen` (variante `debug`).
