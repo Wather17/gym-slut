@@ -28,7 +28,7 @@ Consulte apenas os gatilhos aplicáveis à tarefa atual. Quando um item **não**
   - Em `FoodCatalogMatcher`, priorize `stableKey` exata antes de normalização e trate colisões como `Ambiguous`.
 
 ### 3. Room, Transações & Seeds
-- Ao alterar schema em `app/src/main/java/com/gymslut/app/data/local/GymSlutDatabase.kt` (`version = 19`), incremente `version`, escreva `Migration(N, N+1)` explícita e cubra migração + integridade referencial em teste.
+- Ao alterar schema em `app/src/main/java/com/gymslut/app/data/local/GymSlutDatabase.kt` (`version = 23`), incremente `version`, escreva `Migration(N, N+1)` explícita e cubra migração + integridade referencial em teste.
 - Escritas multi-DAO devem usar `DatabaseTransactionRunner` (`app/src/main/java/com/gymslut/app/data/local/DatabaseTransactionRunner.kt`), nunca depender de construtores no-op fora de testes.
 - Os dois seeds são independentes e coordenados por `CatalogSeedCoordinator` (`app/src/main/java/com/gymslut/app/data/local/CatalogSeedCoordinator.kt`):
   - `CatalogSeedData.SEED_VERSION` (aparelhos/exercícios)
@@ -72,8 +72,9 @@ Consulte apenas os gatilhos aplicáveis à tarefa atual. Quando um item **não**
 - Ao adicionar novo store persistido, scheduler ou client de teste/sync, garanta limpeza em `DebugDataManager.factoryReset()` (`app/src/debug/java/com/gymslut/app/debugtools/DebugDataManager.kt`).
 
 ### 10. UI, Design System, A11y & Snapshots
-- Respeite `ColorContrastTest` e `docs/DESIGN_SYSTEM.md`: paleta Industrial Neon (sem `#C8FF3D`), `GeistSansFontFamily` / `GeistMonoFontFamily` com `fontFeatureSettings = "tnum"` em números/timers/cargas.
-- Revise semântica TalkBack (`contentDescription`, labels sem duplicação).
+- **Obrigatório:** ao planejar, refinar ou implementar qualquer mudança com impacto visual/UI/navegação, leia e aplique a skill **`design-quality-gates`** (`.agents/skills/design-quality-gates/SKILL.md`).
+- Respeite `ColorContrastTest`, `scripts/verify_design_system.py` e `docs/DESIGN_SYSTEM.md`: paleta **Cold Monochrome + Razor Pink** (Dark) / **Cold Porcelain + Razor Pink** (Light), proibidos `#C8FF3D`, `#8A3FFC` e `#FF0A78`, e uso de `GeistSansFontFamily` / `GymSlutTheme.numericTypography` (`tnum`) em números/timers/cargas.
+- Revise semântica TalkBack (`contentDescription`, `heading()`, labels sem duplicação) e alvos `≥ 48.dp`.
 - Atualize snapshots Roborazzi (`./gradlew recordRoborazziDebug`) apenas quando houver mudança visual intencional.
 
 ### 11. Build, CI, Kover & Docs
@@ -89,7 +90,7 @@ Consulte apenas os gatilhos aplicáveis à tarefa atual. Quando um item **não**
   - **`Dieta`** (*"Minha alimentação"*): planos alimentares, lista de compras, orçamento e catálogo de alimentos.
   - **`Progresso`** (*"Estou evoluindo?"*): histórico de sessões, PRs, medidas corporais, saúde e gamificação.
   - **`Configurações`** (`TopBar`): tema, preferências, lembretes, backup/R2, privacidade e acesso Debug.
-- Antes de implementar uma feature nova, defina explicitamente na issue/PR: **(1)** em qual seção lógica ela mora, **(2)** como o usuário chega até ela a partir do fluxo principal, e **(3)** qual é a saída/retorno esperado (evitando acúmulo de funcionalidades desconexas).
+- Antes de implementar uma feature nova (ou liberar `status:ready`), cumpra o gate pré-implementação da skill **`design-quality-gates`** definindo explicitamente na issue/PR: **(1)** em qual seção lógica ela mora, **(2)** como o usuário chega até ela a partir do fluxo principal, e **(3)** qual é a saída/retorno esperado (evitando acúmulo de funcionalidades desconexas).
 
 ### 13. Localização (PT-BR & EN) & Proibição de Strings Hardcoded
 - O app **não usa strings visíveis hardcoded** em Compose ou notificações: sempre adicione/atualize chaves simultaneamente em `app/src/main/res/values/` (PT-BR, padrão) e `app/src/main/res/values-en/` (EN), seguindo `docs/LOCALIZATION.md`.

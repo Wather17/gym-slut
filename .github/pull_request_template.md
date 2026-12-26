@@ -17,9 +17,17 @@ Resolves #
 - [ ] **Dados, Backup/R2 & DataStore:** entidade/coluna/preferência/arquivo classificado (`BackupPayload`, compatibilidade `1..N-1`, `ignoreUnknownKeys = false`, `backup_rules.xml`, `corruptionHandler`).
 - [ ] **Room, Seeds & Enums/R8:** migração `N -> N+1`, `DatabaseTransactionRunner`, `SEED_VERSION` + `introducedInVersion` e `-keepclassmembers`/fallback em `Converters.kt`.
 - [ ] **Debug Tools (`app/src/debug/`):** avaliado preset/simulador/diagnóstico/time-travel e limpeza em `DebugDataManager.factoryReset()` (ou "N/A — sem suporte extra").
-- [ ] **UI / Design System / A11y / Snapshots:** tokens/contraste/TalkBack conferidos e snapshots Roborazzi atualizados em mudança visual intencional.
+- [ ] **UI / Design System / A11y / Snapshots:** `design-quality-gates` aplicada, `verify_design_system.py` verde e snapshots Roborazzi atualizados em mudança visual intencional.
 - [ ] **Coroutines / Lembretes / Tempo / Segurança:** `CancellationException` relançada, `ReminderEligibilityChecker` (`@IntoSet`), `CurrentDateProvider`/`CurrentTimeProvider` e limites de parsing/mídia.
 - [ ] **Docs (`project-docs`):** `docs/ARCHITECTURE.md` / guias atualizados se versões, contratos ou fluxos mudaram.
+
+## Design & Organização (se tocar UI)
+<!-- Se não houver alteração visual/UI, escreva "N/A — <motivo>". Detalhes na skill `design-quality-gates`. -->
+- [ ] **Aba/seção lógica & jornada:** (`Hoje` / `Treino` / `Dieta` / `Progresso` / `Configurações`) com entrada e saída claras.
+- [ ] **Reutilização:** wrappers `GymSlut*` reaproveitados (ou novo wrapper em `core/designsystem/components/` + showcase).
+- [ ] **Estados:** `loading` (`GymSlutLoadingState`), `empty` (`GymSlutEmptyState`), `error` (`GymSlutErrorState`) e `content` cobertos.
+- [ ] **A11y, i18n & tom neutro:** alvos `≥ 48.dp`, `heading()`, `tnum`, PT-BR/EN e alertas não-destrutivos sem `colors.error`.
+- [ ] **Snapshots & evidências:** Roborazzi Dark/Light (e `1.5f` / EN / estados quando crítico) conferidos ou justificado zero diff.
 
 ## Validação
 - [ ] Comandos direcionados locais: `...`
