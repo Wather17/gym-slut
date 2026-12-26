@@ -7,9 +7,11 @@ import androidx.compose.ui.unit.dp
 
 /**
  * Escala de espaçamento em múltiplos de 4 dp e dimensões estruturais do design system.
+ * `xxs` (2 dp) e `hairline` (1 dp) são exceções estruturais para pares título/subtítulo e bordas finas.
  */
 @Immutable
 data class GymSlutSpacing(
+    val xxs: Dp = 2.dp,
     val xs: Dp = 4.dp,
     val sm: Dp = 8.dp,
     val md: Dp = 12.dp,

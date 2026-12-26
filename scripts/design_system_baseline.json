@@ -6,14 +6,14 @@
     "legacy_palette_drift": 0,
     "manual_mono_tnum": 0,
     "material_color_scheme": 0,
-    "off_4dp": 25,
+    "off_4dp": 6,
     "raw_circular_progress": 2,
     "raw_dialog": 1,
     "raw_linear_progress": 0,
     "raw_outlined_textfield": 0,
-    "raw_padding_dp": 7,
+    "raw_padding_dp": 0,
     "raw_segmented_button": 0,
-    "raw_spaced_by_dp": 32,
+    "raw_spaced_by_dp": 0,
     "raw_surface": 15
   }
 }

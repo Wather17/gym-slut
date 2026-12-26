@@ -178,7 +178,7 @@ internal fun SessionDetailScreenContent(
                         .padding(spacing.lg),
                     verticalArrangement = Arrangement.spacedBy(spacing.sm)
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(GymSlutTheme.spacing.xxs)) {
                         Text(
                             text = localizedExerciseName,
                             style = MaterialTheme.typography.titleMedium,

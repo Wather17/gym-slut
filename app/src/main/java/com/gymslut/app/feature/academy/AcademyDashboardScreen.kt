@@ -309,7 +309,7 @@ internal fun AcademyDashboardScreenContent(
                                 modifier = Modifier
                                     .weight(1f)
                                     .padding(end = spacing.sm),
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                                verticalArrangement = Arrangement.spacedBy(GymSlutTheme.spacing.xxs)
                             ) {
                                 Text(
                                     text = stringResource(R.string.academy_dashboard_desired_retention_title),
@@ -345,7 +345,7 @@ internal fun AcademyDashboardScreenContent(
                                 modifier = Modifier
                                     .weight(1f)
                                     .padding(end = spacing.sm),
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                                verticalArrangement = Arrangement.spacedBy(GymSlutTheme.spacing.xxs)
                             ) {
                                 Text(
                                     text = stringResource(R.string.academy_dashboard_accuracy_title),
@@ -442,7 +442,7 @@ private fun DashboardMetricCell(
     Column(
         modifier = modifier.semantics(mergeDescendants = true) {},
         horizontalAlignment = Alignment.Start,
-        verticalArrangement = Arrangement.spacedBy(2.dp)
+        verticalArrangement = Arrangement.spacedBy(GymSlutTheme.spacing.xxs)
     ) {
         Text(
             text = value,

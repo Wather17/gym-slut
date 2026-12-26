@@ -253,7 +253,7 @@ internal fun PlanDetailScreenContent(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Icon(Icons.Outlined.FileDownload, contentDescription = null)
-                        Spacer(modifier = Modifier.padding(horizontal = 4.dp))
+                        Spacer(modifier = Modifier.padding(horizontal = GymSlutTheme.spacing.xs))
                         Text(stringResource(R.string.plan_detail_export_json_action))
                     }
                     Spacer(modifier = Modifier.height(spacing.md))

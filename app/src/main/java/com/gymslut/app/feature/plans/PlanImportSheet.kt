@@ -266,7 +266,7 @@ internal fun PlanImportDialog(
                                 workout.exercises.forEach { item ->
                                     Column(
                                         modifier = Modifier.fillMaxWidth(),
-                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                        verticalArrangement = Arrangement.spacedBy(GymSlutTheme.spacing.xxs)
                                     ) {
                                         val label = when {
                                             item.ignored -> stringResource(

@@ -296,7 +296,7 @@ internal fun MetricCell(
     val numeric = GymSlutTheme.numericTypography
     Column(
         modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(2.dp)
+        verticalArrangement = Arrangement.spacedBy(GymSlutTheme.spacing.xxs)
     ) {
         Text(
             text = label,
@@ -473,7 +473,7 @@ private fun MuscleDistributionCard(
                 } else {
                     val max = distribution.values.maxOrNull()?.coerceAtLeast(1) ?: 1
                     sorted.forEach { (muscle, count) ->
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(GymSlutTheme.spacing.xxs)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
