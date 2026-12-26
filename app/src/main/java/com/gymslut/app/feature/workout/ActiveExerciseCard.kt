@@ -1,0 +1,773 @@
+package com.gymslut.app.feature.workout
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.PlayCircleOutline
+import androidx.compose.material.icons.outlined.SwapHoriz
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.gymslut.app.R
+import com.gymslut.app.core.designsystem.GymSlutTheme
+import com.gymslut.app.core.designsystem.components.GymSlutCard
+import com.gymslut.app.core.designsystem.components.GymSlutTextButton
+import com.gymslut.app.core.locale.rememberAppLocale
+import com.gymslut.app.core.workout.ExerciseMetricsFormatter
+import com.gymslut.app.core.workout.ProgressionSuggestionEngine
+import com.gymslut.app.data.local.entity.ExerciseTrackingType
+import com.gymslut.app.data.local.entity.SessionSetEntity
+import com.gymslut.app.data.local.localization.CatalogLocalization
+import java.math.RoundingMode
+import java.text.DecimalFormat
+import java.text.DecimalFormatSymbols
+import java.util.Locale
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun ActiveExerciseCard(
+    group: ActiveExerciseGroup,
+    canDeleteExercise: Boolean,
+    onOpenExerciseHistory: (Long) -> Unit,
+    onWeightChange: (SessionSetEntity, String) -> Unit,
+    onRepsChange: (SessionSetEntity, String) -> Unit,
+    onDurationSecondsChange: (SessionSetEntity, String) -> Unit,
+    onCardioMinutesChange: (SessionSetEntity, String) -> Unit,
+    onDistanceKmChange: (SessionSetEntity, String) -> Unit,
+    onToggleCompleted: (SessionSetEntity) -> Unit,
+    onAddExtraSet: () -> Unit,
+    onRemoveSet: (Long) -> Unit,
+    onKeepPreviousProgression: () -> Unit,
+    onOpenReplacePicker: () -> Unit,
+    onRequestDelete: () -> Unit,
+    onInspectReference: () -> Unit
+) {
+    val spacing = GymSlutTheme.spacing
+    val numeric = GymSlutTheme.numericTypography
+    val locale = rememberAppLocale()
+    val displayExerciseName = CatalogLocalization.localizeExerciseSnapshotName(
+        name = group.exerciseName,
+        isCustom = group.referenceData.exerciseIsCustom,
+        defaultImageKey = group.referenceData.defaultImageKey,
+        locale = locale
+    )
+    val displayEquipmentName = CatalogLocalization.localizeEquipmentSnapshotName(
+        name = group.equipmentName,
+        isCustom = group.referenceData.equipmentIsCustom,
+        defaultImageKey = group.referenceData.equipmentDefaultImageKey,
+        locale = locale
+    )
+    val canRemove = group.sets.size > 1
+    var menuExpanded by remember { mutableStateOf(false) }
+
+    GymSlutCard(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(spacing.md),
+            verticalArrangement = Arrangement.spacedBy(spacing.sm)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        text = displayExerciseName,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = GymSlutTheme.colors.onSurface
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                        itemVerticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "$displayEquipmentName •",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = GymSlutTheme.colors.onSurfaceVariant
+                        )
+                        Text(
+                            text = stringResource(R.string.active_workout_rest_badge, group.restSeconds),
+                            style = numeric.metricSmall,
+                            color = GymSlutTheme.colors.onSurfaceVariant,
+                            maxLines = 1
+                        )
+                    }
+                }
+
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (group.exerciseId != null) {
+                        IconButton(onClick = { onOpenExerciseHistory(group.exerciseId) }) {
+                            Icon(
+                                imageVector = Icons.Outlined.History,
+                                contentDescription = stringResource(
+                                    R.string.active_workout_history_cd,
+                                    displayExerciseName
+                                ),
+                                tint = GymSlutTheme.colors.onSurfaceVariant
+                            )
+                        }
+                    }
+                    IconButton(onClick = onInspectReference) {
+                        Icon(
+                            imageVector = Icons.Outlined.PlayCircleOutline,
+                            contentDescription = stringResource(R.string.exercise_picker_view_guide_cd),
+                            tint = GymSlutTheme.colors.onSurfaceVariant
+                        )
+                    }
+                    Box {
+                        IconButton(onClick = { menuExpanded = true }) {
+                            Icon(
+                                imageVector = Icons.Outlined.MoreVert,
+                                contentDescription = stringResource(
+                                    R.string.active_workout_actions_cd,
+                                    displayExerciseName
+                                ),
+                                tint = GymSlutTheme.colors.onSurfaceVariant
+                            )
+                        }
+                        DropdownMenu(
+                        expanded = menuExpanded,
+                        onDismissRequest = { menuExpanded = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.active_workout_replace_title)) },
+                            leadingIcon = {
+                                Icon(Icons.Outlined.SwapHoriz, contentDescription = null)
+                            },
+                            onClick = {
+                                menuExpanded = false
+                                onOpenReplacePicker()
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = {
+                                Column {
+                                    Text(stringResource(R.string.active_workout_delete_exercise_title))
+                                    if (!canDeleteExercise) {
+                                        Text(
+                                            text = stringResource(R.string.active_workout_cannot_delete_hint),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = GymSlutTheme.colors.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            },
+                            leadingIcon = {
+                                Icon(Icons.Outlined.Delete, contentDescription = null)
+                            },
+                            enabled = canDeleteExercise,
+                            onClick = {
+                                menuExpanded = false
+                                onRequestDelete()
+                            }
+                        )
+                    }
+                }
+            }
+            }
+
+            group.progressionSuggestion?.let { suggestion ->
+                val suggestedRepRange = group.targetRepsMin
+                    ?.takeIf { it < group.targetReps }
+                    ?.let { "$it–${group.targetReps}" }
+                    ?: suggestion.suggestedReps?.toString().orEmpty()
+                val message = when (suggestion.guidance) {
+                    ProgressionSuggestionEngine.Suggestion.Guidance.INCREASE_LOAD ->
+                        stringResource(
+                            R.string.active_workout_suggestion_increase_load,
+                            ExerciseMetricsFormatter.formatPrescription(
+                                group.trackingType,
+                                group.targetSets,
+                                group.targetReps,
+                                group.restSeconds,
+                                group.targetDurationSeconds,
+                                null,
+                                includeRest = false,
+                                targetRepsMin = group.targetRepsMin
+                            ),
+                            suggestion.suggestedWeightKg?.let(ExerciseMetricsFormatter::formatWeightKg).orEmpty(),
+                            suggestedRepRange
+                        )
+                    ProgressionSuggestionEngine.Suggestion.Guidance.INCREASE_REPS ->
+                        stringResource(
+                            R.string.active_workout_suggestion_increase_reps,
+                            group.targetReps,
+                            suggestion.suggestedReps ?: group.targetReps
+                        )
+                    ProgressionSuggestionEngine.Suggestion.Guidance.INCREASE_DURATION ->
+                        stringResource(
+                            R.string.active_workout_suggestion_increase_duration,
+                            group.targetDurationSeconds?.let(ExerciseMetricsFormatter::formatIsometricDuration).orEmpty(),
+                            suggestion.suggestedDurationSeconds?.let(ExerciseMetricsFormatter::formatIsometricDuration).orEmpty()
+                        )
+                    ProgressionSuggestionEngine.Suggestion.Guidance.KEEP_WORKING -> when (group.trackingType) {
+                        ExerciseTrackingType.WEIGHT_REPS ->
+                            stringResource(
+                                R.string.active_workout_suggestion_keep_weight,
+                                suggestion.suggestedWeightKg?.let(ExerciseMetricsFormatter::formatWeightKg).orEmpty(),
+                                group.targetReps
+                            )
+                        ExerciseTrackingType.BODYWEIGHT_REPS ->
+                            stringResource(
+                                R.string.active_workout_suggestion_keep_bodyweight,
+                                group.targetReps
+                            )
+                        ExerciseTrackingType.DURATION ->
+                            stringResource(
+                                R.string.active_workout_suggestion_keep_duration,
+                                group.targetDurationSeconds?.let(ExerciseMetricsFormatter::formatIsometricDuration).orEmpty()
+                            )
+                        ExerciseTrackingType.CARDIO_TIME_DISTANCE ->
+                            stringResource(R.string.active_workout_suggestion_previous_only)
+                    }
+                    ProgressionSuggestionEngine.Suggestion.Guidance.PREVIOUS_SESSION_ONLY ->
+                        stringResource(R.string.active_workout_suggestion_previous_only)
+                }
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(GymSlutTheme.colors.secondaryContainer, MaterialTheme.shapes.medium)
+                        .padding(spacing.sm),
+                    verticalArrangement = Arrangement.spacedBy(spacing.xs)
+                ) {
+                    Text(
+                        text = message,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = GymSlutTheme.colors.onSecondaryContainer
+                    )
+                    if (suggestion.guidance in setOf(
+                            ProgressionSuggestionEngine.Suggestion.Guidance.INCREASE_LOAD,
+                            ProgressionSuggestionEngine.Suggestion.Guidance.INCREASE_REPS,
+                            ProgressionSuggestionEngine.Suggestion.Guidance.INCREASE_DURATION
+                        )
+                    ) {
+                        GymSlutTextButton(onClick = onKeepPreviousProgression) {
+                            Text(stringResource(R.string.active_workout_keep_previous_action))
+                        }
+                    }
+                }
+            }
+
+            HorizontalDivider(
+                thickness = spacing.hairline,
+                color = GymSlutTheme.colors.outlineVariant
+            )
+
+            // Cabeçalho único de colunas (ergonomia Hevy)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(spacing.xs)
+            ) {
+                Text(
+                    text = "#",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = GymSlutTheme.colors.onSurfaceVariant,
+                    modifier = Modifier.width(28.dp),
+                    textAlign = TextAlign.Center,
+                    maxLines = 1
+                )
+                when (group.trackingType) {
+                    ExerciseTrackingType.WEIGHT_REPS -> {
+                        Text(
+                            text = stringResource(R.string.active_workout_col_kg),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = GymSlutTheme.colors.onSurfaceVariant,
+                            modifier = Modifier.weight(1.3f),
+                            textAlign = TextAlign.Center,
+                            maxLines = 1
+                        )
+                        Text(
+                            text = stringResource(R.string.active_workout_col_reps),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = GymSlutTheme.colors.onSurfaceVariant,
+                            modifier = Modifier.weight(0.85f),
+                            textAlign = TextAlign.Center,
+                            maxLines = 1
+                        )
+                    }
+
+                    ExerciseTrackingType.BODYWEIGHT_REPS -> {
+                        Text(
+                            text = stringResource(R.string.active_workout_col_reps),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = GymSlutTheme.colors.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
+                            textAlign = TextAlign.Center,
+                            maxLines = 1
+                        )
+                    }
+
+                    ExerciseTrackingType.DURATION -> {
+                        Text(
+                            text = stringResource(R.string.active_workout_col_duration),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = GymSlutTheme.colors.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
+                            textAlign = TextAlign.Center,
+                            maxLines = 1
+                        )
+                    }
+
+                    ExerciseTrackingType.CARDIO_TIME_DISTANCE -> {
+                        Text(
+                            text = stringResource(R.string.active_workout_col_min),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = GymSlutTheme.colors.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
+                            textAlign = TextAlign.Center,
+                            maxLines = 1
+                        )
+                        Text(
+                            text = stringResource(R.string.active_workout_col_km),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = GymSlutTheme.colors.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
+                            textAlign = TextAlign.Center,
+                            maxLines = 1
+                        )
+                    }
+                }
+                Text(
+                    text = stringResource(R.string.active_workout_col_ok),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = GymSlutTheme.colors.onSurfaceVariant,
+                    modifier = Modifier.width(48.dp),
+                    textAlign = TextAlign.Center,
+                    maxLines = 1
+                )
+                if (canRemove) {
+                    Spacer(modifier = Modifier.width(48.dp))
+                }
+            }
+
+            group.sets.forEach { set ->
+                key(set.id) {
+                    ActiveSetRow(
+                        set = set,
+                        trackingType = group.trackingType,
+                        progression = group.progressionBySetId[set.id],
+                        canRemove = canRemove,
+                        onWeightChange = { onWeightChange(set, it) },
+                        onRepsChange = { onRepsChange(set, it) },
+                        onDurationSecondsChange = { onDurationSecondsChange(set, it) },
+                        onCardioMinutesChange = { onCardioMinutesChange(set, it) },
+                        onDistanceKmChange = { onDistanceKmChange(set, it) },
+                        onToggleCompleted = { onToggleCompleted(set) },
+                        onRemove = { onRemoveSet(set.id) }
+                    )
+                }
+            }
+
+            GymSlutTextButton(
+                onClick = onAddExtraSet,
+                modifier = Modifier.align(Alignment.Start)
+            ) {
+                Icon(Icons.Outlined.Add, contentDescription = null)
+                Spacer(modifier = Modifier.width(spacing.xs))
+                Text(stringResource(R.string.active_workout_add_set_button))
+            }
+        }
+    }
+}
+
+@Composable
+private fun ActiveSetRow(
+    set: SessionSetEntity,
+    trackingType: ExerciseTrackingType,
+    progression: com.gymslut.app.core.workout.WorkoutSetProgressionEvaluator.SetProgression?,
+    canRemove: Boolean,
+    onWeightChange: (String) -> Unit,
+    onRepsChange: (String) -> Unit,
+    onDurationSecondsChange: (String) -> Unit,
+    onCardioMinutesChange: (String) -> Unit,
+    onDistanceKmChange: (String) -> Unit,
+    onToggleCompleted: () -> Unit,
+    onRemove: () -> Unit
+) {
+    val spacing = GymSlutTheme.spacing
+    val numeric = GymSlutTheme.numericTypography
+    var weightText by remember(set.id) { mutableStateOf(formatWeightInput(set.weightKg)) }
+    var repsText by remember(set.id) { mutableStateOf(set.reps.toString()) }
+    var durationSecondsText by remember(set.id) {
+        mutableStateOf((set.durationSeconds ?: 45).toString())
+    }
+    var cardioMinutesText by remember(set.id) {
+        mutableStateOf(ExerciseMetricsFormatter.secondsToMinutesInput(set.durationSeconds ?: 1200))
+    }
+    var distanceKmText by remember(set.id) {
+        mutableStateOf(ExerciseMetricsFormatter.distanceToInput(set.distanceKm))
+    }
+
+    val rowBackground = if (set.completed) {
+        GymSlutTheme.colors.primaryContainer.copy(alpha = 0.35f)
+    } else {
+        GymSlutTheme.colors.surface
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(rowBackground, MaterialTheme.shapes.small)
+            .padding(vertical = 2.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+      Row(
+          modifier = Modifier.fillMaxWidth(),
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(spacing.xs)
+      ) {
+        Text(
+            text = stringResource(R.string.active_workout_set_short_prefix, set.setNumber),
+            style = numeric.metricSmall,
+            color = if (set.completed) {
+                GymSlutTheme.colors.primary
+            } else {
+                GymSlutTheme.colors.onSurfaceVariant
+            },
+            modifier = Modifier.width(28.dp),
+            textAlign = TextAlign.Center,
+            maxLines = 1
+        )
+
+        when (trackingType) {
+            ExerciseTrackingType.WEIGHT_REPS -> {
+                CompactNumericInput(
+                    value = weightText,
+                    onValueChange = { value ->
+                        weightText = value
+                        onWeightChange(value)
+                    },
+                    onFocusLost = {
+                        if (ActiveWorkoutViewModel.parseWeight(weightText) == null) {
+                            weightText = formatWeightInput(set.weightKg)
+                        }
+                    },
+                    placeholder = "0",
+                    contentDescriptionText = stringResource(R.string.active_workout_set_weight_cd, set.setNumber),
+                    keyboardType = KeyboardType.Decimal,
+                    modifier = Modifier.weight(1.3f)
+                )
+
+                CompactNumericInput(
+                    value = repsText,
+                    onValueChange = { value ->
+                        repsText = value
+                        onRepsChange(value)
+                    },
+                    onFocusLost = {
+                        val parsed = repsText.trim().toIntOrNull()?.takeIf { it >= 0 }
+                        if (parsed == null) {
+                            repsText = set.reps.toString()
+                        }
+                    },
+                    placeholder = "0",
+                    contentDescriptionText = stringResource(R.string.active_workout_set_reps_cd, set.setNumber),
+                    keyboardType = KeyboardType.Number,
+                    modifier = Modifier.weight(0.85f)
+                )
+            }
+
+            ExerciseTrackingType.BODYWEIGHT_REPS -> {
+                CompactNumericInput(
+                    value = repsText,
+                    onValueChange = { value ->
+                        repsText = value
+                        onRepsChange(value)
+                    },
+                    onFocusLost = {
+                        val parsed = repsText.trim().toIntOrNull()?.takeIf { it >= 0 }
+                        if (parsed == null) {
+                            repsText = set.reps.toString()
+                        }
+                    },
+                    placeholder = "0",
+                    contentDescriptionText = stringResource(R.string.active_workout_set_reps_cd, set.setNumber),
+                    keyboardType = KeyboardType.Number,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            ExerciseTrackingType.DURATION -> {
+                CompactNumericInput(
+                    value = durationSecondsText,
+                    onValueChange = { value ->
+                        durationSecondsText = value
+                        onDurationSecondsChange(value)
+                    },
+                    onFocusLost = {
+                        val parsed = durationSecondsText.trim().toIntOrNull()?.takeIf { it >= 0 }
+                        if (parsed == null) {
+                            durationSecondsText = (set.durationSeconds ?: 45).toString()
+                        }
+                    },
+                    placeholder = "45",
+                    contentDescriptionText = stringResource(R.string.active_workout_set_duration_cd, set.setNumber),
+                    keyboardType = KeyboardType.Number,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            ExerciseTrackingType.CARDIO_TIME_DISTANCE -> {
+                CompactNumericInput(
+                    value = cardioMinutesText,
+                    onValueChange = { value ->
+                        cardioMinutesText = value
+                        onCardioMinutesChange(value)
+                    },
+                    onFocusLost = {
+                        val parsed = ExerciseMetricsFormatter.parseDecimalInput(cardioMinutesText)
+                            ?.takeIf { it >= 0.0 }
+                        if (parsed == null) {
+                            cardioMinutesText = ExerciseMetricsFormatter.secondsToMinutesInput(
+                                set.durationSeconds ?: 1200
+                            )
+                        }
+                    },
+                    placeholder = "20",
+                    contentDescriptionText = stringResource(R.string.active_workout_set_minutes_cd, set.setNumber),
+                    keyboardType = KeyboardType.Decimal,
+                    modifier = Modifier.weight(1f)
+                )
+
+                CompactNumericInput(
+                    value = distanceKmText,
+                    onValueChange = { value ->
+                        distanceKmText = value
+                        onDistanceKmChange(value)
+                    },
+                    onFocusLost = {
+                        val trimmed = distanceKmText.trim()
+                        if (trimmed.isNotEmpty()) {
+                            val parsed = ExerciseMetricsFormatter.parseDecimalInput(trimmed)
+                                ?.takeIf { it >= 0.0 }
+                            if (parsed == null) {
+                                distanceKmText = ExerciseMetricsFormatter.distanceToInput(set.distanceKm)
+                            }
+                        }
+                    },
+                    placeholder = "—",
+                    contentDescriptionText = stringResource(R.string.active_workout_set_distance_cd, set.setNumber),
+                    keyboardType = KeyboardType.Decimal,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+
+        Box(
+            modifier = Modifier.width(48.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Checkbox(
+                checked = set.completed,
+                onCheckedChange = { onToggleCompleted() },
+                colors = CheckboxDefaults.colors(
+                    checkedColor = GymSlutTheme.colors.primary,
+                    checkmarkColor = GymSlutTheme.colors.onPrimary,
+                    uncheckedColor = GymSlutTheme.colors.outline
+                )
+            )
+        }
+
+        if (canRemove) {
+            IconButton(onClick = onRemove) {
+                Icon(
+                    imageVector = Icons.Outlined.Delete,
+                    contentDescription = stringResource(R.string.active_workout_remove_set_cd),
+                    tint = GymSlutTheme.colors.onSurfaceVariant
+                )
+            }
+                }
+            }
+
+            Row(
+          modifier = Modifier
+              .fillMaxWidth()
+              .padding(start = 28.dp, bottom = spacing.xs),
+          horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+          verticalAlignment = Alignment.CenterVertically
+      ) {
+          Text(
+              text = stringResource(
+                  R.string.active_workout_previous_set_label,
+                  progression?.previousSummary ?: "—"
+              ),
+              style = MaterialTheme.typography.labelSmall,
+              color = GymSlutTheme.colors.onSurfaceVariant
+          )
+          progression?.deltaLabel?.let { delta ->
+              Text(
+                  text = delta,
+                  style = MaterialTheme.typography.labelSmall,
+                  color = GymSlutTheme.colors.primary
+              )
+          }
+          if (progression?.isPr == true) {
+              val prCd = progression.prReasonLabel?.let {
+                  stringResource(R.string.active_workout_pr_with_reason_cd, it)
+              } ?: stringResource(R.string.active_workout_pr_cd)
+              Text(
+                  text = "PR${progression.prReasonLabel?.let { " • $it" }.orEmpty()}",
+                  style = MaterialTheme.typography.labelSmall,
+                  color = GymSlutTheme.colors.secondary,
+                  modifier = Modifier.semantics {
+                      contentDescription = prCd
+                  }
+              )
+          }
+      }
+    }
+}
+
+@Composable
+private fun CompactNumericInput(
+    value: String,
+    onValueChange: (String) -> Unit,
+    onFocusLost: () -> Unit = {},
+    placeholder: String,
+    contentDescriptionText: String,
+    keyboardType: KeyboardType,
+    modifier: Modifier = Modifier
+) {
+    val spacing = GymSlutTheme.spacing
+    val numeric = GymSlutTheme.numericTypography
+    val isLargeFont = LocalDensity.current.fontScale >= 1.3f
+    val inputTextStyle = if (isLargeFont) numeric.metricSmall else numeric.metricMedium
+    var isFocused by remember { mutableStateOf(false) }
+
+    val borderColor = if (isFocused) {
+        GymSlutTheme.colors.primary
+    } else {
+        GymSlutTheme.colors.outlineVariant
+    }
+
+    Surface(
+        modifier = modifier.heightIn(min = spacing.minTouchTarget),
+        shape = MaterialTheme.shapes.extraSmall,
+        color = GymSlutTheme.colors.surfaceContainerLow,
+        border = BorderStroke(
+            width = if (isFocused) 1.5.dp else spacing.hairline,
+            color = borderColor
+        )
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = spacing.xs, vertical = spacing.sm),
+            contentAlignment = Alignment.Center
+        ) {
+            BasicTextField(
+                value = value,
+                onValueChange = { candidate ->
+                    if (isValidNumericInputCandidate(candidate, keyboardType)) {
+                        onValueChange(candidate)
+                    }
+                },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+                textStyle = inputTextStyle.copy(
+                    color = GymSlutTheme.colors.onSurface,
+                    textAlign = TextAlign.Center
+                ),
+                cursorBrush = SolidColor(GymSlutTheme.colors.primary),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onFocusChanged { focusState ->
+                        if (isFocused && !focusState.isFocused) {
+                            onFocusLost()
+                        }
+                        isFocused = focusState.isFocused
+                    }
+                    .semantics { contentDescription = contentDescriptionText },
+                decorationBox = { innerTextField ->
+                    Box(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (value.isEmpty()) {
+                            Text(
+                                text = placeholder,
+                                style = inputTextStyle,
+                                color = GymSlutTheme.colors.onSurfaceVariant,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                        innerTextField()
+                    }
+                }
+            )
+        }
+    }
+}
+
+private fun isValidNumericInputCandidate(candidate: String, keyboardType: KeyboardType): Boolean {
+    if (candidate.isEmpty()) return true
+    return if (keyboardType == KeyboardType.Number) {
+        candidate.all { it.isDigit() }
+    } else {
+        var separators = 0
+        candidate.all { ch ->
+            when {
+                ch.isDigit() -> true
+                ch == '.' || ch == ',' -> {
+                    separators++
+                    separators <= 1
+                }
+                else -> false
+            }
+        }
+    }
+}
+
+internal fun formatWeightInput(weightKg: Double): String {
+    if (!weightKg.isFinite() || weightKg < 0.0) return "0"
+    return DecimalFormat("0.##", DecimalFormatSymbols(Locale.US)).apply {
+        roundingMode = RoundingMode.HALF_UP
+    }.format(weightKg)
+}
