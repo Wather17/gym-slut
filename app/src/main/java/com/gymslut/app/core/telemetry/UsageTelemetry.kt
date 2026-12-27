@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.flowOf
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -77,14 +78,18 @@ data class UsageEvent(
 
 interface UsageTelemetry {
     val events: Flow<List<UsageEvent>>
+    val eventCount: Flow<Int>
     suspend fun record(eventType: UsageEventType)
     suspend fun getAll(): List<UsageEvent>
+    suspend fun clearAll()
 }
 
 object NoOpUsageTelemetry : UsageTelemetry {
     override val events: Flow<List<UsageEvent>> = emptyFlow()
+    override val eventCount: Flow<Int> = flowOf(0)
     override suspend fun record(eventType: UsageEventType) = Unit
     override suspend fun getAll(): List<UsageEvent> = emptyList()
+    override suspend fun clearAll() = Unit
 }
 
 @Singleton
@@ -96,6 +101,8 @@ class RoomUsageTelemetry @Inject constructor(
     override val events: Flow<List<UsageEvent>> = usageEventDao.observeAll().map { rows ->
         rows.mapNotNull(UsageEventEntity::toUsageEventOrNull)
     }
+
+    override val eventCount: Flow<Int> = usageEventDao.observeCount()
 
     override suspend fun record(eventType: UsageEventType) {
         try {
@@ -115,6 +122,10 @@ class RoomUsageTelemetry @Inject constructor(
 
     override suspend fun getAll(): List<UsageEvent> =
         usageEventDao.getAll().mapNotNull(UsageEventEntity::toUsageEventOrNull)
+
+    override suspend fun clearAll() {
+        usageEventDao.deleteAll()
+    }
 }
 
 private fun UsageEventEntity.toUsageEventOrNull(): UsageEvent? =

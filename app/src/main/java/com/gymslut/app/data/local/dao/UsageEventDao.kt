@@ -17,4 +17,13 @@ interface UsageEventDao {
 
     @Query("SELECT * FROM usage_events ORDER BY occurredAtEpochMs ASC, id ASC")
     suspend fun getAll(): List<UsageEventEntity>
+
+    @Query("SELECT COUNT(*) FROM usage_events")
+    fun observeCount(): Flow<Int>
+
+    @Query("DELETE FROM usage_events")
+    suspend fun deleteAll()
+
+    @Query("DELETE FROM usage_events WHERE occurredAtEpochMs < :cutoffEpochMs")
+    suspend fun deleteOlderThan(cutoffEpochMs: Long)
 }
