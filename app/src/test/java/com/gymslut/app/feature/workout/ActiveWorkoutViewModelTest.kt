@@ -191,6 +191,50 @@ class ActiveWorkoutViewModelTest {
     }
 
     @Test
+    fun keepPreviousProgression_usesLastPreviousSetAsFallbackForExtraPendingSets() = runTest(testDispatcher) {
+        planRepo.exercises = listOf(planRepo.exercises.single().copy(targetSets = 3, targetRepsMin = 8))
+        sessionRepo.setsFlow.value = listOf(
+            SessionSetEntity(1L, 1L, 5L, "Supino Reto", "Supino Reto", 0, 1, 82.5, 8),
+            SessionSetEntity(2L, 1L, 5L, "Supino Reto", "Supino Reto", 0, 2, 82.5, 8),
+            SessionSetEntity(3L, 1L, 5L, "Supino Reto", "Supino Reto", 0, 3, 90.0, 5, completed = true)
+        )
+        sessionRepo.historyFor(5L).value = listOf(
+            historyRow(20L, 2_000L, "Supino Reto", 80.0, 12, setNumber = 1)
+        )
+        val timerManager = RestTimerSessionManager(
+            ElapsedTimeProvider { nowMs },
+            prefsRepo,
+            notifier,
+            serviceController,
+            backgroundScope
+        )
+        val vm = ActiveWorkoutViewModel(
+            SavedStateHandle(mapOf("sessionId" to 1L)),
+            sessionRepo,
+            planRepo,
+            catalogRepo,
+            prefsRepo,
+            timerManager
+        )
+        val job = launch { vm.uiState.collect() }
+        advanceUntilIdle()
+
+        val group = vm.uiState.value.exerciseGroups.single()
+        vm.keepPreviousProgression(group.exerciseOrderIndex)
+        advanceUntilIdle()
+
+        val restored = vm.uiState.value.exerciseGroups.single().sets
+        assertEquals(80.0, restored[0].weightKg, 0.0)
+        assertEquals(12, restored[0].reps)
+        assertEquals(80.0, restored[1].weightKg, 0.0)
+        assertEquals(12, restored[1].reps)
+        assertEquals(90.0, restored[2].weightKg, 0.0)
+        assertEquals(5, restored[2].reps)
+        assertTrue(restored[2].completed)
+        job.cancel()
+    }
+
+    @Test
     fun editWeightRepsTimerControlsAddRemoveAndFinish_workAsExpected() = runTest(testDispatcher) {
         val timerManager = RestTimerSessionManager(
             ElapsedTimeProvider { nowMs },

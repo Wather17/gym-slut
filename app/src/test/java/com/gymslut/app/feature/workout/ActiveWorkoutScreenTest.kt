@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -13,6 +14,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import com.gymslut.app.core.designsystem.GymSlutTheme
@@ -129,6 +131,180 @@ class ActiveWorkoutScreenTest {
         composeRule.onNodeWithText("Meta 3×8–12 batida • Sugestão: 82,5 kg (8–12 reps)").assertIsDisplayed()
         composeRule.onNodeWithText("Manter anterior").performClick()
         assertTrue(keptPrevious)
+    }
+
+    @Test
+    fun keepPreviousProgression_updatesVisibleInputsWhenSameSetIdChanges() {
+        var groupState by mutableStateOf(
+            sampleGroup(orderIndex = 0, name = "Supino Reto", existsInTemplate = true).copy(
+                targetSets = 3,
+                targetReps = 12,
+                targetRepsMin = 8,
+                sets = listOf(
+                    SessionSetEntity(1L, 1L, 11L, "Supino Reto", "Banco Reto", 0, 1, 82.5, 8)
+                ),
+                progressionSuggestion = ProgressionSuggestionEngine.Suggestion(
+                    suggestedWeightKg = 82.5,
+                    suggestedReps = 8,
+                    guidance = ProgressionSuggestionEngine.Suggestion.Guidance.INCREASE_LOAD
+                )
+            )
+        )
+
+        composeRule.setContent {
+            GymSlutTheme(themeMode = ThemeMode.DARK) {
+                ActiveWorkoutScreenContent(
+                    state = ActiveWorkoutUiState(
+                        session = WorkoutSessionEntity(1L, 1L, 10L, "Treino A", 1_000L),
+                        exerciseGroups = listOf(groupState)
+                    ),
+                    timerState = RestTimerState(),
+                    onWeightChange = { _, _ -> },
+                    onRepsChange = { _, _ -> },
+                    onToggleCompleted = { _, _ -> },
+                    onAddExtraSet = {},
+                    onRemoveSet = {},
+                    onKeepPreviousProgression = {
+                        groupState = groupState.copy(
+                            sets = listOf(groupState.sets.single().copy(weightKg = 80.0, reps = 12)),
+                            progressionSuggestion = null
+                        )
+                    },
+                    onSubtractTimer15s = {},
+                    onAddTimer15s = {},
+                    onToggleTimerPause = {},
+                    onSkipTimer = {},
+                    onConfirmFinish = {},
+                    onConfirmDiscard = {}
+                )
+            }
+        }
+
+        // Mesmo com o campo de peso focado antes do clique, "Manter anterior" deve limpar foco e sincronizar.
+        composeRule.onNodeWithContentDescription("Carga em kg da série 1").performClick()
+        composeRule.onNodeWithText("Manter anterior").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithContentDescription("Carga em kg da série 1")
+            .assert(hasText("80"))
+        composeRule.onNodeWithContentDescription("Repetições da série 1")
+            .assert(hasText("12"))
+    }
+
+    @Test
+    fun externalSetUpdate_updatesOtherModesAndProtectsFocusedInput() {
+        var focusedWeightSet by mutableStateOf(
+            SessionSetEntity(13L, 1L, 23L, "Remada", "Barra", 0, 1, 80.0, 10)
+        )
+        var bwSet by mutableStateOf(
+            SessionSetEntity(
+                id = 10L,
+                sessionId = 1L,
+                exerciseId = 20L,
+                exerciseNameSnapshot = "Flexão",
+                equipmentNameSnapshot = "Corpo",
+                exerciseOrderIndex = 1,
+                setNumber = 1,
+                weightKg = 0.0,
+                reps = 15,
+                trackingTypeSnapshot = ExerciseTrackingType.BODYWEIGHT_REPS
+            )
+        )
+        var durationSet by mutableStateOf(
+            SessionSetEntity(
+                id = 11L,
+                sessionId = 1L,
+                exerciseId = 21L,
+                exerciseNameSnapshot = "Prancha",
+                equipmentNameSnapshot = "Corpo",
+                exerciseOrderIndex = 2,
+                setNumber = 1,
+                weightKg = 0.0,
+                reps = 1,
+                trackingTypeSnapshot = ExerciseTrackingType.DURATION,
+                durationSeconds = 50
+            )
+        )
+        var cardioSet by mutableStateOf(
+            SessionSetEntity(
+                id = 12L,
+                sessionId = 1L,
+                exerciseId = 22L,
+                exerciseNameSnapshot = "Esteira",
+                equipmentNameSnapshot = "Esteira",
+                exerciseOrderIndex = 3,
+                setNumber = 1,
+                weightKg = 0.0,
+                reps = 1,
+                trackingTypeSnapshot = ExerciseTrackingType.CARDIO_TIME_DISTANCE,
+                durationSeconds = 1800,
+                distanceKm = 3.5
+            )
+        )
+
+        composeRule.setContent {
+            GymSlutTheme(themeMode = ThemeMode.DARK) {
+                ActiveWorkoutScreenContent(
+                    state = ActiveWorkoutUiState(
+                        session = WorkoutSessionEntity(1L, 1L, 10L, "Treino Misto", 1_000L),
+                        exerciseGroups = listOf(
+                            sampleGroup(orderIndex = 0, name = "Remada", existsInTemplate = true).copy(
+                                sets = listOf(focusedWeightSet)
+                            ),
+                            sampleGroup(orderIndex = 1, name = "Flexão", existsInTemplate = true).copy(
+                                trackingType = ExerciseTrackingType.BODYWEIGHT_REPS,
+                                sets = listOf(bwSet)
+                            ),
+                            sampleGroup(orderIndex = 2, name = "Prancha", existsInTemplate = true).copy(
+                                trackingType = ExerciseTrackingType.DURATION,
+                                sets = listOf(durationSet)
+                            ),
+                            sampleGroup(orderIndex = 3, name = "Esteira", existsInTemplate = true).copy(
+                                trackingType = ExerciseTrackingType.CARDIO_TIME_DISTANCE,
+                                sets = listOf(cardioSet)
+                            )
+                        )
+                    ),
+                    timerState = RestTimerState(),
+                    onWeightChange = { _, _ -> },
+                    onRepsChange = { _, _ -> },
+                    onToggleCompleted = { _, _ -> },
+                    onAddExtraSet = {},
+                    onRemoveSet = {},
+                    onSubtractTimer15s = {},
+                    onAddTimer15s = {},
+                    onToggleTimerPause = {},
+                    onSkipTimer = {},
+                    onConfirmFinish = {},
+                    onConfirmDiscard = {}
+                )
+            }
+        }
+
+        // Seleciona diretamente o campo focado da Remada (o único com texto "80").
+        composeRule.onNode(hasSetTextAction() and hasText("80")).performTextReplacement("80,")
+
+        composeRule.runOnIdle {
+            focusedWeightSet = focusedWeightSet.copy(weightKg = 75.0)
+            bwSet = bwSet.copy(reps = 12)
+            durationSet = durationSet.copy(durationSeconds = 45)
+            cardioSet = cardioSet.copy(durationSeconds = 1200, distanceKm = 2.0)
+        }
+        composeRule.waitForIdle()
+
+        // Campo focado mantém digitação intermediária "80," sem ser sobrescrito por "75".
+        composeRule.onNode(hasSetTextAction() and hasText("80,")).assertIsDisplayed()
+
+        composeRule.onNode(androidx.compose.ui.test.hasScrollAction())
+            .performScrollToNode(hasText("Flexão"))
+        composeRule.onNode(hasSetTextAction() and hasText("12")).assertIsDisplayed()
+        composeRule.onNode(androidx.compose.ui.test.hasScrollAction())
+            .performScrollToNode(hasText("Prancha"))
+        composeRule.onNode(hasSetTextAction() and hasText("45")).assertIsDisplayed()
+        composeRule.onNode(androidx.compose.ui.test.hasScrollAction())
+            .performScrollToNode(hasText("Esteira"))
+        composeRule.onNode(hasSetTextAction() and hasText("20")).assertIsDisplayed()
+        composeRule.onNode(hasSetTextAction() and hasText("2")).assertIsDisplayed()
     }
 
     @Test
