@@ -697,7 +697,16 @@ class GymSlutDatabaseTest {
         }
         sessionRepo.finishSession(previousSessionId, finishedAtEpochMs = 3_000L)
 
-        val nextSessionId = sessionRepo.startWorkoutSession(templateId, startedAtEpochMs = 4_000L)
+        val consolidatingSessionId = sessionRepo.startWorkoutSession(templateId, startedAtEpochMs = 4_000L)
+        val consolidatingSets = sessionRepo.observeSetsForSession(consolidatingSessionId).first()
+        assertEquals(listOf(39.5, 39.5), consolidatingSets.map { it.weightKg })
+        assertEquals(listOf(12, 12), consolidatingSets.map { it.reps })
+        consolidatingSets.forEach { set ->
+            sessionRepo.updateSetCompleted(set.id, true, 5_000L + set.setNumber)
+        }
+        sessionRepo.finishSession(consolidatingSessionId, finishedAtEpochMs = 6_000L)
+
+        val nextSessionId = sessionRepo.startWorkoutSession(templateId, startedAtEpochMs = 7_000L)
         val nextSets = sessionRepo.observeSetsForSession(nextSessionId).first()
         assertEquals(listOf(41.5, 41.5), nextSets.map { it.weightKg })
         assertEquals(listOf(8, 8), nextSets.map { it.reps })
@@ -744,11 +753,11 @@ class GymSlutDatabaseTest {
         s1Sets.forEach { sessionRepo.updateSetCompleted(it.id, true, 2_000L) }
         sessionRepo.finishSession(s1, finishedAtEpochMs = 2_500L)
 
-        // Nova sessão s2 sugere progressão de peso corporal e duração; cardio apenas herda a última sessão
+        // Após 1 sessão batendo a meta, s2 consolida valores anteriores (regra de 2 sessões); cardio herda última sessão
         val s2 = sessionRepo.startWorkoutSession(tplId, startedAtEpochMs = 5_000L)
         val s2Sets = sessionRepo.observeSetsForSession(s2).first()
-        assertEquals(16, s2Sets[0].reps)
-        assertEquals(50, s2Sets[2].durationSeconds)
+        assertEquals(20, s2Sets[0].reps)
+        assertEquals(60, s2Sets[2].durationSeconds)
         assertEquals(1500, s2Sets[4].durationSeconds)
         assertEquals(3.1, s2Sets[4].distanceKm!!, 0.001)
 
