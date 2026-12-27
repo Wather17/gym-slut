@@ -152,6 +152,7 @@ class SettingsViewModel internal constructor(
     private val healthSyncManager: HealthSyncManager? = null,
     private val usageTelemetry: UsageTelemetry = NoOpUsageTelemetry,
     private val samsungHealthImportManager: SamsungHealthImportManager? = null,
+    private val currentTimeProvider: com.gymslut.app.core.time.CurrentTimeProvider? = null,
     private val appContext: Context? = null
 ) : ViewModel() {
 
@@ -170,7 +171,8 @@ class SettingsViewModel internal constructor(
         healthConnectGateway: HealthConnectGateway? = null,
         healthSyncManager: HealthSyncManager? = null,
         usageTelemetry: UsageTelemetry = NoOpUsageTelemetry,
-        samsungHealthImportManager: SamsungHealthImportManager? = null
+        samsungHealthImportManager: SamsungHealthImportManager? = null,
+        currentTimeProvider: com.gymslut.app.core.time.CurrentTimeProvider? = null
     ) : this(
         preferencesRepository = preferencesRepository,
         backupRepository = backupRepository,
@@ -185,6 +187,7 @@ class SettingsViewModel internal constructor(
         healthSyncManager = healthSyncManager,
         usageTelemetry = usageTelemetry,
         samsungHealthImportManager = samsungHealthImportManager,
+        currentTimeProvider = currentTimeProvider,
         appContext = appContext as Context?
     )
 
@@ -389,7 +392,26 @@ class SettingsViewModel internal constructor(
 
     suspend fun exportUsageTelemetryCsv(): String = UsageTelemetryExport.toCsv(usageTelemetry.getAll())
 
-    suspend fun exportUsageTelemetryJson(): String = UsageTelemetryExport.toJson(usageTelemetry.getAll())
+    suspend fun exportUsageTelemetryJson(): String {
+        val nowInstant = currentTimeProvider?.nowInstant() ?: java.time.Instant.ofEpochMilli(
+            usageTelemetry.getAll().maxOfOrNull { it.occurredAtEpochMs } ?: 0L
+        )
+        return UsageTelemetryExport.toJsonV2(
+            events = usageTelemetry.getAll(),
+            nowInstant = nowInstant,
+            zoneId = java.time.ZoneId.systemDefault()
+        )
+    }
+
+    fun clearUsageTelemetry() {
+        viewModelScope.launch {
+            usageTelemetry.clearAll()
+            feedbackState.value = string(
+                R.string.settings_telemetry_clear_success,
+                "Histórico de telemetria limpo." // i18n-ignore: JVM test fallback when appContext is null
+            ) to false
+        }
+    }
 
     fun reportTelemetryExportCompleted(formatLabel: String, success: Boolean, errorMessage: String? = null) {
         feedbackState.value = if (success) {

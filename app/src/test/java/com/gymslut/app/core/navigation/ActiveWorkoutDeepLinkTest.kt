@@ -32,6 +32,7 @@ class ActiveWorkoutDeepLinkTest {
             usageEventForRoute(AppDestination.BodyWeight.ROUTE_WITH_TAB)
         )
         assertNull(usageEventForRoute(AppDestination.DebugTools.route))
+        assertNull(usageEventForRoute(AppDestination.TelemetrySummary.route))
         assertNull(usageEventForRoute(null))
     }
 
