@@ -136,6 +136,38 @@
     <string name="plans_feedback_plan_deleted">Plan \"%1$s\" deleted.</string>
     <string name="plans_feedback_plan_imported">Plan \"%1$s\" imported.</string>
     <string name="plans_feedback_prompt_copied">Prompt with catalog copied to clipboard.</string>
+    <string name="plans_feedback_prompt_copied_with_history">Prompt with catalog and history copied to clipboard.</string>
+    <string name="plans_error_ai_prompt_failed">Could not generate prompt: %1$s.</string>
+
+    <!-- AI prompt sheet -->
+    <string name="plans_ai_sheet_title">Generate AI prompt</string>
+    <string name="plans_ai_sheet_description">Choose how much context to include besides your exercise catalog. Nothing leaves your device until you paste it into an AI tool.</string>
+    <string name="plans_ai_sheet_window_label">Recent history</string>
+    <string name="plans_ai_window_none">No history</string>
+    <string name="plans_ai_window_2w">2 weeks</string>
+    <string name="plans_ai_window_4w">4 weeks</string>
+    <string name="plans_ai_window_8w">8 weeks</string>
+    <string name="plans_ai_option_active_plan_title">Include active plan (prescribed)</string>
+    <string name="plans_ai_option_active_plan_subtitle">Includes workouts, targets, and weekly schedule from \"%1$s\".</string>
+    <string name="plans_ai_option_active_plan_empty">No active plan right now.</string>
+    <string name="plans_ai_option_signals_title">Include load, RIR, and discomfort</string>
+    <string name="plans_ai_option_signals_subtitle">Shows load range, reps in reserve, and discomfort alerts per exercise.</string>
+    <string name="plans_ai_preview_catalog_only">Only your exercise catalog and blank profile section will be sent.</string>
+    <string name="plans_ai_preview_empty_window">No completed sessions in this period — only the catalog will be sent.</string>
+    <string name="plans_ai_preview_summary_header">Summary included in this period:</string>
+    <plurals name="plans_ai_preview_sessions">
+        <item quantity="one">%1$d session</item>
+        <item quantity="other">%1$d sessions</item>
+    </plurals>
+    <plurals name="plans_ai_preview_working_sets">
+        <item quantity="one">%1$d working set</item>
+        <item quantity="other">%1$d working sets</item>
+    </plurals>
+    <plurals name="plans_ai_preview_discomfort">
+        <item quantity="one">%1$d exercise with discomfort</item>
+        <item quantity="other">%1$d exercises with discomfort</item>
+    </plurals>
+    <string name="plans_ai_sheet_copy_action">Copy prompt</string>
 
     <!-- Plan import dialog -->
     <string name="plan_import_error_file_too_large">File is too large (1 MB limit).</string>

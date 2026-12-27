@@ -3,6 +3,7 @@ package com.gymslut.app.feature
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
@@ -2015,6 +2016,53 @@ class ScreensScreenshotTest {
                     onRemoveItem = {},
                     onSave = {}
                 )
+            }
+        }
+        composeRule.onRoot().captureRoboImage()
+    }
+
+    @Test
+    fun aiPromptSheetDark() = renderAiPromptSheet(ThemeMode.DARK, emptyWindow = false)
+
+    @Test
+    fun aiPromptSheetLight() = renderAiPromptSheet(ThemeMode.LIGHT, emptyWindow = false)
+
+    @Test
+    fun aiPromptSheetEmptyDark() = renderAiPromptSheet(ThemeMode.DARK, emptyWindow = true)
+
+    @Test
+    @Config(sdk = [34], qualifiers = "en-rUS-w390dp-h844dp-xhdpi")
+    fun aiPromptSheetEnDark() = renderAiPromptSheet(ThemeMode.DARK, emptyWindow = false)
+
+    @Test
+    @Config(sdk = [34], qualifiers = "pt-rBR-w360dp-h800dp-xhdpi", fontScale = 1.5f)
+    fun aiPromptSheetLargeFontDark() = renderAiPromptSheet(ThemeMode.DARK, emptyWindow = false)
+
+    private fun renderAiPromptSheet(mode: ThemeMode, emptyWindow: Boolean) {
+        val stats = if (emptyWindow) {
+            com.gymslut.app.core.workout.AiPromptPreviewStats(0, 0, 0)
+        } else {
+            com.gymslut.app.core.workout.AiPromptPreviewStats(12, 184, 1)
+        }
+        composeRule.setContent {
+            GymSlutTheme(themeMode = mode) {
+                androidx.compose.foundation.layout.Box(
+                    modifier = androidx.compose.ui.Modifier
+                        .fillMaxWidth()
+                        .background(GymSlutTheme.colors.surfaceContainerHigh)
+                        .padding(top = GymSlutTheme.spacing.lg)
+                ) {
+                    com.gymslut.app.feature.plans.AiPromptSheetContent(
+                        options = com.gymslut.app.core.workout.AiPromptOptions(),
+                        previewStats = stats,
+                        activePlanName = "ABC Hipertrofia",
+                        onSelectWindow = {},
+                        onToggleIncludeActivePlan = {},
+                        onToggleIncludeLoadAndSignals = {},
+                        onCopyPrompt = {},
+                        onDismiss = {}
+                    )
+                }
             }
         }
         composeRule.onRoot().captureRoboImage()

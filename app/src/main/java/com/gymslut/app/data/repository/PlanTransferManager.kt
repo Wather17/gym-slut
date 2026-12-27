@@ -460,7 +460,20 @@ data class ParsedPlanTransfer(
 )
 
 object PlanAiPromptBuilder {
-    fun buildPrompt(catalog: List<ExerciseWithEquipment>): String {
+    fun buildPrompt(catalog: List<ExerciseWithEquipment>): String =
+        buildPrompt(
+            catalog = catalog,
+            activePlan = null,
+            historySummary = null,
+            includeLoadAndSignals = true
+        )
+
+    fun buildPrompt(
+        catalog: List<ExerciseWithEquipment>,
+        activePlan: com.gymslut.app.core.workout.ActivePlanAiContext?,
+        historySummary: com.gymslut.app.core.workout.WorkoutHistoryAiSummary?,
+        includeLoadAndSignals: Boolean
+    ): String {
         val grouped = catalog.groupBy { it.exercise.primaryMuscle }
         return buildString {
             appendLine("Você é um treinador especialista em musculação e condicionamento. Monte um plano de treino completo para o aplicativo Gym Slut.")
@@ -490,6 +503,14 @@ object PlanAiPromptBuilder {
             appendLine("""  "weeklySchedule": { "MON": "Treino A — Completo" }""")
             appendLine("""}""")
             appendLine("```")
+            if (activePlan != null) {
+                appendLine()
+                appendActivePlanSection(activePlan)
+            }
+            if (historySummary != null) {
+                appendLine()
+                appendHistorySummarySection(historySummary, includeLoadAndSignals)
+            }
             appendLine()
             appendLine("MEU CATÁLOGO ATUAL DE EXERCÍCIOS:")
             if (catalog.isEmpty()) {
@@ -519,4 +540,219 @@ object PlanAiPromptBuilder {
             appendLine("- Limitações ou observações: [opcional]")
         }.trimEnd()
     }
+
+    private fun StringBuilder.appendActivePlanSection(
+        activePlan: com.gymslut.app.core.workout.ActivePlanAiContext
+    ) {
+        val dayLabels = mapOf(
+            1 to "MON",
+            2 to "TUE",
+            3 to "WED",
+            4 to "THU",
+            5 to "FRI",
+            6 to "SAT",
+            7 to "SUN"
+        )
+        appendLine("PLANO ATIVO ATUAL (PRESCRITO):")
+        appendLine("- Nome: ${activePlan.planName}")
+        if (activePlan.weeklyScheduleByDay.isEmpty()) {
+            appendLine("- Cronograma semanal: não definido")
+        } else {
+            val scheduleText = activePlan.weeklyScheduleByDay.entries
+                .sortedBy { it.key }
+                .mapNotNull { (day, name) -> dayLabels[day]?.let { "$it: $name" } }
+                .joinToString(" | ")
+            appendLine("- Cronograma semanal: $scheduleText")
+        }
+        activePlan.workouts.forEach { workout ->
+            appendLine("### ${workout.name}")
+            if (workout.exercises.isEmpty()) {
+                appendLine("- (Sem exercícios)")
+            } else {
+                workout.exercises.forEach { detail ->
+                    val target = formatPrescribedDetail(detail)
+                    appendLine("- ${detail.exerciseName} (${detail.equipmentName}): $target")
+                }
+            }
+        }
+    }
+
+    private fun StringBuilder.appendHistorySummarySection(
+        summary: com.gymslut.app.core.workout.WorkoutHistoryAiSummary,
+        includeLoadAndSignals: Boolean
+    ) {
+        appendLine("HISTÓRICO RECENTE EXECUTADO (RESUMO FACTUAL):")
+        appendLine("- Período: ${formatShortDate(summary.fromDate)} a ${formatShortDate(summary.toDate)} (${summary.windowDays} dias)")
+        appendLine()
+        appendLine("NOTA DE LEITURA E LIMITAÇÕES:")
+        appendLine("- Apenas séries concluídas marcadas como WORKING entram nos volumes, faixas e descansos; séries WARMUP são contadas separadamente.")
+        appendLine("- Séries musculares diretas (músculo primário) e indiretas (músculo secundário) aparecem separadas — não some automaticamente como 1:1 sem considerar seu critério.")
+        appendLine("- Faixas (mín–máx) e medianas são exibidas no lugar de médias simples para preservar a variação entre sessões.")
+        appendLine("- Equivalentes por semana usam o total da janela dividido por ${formatDecimal1(summary.windowDays / 7.0)} semanas (consulte também o total bruto e as semanas ativas).")
+        if (!includeLoadAndSignals) {
+            appendLine("- Cargas, RIR e sinais de desconforto foram omitidos por escolha do usuário.")
+        }
+        summary.dataQualityNotes.forEach { note ->
+            appendLine("- $note")
+        }
+        appendLine()
+        appendLine("Visão geral da janela:")
+        appendLine("- Sessões concluídas: ${summary.totalSessions} (em ${summary.activeWeeks} semana(s) civil(is) ativa(s))")
+        val durationText = if (summary.minDurationMinutes == summary.maxDurationMinutes) {
+            "${summary.medianDurationMinutes} min"
+        } else {
+            "mediana ${summary.medianDurationMinutes} min (faixa ${summary.minDurationMinutes}–${summary.maxDurationMinutes} min)"
+        }
+        appendLine("- Duração das sessões: $durationText")
+        appendLine("- Séries concluídas: ${summary.workingSetsTotal} de trabalho (WORKING) | ${summary.warmupSetsTotal} de aquecimento (WARMUP)")
+        if (summary.readinessCounts.isNotEmpty()) {
+            val readinessText = com.gymslut.app.data.local.entity.SessionReadiness.entries
+                .mapNotNull { r -> summary.readinessCounts[r]?.let { "${r.labelPtBr}: $it" } }
+                .joinToString(", ")
+            appendLine("- Prontidão informada: $readinessText (não informada em ${summary.sessionsWithoutReadiness})")
+        } else {
+            appendLine("- Prontidão informada: não registrada neste período")
+        }
+        if (summary.recentTimeline.isNotEmpty()) {
+            val timeline = summary.recentTimeline.joinToString(" • ") { item ->
+                val readinessSuffix = item.readiness?.let { ", prontidão ${it.labelPtBr}" }.orEmpty()
+                "${formatShortDate(item.date)} ${item.workoutName} (${item.durationMinutes} min, ${item.workingSetCount} séries$readinessSuffix)"
+            }
+            appendLine("- Últimas ${summary.recentTimeline.size} sessões (mais recente primeiro): $timeline")
+        }
+        appendLine()
+        appendLine("Volume por grupo muscular (séries WORKING na janela de ${summary.windowDays} dias):")
+        if (summary.muscleDistribution.isEmpty()) {
+            appendLine("- (Sem séries vinculadas ao catálogo atual)")
+        } else {
+            summary.muscleDistribution.forEach { row ->
+                appendLine(
+                    "- ${row.muscle.labelPtBr}: ${row.directSets} diretas (${formatDecimal1(row.directSetsPerWeek)}/sem) | " +
+                        "${row.indirectSets} indiretas (${formatDecimal1(row.indirectSetsPerWeek)}/sem)"
+                )
+            }
+        }
+        appendLine()
+        appendLine("Resumo por exercício:")
+        summary.exercises.forEach { row ->
+            appendLine("- ${formatExerciseHistoryRow(row, includeLoadAndSignals)}")
+        }
+        if (summary.omittedExerciseCount > 0) {
+            appendLine("- (+${summary.omittedExerciseCount} exercício(s) adicional(is) omitido(s) por limite de compactação)")
+        }
+    }
+
+    private fun formatPrescribedDetail(detail: WorkoutExerciseDetail): String {
+        val parts = mutableListOf<String>()
+        when (detail.trackingType) {
+            ExerciseTrackingType.WEIGHT_REPS,
+            ExerciseTrackingType.BODYWEIGHT_REPS -> {
+                val repText = detail.targetRepsMin?.takeIf { it in 1 until detail.targetReps }
+                    ?.let { "${it}–${detail.targetReps} reps" }
+                    ?: "${detail.targetReps} reps"
+                parts += "${detail.targetSets}x $repText"
+            }
+
+            ExerciseTrackingType.DURATION -> {
+                val secs = detail.targetDurationSeconds ?: 0
+                parts += "${detail.targetSets}x ${formatDuration(secs)}"
+            }
+
+            ExerciseTrackingType.CARDIO_TIME_DISTANCE -> {
+                val secs = detail.targetDurationSeconds ?: 0
+                parts += "${detail.targetSets}x ${formatDuration(secs)}"
+                detail.targetDistanceKm?.takeIf { it.isFinite() && it >= 0.0 }?.let {
+                    parts += "${formatNumber(it)} km"
+                }
+            }
+        }
+        parts += "descanso ${detail.restSeconds}s"
+        return parts.joinToString(", ")
+    }
+
+    private fun formatExerciseHistoryRow(
+        row: com.gymslut.app.core.workout.ExerciseHistoryAiRow,
+        includeLoadAndSignals: Boolean
+    ): String {
+        val parts = mutableListOf<String>()
+        val setsRange = formatIntRange(row.setsPerSessionMin, row.setsPerSessionMax)
+        parts += "${row.sessionCount} sessão(ões)"
+        parts += "$setsRange séries WORKING/sessão (total ${row.totalWorkingSets})"
+        if (row.warmupSetsCount > 0) {
+            parts += "${row.warmupSetsCount} WARMUP"
+        }
+        when (row.trackingType) {
+            ExerciseTrackingType.WEIGHT_REPS -> {
+                if (row.repsMin != null && row.repsMax != null) {
+                    parts += "reps ${formatIntRange(row.repsMin, row.repsMax)}"
+                }
+                if (includeLoadAndSignals && row.latestWeightKg != null && row.weightMinKg != null && row.weightMaxKg != null) {
+                    val range = formatDoubleRange(row.weightMinKg, row.weightMaxKg)
+                    parts += "carga última ${formatNumber(row.latestWeightKg)} kg (faixa $range kg)"
+                }
+            }
+
+            ExerciseTrackingType.BODYWEIGHT_REPS -> {
+                if (row.repsMin != null && row.repsMax != null) {
+                    parts += "reps ${formatIntRange(row.repsMin, row.repsMax)}"
+                }
+                parts += "peso corporal"
+            }
+
+            ExerciseTrackingType.DURATION -> {
+                if (row.durationMinSeconds != null && row.durationMaxSeconds != null) {
+                    parts += "duração ${formatDurationRange(row.durationMinSeconds, row.durationMaxSeconds)}"
+                }
+            }
+
+            ExerciseTrackingType.CARDIO_TIME_DISTANCE -> {
+                if (row.durationMinSeconds != null && row.durationMaxSeconds != null) {
+                    parts += "duração ${formatDurationRange(row.durationMinSeconds, row.durationMaxSeconds)}"
+                }
+                if (row.distanceMinKm != null && row.distanceMaxKm != null) {
+                    parts += "distância ${formatDoubleRange(row.distanceMinKm, row.distanceMaxKm)} km"
+                }
+            }
+        }
+        row.restMedianSeconds?.let {
+            parts += "descanso mediano ${it}s"
+        }
+        if (includeLoadAndSignals) {
+            if (row.rirMin != null && row.rirMax != null) {
+                parts += "RIR ${formatIntRange(row.rirMin, row.rirMax)} (${row.setsWithRirCount}/${row.totalWorkingSets} séries)"
+            }
+            if (row.discomfortSessionCount > 0) {
+                val datePart = row.lastDiscomfortDate?.let { ", último em ${formatShortDate(it)}" }.orEmpty()
+                parts += "desconforto em ${row.discomfortSessionCount} sessão(ões)$datePart"
+            }
+        }
+        return "${row.exerciseName} (${row.equipmentName}): ${parts.joinToString(" | ")}"
+    }
+
+    private fun formatShortDate(date: java.time.LocalDate): String =
+        String.format(Locale.ROOT, "%02d/%02d", date.dayOfMonth, date.monthValue)
+
+    private fun formatIntRange(min: Int, max: Int): String =
+        if (min == max) min.toString() else "$min–$max"
+
+    private fun formatDoubleRange(min: Double, max: Double): String {
+        val minText = formatNumber(min)
+        val maxText = formatNumber(max)
+        return if (minText == maxText) minText else "$minText–$maxText"
+    }
+
+    private fun formatDurationRange(minSeconds: Int, maxSeconds: Int): String =
+        if (minSeconds == maxSeconds) formatDuration(minSeconds) else "${formatDuration(minSeconds)}–${formatDuration(maxSeconds)}"
+
+    private fun formatDuration(seconds: Int): String =
+        if (seconds >= 60 && seconds % 60 == 0) "${seconds / 60} min" else "${seconds}s"
+
+    private fun formatNumber(value: Double): String =
+        java.math.BigDecimal.valueOf(value).stripTrailingZeros().toPlainString()
+
+    private fun formatDecimal1(value: Double): String =
+        java.math.BigDecimal.valueOf(value)
+            .setScale(1, java.math.RoundingMode.HALF_UP)
+            .stripTrailingZeros()
+            .toPlainString()
 }
