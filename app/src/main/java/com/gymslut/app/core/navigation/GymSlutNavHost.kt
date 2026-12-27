@@ -165,6 +165,7 @@ fun GymSlutAppShell(
         AppDestination.AcademySettings.route -> stringResource(R.string.nav_academy_settings)
         AppDestination.Gamification.route -> stringResource(R.string.nav_gamification)
         AppDestination.Health.route -> stringResource(R.string.nav_health)
+        AppDestination.TelemetrySummary.route -> stringResource(R.string.nav_telemetry_summary)
         AppDestination.DebugTools.route -> stringResource(R.string.nav_debug_tools)
         AppDestination.DebugUiShowcase.route -> stringResource(R.string.nav_debug_ui_showcase)
         else -> stringResource(R.string.app_name)
@@ -530,8 +531,16 @@ fun GymSlutAppShell(
                         navController.navigate(AppDestination.Health.route) {
                             launchSingleTop = true
                         }
+                    },
+                    onOpenTelemetrySummary = {
+                        navController.navigate(AppDestination.TelemetrySummary.route) {
+                            launchSingleTop = true
+                        }
                     }
                 )
+            }
+            composable(AppDestination.TelemetrySummary.route) {
+                com.gymslut.app.feature.telemetry.TelemetrySummaryScreen()
             }
             if (debugToolsEntry.isAvailable) {
                 composable(AppDestination.DebugTools.route) {

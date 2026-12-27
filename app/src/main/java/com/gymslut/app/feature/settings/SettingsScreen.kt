@@ -32,6 +32,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -67,6 +69,7 @@ fun SettingsScreen(
     onOpenDebugTools: () -> Unit = {},
     onOpenBodyMeasurementReminders: () -> Unit = {},
     onOpenHealth: () -> Unit = {},
+    onOpenTelemetrySummary: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -288,6 +291,8 @@ internal fun SettingsScreenContent(
     onSetIncludeTelemetryInBackup: (Boolean) -> Unit = {},
     onExportTelemetryCsvClick: () -> Unit = {},
     onExportTelemetryJsonClick: () -> Unit = {},
+    onOpenTelemetrySummary: () -> Unit = {},
+    onClearTelemetryConfirmed: () -> Unit = {},
     onExportBackupClick: () -> Unit,
     onRestoreBackupClick: () -> Unit,
     onConfirmRestore: () -> Unit,
@@ -616,6 +621,12 @@ internal fun SettingsScreenContent(
                         onCheckedChange = onSetIncludeTelemetryInBackup
                     )
                     GymSlutSecondaryButton(
+                        onClick = onOpenTelemetrySummary,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(stringResource(R.string.settings_telemetry_summary_cta))
+                    }
+                    GymSlutSecondaryButton(
                         onClick = onExportTelemetryCsvClick,
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -626,6 +637,28 @@ internal fun SettingsScreenContent(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(stringResource(R.string.settings_telemetry_export_json))
+                    }
+                    var showClearTelemetryDialog by remember { mutableStateOf(false) }
+                    com.gymslut.app.core.designsystem.components.GymSlutTextButton(
+                        onClick = { showClearTelemetryDialog = true },
+                        destructive = true,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(stringResource(R.string.settings_telemetry_clear_cta))
+                    }
+                    if (showClearTelemetryDialog) {
+                        com.gymslut.app.core.designsystem.components.GymSlutConfirmDialog(
+                            onDismissRequest = { showClearTelemetryDialog = false },
+                            title = stringResource(R.string.settings_telemetry_clear_dialog_title),
+                            message = stringResource(R.string.settings_telemetry_clear_dialog_message),
+                            confirmLabel = stringResource(R.string.settings_telemetry_clear_confirm),
+                            dismissLabel = stringResource(R.string.settings_telemetry_clear_cancel),
+                            isDestructive = true,
+                            onConfirm = {
+                                showClearTelemetryDialog = false
+                                onClearTelemetryConfirmed()
+                            }
+                        )
                     }
                 }
             }

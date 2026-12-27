@@ -36,4 +36,22 @@ class UsageTelemetryExportTest {
         assertTrue(json.contains("\"monthlyCounts\": []"))
         assertEquals("record_type,event_id,occurred_at_utc,month_utc,count\n", UsageTelemetryExport.toCsv(emptyList()))
     }
+
+    @Test
+    fun jsonV2IncludesCatalogMetadataLocalMonthsAndZeroUsageSummaries() {
+        val lateNight = Instant.parse("2026-12-01T02:30:00Z").toEpochMilli() // 2026-11-30 23:30 -03:00
+        val now = Instant.parse("2027-01-20T15:00:00Z")
+        val json = UsageTelemetryExport.toJsonV2(
+            events = listOf(UsageEvent(UsageEventType.WORKOUT_FINISHED, lateNight)),
+            nowInstant = now,
+            zoneId = java.time.ZoneId.of("America/Sao_Paulo")
+        )
+        assertTrue(json.contains("\"exportSchemaVersion\": 2"))
+        assertTrue(json.contains("\"catalogVersion\": ${UsageTelemetryCatalog.CATALOG_VERSION}"))
+        assertTrue(json.contains("\"timeZoneId\": \"America/Sao_Paulo\""))
+        assertTrue(json.contains("\"monthLocal\": \"2026-11\""))
+        assertTrue(json.contains("\"windowKey\": \"90\""))
+        assertTrue(json.contains("\"eventId\": \"${UsageEventType.SCREEN_ACADEMY_OPENED.storageKey}\""))
+        assertTrue(json.contains("\"status\": \"UNUSED\""))
+    }
 }

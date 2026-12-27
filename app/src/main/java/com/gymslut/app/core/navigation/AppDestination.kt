@@ -57,6 +57,7 @@ sealed class AppDestination(val route: String) {
     data object AcademySettings : AppDestination("academy_settings")
     data object Gamification : AppDestination("gamification")
     data object Health : AppDestination("health")
+    data object TelemetrySummary : AppDestination("telemetry_summary")
     data object DebugTools : AppDestination("debug_tools")
     data object DebugUiShowcase : AppDestination("debug_ui_showcase")
 }
