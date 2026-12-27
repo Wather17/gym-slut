@@ -41,7 +41,9 @@ import com.gymslut.app.data.local.entity.MealPracticality
 import com.gymslut.app.data.local.entity.MealSlotEntity
 import com.gymslut.app.data.local.entity.MealType
 import com.gymslut.app.data.local.entity.MuscleGroup
+import com.gymslut.app.data.local.entity.SessionReadiness
 import com.gymslut.app.data.local.entity.SessionSetEntity
+import com.gymslut.app.data.local.entity.SessionSetType
 import com.gymslut.app.data.local.entity.ShoppingCheckedStateEntity
 import com.gymslut.app.data.local.entity.ShoppingManualItemEntity
 import com.gymslut.app.data.local.entity.ShoppingPriority
@@ -93,7 +95,7 @@ data class BackupPayload(
     val hydrationEntries: List<HydrationEntryBackupDto> = emptyList()
 ) {
     companion object {
-        const val CURRENT_SCHEMA_VERSION = 23
+        const val CURRENT_SCHEMA_VERSION = 24
     }
 }
 
@@ -500,7 +502,8 @@ data class EquipmentBackupDto(
     val notes: String = "",
     val isCustom: Boolean = false,
     val defaultImageKey: String? = null,
-    val customImagePath: String? = null
+    val customImagePath: String? = null,
+    val loadIncrementKg: Double? = null
 )
 
 @Serializable
@@ -562,7 +565,8 @@ data class WorkoutSessionBackupDto(
     val workoutTemplateId: Long? = null,
     val workoutNameSnapshot: String,
     val startedAtEpochMs: Long,
-    val finishedAtEpochMs: Long? = null
+    val finishedAtEpochMs: Long? = null,
+    val readiness: SessionReadiness? = null
 )
 
 @Serializable
@@ -581,7 +585,10 @@ data class SessionSetBackupDto(
     val restSeconds: Int? = null,
     val trackingTypeSnapshot: ExerciseTrackingType = ExerciseTrackingType.WEIGHT_REPS,
     val durationSeconds: Int? = null,
-    val distanceKm: Double? = null
+    val distanceKm: Double? = null,
+    val rir: Int? = null,
+    val setType: SessionSetType = SessionSetType.WORKING,
+    val hasDiscomfort: Boolean = false
 )
 
 @Serializable
@@ -630,10 +637,10 @@ fun MetabolicProfileBackupDto.toEntity() = MetabolicProfileEntity(
 )
 
 fun EquipmentEntity.toBackupDto() =
-    EquipmentBackupDto(id, name, category, notes, isCustom, defaultImageKey, customImagePath)
+    EquipmentBackupDto(id, name, category, notes, isCustom, defaultImageKey, customImagePath, loadIncrementKg)
 
 fun EquipmentBackupDto.toEntity() =
-    EquipmentEntity(id, name, category, notes, isCustom, defaultImageKey, customImagePath)
+    EquipmentEntity(id, name, category, notes, isCustom, defaultImageKey, customImagePath, loadIncrementKg)
 
 fun ExerciseEntity.toBackupDto() =
     ExerciseBackupDto(id, name, primaryMuscle, secondaryMuscle, equipmentId, notes, isCustom, youtubeUrl, defaultImageKey, customImagePath, trackingType)
@@ -663,21 +670,21 @@ fun WeeklyScheduleEntity.toBackupDto() = WeeklyScheduleBackupDto(planId, dayOfWe
 fun WeeklyScheduleBackupDto.toEntity() = WeeklyScheduleEntity(planId, dayOfWeek, workoutTemplateId)
 
 fun WorkoutSessionEntity.toBackupDto() =
-    WorkoutSessionBackupDto(id, planId, workoutTemplateId, workoutNameSnapshot, startedAtEpochMs, finishedAtEpochMs)
+    WorkoutSessionBackupDto(id, planId, workoutTemplateId, workoutNameSnapshot, startedAtEpochMs, finishedAtEpochMs, readiness)
 
 fun WorkoutSessionBackupDto.toEntity() =
-    WorkoutSessionEntity(id, planId, workoutTemplateId, workoutNameSnapshot, startedAtEpochMs, finishedAtEpochMs)
+    WorkoutSessionEntity(id, planId, workoutTemplateId, workoutNameSnapshot, startedAtEpochMs, finishedAtEpochMs, readiness)
 
 fun SessionSetEntity.toBackupDto() = SessionSetBackupDto(
     id, sessionId, exerciseId, exerciseNameSnapshot, equipmentNameSnapshot,
     exerciseOrderIndex, setNumber, weightKg, reps, completed, completedAtEpochMs, restSeconds,
-    trackingTypeSnapshot, durationSeconds, distanceKm
+    trackingTypeSnapshot, durationSeconds, distanceKm, rir, setType, hasDiscomfort
 )
 
 fun SessionSetBackupDto.toEntity() = SessionSetEntity(
     id, sessionId, exerciseId, exerciseNameSnapshot, equipmentNameSnapshot,
     exerciseOrderIndex, setNumber, weightKg, reps, completed, completedAtEpochMs, restSeconds,
-    trackingTypeSnapshot, durationSeconds, distanceKm
+    trackingTypeSnapshot, durationSeconds, distanceKm, rir, setType, hasDiscomfort
 )
 
 fun BodyWeightEntity.toBackupDto() = BodyWeightBackupDto(id, weightKg, measuredAtEpochMs)

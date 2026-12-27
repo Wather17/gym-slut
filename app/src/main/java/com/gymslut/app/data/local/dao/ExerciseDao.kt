@@ -17,7 +17,8 @@ interface ExerciseDao {
         """
         SELECT e.*, eq.name AS equipmentName, eq.category AS equipmentCategory, eq.notes AS equipmentNotes,
                eq.defaultImageKey AS equipmentDefaultImageKey, eq.customImagePath AS equipmentCustomImagePath,
-               eq.isCustom AS equipmentIsCustom
+               eq.isCustom AS equipmentIsCustom,
+               eq.loadIncrementKg AS equipmentLoadIncrementKg
         FROM exercises e
         INNER JOIN equipment eq ON e.equipmentId = eq.id
         ORDER BY e.name COLLATE NOCASE ASC

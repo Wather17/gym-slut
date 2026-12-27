@@ -2,6 +2,8 @@ package com.gymslut.app.feature.workout
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +24,7 @@ import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.PlayCircleOutline
 import androidx.compose.material.icons.outlined.SwapHoriz
+import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.DropdownMenu
@@ -54,12 +57,15 @@ import androidx.compose.ui.unit.dp
 import com.gymslut.app.R
 import com.gymslut.app.core.designsystem.GymSlutTheme
 import com.gymslut.app.core.designsystem.components.GymSlutCard
+import com.gymslut.app.core.designsystem.components.GymSlutStatusBadge
 import com.gymslut.app.core.designsystem.components.GymSlutTextButton
 import com.gymslut.app.core.locale.rememberAppLocale
 import com.gymslut.app.core.workout.ExerciseMetricsFormatter
 import com.gymslut.app.core.workout.ProgressionSuggestionEngine
 import com.gymslut.app.data.local.entity.ExerciseTrackingType
+import com.gymslut.app.data.local.entity.SessionReadiness
 import com.gymslut.app.data.local.entity.SessionSetEntity
+import com.gymslut.app.data.local.entity.SessionSetType
 import com.gymslut.app.data.local.localization.CatalogLocalization
 import java.math.RoundingMode
 import java.text.DecimalFormat
@@ -77,6 +83,9 @@ internal fun ActiveExerciseCard(
     onDurationSecondsChange: (SessionSetEntity, String) -> Unit,
     onCardioMinutesChange: (SessionSetEntity, String) -> Unit,
     onDistanceKmChange: (SessionSetEntity, String) -> Unit,
+    onRirChange: (SessionSetEntity, Int?) -> Unit = { _, _ -> },
+    onToggleSetType: (SessionSetEntity) -> Unit = {},
+    onToggleDiscomfort: () -> Unit = {},
     onToggleCompleted: (SessionSetEntity) -> Unit,
     onAddExtraSet: () -> Unit,
     onRemoveSet: (Long) -> Unit,
@@ -139,6 +148,11 @@ internal fun ActiveExerciseCard(
                             color = GymSlutTheme.colors.onSurfaceVariant,
                             maxLines = 1
                         )
+                        if (group.hasDiscomfort) {
+                            GymSlutStatusBadge(
+                                text = stringResource(R.string.active_workout_discomfort_badge)
+                            )
+                        }
                     }
                 }
 
@@ -174,44 +188,64 @@ internal fun ActiveExerciseCard(
                             )
                         }
                         DropdownMenu(
-                        expanded = menuExpanded,
-                        onDismissRequest = { menuExpanded = false }
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.active_workout_replace_title)) },
-                            leadingIcon = {
-                                Icon(Icons.Outlined.SwapHoriz, contentDescription = null)
-                            },
-                            onClick = {
-                                menuExpanded = false
-                                onOpenReplacePicker()
-                            }
-                        )
-                        DropdownMenuItem(
-                            text = {
-                                Column {
-                                    Text(stringResource(R.string.active_workout_delete_exercise_title))
-                                    if (!canDeleteExercise) {
-                                        Text(
-                                            text = stringResource(R.string.active_workout_cannot_delete_hint),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = GymSlutTheme.colors.onSurfaceVariant
+                            expanded = menuExpanded,
+                            onDismissRequest = { menuExpanded = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        stringResource(
+                                            if (group.hasDiscomfort) {
+                                                R.string.active_workout_discomfort_clear
+                                            } else {
+                                                R.string.active_workout_discomfort_mark
+                                            }
                                         )
-                                    }
+                                    )
+                                },
+                                leadingIcon = {
+                                    Icon(Icons.Outlined.WarningAmber, contentDescription = null)
+                                },
+                                onClick = {
+                                    menuExpanded = false
+                                    onToggleDiscomfort()
                                 }
-                            },
-                            leadingIcon = {
-                                Icon(Icons.Outlined.Delete, contentDescription = null)
-                            },
-                            enabled = canDeleteExercise,
-                            onClick = {
-                                menuExpanded = false
-                                onRequestDelete()
-                            }
-                        )
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.active_workout_replace_title)) },
+                                leadingIcon = {
+                                    Icon(Icons.Outlined.SwapHoriz, contentDescription = null)
+                                },
+                                onClick = {
+                                    menuExpanded = false
+                                    onOpenReplacePicker()
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = {
+                                    Column {
+                                        Text(stringResource(R.string.active_workout_delete_exercise_title))
+                                        if (!canDeleteExercise) {
+                                            Text(
+                                                text = stringResource(R.string.active_workout_cannot_delete_hint),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = GymSlutTheme.colors.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+                                },
+                                leadingIcon = {
+                                    Icon(Icons.Outlined.Delete, contentDescription = null)
+                                },
+                                enabled = canDeleteExercise,
+                                onClick = {
+                                    menuExpanded = false
+                                    onRequestDelete()
+                                }
+                            )
+                        }
                     }
                 }
-            }
             }
 
             group.progressionSuggestion?.let { suggestion ->
@@ -273,6 +307,10 @@ internal fun ActiveExerciseCard(
                                 stringResource(R.string.active_workout_suggestion_consolidate_long_break, targetLabel)
                             ProgressionSuggestionEngine.Suggestion.ConsolidationReason.EXCESSIVE_REST ->
                                 stringResource(R.string.active_workout_suggestion_consolidate_excessive_rest, targetLabel)
+                            ProgressionSuggestionEngine.Suggestion.ConsolidationReason.DISCOMFORT_REPORTED ->
+                                stringResource(R.string.active_workout_suggestion_consolidate_discomfort, targetLabel)
+                            ProgressionSuggestionEngine.Suggestion.ConsolidationReason.LOW_RIR ->
+                                stringResource(R.string.active_workout_suggestion_consolidate_low_rir, targetLabel)
                             else ->
                                 stringResource(
                                     R.string.active_workout_suggestion_consolidate_sessions,
@@ -305,15 +343,27 @@ internal fun ActiveExerciseCard(
                     ProgressionSuggestionEngine.Suggestion.Guidance.PREVIOUS_SESSION_ONLY ->
                         stringResource(R.string.active_workout_suggestion_previous_only)
                 }
-                val finalMessage = if (suggestion.orderChangedContext) {
+                val withOrder = if (suggestion.orderChangedContext) {
                     "$message ${stringResource(R.string.active_workout_suggestion_order_changed)}"
                 } else {
                     message
+                }
+                val finalMessage = if (
+                    suggestion.readinessContext == SessionReadiness.LOW &&
+                    suggestion.guidance in setOf(
+                        ProgressionSuggestionEngine.Suggestion.Guidance.KEEP_WORKING,
+                        ProgressionSuggestionEngine.Suggestion.Guidance.CONSOLIDATE
+                    )
+                ) {
+                    "$withOrder ${stringResource(R.string.active_workout_suggestion_low_readiness)}"
+                } else {
+                    withOrder
                 }
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(GymSlutTheme.colors.secondaryContainer, MaterialTheme.shapes.medium)
+                        .border(spacing.hairline, GymSlutTheme.colors.outline, MaterialTheme.shapes.medium)
                         .padding(spacing.sm),
                     verticalArrangement = Arrangement.spacedBy(spacing.xs)
                 ) {
@@ -446,6 +496,8 @@ internal fun ActiveExerciseCard(
                         onDurationSecondsChange = { onDurationSecondsChange(set, it) },
                         onCardioMinutesChange = { onCardioMinutesChange(set, it) },
                         onDistanceKmChange = { onDistanceKmChange(set, it) },
+                        onRirChange = { onRirChange(set, it) },
+                        onToggleSetType = { onToggleSetType(set) },
                         onToggleCompleted = { onToggleCompleted(set) },
                         onRemove = { onRemoveSet(set.id) }
                     )
@@ -475,6 +527,8 @@ private fun ActiveSetRow(
     onDurationSecondsChange: (String) -> Unit,
     onCardioMinutesChange: (String) -> Unit,
     onDistanceKmChange: (String) -> Unit,
+    onRirChange: (Int?) -> Unit,
+    onToggleSetType: () -> Unit,
     onToggleCompleted: () -> Unit,
     onRemove: () -> Unit
 ) {
@@ -545,18 +599,37 @@ private fun ActiveSetRow(
           verticalAlignment = Alignment.CenterVertically,
           horizontalArrangement = Arrangement.spacedBy(spacing.xs)
       ) {
-        Text(
-            text = stringResource(R.string.active_workout_set_short_prefix, set.setNumber),
-            style = numeric.metricSmall,
-            color = if (set.completed) {
-                GymSlutTheme.colors.primary
-            } else {
-                GymSlutTheme.colors.onSurfaceVariant
-            },
-            modifier = Modifier.width(28.dp),
-            textAlign = TextAlign.Center,
-            maxLines = 1
-        )
+        val isWarmup = set.setType == SessionSetType.WARMUP
+        val setLabel = if (isWarmup) {
+            stringResource(R.string.active_workout_set_warmup_short)
+        } else {
+            stringResource(R.string.active_workout_set_short_prefix, set.setNumber)
+        }
+        val setToggleCd = if (isWarmup) {
+            stringResource(R.string.active_workout_set_toggle_working_cd)
+        } else {
+            stringResource(R.string.active_workout_set_toggle_warmup_cd, set.setNumber)
+        }
+        Box(
+            modifier = Modifier
+                .width(28.dp)
+                .heightIn(min = spacing.minTouchTarget)
+                .clickable(onClick = onToggleSetType)
+                .semantics { contentDescription = setToggleCd },
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = setLabel,
+                style = numeric.metricSmall,
+                color = when {
+                    isWarmup -> GymSlutTheme.colors.onSurfaceVariant
+                    set.completed -> GymSlutTheme.colors.primary
+                    else -> GymSlutTheme.colors.onSurfaceVariant
+                },
+                textAlign = TextAlign.Center,
+                maxLines = 1
+            )
+        }
 
         when (trackingType) {
             ExerciseTrackingType.WEIGHT_REPS -> {
@@ -714,42 +787,98 @@ private fun ActiveSetRow(
                 }
             }
 
+            val supportsRir = set.setType != SessionSetType.WARMUP && (
+                trackingType == ExerciseTrackingType.WEIGHT_REPS ||
+                    trackingType == ExerciseTrackingType.BODYWEIGHT_REPS
+                )
+            var rirMenuExpanded by remember(set.id) { mutableStateOf(false) }
+
             Row(
-          modifier = Modifier
-              .fillMaxWidth()
-              .padding(start = spacing.xl + spacing.xs, bottom = spacing.xs),
-          horizontalArrangement = Arrangement.spacedBy(spacing.sm),
-          verticalAlignment = Alignment.CenterVertically
-      ) {
-          Text(
-              text = stringResource(
-                  R.string.active_workout_previous_set_label,
-                  progression?.previousSummary ?: "—"
-              ),
-              style = MaterialTheme.typography.labelSmall,
-              color = GymSlutTheme.colors.onSurfaceVariant
-          )
-          progression?.deltaLabel?.let { delta ->
-              Text(
-                  text = delta,
-                  style = MaterialTheme.typography.labelSmall,
-                  color = GymSlutTheme.colors.primary
-              )
-          }
-          if (progression?.isPr == true) {
-              val prCd = progression.prReasonLabel?.let {
-                  stringResource(R.string.active_workout_pr_with_reason_cd, it)
-              } ?: stringResource(R.string.active_workout_pr_cd)
-              Text(
-                  text = "PR${progression.prReasonLabel?.let { " • $it" }.orEmpty()}",
-                  style = MaterialTheme.typography.labelSmall,
-                  color = GymSlutTheme.colors.secondary,
-                  modifier = Modifier.semantics {
-                      contentDescription = prCd
-                  }
-              )
-          }
-      }
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = spacing.xl + spacing.xs, bottom = spacing.xs),
+                horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = stringResource(
+                        R.string.active_workout_previous_set_label,
+                        progression?.previousSummary ?: "—"
+                    ),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = GymSlutTheme.colors.onSurfaceVariant,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                progression?.deltaLabel?.let { delta ->
+                    Text(
+                        text = delta,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = GymSlutTheme.colors.primary
+                    )
+                }
+                if (progression?.isPr == true) {
+                    val prCd = progression.prReasonLabel?.let {
+                        stringResource(R.string.active_workout_pr_with_reason_cd, it)
+                    } ?: stringResource(R.string.active_workout_pr_cd)
+                    Text(
+                        text = "PR${progression.prReasonLabel?.let { " • $it" }.orEmpty()}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = GymSlutTheme.colors.secondary,
+                        modifier = Modifier.semantics {
+                            contentDescription = prCd
+                        }
+                    )
+                }
+                if (supportsRir) {
+                    val rirLabel = set.rir?.let { rir ->
+                        val formatted = if (rir >= 4) "4+" else rir.toString()
+                        stringResource(R.string.active_workout_rir_value, formatted)
+                    } ?: stringResource(R.string.active_workout_rir_none)
+                    val rirCd = stringResource(R.string.active_workout_rir_cd, set.setNumber)
+                    Box {
+                        Text(
+                            text = rirLabel,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (set.rir != null) {
+                                GymSlutTheme.colors.primary
+                            } else {
+                                GymSlutTheme.colors.onSurfaceVariant
+                            },
+                            modifier = Modifier
+                                .border(
+                                    spacing.hairline,
+                                    if (set.rir != null) GymSlutTheme.colors.primary else GymSlutTheme.colors.outlineVariant,
+                                    MaterialTheme.shapes.extraSmall
+                                )
+                                .clickable { rirMenuExpanded = true }
+                                .padding(horizontal = spacing.xs, vertical = spacing.xxs)
+                                .semantics { contentDescription = rirCd }
+                        )
+                        DropdownMenu(
+                            expanded = rirMenuExpanded,
+                            onDismissRequest = { rirMenuExpanded = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.active_workout_rir_clear)) },
+                                onClick = {
+                                    rirMenuExpanded = false
+                                    onRirChange(null)
+                                }
+                            )
+                            (0..4).forEach { value ->
+                                val label = if (value == 4) "4+" else value.toString()
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.active_workout_rir_value, label)) },
+                                    onClick = {
+                                        rirMenuExpanded = false
+                                        onRirChange(value)
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
     }
 }
 

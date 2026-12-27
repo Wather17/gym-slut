@@ -121,6 +121,15 @@ internal fun EquipmentDetailSheetContent(
             GymSlutStatusBadge(text = categoryLabel)
         }
 
+        equipment.loadIncrementKg?.takeIf { it.isFinite() && it > 0.0 }?.let { increment ->
+            GymSlutStatusBadge(
+                text = stringResource(
+                    R.string.equipment_detail_load_increment_badge,
+                    com.gymslut.app.core.workout.ExerciseMetricsFormatter.formatWeightKg(increment)
+                )
+            )
+        }
+
         if (displayNotes.isNotBlank()) {
             com.gymslut.app.core.designsystem.components.GymSlutInsetSurface(
                 modifier = Modifier.fillMaxWidth()

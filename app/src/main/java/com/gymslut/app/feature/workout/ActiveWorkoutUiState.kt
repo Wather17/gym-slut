@@ -28,10 +28,12 @@ data class ActiveExerciseGroup(
     val targetRepsMin: Int? = null,
     val targetDurationSeconds: Int? = null,
     val progressionSuggestion: ProgressionSuggestionEngine.Suggestion? = null,
-    val previousSessionSets: List<ExerciseHistoryRow> = emptyList()
+    val previousSessionSets: List<ExerciseHistoryRow> = emptyList(),
+    val customLoadIncrementKg: Double? = null
 ) {
     val hasCompletedSets: Boolean get() = sets.any { it.completed }
     val completedSetsCount: Int get() = sets.count { it.completed }
+    val hasDiscomfort: Boolean get() = sets.any { it.hasDiscomfort }
 }
 
 data class ActiveWorkoutUiState(

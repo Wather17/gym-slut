@@ -168,6 +168,33 @@ class ExercisePrCalculatorTest {
         assertEquals(setOf(1L, 2L), result.personalRecordSessionIds)
     }
 
+    @Test
+    fun phaseB_excludesWarmupAndUsesRirForE1rm() {
+        val analysis = ExercisePrCalculator.calculate(
+            listOf(
+                row(
+                    sessionId = 1,
+                    startedAt = 1_000L,
+                    setNumber = 1,
+                    weight = 200.0,
+                    reps = 5,
+                    setType = com.gymslut.app.data.local.entity.SessionSetType.WARMUP
+                ),
+                row(
+                    sessionId = 1,
+                    startedAt = 1_000L,
+                    setNumber = 2,
+                    weight = 100.0,
+                    reps = 10,
+                    rir = 2
+                )
+            )
+        )
+        assertEquals(100.0, analysis.recordFor(ExerciseHistoryMetric.MAX_LOAD)!!.value, 0.001)
+        assertEquals(1_000.0, analysis.recordFor(ExerciseHistoryMetric.SESSION_VOLUME)!!.value, 0.001)
+        assertEquals(140.0, analysis.recordFor(ExerciseHistoryMetric.ESTIMATED_ONE_REP_MAX)!!.value, 0.001)
+    }
+
     private fun row(
         sessionId: Long,
         startedAt: Long,
@@ -177,7 +204,9 @@ class ExercisePrCalculatorTest {
         reps: Int = 1,
         duration: Int? = null,
         distance: Double? = null,
-        completed: Boolean = true
+        completed: Boolean = true,
+        rir: Int? = null,
+        setType: com.gymslut.app.data.local.entity.SessionSetType = com.gymslut.app.data.local.entity.SessionSetType.WORKING
     ) = ExerciseHistoryRow(
         sessionId = sessionId,
         workoutNameSnapshot = "Treino",
@@ -191,6 +220,8 @@ class ExercisePrCalculatorTest {
         completed = completed,
         trackingTypeSnapshot = type,
         durationSeconds = duration,
-        distanceKm = distance
+        distanceKm = distance,
+        rir = rir,
+        setType = setType
     )
 }

@@ -393,16 +393,114 @@ class ProgressionSuggestionEngineTest {
         )
     }
 
+    @Test
+    fun phaseB_discomfortBlocksProgressionAcrossModes() {
+        val result = ProgressionSuggestionEngine.evaluateSessions(
+            trackingType = ExerciseTrackingType.WEIGHT_REPS,
+            targetSets = 3,
+            targetReps = 12,
+            recentSessions = listOf(
+                session(
+                    sets = listOf(
+                        set(1, 60.0, 12, rir = 3),
+                        set(2, 60.0, 12, rir = 3, hasDiscomfort = true),
+                        set(3, 60.0, 12, rir = 3)
+                    ),
+                    readiness = com.gymslut.app.data.local.entity.SessionReadiness.LOW
+                )
+            )
+        )!!
+        assertEquals(ProgressionSuggestionEngine.Suggestion.Guidance.CONSOLIDATE, result.guidance)
+        assertEquals(ProgressionSuggestionEngine.Suggestion.ConsolidationReason.DISCOMFORT_REPORTED, result.consolidationReason)
+        assertEquals(com.gymslut.app.data.local.entity.SessionReadiness.LOW, result.readinessContext)
+    }
+
+    @Test
+    fun phaseB_rirZeroBlocksAndRirTwoAcceleratesByJumpThreshold() {
+        val blocked = ProgressionSuggestionEngine.evaluateSessions(
+            trackingType = ExerciseTrackingType.WEIGHT_REPS,
+            targetSets = 2,
+            targetReps = 10,
+            recentSessions = listOf(
+                session(sets = listOf(set(1, 60.0, 10, rir = 2), set(2, 60.0, 10, rir = 0))),
+                session(sets = listOf(set(1, 60.0, 10, rir = 2), set(2, 60.0, 10, rir = 2)))
+            )
+        )!!
+        assertEquals(ProgressionSuggestionEngine.Suggestion.Guidance.CONSOLIDATE, blocked.guidance)
+        assertEquals(ProgressionSuggestionEngine.Suggestion.ConsolidationReason.LOW_RIR, blocked.consolidationReason)
+
+        // Small jump (< 10%): RIR >= 2 unlocks on 1st session
+        val fastSmallJump = ProgressionSuggestionEngine.evaluateSessions(
+            trackingType = ExerciseTrackingType.WEIGHT_REPS,
+            targetSets = 2,
+            targetReps = 10,
+            recentSessions = listOf(
+                session(sets = listOf(set(1, 60.0, 10, rir = 2), set(2, 60.0, 10, rir = 3)))
+            )
+        )!!
+        assertEquals(ProgressionSuggestionEngine.Suggestion.Guidance.INCREASE_LOAD, fastSmallJump.guidance)
+        assertEquals(62.5, fastSmallJump.suggestedWeightKg!!, 0.001)
+
+        // Large jump (>= 10% via custom 5 kg on 20 kg): RIR >= 2 reduces 3 -> 2 sessions
+        val oneSessionLarge = ProgressionSuggestionEngine.evaluateSessions(
+            trackingType = ExerciseTrackingType.WEIGHT_REPS,
+            targetSets = 2,
+            targetReps = 12,
+            customLoadIncrementKg = 5.0,
+            recentSessions = listOf(
+                session(sets = listOf(set(1, 20.0, 12, rir = 2), set(2, 20.0, 12, rir = 2)))
+            )
+        )!!
+        assertEquals(ProgressionSuggestionEngine.Suggestion.Guidance.CONSOLIDATE, oneSessionLarge.guidance)
+        assertEquals(2, oneSessionLarge.requiredSessions)
+
+        val twoSessionsLarge = ProgressionSuggestionEngine.evaluateSessions(
+            trackingType = ExerciseTrackingType.WEIGHT_REPS,
+            targetSets = 2,
+            targetReps = 12,
+            customLoadIncrementKg = 5.0,
+            recentSessions = listOf(
+                session(sets = listOf(set(1, 20.0, 12, rir = 2), set(2, 20.0, 12, rir = 2))),
+                session(sets = listOf(set(1, 20.0, 12, rir = 2), set(2, 20.0, 12, rir = 2)))
+            )
+        )!!
+        assertEquals(ProgressionSuggestionEngine.Suggestion.Guidance.INCREASE_LOAD, twoSessionsLarge.guidance)
+        assertEquals(25.0, twoSessionsLarge.suggestedWeightKg!!, 0.001)
+    }
+
+    @Test
+    fun phaseB_warmupSetsAreExcludedFromProgressionAndCustomDecimalUsesBigDecimal() {
+        val result = ProgressionSuggestionEngine.evaluateSessions(
+            trackingType = ExerciseTrackingType.WEIGHT_REPS,
+            targetSets = 2,
+            targetReps = 10,
+            customLoadIncrementKg = 1.25,
+            recentSessions = listOf(
+                session(
+                    sets = listOf(
+                        set(1, 10.0, 10, setType = com.gymslut.app.data.local.entity.SessionSetType.WARMUP, hasDiscomfort = true),
+                        set(2, 20.0, 10, rir = 2),
+                        set(3, 20.0, 10, rir = 2)
+                    )
+                )
+            )
+        )!!
+        assertEquals(ProgressionSuggestionEngine.Suggestion.Guidance.INCREASE_LOAD, result.guidance)
+        assertEquals(21.25, result.suggestedWeightKg!!, 0.001)
+    }
+
     private fun session(
         sets: List<SessionSetEntity>,
         finishedAtEpochMs: Long? = null,
         exerciseOrderIndex: Int? = null,
-        prescribedRestSeconds: Int? = null
+        prescribedRestSeconds: Int? = null,
+        readiness: com.gymslut.app.data.local.entity.SessionReadiness? = null
     ) = ProgressionSuggestionEngine.SessionSnapshot(
         sets = sets,
         finishedAtEpochMs = finishedAtEpochMs,
         exerciseOrderIndex = exerciseOrderIndex,
-        prescribedRestSeconds = prescribedRestSeconds
+        prescribedRestSeconds = prescribedRestSeconds,
+        readiness = readiness
     )
 
     private fun set(
@@ -413,7 +511,10 @@ class ProgressionSuggestionEngineTest {
         completed: Boolean = true,
         trackingType: ExerciseTrackingType = ExerciseTrackingType.WEIGHT_REPS,
         completedAtEpochMs: Long? = null,
-        restSeconds: Int? = null
+        restSeconds: Int? = null,
+        rir: Int? = null,
+        setType: com.gymslut.app.data.local.entity.SessionSetType = com.gymslut.app.data.local.entity.SessionSetType.WORKING,
+        hasDiscomfort: Boolean = false
     ) = SessionSetEntity(
         id = number.toLong(),
         sessionId = 1L,
@@ -428,6 +529,9 @@ class ProgressionSuggestionEngineTest {
         completedAtEpochMs = completedAtEpochMs,
         restSeconds = restSeconds,
         trackingTypeSnapshot = trackingType,
-        durationSeconds = durationSeconds
+        durationSeconds = durationSeconds,
+        rir = rir,
+        setType = setType,
+        hasDiscomfort = hasDiscomfort
     )
 }

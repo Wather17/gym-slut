@@ -170,6 +170,19 @@ internal class BackupPayloadValidator(
                 "Backup inválido: versão ${payload.schemaVersion} não suporta extras de saúde (gasto, qualidade do sono e FC)."
             )
         }
+        if (payload.schemaVersion < PROGRESSION_SIGNALS_BACKUP_SCHEMA_VERSION &&
+            (payload.equipment.any { it.loadIncrementKg != null } ||
+                payload.workoutSessions.any { it.readiness != null } ||
+                payload.sessionSets.any {
+                    it.rir != null ||
+                        it.setType != com.gymslut.app.data.local.entity.SessionSetType.WORKING ||
+                        it.hasDiscomfort
+                })
+        ) {
+            throw BackupValidationException(
+                "Backup inválido: versão ${payload.schemaVersion} não suporta sinais avançados de progressão (RIR, tipo de série, desconforto, prontidão ou salto de carga)."
+            )
+        }
         payload.userPreferences?.let { preferences ->
             if (ThemeMode.entries.none { it.name == preferences.themeMode }) {
                 throw BackupValidationException("Backup inválido: modo de tema desconhecido.")
@@ -198,6 +211,9 @@ internal class BackupPayloadValidator(
         payload.equipment.forEach { eq ->
             if (eq.customImagePath != null && !CatalogMediaPaths.isValidRelativePath(eq.customImagePath)) {
                 throw BackupValidationException("Backup inválido: caminho de imagem inválido no aparelho \"${eq.name}\".")
+            }
+            if (eq.loadIncrementKg != null && (!eq.loadIncrementKg.isFinite() || eq.loadIncrementKg <= 0.0)) {
+                throw BackupValidationException("Backup inválido: salto de carga inválido no aparelho \"${eq.name}\".")
             }
         }
 
@@ -322,7 +338,8 @@ internal class BackupPayloadValidator(
                     set.reps < 0 ||
                     (set.restSeconds != null && set.restSeconds < 0) ||
                     (set.durationSeconds != null && set.durationSeconds < 0) ||
-                    (set.distanceKm != null && (!set.distanceKm.isFinite() || set.distanceKm < 0.0))
+                    (set.distanceKm != null && (!set.distanceKm.isFinite() || set.distanceKm < 0.0)) ||
+                    (set.rir != null && set.rir !in 0..4)
             }
         ) {
             throw BackupValidationException("Backup inválido: série com referência ou valores inválidos.")
@@ -817,6 +834,7 @@ internal class BackupPayloadValidator(
         private const val TELEMETRY_BACKUP_SCHEMA_VERSION = 21
         private const val HYDRATION_ENTRIES_BACKUP_SCHEMA_VERSION = 22
         private const val HEALTH_EXTRAS_BACKUP_SCHEMA_VERSION = 23
+        private const val PROGRESSION_SIGNALS_BACKUP_SCHEMA_VERSION = 24
         private const val MAX_HEALTH_SLEEP_MINUTES = 1440
         private const val MAX_HEALTH_STEPS = 300_000
         private const val MAX_HEALTH_HYDRATION_ML = 30_000

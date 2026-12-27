@@ -5,7 +5,9 @@ import com.gymslut.app.data.local.DatabaseTransactionRunner
 import com.gymslut.app.data.local.dao.PlanDao
 import com.gymslut.app.data.local.dao.SessionDao
 import com.gymslut.app.data.local.entity.ExerciseTrackingType
+import com.gymslut.app.data.local.entity.SessionReadiness
 import com.gymslut.app.data.local.entity.SessionSetEntity
+import com.gymslut.app.data.local.entity.SessionSetType
 import com.gymslut.app.data.local.entity.WorkoutExerciseEntity
 import com.gymslut.app.data.local.entity.WorkoutSessionEntity
 import com.gymslut.app.data.model.ExerciseHistoryRow
@@ -39,6 +41,14 @@ interface SessionRepository {
     suspend fun updateSetDurationSeconds(setId: Long, durationSeconds: Int?)
     suspend fun updateSetDistanceKm(setId: Long, distanceKm: Double?)
     suspend fun updateSetCompleted(setId: Long, completed: Boolean, completedAtEpochMs: Long?)
+    suspend fun updateSetRir(setId: Long, rir: Int?) = Unit
+    suspend fun updateSetType(setId: Long, setType: SessionSetType) = Unit
+    suspend fun updateExerciseGroupDiscomfort(
+        sessionId: Long,
+        exerciseOrderIndex: Int,
+        hasDiscomfort: Boolean
+    ) = Unit
+    suspend fun updateSessionReadiness(sessionId: Long, readiness: SessionReadiness?) = Unit
     suspend fun addExtraSet(sessionId: Long, exerciseOrderIndex: Int): Long
     suspend fun removeSet(setId: Long)
 
@@ -173,6 +183,7 @@ class RoomSessionRepository @Inject constructor(
                 targetRepsMin = detail.targetRepsMin,
                 targetDurationSeconds = detail.targetDurationSeconds,
                 recentSessions = effectiveSessions,
+                customLoadIncrementKg = detail.equipmentLoadIncrementKg,
                 nowEpochMs = startedAtEpochMs,
                 currentExerciseOrderIndex = orderIndex,
                 prescribedRestSeconds = detail.restSeconds
@@ -258,6 +269,27 @@ class RoomSessionRepository @Inject constructor(
         sessionDao.updateSetCompleted(setId, completed, completedAtEpochMs)
     }
 
+    override suspend fun updateSetRir(setId: Long, rir: Int?) {
+        val sanitized = rir?.coerceIn(0, 4)
+        sessionDao.updateSetRir(setId, sanitized)
+    }
+
+    override suspend fun updateSetType(setId: Long, setType: SessionSetType) {
+        sessionDao.updateSetType(setId, setType)
+    }
+
+    override suspend fun updateExerciseGroupDiscomfort(
+        sessionId: Long,
+        exerciseOrderIndex: Int,
+        hasDiscomfort: Boolean
+    ) {
+        sessionDao.updateExerciseGroupDiscomfort(sessionId, exerciseOrderIndex, hasDiscomfort)
+    }
+
+    override suspend fun updateSessionReadiness(sessionId: Long, readiness: SessionReadiness?) {
+        sessionDao.updateSessionReadiness(sessionId, readiness)
+    }
+
     override suspend fun addExtraSet(sessionId: Long, exerciseOrderIndex: Int): Long =
         transactionRunner.runInTransaction {
             val currentSets = sessionDao.getSetsForSession(sessionId)
@@ -280,7 +312,9 @@ class RoomSessionRepository @Inject constructor(
                     restSeconds = templateSet.restSeconds,
                     trackingTypeSnapshot = templateSet.trackingTypeSnapshot,
                     durationSeconds = templateSet.durationSeconds,
-                    distanceKm = templateSet.distanceKm
+                    distanceKm = templateSet.distanceKm,
+                    setType = SessionSetType.WORKING,
+                    hasDiscomfort = templateSet.hasDiscomfort
                 )
             )
         }

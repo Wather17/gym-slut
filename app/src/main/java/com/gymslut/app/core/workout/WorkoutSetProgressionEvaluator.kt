@@ -31,6 +31,7 @@ object WorkoutSetProgressionEvaluator {
             .filter {
                 it.sessionId != currentSessionId &&
                     it.completed &&
+                    it.setType == com.gymslut.app.data.local.entity.SessionSetType.WORKING &&
                     it.trackingTypeSnapshot == trackingType
             }
             .sortedWith(compareByDescending<ExerciseHistoryRow> { it.finishedAtEpochMs }.thenByDescending { it.sessionId })
@@ -42,7 +43,9 @@ object WorkoutSetProgressionEvaluator {
             .groupBy { it.setNumber }
             .mapValues { (_, rows) -> rows.first() }
 
-        val currentCompleted = currentSets.filter { it.completed }
+        val currentCompleted = currentSets.filter {
+            it.completed && it.setType == com.gymslut.app.data.local.entity.SessionSetType.WORKING
+        }
         val historicalMaxima = metricValuesForHistory(eligibleHistory, trackingType)
             .groupBy({ it.first }, { it.second })
             .mapValues { (_, values) -> values.maxOrNull() ?: Double.NEGATIVE_INFINITY }
@@ -55,6 +58,14 @@ object WorkoutSetProgressionEvaluator {
 
         val labels = if (AppLocaleHelper.isEnglish(locale)) metricLabelsEn else metricLabels
         return currentSets.associate { set ->
+            if (set.setType == com.gymslut.app.data.local.entity.SessionSetType.WARMUP) {
+                return@associate set.id to SetProgression(
+                    previousSummary = null,
+                    deltaLabel = null,
+                    isPr = false,
+                    prReasonLabel = null
+                )
+            }
             val previous = previousBySetNumber[set.setNumber]
             val deltas = if (set.completed) positiveDeltas(set, previous, trackingType) else emptyList()
             val prReasons = if (set.completed) {
@@ -120,14 +131,14 @@ object WorkoutSetProgressionEvaluator {
         sets: List<SessionSetEntity>,
         trackingType: ExerciseTrackingType
     ): List<Pair<String, Double>> = sets.flatMap { set ->
-        metricValues(set.weightKg, set.reps, set.durationSeconds, set.distanceKm, trackingType)
+        metricValues(set.weightKg, set.reps, set.durationSeconds, set.distanceKm, trackingType, set.rir)
     }
 
     private fun metricValuesForHistory(
         rows: List<ExerciseHistoryRow>,
         trackingType: ExerciseTrackingType
     ): List<Pair<String, Double>> = rows.flatMap { row ->
-        metricValues(row.weightKg, row.reps, row.durationSeconds, row.distanceKm, trackingType)
+        metricValues(row.weightKg, row.reps, row.durationSeconds, row.distanceKm, trackingType, row.rir)
     }
 
     private fun metricValues(
@@ -135,13 +146,22 @@ object WorkoutSetProgressionEvaluator {
         reps: Int,
         durationSeconds: Int?,
         distanceKm: Double?,
-        trackingType: ExerciseTrackingType
+        trackingType: ExerciseTrackingType,
+        rir: Int? = null
     ): List<Pair<String, Double>> = when (trackingType) {
         ExerciseTrackingType.WEIGHT_REPS -> buildList {
             if (weightKg > 0.0 && reps > 0) {
                 add("weight" to weightKg)
                 add("volume" to weightKg * reps)
-                if (reps in 1..15) add("e1rm" to weightKg * (1.0 + reps / 30.0))
+                val e1rm = if (rir != null) {
+                    val effectiveReps = (reps + rir).coerceIn(1, 15)
+                    weightKg * (1.0 + effectiveReps / 30.0)
+                } else if (reps in 1..15) {
+                    weightKg * (1.0 + reps / 30.0)
+                } else {
+                    null
+                }
+                e1rm?.let { add("e1rm" to it) }
             }
         }
         ExerciseTrackingType.BODYWEIGHT_REPS ->

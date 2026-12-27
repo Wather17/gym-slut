@@ -88,7 +88,7 @@ class CatalogScreenTest {
                     onSelectMuscleFilter = { state = state.copy(selectedMuscle = it) },
                     onSelectEquipmentFilter = { state = state.copy(selectedEquipmentId = it) },
                     onSelectCategoryFilter = { state = state.copy(selectedCategory = it) },
-                    onSaveEquipment = { _, name, _, _, _, _, _, onSuccess ->
+                    onSaveEquipment = { _, name, _, _, _, _, _, _, onSuccess ->
                         savedEquipmentName = name
                         onSuccess()
                     },
@@ -183,7 +183,7 @@ class CatalogScreenTest {
                         onSelectMuscleFilter = { state = state.copy(selectedMuscle = it) },
                         onSelectEquipmentFilter = { state = state.copy(selectedEquipmentId = it) },
                         onSelectCategoryFilter = { state = state.copy(selectedCategory = it) },
-                        onSaveEquipment = { _, _, _, _, _, _, _, onSuccess -> onSuccess() },
+                        onSaveEquipment = { _, _, _, _, _, _, _, _, onSuccess -> onSuccess() },
                         onDeleteEquipment = { deletedEquipment = it },
                         onSaveExercise = { _, _, _, _, _, _, _, _, _, _, _, onSuccess -> onSuccess() },
                         onDeleteExercise = {},

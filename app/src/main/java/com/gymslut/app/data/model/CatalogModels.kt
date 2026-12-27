@@ -30,7 +30,8 @@ data class ExerciseWithEquipment(
     val equipmentNotes: String = "",
     val equipmentDefaultImageKey: String? = null,
     val equipmentCustomImagePath: String? = null,
-    val equipmentIsCustom: Boolean = false
+    val equipmentIsCustom: Boolean = false,
+    val equipmentLoadIncrementKg: Double? = null
 )
 
 /**
@@ -74,7 +75,8 @@ data class WorkoutExerciseDetail(
     val trackingType: ExerciseTrackingType = ExerciseTrackingType.WEIGHT_REPS,
     val targetDurationSeconds: Int? = null,
     val targetDistanceKm: Double? = null,
-    val targetRepsMin: Int? = null
+    val targetRepsMin: Int? = null,
+    val equipmentLoadIncrementKg: Double? = null
 )
 
 /**

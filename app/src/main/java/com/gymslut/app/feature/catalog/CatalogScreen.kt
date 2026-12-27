@@ -24,7 +24,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ChevronRight
@@ -143,6 +145,7 @@ internal fun CatalogScreenContent(
         existingCustomImagePath: String?,
         pendingImageUri: Uri?,
         removeCustomImage: Boolean,
+        rawLoadIncrementKg: String,
         onSuccess: () -> Unit
     ) -> Unit,
     onDeleteEquipment: (EquipmentEntity) -> Unit,
@@ -362,7 +365,7 @@ internal fun CatalogScreenContent(
                 onClearFormError()
                 showEquipmentDialog = false
             },
-            onConfirm = { name, category, notes, pendingUri, pendingCameraFile, removeCustom ->
+            onConfirm = { name, category, notes, pendingUri, pendingCameraFile, removeCustom, rawLoadIncrementKg ->
                 localCameraError = null
                 onSaveEquipment(
                     editingEquipment?.id,
@@ -371,7 +374,8 @@ internal fun CatalogScreenContent(
                     notes,
                     editingEquipment?.customImagePath,
                     pendingUri,
-                    removeCustom
+                    removeCustom,
+                    rawLoadIncrementKg
                 ) {
                     onDeleteTempCaptureFile(pendingCameraFile)
                     showEquipmentDialog = false
@@ -816,7 +820,8 @@ private fun EquipmentFormDialog(
         notes: String,
         pendingImageUri: Uri?,
         pendingCameraFile: File?,
-        removeCustomImage: Boolean
+        removeCustomImage: Boolean,
+        rawLoadIncrementKg: String
     ) -> Unit
 ) {
     val spacing = GymSlutTheme.spacing
@@ -824,6 +829,9 @@ private fun EquipmentFormDialog(
     var name by rememberSaveable(initial?.id) { mutableStateOf(initial?.name ?: "") }
     var category by rememberSaveable(initial?.id) { mutableStateOf(initial?.category ?: EquipmentCategory.MACHINE) }
     var notes by rememberSaveable(initial?.id) { mutableStateOf(initial?.notes ?: "") }
+    var loadIncrementText by rememberSaveable(initial?.id) {
+        mutableStateOf(CatalogViewModel.formatLoadIncrementInput(initial?.loadIncrementKg))
+    }
     var categoryExpanded by remember { mutableStateOf(false) }
 
     var pendingImageUriString by rememberSaveable(initial?.id) { mutableStateOf<String?>(null) }
@@ -957,6 +965,21 @@ private fun EquipmentFormDialog(
                     }
                 }
                 GymSlutTextField(
+                    value = loadIncrementText,
+                    onValueChange = { candidate ->
+                        if (candidate.all { it.isDigit() || it == '.' || it == ',' } &&
+                            candidate.count { it == '.' || it == ',' } <= 1
+                        ) {
+                            loadIncrementText = candidate
+                        }
+                    },
+                    label = { Text(stringResource(R.string.catalog_form_load_increment_label)) },
+                    placeholder = { Text(stringResource(R.string.catalog_form_load_increment_placeholder)) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                GymSlutTextField(
                     value = notes,
                     onValueChange = { notes = it },
                     label = { Text(stringResource(R.string.catalog_form_notes_optional_label)) },
@@ -969,7 +992,17 @@ private fun EquipmentFormDialog(
         },
         confirmButton = {
             GymSlutTextButton(
-                onClick = { onConfirm(name, category, notes, pendingImageUri, pendingCameraFile, removeCustomImage) }
+                onClick = {
+                    onConfirm(
+                        name,
+                        category,
+                        notes,
+                        pendingImageUri,
+                        pendingCameraFile,
+                        removeCustomImage,
+                        loadIncrementText
+                    )
+                }
             ) {
                 Text(stringResource(R.string.action_save))
             }

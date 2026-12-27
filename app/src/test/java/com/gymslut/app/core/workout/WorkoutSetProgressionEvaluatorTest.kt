@@ -169,6 +169,48 @@ class WorkoutSetProgressionEvaluatorTest {
         distanceKm = distance
     )
 
+    @Test
+    fun phaseB_excludesWarmupAndUsesRirForE1rm() {
+        val result = WorkoutSetProgressionEvaluator.evaluate(
+            currentSessionId = 2L,
+            trackingType = ExerciseTrackingType.WEIGHT_REPS,
+            currentSets = listOf(
+                SessionSetEntity(
+                    id = 10L,
+                    sessionId = 2L,
+                    exerciseNameSnapshot = "Supino",
+                    equipmentNameSnapshot = "Barra",
+                    exerciseOrderIndex = 0,
+                    setNumber = 1,
+                    weightKg = 150.0,
+                    reps = 5,
+                    completed = true,
+                    setType = com.gymslut.app.data.local.entity.SessionSetType.WARMUP
+                ),
+                SessionSetEntity(
+                    id = 11L,
+                    sessionId = 2L,
+                    exerciseNameSnapshot = "Supino",
+                    equipmentNameSnapshot = "Barra",
+                    exerciseOrderIndex = 0,
+                    setNumber = 2,
+                    weightKg = 100.0,
+                    reps = 10,
+                    completed = true,
+                    rir = 2
+                )
+            ),
+            history = listOf(
+                history(sessionId = 1L, finishedAt = 1_000L, number = 1, weight = 100.0, reps = 10, rir = 0),
+                history(sessionId = 1L, finishedAt = 1_000L, number = 2, weight = 100.0, reps = 10, rir = 0)
+            )
+        )
+        assertFalse(result[10L]!!.isPr)
+        org.junit.Assert.assertNull(result[10L]!!.previousSummary)
+        assertTrue(result[11L]!!.isPr)
+        assertTrue(result[11L]!!.prReasonLabel!!.contains("1RM estimado"))
+    }
+
     private fun history(
         sessionId: Long,
         finishedAt: Long,
@@ -177,7 +219,8 @@ class WorkoutSetProgressionEvaluatorTest {
         reps: Int = 1,
         trackingType: ExerciseTrackingType = ExerciseTrackingType.WEIGHT_REPS,
         duration: Int? = null,
-        distance: Double? = null
+        distance: Double? = null,
+        rir: Int? = null
     ) = ExerciseHistoryRow(
         sessionId = sessionId,
         workoutNameSnapshot = "Treino",
@@ -191,6 +234,7 @@ class WorkoutSetProgressionEvaluatorTest {
         completed = true,
         trackingTypeSnapshot = trackingType,
         durationSeconds = duration,
-        distanceKm = distance
+        distanceKm = distance,
+        rir = rir
     )
 }

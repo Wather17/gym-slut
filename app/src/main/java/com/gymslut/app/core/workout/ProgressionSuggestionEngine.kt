@@ -1,15 +1,20 @@
 package com.gymslut.app.core.workout
 
 import com.gymslut.app.data.local.entity.ExerciseTrackingType
+import com.gymslut.app.data.local.entity.SessionReadiness
 import com.gymslut.app.data.local.entity.SessionSetEntity
+import com.gymslut.app.data.local.entity.SessionSetType
 import com.gymslut.app.data.model.ExerciseHistoryRow
+import java.math.BigDecimal
+import java.math.RoundingMode
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.round
 
 /**
- * Produces a conservative, reversible next-session suggestion from recent completed prescribed sets
- * and passive context signals (break length, estimated real rest, and exercise order).
+ * Produces a conservative, reversible next-session suggestion from recent completed working sets,
+ * passive context signals (break length, estimated real rest, exercise order), and optional
+ * Phase B signals (RIR, warmup exclusion, discomfort safety lock, readiness, and equipment increment).
  */
 object ProgressionSuggestionEngine {
     const val LONG_BREAK_DAYS: Long = 14L
@@ -23,7 +28,8 @@ object ProgressionSuggestionEngine {
         val sets: List<SessionSetEntity>,
         val finishedAtEpochMs: Long? = null,
         val exerciseOrderIndex: Int? = null,
-        val prescribedRestSeconds: Int? = null
+        val prescribedRestSeconds: Int? = null,
+        val readiness: SessionReadiness? = null
     )
 
     data class Suggestion(
@@ -34,7 +40,8 @@ object ProgressionSuggestionEngine {
         val consolidationReason: ConsolidationReason? = null,
         val consolidatedSessions: Int? = null,
         val requiredSessions: Int? = null,
-        val orderChangedContext: Boolean = false
+        val orderChangedContext: Boolean = false,
+        val readinessContext: SessionReadiness? = null
     ) {
         enum class Guidance {
             INCREASE_LOAD,
@@ -48,13 +55,15 @@ object ProgressionSuggestionEngine {
         enum class ConsolidationReason {
             NEEDS_MORE_SESSIONS,
             LONG_BREAK,
-            EXCESSIVE_REST
+            EXCESSIVE_REST,
+            DISCOMFORT_REPORTED,
+            LOW_RIR
         }
     }
 
     /**
      * Groups flat history rows (already ordered newest-first) into up to [limit] completed sessions
-     * for [trackingType], keeping the first exercise slot per session when duplicated.
+     * for [trackingType], excluding warmup sets and keeping the first exercise slot per session when duplicated.
      */
     fun groupRecentSessions(
         rows: List<ExerciseHistoryRow>,
@@ -65,6 +74,7 @@ object ProgressionSuggestionEngine {
         val grouped = LinkedHashMap<Long, MutableList<ExerciseHistoryRow>>()
         for (row in rows) {
             if (!row.completed || row.trackingTypeSnapshot != trackingType) continue
+            if (row.setType == SessionSetType.WARMUP) continue
             if (excludeSessionId != null && row.sessionId == excludeSessionId) continue
             val bucket = grouped[row.sessionId]
             if (bucket == null) {
@@ -93,14 +103,18 @@ object ProgressionSuggestionEngine {
                     restSeconds = row.restSeconds,
                     trackingTypeSnapshot = row.trackingTypeSnapshot,
                     durationSeconds = row.durationSeconds,
-                    distanceKm = row.distanceKm
+                    distanceKm = row.distanceKm,
+                    rir = row.rir,
+                    setType = row.setType,
+                    hasDiscomfort = row.hasDiscomfort
                 )
             }
             SessionSnapshot(
                 sets = sets,
                 finishedAtEpochMs = slotRows.firstOrNull()?.finishedAtEpochMs,
                 exerciseOrderIndex = firstOrder,
-                prescribedRestSeconds = slotRows.firstOrNull { it.restSeconds != null }?.restSeconds
+                prescribedRestSeconds = slotRows.firstOrNull { it.restSeconds != null }?.restSeconds,
+                readiness = slotRows.firstOrNull()?.readiness
             )
         }
     }
@@ -115,14 +129,17 @@ object ProgressionSuggestionEngine {
         customLoadIncrementKg: Double? = null,
         nowEpochMs: Long? = null,
         currentExerciseOrderIndex: Int? = null,
-        prescribedRestSeconds: Int? = null
+        prescribedRestSeconds: Int? = null,
+        previousReadiness: SessionReadiness? = null
     ): Suggestion? = evaluateSessions(
         trackingType = trackingType,
         targetSets = targetSets,
         targetReps = targetReps,
         targetRepsMin = targetRepsMin,
         targetDurationSeconds = targetDurationSeconds,
-        recentSessions = if (previousSets.isEmpty()) emptyList() else listOf(SessionSnapshot(sets = previousSets)),
+        recentSessions = if (previousSets.isEmpty()) emptyList() else listOf(
+            SessionSnapshot(sets = previousSets, readiness = previousReadiness)
+        ),
         customLoadIncrementKg = customLoadIncrementKg,
         nowEpochMs = nowEpochMs,
         currentExerciseOrderIndex = currentExerciseOrderIndex,
@@ -184,7 +201,10 @@ object ProgressionSuggestionEngine {
             )
 
             ExerciseTrackingType.CARDIO_TIME_DISTANCE ->
-                Suggestion(guidance = Suggestion.Guidance.PREVIOUS_SESSION_ONLY)
+                Suggestion(
+                    guidance = Suggestion.Guidance.PREVIOUS_SESSION_ONLY,
+                    readinessContext = latestSession.readiness
+                )
         }
     }
 
@@ -207,6 +227,19 @@ object ProgressionSuggestionEngine {
         val allPrescriptionCompleted = latestPrescribed.size >= targetSets && validSets.size >= targetSets
         val baseLoad = validSets.minOfOrNull { it.weightKg }
 
+        if (hasDiscomfortReported(latest.sets)) {
+            return Suggestion(
+                suggestedWeightKg = baseLoad,
+                suggestedReps = targetReps,
+                guidance = Suggestion.Guidance.CONSOLIDATE,
+                consolidationReason = Suggestion.ConsolidationReason.DISCOMFORT_REPORTED,
+                consolidatedSessions = 0,
+                requiredSessions = 1,
+                orderChangedContext = orderChanged,
+                readinessContext = latest.readiness
+            )
+        }
+
         if (!allPrescriptionCompleted || validSets.any { it.reps < targetReps }) {
             if (allPrescriptionCompleted &&
                 baseLoad != null &&
@@ -218,14 +251,16 @@ object ProgressionSuggestionEngine {
                     suggestedWeightKg = baseLoad,
                     suggestedReps = nextReps,
                     guidance = Suggestion.Guidance.INCREASE_REPS,
-                    orderChangedContext = orderChanged
+                    orderChangedContext = orderChanged,
+                    readinessContext = latest.readiness
                 )
             }
             return Suggestion(
                 suggestedWeightKg = baseLoad,
                 suggestedReps = targetReps,
                 guidance = Suggestion.Guidance.KEEP_WORKING,
-                orderChangedContext = orderChanged
+                orderChangedContext = orderChanged,
+                readinessContext = latest.readiness
             )
         }
 
@@ -233,7 +268,16 @@ object ProgressionSuggestionEngine {
         val customInc = customLoadIncrementKg?.takeIf { it.isFinite() && it > 0.0 }
         val increment = customInc ?: loadIncrement(resolvedBaseLoad)
         val jumpPercent = increment / resolvedBaseLoad
-        val requiredSessions = if (jumpPercent >= LARGE_JUMP_THRESHOLD) 3 else 2
+        val baseRequiredSessions = if (jumpPercent >= LARGE_JUMP_THRESHOLD) 3 else 2
+        val hasCompleteRir = validSets.all { it.rir != null }
+        val rirValues = if (hasCompleteRir) validSets.mapNotNull { it.rir } else emptyList()
+        val hasLowRir = hasCompleteRir && (rirValues.any { it == 0 } || rirValues.average() < 1.0)
+        val hasComfortableRir = hasCompleteRir && rirValues.all { it >= 2 }
+        val requiredSessions = if (hasComfortableRir) {
+            (baseRequiredSessions - 1).coerceAtLeast(1)
+        } else {
+            baseRequiredSessions
+        }
         val hasTwoExtraRepsShortcut = jumpPercent >= LARGE_JUMP_THRESHOLD &&
             validSets.all { it.reps >= targetReps + 2 }
 
@@ -245,7 +289,8 @@ object ProgressionSuggestionEngine {
                 consolidationReason = Suggestion.ConsolidationReason.LONG_BREAK,
                 consolidatedSessions = 0,
                 requiredSessions = 1,
-                orderChangedContext = orderChanged
+                orderChangedContext = orderChanged,
+                readinessContext = latest.readiness
             )
         }
 
@@ -257,7 +302,21 @@ object ProgressionSuggestionEngine {
                 consolidationReason = Suggestion.ConsolidationReason.EXCESSIVE_REST,
                 consolidatedSessions = 0,
                 requiredSessions = requiredSessions,
-                orderChangedContext = orderChanged
+                orderChangedContext = orderChanged,
+                readinessContext = latest.readiness
+            )
+        }
+
+        if (hasLowRir) {
+            return Suggestion(
+                suggestedWeightKg = resolvedBaseLoad,
+                suggestedReps = targetReps,
+                guidance = Suggestion.Guidance.CONSOLIDATE,
+                consolidationReason = Suggestion.ConsolidationReason.LOW_RIR,
+                consolidatedSessions = 0,
+                requiredSessions = baseRequiredSessions,
+                orderChangedContext = orderChanged,
+                readinessContext = latest.readiness
             )
         }
 
@@ -272,7 +331,7 @@ object ProgressionSuggestionEngine {
 
         if (consolidated >= requiredSessions || hasTwoExtraRepsShortcut) {
             val suggestedLoad = if (customInc != null) {
-                roundToHundredth(resolvedBaseLoad + customInc)
+                addDecimalLoad(resolvedBaseLoad, customInc)
             } else {
                 roundToHalfKg(resolvedBaseLoad + increment)
             }
@@ -282,7 +341,8 @@ object ProgressionSuggestionEngine {
                 guidance = Suggestion.Guidance.INCREASE_LOAD,
                 consolidatedSessions = consolidated,
                 requiredSessions = requiredSessions,
-                orderChangedContext = orderChanged
+                orderChangedContext = orderChanged,
+                readinessContext = latest.readiness
             )
         }
 
@@ -293,7 +353,8 @@ object ProgressionSuggestionEngine {
             consolidationReason = Suggestion.ConsolidationReason.NEEDS_MORE_SESSIONS,
             consolidatedSessions = consolidated,
             requiredSessions = requiredSessions,
-            orderChangedContext = orderChanged
+            orderChangedContext = orderChanged,
+            readinessContext = latest.readiness
         )
     }
 
@@ -307,12 +368,26 @@ object ProgressionSuggestionEngine {
         val latest = recentSessions.first()
         val latestPrescribed = prescribedSetsOf(latest.sets, targetSets)
         if (latestPrescribed.isEmpty()) return null
+
+        if (hasDiscomfortReported(latest.sets)) {
+            return Suggestion(
+                suggestedReps = targetReps,
+                guidance = Suggestion.Guidance.CONSOLIDATE,
+                consolidationReason = Suggestion.ConsolidationReason.DISCOMFORT_REPORTED,
+                consolidatedSessions = 0,
+                requiredSessions = 1,
+                orderChangedContext = orderChanged,
+                readinessContext = latest.readiness
+            )
+        }
+
         val reachedCeiling = latestPrescribed.size >= targetSets && latestPrescribed.all { it.reps >= targetReps }
         if (!reachedCeiling) {
             return Suggestion(
                 suggestedReps = targetReps,
                 guidance = Suggestion.Guidance.KEEP_WORKING,
-                orderChangedContext = orderChanged
+                orderChangedContext = orderChanged,
+                readinessContext = latest.readiness
             )
         }
         if (hasLongBreak) {
@@ -322,10 +397,24 @@ object ProgressionSuggestionEngine {
                 consolidationReason = Suggestion.ConsolidationReason.LONG_BREAK,
                 consolidatedSessions = 0,
                 requiredSessions = 1,
-                orderChangedContext = orderChanged
+                orderChangedContext = orderChanged,
+                readinessContext = latest.readiness
             )
         }
-        val requiredSessions = 2
+        val hasCompleteRir = latestPrescribed.all { it.rir != null }
+        val rirValues = if (hasCompleteRir) latestPrescribed.mapNotNull { it.rir } else emptyList()
+        if (hasCompleteRir && (rirValues.any { it == 0 } || rirValues.average() < 1.0)) {
+            return Suggestion(
+                suggestedReps = targetReps,
+                guidance = Suggestion.Guidance.CONSOLIDATE,
+                consolidationReason = Suggestion.ConsolidationReason.LOW_RIR,
+                consolidatedSessions = 0,
+                requiredSessions = 2,
+                orderChangedContext = orderChanged,
+                readinessContext = latest.readiness
+            )
+        }
+        val requiredSessions = if (hasCompleteRir && rirValues.all { it >= 2 }) 1 else 2
         val consolidated = countConsolidatedSessions(recentSessions, latest.exerciseOrderIndex, requiredSessions) { sets ->
             val prescribed = prescribedSetsOf(sets, targetSets)
             prescribed.size >= targetSets && prescribed.all { it.reps >= targetReps }
@@ -336,7 +425,8 @@ object ProgressionSuggestionEngine {
                 guidance = Suggestion.Guidance.INCREASE_REPS,
                 consolidatedSessions = consolidated,
                 requiredSessions = requiredSessions,
-                orderChangedContext = orderChanged
+                orderChangedContext = orderChanged,
+                readinessContext = latest.readiness
             )
         } else {
             Suggestion(
@@ -345,7 +435,8 @@ object ProgressionSuggestionEngine {
                 consolidationReason = Suggestion.ConsolidationReason.NEEDS_MORE_SESSIONS,
                 consolidatedSessions = consolidated,
                 requiredSessions = requiredSessions,
-                orderChangedContext = orderChanged
+                orderChangedContext = orderChanged,
+                readinessContext = latest.readiness
             )
         }
     }
@@ -361,15 +452,30 @@ object ProgressionSuggestionEngine {
         val latestPrescribed = prescribedSetsOf(latest.sets, targetSets)
         if (latestPrescribed.isEmpty()) return null
         val target = targetDurationSeconds ?: return Suggestion(
-            guidance = Suggestion.Guidance.PREVIOUS_SESSION_ONLY
+            guidance = Suggestion.Guidance.PREVIOUS_SESSION_ONLY,
+            readinessContext = latest.readiness
         )
+
+        if (hasDiscomfortReported(latest.sets)) {
+            return Suggestion(
+                suggestedDurationSeconds = target,
+                guidance = Suggestion.Guidance.CONSOLIDATE,
+                consolidationReason = Suggestion.ConsolidationReason.DISCOMFORT_REPORTED,
+                consolidatedSessions = 0,
+                requiredSessions = 1,
+                orderChangedContext = orderChanged,
+                readinessContext = latest.readiness
+            )
+        }
+
         val reachedTarget = latestPrescribed.size >= targetSets &&
             latestPrescribed.all { (it.durationSeconds ?: 0) >= target }
         if (!reachedTarget) {
             return Suggestion(
                 suggestedDurationSeconds = target,
                 guidance = Suggestion.Guidance.KEEP_WORKING,
-                orderChangedContext = orderChanged
+                orderChangedContext = orderChanged,
+                readinessContext = latest.readiness
             )
         }
         if (hasLongBreak) {
@@ -379,7 +485,8 @@ object ProgressionSuggestionEngine {
                 consolidationReason = Suggestion.ConsolidationReason.LONG_BREAK,
                 consolidatedSessions = 0,
                 requiredSessions = 1,
-                orderChangedContext = orderChanged
+                orderChangedContext = orderChanged,
+                readinessContext = latest.readiness
             )
         }
         val requiredSessions = 2
@@ -393,7 +500,8 @@ object ProgressionSuggestionEngine {
                 guidance = Suggestion.Guidance.INCREASE_DURATION,
                 consolidatedSessions = consolidated,
                 requiredSessions = requiredSessions,
-                orderChangedContext = orderChanged
+                orderChangedContext = orderChanged,
+                readinessContext = latest.readiness
             )
         } else {
             Suggestion(
@@ -402,7 +510,8 @@ object ProgressionSuggestionEngine {
                 consolidationReason = Suggestion.ConsolidationReason.NEEDS_MORE_SESSIONS,
                 consolidatedSessions = consolidated,
                 requiredSessions = requiredSessions,
-                orderChangedContext = orderChanged
+                orderChangedContext = orderChanged,
+                readinessContext = latest.readiness
             )
         }
     }
@@ -449,10 +558,14 @@ object ProgressionSuggestionEngine {
         return count
     }
 
+    private fun hasDiscomfortReported(sets: List<SessionSetEntity>): Boolean =
+        sets.any { it.completed && it.setType == SessionSetType.WORKING && it.hasDiscomfort }
+
     private fun prescribedSetsOf(sets: List<SessionSetEntity>, targetSets: Int): List<SessionSetEntity> =
         sets.asSequence()
-            .filter { it.completed && it.setNumber in 1..targetSets }
+            .filter { it.completed && it.setType == SessionSetType.WORKING }
             .sortedBy { it.setNumber }
+            .take(targetSets)
             .toList()
 
     private fun isLongBreak(lastFinishedEpochMs: Long?, nowEpochMs: Long?): Boolean {
@@ -488,7 +601,13 @@ object ProgressionSuggestionEngine {
     }
 
     private fun roundToHalfKg(weightKg: Double): Double = round(weightKg * 2.0) / 2.0
-    private fun roundToHundredth(weightKg: Double): Double = round(weightKg * 100.0) / 100.0
+
+    private fun addDecimalLoad(baseKg: Double, incrementKg: Double): Double =
+        BigDecimal.valueOf(baseKg)
+            .add(BigDecimal.valueOf(incrementKg))
+            .setScale(2, RoundingMode.HALF_UP)
+            .stripTrailingZeros()
+            .toDouble()
 
     private const val DURATION_INCREMENT_SECONDS = 5
 }
