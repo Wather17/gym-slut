@@ -413,6 +413,9 @@ class TodayViewModel @Inject constructor(
         viewModelScope.launch {
             restTimerSessionManager?.onSessionClosed(sessionId)
             sessionRepository.discardSession(sessionId)
+            kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+                preferencesRepository?.clearDismissedProgressionForSession(sessionId)
+            }
         }
     }
 }
