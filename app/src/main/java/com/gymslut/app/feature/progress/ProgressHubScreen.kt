@@ -4,9 +4,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -21,6 +21,7 @@ import com.gymslut.app.core.telemetry.UsageEventType
 import com.gymslut.app.feature.bodyweight.BodyWeightScreen
 import com.gymslut.app.feature.health.HealthScreen
 import com.gymslut.app.feature.history.HistoryScreen
+import kotlinx.coroutines.launch
 
 enum class ProgressHubTab(
     @StringRes val labelRes: Int,
@@ -60,13 +61,8 @@ fun ProgressHubScreen(
     initialTab: ProgressHubTab = ProgressHubTab.HISTORY
 ) {
     val spacing = GymSlutTheme.spacing
+    val scope = rememberCoroutineScope()
     var selectedTab by rememberSaveable { mutableStateOf(initialTab) }
-
-    LaunchedEffect(selectedTab) {
-        if (selectedTab != ProgressHubTab.HISTORY) {
-            onSubTabViewed(selectedTab.usageEvent)
-        }
-    }
 
     val tabs = ProgressHubTab.entries.map { tab ->
         GymSlutSubTabItem(
@@ -80,7 +76,14 @@ fun ProgressHubScreen(
         GymSlutSubTabBar(
             items = tabs,
             selectedId = selectedTab.name,
-            onSelect = { id -> ProgressHubTab.entries.firstOrNull { it.name == id }?.let { selectedTab = it } },
+            onSelect = { id ->
+                ProgressHubTab.entries.firstOrNull { it.name == id }?.let { newTab ->
+                    if (newTab != selectedTab) {
+                        selectedTab = newTab
+                        scope.launch { onSubTabViewed(newTab.usageEvent) }
+                    }
+                }
+            },
             mode = GymSlutSubTabBarMode.SEGMENTED,
             modifier = Modifier.padding(horizontal = spacing.lg, vertical = spacing.sm)
         )

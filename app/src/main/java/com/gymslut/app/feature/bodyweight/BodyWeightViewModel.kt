@@ -336,6 +336,14 @@ class BodyWeightViewModel internal constructor(
         if (selectedTab.value != tab) {
             selectedTab.value = tab
             formError.value = null
+            viewModelScope.launch {
+                val event = if (tab == BodyMeasurementTab.WEIGHT) {
+                    UsageEventType.SCREEN_BODY_WEIGHT_TAB_OPENED
+                } else {
+                    UsageEventType.SCREEN_WAIST_TAB_OPENED
+                }
+                usageTelemetry.record(event)
+            }
         }
     }
 
@@ -363,6 +371,11 @@ class BodyWeightViewModel internal constructor(
     fun saveReminder(reminder: ReminderConfig) {
         viewModelScope.launch {
             runCatching { reminderManager?.save(reminder) }
+                .onSuccess {
+                    if (reminderManager != null) {
+                        usageTelemetry.record(UsageEventType.REMINDER_SAVED)
+                    }
+                }
                 .onFailure {
                     feedbackMessage.value = it.message ?: string(
                         R.string.bodyweight_reminder_save_error,

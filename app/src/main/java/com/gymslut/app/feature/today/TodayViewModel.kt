@@ -69,7 +69,8 @@ class TodayViewModel @Inject constructor(
     private val healthMetricRepository: HealthMetricRepository? = null,
     private val healthConnectGateway: HealthConnectGateway? = null,
     private val healthSyncManager: HealthSyncManager? = null,
-    private val hydrationEntryRepository: HydrationEntryRepository? = null
+    private val hydrationEntryRepository: HydrationEntryRepository? = null,
+    private val usageTelemetry: com.gymslut.app.core.telemetry.UsageTelemetry = com.gymslut.app.core.telemetry.NoOpUsageTelemetry
 ) : ViewModel() {
 
     private data class TodayCoreSnapshot(
@@ -342,6 +343,7 @@ class TodayViewModel @Inject constructor(
                 recordedAtEpochMs = nowMs,
                 createdAtEpochMs = nowMs
             )
+            usageTelemetry.record(com.gymslut.app.core.telemetry.UsageEventType.HYDRATION_QUICK_ADDED)
         }
     }
 

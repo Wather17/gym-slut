@@ -42,6 +42,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -69,15 +70,20 @@ import com.gymslut.app.core.designsystem.components.GymSlutSubTabItem
 import com.gymslut.app.core.designsystem.components.GymSlutTextButton
 import com.gymslut.app.core.designsystem.components.GymSlutTextField
 import com.gymslut.app.core.locale.rememberAppLocale
+import com.gymslut.app.core.telemetry.UsageEventType
 import com.gymslut.app.data.local.entity.FoodItemEntity
 import com.gymslut.app.data.local.entity.MealPlanEntity
 import com.gymslut.app.data.model.MealPlanTransferFoodDto
+import kotlinx.coroutines.launch
 
-enum class MealsHubTab(@StringRes val labelRes: Int) {
-    PLANS(R.string.meals_tab_plans),
-    SHOPPING(R.string.meals_tab_shopping),
-    BUDGET(R.string.meals_tab_budget),
-    FOODS(R.string.meals_tab_foods)
+enum class MealsHubTab(
+    @StringRes val labelRes: Int,
+    val usageEvent: UsageEventType
+) {
+    PLANS(R.string.meals_tab_plans, UsageEventType.SCREEN_MEALS_OPENED),
+    SHOPPING(R.string.meals_tab_shopping, UsageEventType.SCREEN_MEAL_SHOPPING_OPENED),
+    BUDGET(R.string.meals_tab_budget, UsageEventType.SCREEN_MEAL_BUDGET_OPENED),
+    FOODS(R.string.meals_tab_foods, UsageEventType.SCREEN_FOOD_CATALOG_OPENED)
 }
 
 @Composable
@@ -107,6 +113,7 @@ internal fun MealsHubTabBar(
 @Composable
 fun MealsHubScreen(
     onOpenMealPlan: (Long) -> Unit,
+    onSubTabViewed: suspend (UsageEventType) -> Unit = {},
     mealPlansViewModel: MealPlansViewModel = hiltViewModel(),
     shoppingListViewModel: ShoppingListViewModel = hiltViewModel(),
     mealBudgetViewModel: MealBudgetViewModel = hiltViewModel(),
@@ -114,6 +121,7 @@ fun MealsHubScreen(
     mealTodaySummaryViewModel: MealTodaySummaryViewModel = hiltViewModel()
 ) {
     val spacing = GymSlutTheme.spacing
+    val scope = rememberCoroutineScope()
     var selectedTab by rememberSaveable { mutableStateOf(MealsHubTab.PLANS) }
     var pendingFoodId by rememberSaveable { mutableStateOf<Long?>(null) }
     val plansState by mealPlansViewModel.uiState.collectAsStateWithLifecycle()
@@ -126,7 +134,12 @@ fun MealsHubScreen(
     Column(modifier = Modifier.fillMaxSize()) {
         MealsHubTabBar(
             selectedTab = selectedTab,
-            onSelectTab = { selectedTab = it }
+            onSelectTab = { newTab ->
+                if (newTab != selectedTab) {
+                    selectedTab = newTab
+                    scope.launch { onSubTabViewed(newTab.usageEvent) }
+                }
+            }
         )
 
         when (selectedTab) {

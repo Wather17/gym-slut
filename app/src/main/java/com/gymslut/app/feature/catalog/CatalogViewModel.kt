@@ -144,7 +144,17 @@ class CatalogViewModel internal constructor(
     }
 
     fun selectTab(tab: CatalogTab) {
-        filters.value = filters.value.copy(activeTab = tab)
+        if (filters.value.activeTab != tab) {
+            filters.value = filters.value.copy(activeTab = tab)
+            viewModelScope.launch {
+                val event = if (tab == CatalogTab.EQUIPMENT) {
+                    UsageEventType.SCREEN_EQUIPMENT_TAB_OPENED
+                } else {
+                    UsageEventType.SCREEN_EXERCISES_TAB_OPENED
+                }
+                usageTelemetry.record(event)
+            }
+        }
     }
 
     fun updateSearchQuery(query: String) {

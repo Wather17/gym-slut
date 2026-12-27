@@ -15,6 +15,7 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import com.gymslut.app.core.debug.DebugToolsEntry
 import com.gymslut.app.core.designsystem.GymSlutTheme
 import com.gymslut.app.core.navigation.GymSlutAppShell
@@ -24,9 +25,12 @@ import com.gymslut.app.core.notification.WorkoutNotificationIntentContract
 import com.gymslut.app.core.notification.AlarmManagerReminderScheduler
 import com.gymslut.app.core.preferences.PreferencesRepository
 import com.gymslut.app.core.preferences.ThemeMode
+import com.gymslut.app.core.telemetry.ForegroundSessionTracker
 import com.gymslut.app.core.telemetry.UsageTelemetry
 import com.gymslut.app.feature.gamification.GamificationViewModel
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /**
@@ -46,6 +50,9 @@ class MainActivity : AppCompatActivity() {
 
     @Inject
     lateinit var usageTelemetry: UsageTelemetry
+
+    @Inject
+    lateinit var foregroundSessionTracker: ForegroundSessionTracker
 
     private var notificationSessionId by mutableStateOf<Long?>(null)
     private var reminderRoute by mutableStateOf<String?>(null)
@@ -111,6 +118,9 @@ class MainActivity : AppCompatActivity() {
     override fun onStart() {
         super.onStart()
         workoutNotificationController.ensureActiveNotification()
+        lifecycleScope.launch(Dispatchers.IO) {
+            foregroundSessionTracker.onAppForegrounded()
+        }
     }
 
     override fun onNewIntent(intent: android.content.Intent) {
