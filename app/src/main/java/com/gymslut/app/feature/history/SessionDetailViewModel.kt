@@ -3,6 +3,9 @@ package com.gymslut.app.feature.history
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gymslut.app.core.telemetry.NoOpUsageTelemetry
+import com.gymslut.app.core.telemetry.UsageEventType
+import com.gymslut.app.core.telemetry.UsageTelemetry
 import com.gymslut.app.core.workout.ExercisePrCalculator
 import com.gymslut.app.core.workout.WorkoutAnalyticsCalculator
 import com.gymslut.app.data.model.ExerciseHistoryRow
@@ -40,8 +43,14 @@ data class SessionDetailUiState(
 @HiltViewModel
 class SessionDetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
-    private val sessionRepository: SessionRepository
+    private val sessionRepository: SessionRepository,
+    private val usageTelemetry: UsageTelemetry = NoOpUsageTelemetry
 ) : ViewModel() {
+
+    internal constructor(
+        savedStateHandle: SavedStateHandle,
+        sessionRepository: SessionRepository
+    ) : this(savedStateHandle, sessionRepository, NoOpUsageTelemetry)
 
     private val sessionId: Long = checkNotNull(savedStateHandle["sessionId"])
 
@@ -118,6 +127,7 @@ class SessionDetailViewModel @Inject constructor(
     fun deleteSession(onDeleted: () -> Unit) {
         viewModelScope.launch {
             sessionRepository.discardSession(sessionId)
+            usageTelemetry.record(UsageEventType.SESSION_DELETED)
             onDeleted()
         }
     }

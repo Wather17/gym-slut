@@ -442,7 +442,8 @@ fun GymSlutAppShell(
                         navController.navigate(AppDestination.MealPlanDetail.createRoute(planId)) {
                             launchSingleTop = true
                         }
-                    }
+                    },
+                    onSubTabViewed = { event -> usageTelemetry.record(event) }
                 )
             }
             composable(

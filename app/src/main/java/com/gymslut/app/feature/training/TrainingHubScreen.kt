@@ -4,9 +4,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.annotation.StringRes
@@ -21,6 +21,7 @@ import com.gymslut.app.core.telemetry.UsageEventType
 import com.gymslut.app.feature.academy.AcademyDashboardScreen
 import com.gymslut.app.feature.catalog.CatalogScreen
 import com.gymslut.app.feature.plans.PlansScreen
+import kotlinx.coroutines.launch
 
 enum class TrainingHubTab(
     val usageEvent: UsageEventType,
@@ -46,11 +47,13 @@ fun TrainingHubScreen(
     initialTab: TrainingHubTab = TrainingHubTab.PLANS
 ) {
     val spacing = GymSlutTheme.spacing
+    val scope = rememberCoroutineScope()
     var selectedTab by rememberSaveable { mutableStateOf(initialTab) }
 
-    LaunchedEffect(selectedTab) {
-        if (selectedTab != TrainingHubTab.PLANS) {
-            onSubTabViewed(selectedTab.usageEvent)
+    val selectTab: (TrainingHubTab) -> Unit = { newTab ->
+        if (newTab != selectedTab) {
+            selectedTab = newTab
+            scope.launch { onSubTabViewed(newTab.usageEvent) }
         }
     }
 
@@ -62,7 +65,7 @@ fun TrainingHubScreen(
         GymSlutSubTabBar(
             items = tabs,
             selectedId = selectedTab.name,
-            onSelect = { id -> TrainingHubTab.entries.firstOrNull { it.name == id }?.let { selectedTab = it } },
+            onSelect = { id -> TrainingHubTab.entries.firstOrNull { it.name == id }?.let(selectTab) },
             mode = GymSlutSubTabBarMode.SEGMENTED,
             modifier = Modifier.padding(horizontal = spacing.lg, vertical = spacing.sm)
         )
@@ -70,7 +73,7 @@ fun TrainingHubScreen(
         when (selectedTab) {
             TrainingHubTab.PLANS -> PlansScreen(onOpenPlan = onOpenPlan)
             TrainingHubTab.LIBRARY -> CatalogScreen(
-                onOpenAcademy = { selectedTab = TrainingHubTab.ACADEMY }
+                onOpenAcademy = { selectTab(TrainingHubTab.ACADEMY) }
             )
             TrainingHubTab.ACADEMY -> AcademyDashboardScreen(
                 onStartStudy = onOpenAcademyStudy,

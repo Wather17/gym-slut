@@ -150,6 +150,7 @@ class PlansViewModel internal constructor(
     fun activatePlan(plan: TrainingPlanEntity) {
         viewModelScope.launch {
             planRepository.setActivePlan(plan.id)
+            usageTelemetry.record(UsageEventType.TRAINING_PLAN_ACTIVATED)
             feedbackMessage.value = str(
                 R.string.plans_feedback_plan_activated,
                 plan.name,
@@ -309,6 +310,9 @@ class PlansViewModel internal constructor(
     fun buildAiPrompt(): String = PlanAiPromptBuilder.buildPrompt(uiState.value.catalogExercises)
 
     fun notifyPromptCopied() {
+        viewModelScope.launch {
+            usageTelemetry.record(UsageEventType.TRAINING_PLAN_AI_PROMPT_COPIED)
+        }
         feedbackMessage.value = str(
             R.string.plans_feedback_prompt_copied,
             fallback = "Prompt com catálogo copiado para a área de transferência." // i18n-ignore: JVM test fallback when appContext is null

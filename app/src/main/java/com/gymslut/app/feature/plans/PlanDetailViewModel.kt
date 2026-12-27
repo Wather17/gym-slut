@@ -130,6 +130,7 @@ class PlanDetailViewModel internal constructor(
     fun activatePlan() {
         viewModelScope.launch {
             planRepository.setActivePlan(planId)
+            usageTelemetry.record(UsageEventType.TRAINING_PLAN_ACTIVATED)
             feedbackMessage.value = str(
                 R.string.plan_detail_feedback_plan_activated,
                 fallback = "Plano definido como ativo."
@@ -202,6 +203,7 @@ class PlanDetailViewModel internal constructor(
     fun setScheduleDay(dayOfWeek: Int, workoutTemplateId: Long?) {
         viewModelScope.launch {
             planRepository.setScheduleDay(planId, dayOfWeek, workoutTemplateId)
+            usageTelemetry.record(UsageEventType.WORKOUT_SCHEDULE_UPDATED)
         }
     }
 
@@ -235,6 +237,9 @@ class PlanDetailViewModel internal constructor(
 
     fun notifyJsonCopied() {
         pendingExportJson = null
+        viewModelScope.launch {
+            usageTelemetry.record(UsageEventType.TRAINING_PLAN_EXPORTED)
+        }
         feedbackMessage.value = str(
             R.string.plan_detail_feedback_json_copied,
             fallback = "JSON do plano copiado para a área de transferência." // i18n-ignore: JVM test fallback when appContext is null
@@ -242,6 +247,9 @@ class PlanDetailViewModel internal constructor(
     }
 
     fun notifyJsonSaved() {
+        viewModelScope.launch {
+            usageTelemetry.record(UsageEventType.TRAINING_PLAN_EXPORTED)
+        }
         feedbackMessage.value = str(
             R.string.plan_detail_feedback_json_saved,
             fallback = "Plano exportado em JSON."

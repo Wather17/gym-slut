@@ -202,6 +202,7 @@ class SettingsViewModel internal constructor(
     private val feedbackState = MutableStateFlow<Pair<String?, Boolean>>(null to false)
     private val cloudTransientState = MutableStateFlow(CloudDialogTransientState())
     private var activePreparedBackup: PreparedBackup? = null
+    private var activePreparedIsFromCloud: Boolean = false
     private var cloudConfigJob: Job? = null
     private var manualBackupJob: Job? = null
     private var cloudRestoreListJob: Job? = null
@@ -333,6 +334,7 @@ class SettingsViewModel internal constructor(
     fun selectThemeMode(mode: ThemeMode) {
         viewModelScope.launch {
             preferencesRepository.setThemeMode(mode)
+            usageTelemetry.record(UsageEventType.THEME_CHANGED)
         }
     }
 
@@ -369,6 +371,7 @@ class SettingsViewModel internal constructor(
     fun setGamificationEnabled(enabled: Boolean) {
         viewModelScope.launch {
             preferencesRepository.setGamificationEnabled(enabled)
+            usageTelemetry.record(UsageEventType.GAMIFICATION_TOGGLED)
         }
     }
 
@@ -534,6 +537,7 @@ class SettingsViewModel internal constructor(
             try {
                 val result = importer.commitImport(preview, selection)
                 pendingSamsungImportFlow.value = null
+                usageTelemetry.record(UsageEventType.SAMSUNG_HEALTH_IMPORTED)
                 feedbackState.value = formatSamsungHealthImportSummary(localizedContext(), result) to false
             } catch (ce: CancellationException) {
                 throw ce
@@ -699,6 +703,7 @@ class SettingsViewModel internal constructor(
         manualBackupJob = viewModelScope.launch {
             try {
                 manager.uploadBackupNow()
+                usageTelemetry.record(UsageEventType.R2_MANUAL_BACKUP_TRIGGERED)
                 feedbackState.value = string(
                     R.string.settings_cloud_uploaded_feedback,
                     "Backup enviado para o Cloudflare R2."
@@ -783,6 +788,7 @@ class SettingsViewModel internal constructor(
         cloudRestoreDownloadJob = viewModelScope.launch {
             backupRepository.discardPreparedRestore(activePreparedBackup)
             activePreparedBackup = null
+            activePreparedIsFromCloud = false
             pendingRestoreSummary.value = null
             cloudTransientState.update {
                 it.copy(isDownloadingRestore = true, remoteBackupsError = null)
@@ -790,6 +796,7 @@ class SettingsViewModel internal constructor(
             try {
                 val prepared = manager.prepareCloudRestore(remoteKey)
                 activePreparedBackup = prepared
+                activePreparedIsFromCloud = true
                 pendingRestoreSummary.value = prepared.summary
                 cloudTransientState.update {
                     it.copy(
@@ -855,10 +862,12 @@ class SettingsViewModel internal constructor(
         viewModelScope.launch {
             backupRepository.discardPreparedRestore(activePreparedBackup)
             activePreparedBackup = null
+            activePreparedIsFromCloud = false
             pendingRestoreSummary.value = null
             try {
                 val prepared = backupRepository.prepareRestore(inputStream)
                 activePreparedBackup = prepared
+                activePreparedIsFromCloud = false
                 pendingRestoreSummary.value = prepared.summary
             } catch (e: BackupValidationException) {
                 feedbackState.value = (e.message ?: string(
@@ -878,12 +887,17 @@ class SettingsViewModel internal constructor(
 
     fun confirmRestore() {
         val prepared = activePreparedBackup ?: return
+        val fromCloud = activePreparedIsFromCloud
         activePreparedBackup = null
+        activePreparedIsFromCloud = false
         pendingRestoreSummary.value = null
         viewModelScope.launch {
             try {
                 backupRepository.confirmRestore(prepared)
                 usageTelemetry.record(UsageEventType.BACKUP_RESTORED)
+                if (fromCloud) {
+                    usageTelemetry.record(UsageEventType.R2_RESTORE_COMPLETED)
+                }
                 feedbackState.value = string(
                     R.string.settings_backup_restore_success,
                     "Backup restaurado com sucesso."

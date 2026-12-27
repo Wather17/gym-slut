@@ -49,8 +49,26 @@ class ShoppingListViewModel @Inject constructor(
     private val mealPlanRepository: MealPlanRepository,
     foodRepository: FoodRepository,
     foodPriceRepository: FoodPriceRepository,
-    private val shoppingRepository: ShoppingRepository
+    private val shoppingRepository: ShoppingRepository,
+    private val usageTelemetry: com.gymslut.app.core.telemetry.UsageTelemetry = com.gymslut.app.core.telemetry.NoOpUsageTelemetry,
+    private val currentDateProvider: com.gymslut.app.core.time.CurrentDateProvider = com.gymslut.app.core.time.CurrentDateProvider { java.time.LocalDate.now() }
 ) : ViewModel() {
+
+    internal constructor(
+        mealPlanRepository: MealPlanRepository,
+        foodRepository: FoodRepository,
+        foodPriceRepository: FoodPriceRepository,
+        shoppingRepository: ShoppingRepository
+    ) : this(
+        mealPlanRepository = mealPlanRepository,
+        foodRepository = foodRepository,
+        foodPriceRepository = foodPriceRepository,
+        shoppingRepository = shoppingRepository,
+        usageTelemetry = com.gymslut.app.core.telemetry.NoOpUsageTelemetry,
+        currentDateProvider = com.gymslut.app.core.time.CurrentDateProvider { java.time.LocalDate.now() }
+    )
+
+    private var lastCheckedRecordedDate: java.time.LocalDate? = null
 
     private val periodWeeks = MutableStateFlow(1)
     private val pickerSearch = MutableStateFlow("")
@@ -129,8 +147,23 @@ class ShoppingListViewModel @Inject constructor(
         initialValue = ShoppingListUiState()
     )
 
+    private fun recordItemCheckedOncePerDay() {
+        val today = currentDateProvider.today()
+        if (lastCheckedRecordedDate != today) {
+            lastCheckedRecordedDate = today
+            viewModelScope.launch {
+                usageTelemetry.record(com.gymslut.app.core.telemetry.UsageEventType.SHOPPING_ITEM_CHECKED)
+            }
+        }
+    }
+
     fun selectPeriodWeeks(weeks: Int) {
-        if (weeks in listOf(1, 2, 4)) periodWeeks.value = weeks
+        if (weeks in listOf(1, 2, 4) && periodWeeks.value != weeks) {
+            periodWeeks.value = weeks
+            viewModelScope.launch {
+                usageTelemetry.record(com.gymslut.app.core.telemetry.UsageEventType.SHOPPING_PERIOD_CHANGED)
+            }
+        }
     }
 
     fun updatePickerSearch(query: String) {
@@ -153,6 +186,7 @@ class ShoppingListViewModel @Inject constructor(
     fun togglePlannedItemChecked(entryKey: String, checked: Boolean) {
         viewModelScope.launch {
             shoppingRepository.setEntryChecked(entryKey, checked)
+            if (checked) recordItemCheckedOncePerDay()
         }
     }
 
@@ -183,6 +217,7 @@ class ShoppingListViewModel @Inject constructor(
         }
         viewModelScope.launch {
             shoppingRepository.addManualItem(food.id, qty, unit, prepState)
+            usageTelemetry.record(com.gymslut.app.core.telemetry.UsageEventType.SHOPPING_MANUAL_ITEM_ADDED)
             bannerMessage.value = encodeMealRes(
                 R.string.meals_msg_shopping_manual_added,
                 encodeMealFoodNameArg(food)
@@ -193,6 +228,7 @@ class ShoppingListViewModel @Inject constructor(
     fun toggleManualItemChecked(id: Long, checked: Boolean) {
         viewModelScope.launch {
             shoppingRepository.toggleManualItemChecked(id, checked)
+            if (checked) recordItemCheckedOncePerDay()
         }
     }
 
@@ -205,6 +241,7 @@ class ShoppingListViewModel @Inject constructor(
     fun startNewShoppingTrip() {
         viewModelScope.launch {
             shoppingRepository.startNewShoppingTrip()
+            usageTelemetry.record(com.gymslut.app.core.telemetry.UsageEventType.SHOPPING_TRIP_RESET)
             bannerMessage.value = encodeMealRes(R.string.meals_msg_shopping_new_trip)
         }
     }

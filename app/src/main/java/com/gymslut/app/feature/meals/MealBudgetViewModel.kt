@@ -4,6 +4,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gymslut.app.core.meals.MealBudgetCalculator
 import com.gymslut.app.core.meals.MealPlanBudgetProjection
+import com.gymslut.app.core.telemetry.NoOpUsageTelemetry
+import com.gymslut.app.core.telemetry.UsageEventType
+import com.gymslut.app.core.telemetry.UsageTelemetry
+import com.gymslut.app.core.time.CurrentDateProvider
 import com.gymslut.app.data.repository.FoodPriceRepository
 import com.gymslut.app.data.repository.FoodRepository
 import com.gymslut.app.data.repository.MealPlanRepository
@@ -16,6 +20,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import java.time.LocalDate
 import javax.inject.Inject
 
 data class MealBudgetUiState(
@@ -29,9 +35,24 @@ data class MealBudgetUiState(
 class MealBudgetViewModel @Inject constructor(
     private val mealPlanRepository: MealPlanRepository,
     foodRepository: FoodRepository,
-    foodPriceRepository: FoodPriceRepository
+    foodPriceRepository: FoodPriceRepository,
+    private val usageTelemetry: UsageTelemetry = NoOpUsageTelemetry,
+    private val currentDateProvider: CurrentDateProvider = CurrentDateProvider { LocalDate.now() }
 ) : ViewModel() {
 
+    internal constructor(
+        mealPlanRepository: MealPlanRepository,
+        foodRepository: FoodRepository,
+        foodPriceRepository: FoodPriceRepository
+    ) : this(
+        mealPlanRepository = mealPlanRepository,
+        foodRepository = foodRepository,
+        foodPriceRepository = foodPriceRepository,
+        usageTelemetry = NoOpUsageTelemetry,
+        currentDateProvider = CurrentDateProvider { LocalDate.now() }
+    )
+
+    private var lastDaysChangeRecordedDate: LocalDate? = null
     private val monthlyDaysInput = MutableStateFlow(MealBudgetCalculator.DEFAULT_MONTHLY_DAYS.toString())
 
     private val planDataFlow = mealPlanRepository.observeActivePlan().flatMapLatest { plan ->
@@ -85,11 +106,30 @@ class MealBudgetViewModel @Inject constructor(
         initialValue = MealBudgetUiState()
     )
 
+    private fun recordDaysChangedOncePerDay() {
+        val today = currentDateProvider.today()
+        if (lastDaysChangeRecordedDate != today) {
+            lastDaysChangeRecordedDate = today
+            viewModelScope.launch {
+                usageTelemetry.record(UsageEventType.MEAL_BUDGET_DAYS_CHANGED)
+            }
+        }
+    }
+
     fun updateMonthlyDaysInput(raw: String) {
-        monthlyDaysInput.value = raw
+        if (monthlyDaysInput.value != raw) {
+            monthlyDaysInput.value = raw
+            if (raw.trim().toIntOrNull() != null) {
+                recordDaysChangedOncePerDay()
+            }
+        }
     }
 
     fun selectMonthlyDaysPreset(days: Int) {
-        monthlyDaysInput.value = days.coerceIn(1, 90).toString()
+        val next = days.coerceIn(1, 90).toString()
+        if (monthlyDaysInput.value != next) {
+            monthlyDaysInput.value = next
+            recordDaysChangedOncePerDay()
+        }
     }
 }

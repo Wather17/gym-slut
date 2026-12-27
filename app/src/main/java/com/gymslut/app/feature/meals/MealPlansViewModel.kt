@@ -145,7 +145,10 @@ class MealPlansViewModel private constructor(
     fun activatePlan(planId: Long) {
         viewModelScope.launch {
             runCatching { mealPlanRepository.activatePlan(planId) }
-                .onSuccess { bannerMessage.value = encodeMealRes(R.string.meals_msg_plan_activated) }
+                .onSuccess {
+                    usageTelemetry.record(UsageEventType.MEAL_PLAN_ACTIVATED)
+                    bannerMessage.value = encodeMealRes(R.string.meals_msg_plan_activated)
+                }
         }
     }
 
@@ -223,6 +226,9 @@ class MealPlansViewModel private constructor(
     }
 
     fun notifyPromptCopied() {
+        viewModelScope.launch {
+            usageTelemetry.record(UsageEventType.MEAL_PLAN_AI_PROMPT_COPIED)
+        }
         bannerMessage.value = encodeMealRes(R.string.meals_msg_ai_prompt_copied)
     }
 
@@ -240,6 +246,7 @@ class MealPlansViewModel private constructor(
                     activateOnImport = currentSlice.activateOnImport
                 )
                 usageTelemetry.record(UsageEventType.MEAL_PLAN_SAVED)
+                usageTelemetry.record(UsageEventType.MEAL_PLAN_IMPORTED)
                 importState.value = ImportUiSlice()
                 bannerMessage.value = encodeMealRes(R.string.meals_msg_plan_imported, preview.planName.trim())
                 onImported(planId)

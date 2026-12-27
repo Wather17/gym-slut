@@ -43,7 +43,11 @@ class UsageTelemetryCatalogTest {
 
     @Test
     fun metadataForAndEventsInGroupReturnConsistentEntries() {
-        assertEquals(1, UsageTelemetryCatalog.CATALOG_VERSION)
+        assertEquals(2, UsageTelemetryCatalog.CATALOG_VERSION)
+        assertEquals(
+            "2026-12-27",
+            UsageTelemetryCatalog.metadataFor(UsageEventType.APP_FOREGROUND_OPENED).trackedSinceIsoDate
+        )
         val workoutMeta = UsageTelemetryCatalog.metadataFor(UsageEventType.WORKOUT_FINISHED)
         assertEquals(TelemetryFeatureGroup.ACTIVE_WORKOUT, workoutMeta.featureGroup)
         assertEquals(TelemetryEventKind.ACTION, workoutMeta.kind)
