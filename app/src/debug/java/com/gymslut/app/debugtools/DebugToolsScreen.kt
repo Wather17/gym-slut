@@ -97,6 +97,8 @@ fun DebugToolsScreen(
         onClearSimulatedWaistMeasurements = viewModel::clearSimulatedWaistMeasurements,
         onApplyPreset = viewModel::applyPreset,
         onClearHistoryOnly = viewModel::clearHistoryOnly,
+        onSeedTelemetrySixMonths = viewModel::seedTelemetrySixMonths,
+        onClearTelemetryOnly = viewModel::clearTelemetryOnly,
         onResetPreferences = viewModel::resetPreferences,
         onFactoryReset = viewModel::factoryReset,
         onRestoreDefaultFoods = viewModel::restoreDefaultFoods,
@@ -157,6 +159,8 @@ internal fun DebugToolsScreenContent(
     onClearSimulatedWaistMeasurements: () -> Unit = {},
     onApplyPreset: (DebugMockPreset) -> Unit,
     onClearHistoryOnly: () -> Unit,
+    onSeedTelemetrySixMonths: () -> Unit = {},
+    onClearTelemetryOnly: () -> Unit = {},
     onResetPreferences: () -> Unit,
     onFactoryReset: () -> Unit,
     onRestoreDefaultFoods: () -> Unit = {},
@@ -1129,6 +1133,38 @@ internal fun DebugToolsScreenContent(
                         ) {
                             Text("Copiar resumo")
                         }
+                    }
+                }
+            }
+
+            GymSlutCard(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(spacing.lg),
+                    verticalArrangement = Arrangement.spacedBy(spacing.sm)
+                ) {
+                    Text(
+                        text = "Telemetria de uso (simulador)",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = GymSlutTheme.colors.onSurface
+                    )
+                    Text(
+                        text = "Popula 6 meses de eventos realistas (frequentes, ocasionais, em queda e zero-uso) sem alterar planos, sessões ou dietas.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = GymSlutTheme.colors.onSurfaceVariant
+                    )
+                    GymSlutSecondaryButton(
+                        onClick = onSeedTelemetrySixMonths,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Semear 6 meses de telemetria")
+                    }
+                    GymSlutSecondaryButton(
+                        onClick = onClearTelemetryOnly,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Limpar apenas telemetria")
                     }
                 }
             }

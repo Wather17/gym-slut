@@ -369,6 +369,19 @@ class DebugToolsViewModel internal constructor(
         }
     }
 
+    fun seedTelemetrySixMonths() {
+        runDataActionWithDynamicMessage {
+            val count = debugDataManager.seedTelemetrySixMonths()
+            "Telemetria simulada: $count eventos distribuídos em 6 meses."
+        }
+    }
+
+    fun clearTelemetryOnly() {
+        runDataAction(successMessage = "Eventos de telemetria limpos.") {
+            debugDataManager.clearTelemetryOnly()
+        }
+    }
+
     fun generateMockCatalogPhotos() {
         val simulator = mediaSimulator ?: return
         runDataActionWithDynamicMessage {

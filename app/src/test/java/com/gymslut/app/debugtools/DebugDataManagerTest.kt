@@ -764,6 +764,44 @@ class DebugDataManagerTest {
         assertTrue(dao.getAllUsageEvents().isEmpty())
     }
 
+    @Test
+    fun seedTelemetrySixMonths_andClearTelemetryOnly_onlyTouchUsageEvents() = runTest(testDispatcher) {
+        val dao = InMemoryBackupDao()
+        val prefs = InMemoryPreferencesRepository()
+        val notifier = object : RestAlertNotifier {
+            override fun notifyRestFinished(exerciseName: String, vibrate: Boolean) = Unit
+            override fun cancelNotification() = Unit
+        }
+        val timerManager = RestTimerSessionManager(
+            elapsedTimeProvider = ElapsedTimeProvider { 1_000L },
+            preferencesRepository = prefs,
+            restAlertNotifier = notifier,
+            serviceController = object : RestTimerServiceController {
+                override fun start() = Unit
+                override fun stop() = Unit
+            },
+            scope = TestScope(testDispatcher)
+        )
+        val manager = DebugDataManager(
+            backupDao = dao,
+            preferencesRepository = prefs,
+            currentDateProvider = CurrentDateProvider { LocalDate.of(2026, 12, 20) },
+            restTimerSessionManager = timerManager,
+            datasetGenerator = DebugMockDatasetGenerator(),
+            simulatedWeightStore = DebugSimulatedWeightStore.inMemory(),
+            simulatedWaistStore = DebugSimulatedWaistStore.inMemory(),
+            ioDispatcher = testDispatcher
+        )
+
+        val inserted = manager.seedTelemetrySixMonths()
+        assertTrue(inserted > 100)
+        assertEquals(inserted, dao.getAllUsageEvents().size)
+        assertTrue(dao.getAllPlans().isEmpty())
+
+        manager.clearTelemetryOnly()
+        assertTrue(dao.getAllUsageEvents().isEmpty())
+    }
+
     private class InMemoryPreferencesRepository(
         initialTheme: ThemeMode = ThemeMode.DARK,
         initialWorkout: WorkoutPreferences = WorkoutPreferences()
