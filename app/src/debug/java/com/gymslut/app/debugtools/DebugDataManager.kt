@@ -173,6 +173,60 @@ class DebugDataManager internal constructor(
         backupDao.clearSessionsOnly()
     }
 
+    suspend fun clearTelemetryOnly() {
+        backupDao.clearUsageEvents()
+    }
+
+    suspend fun seedTelemetrySixMonths(): Int {
+        val now = currentTimeProvider.nowInstant()
+        val zone = ZoneId.systemDefault()
+        val today = now.atZone(zone).toLocalDate()
+        val generated = mutableListOf<com.gymslut.app.data.local.entity.UsageEventEntity>()
+
+        fun addEvent(eventType: com.gymslut.app.core.telemetry.UsageEventType, daysAgo: Long, hour: Int) {
+            val epochMs = today.minusDays(daysAgo).atTime(hour, 15).atZone(zone).toInstant().toEpochMilli()
+            generated += com.gymslut.app.data.local.entity.UsageEventEntity(
+                eventType = eventType.storageKey,
+                occurredAtEpochMs = epochMs
+            )
+        }
+
+        for (daysAgo in 0L..179L) {
+            // Frequent foreground sessions (~5 days/week)
+            if (daysAgo % 7L != 6L && daysAgo % 7L != 3L) {
+                addEvent(com.gymslut.app.core.telemetry.UsageEventType.APP_FOREGROUND_OPENED, daysAgo, 8)
+                addEvent(com.gymslut.app.core.telemetry.UsageEventType.SCREEN_TODAY_OPENED, daysAgo, 8)
+            }
+            // Frequent workouts (~4 days/week)
+            if (daysAgo % 7L in listOf(0L, 1L, 3L, 5L)) {
+                addEvent(com.gymslut.app.core.telemetry.UsageEventType.SCREEN_ACTIVE_WORKOUT_OPENED, daysAgo, 18)
+                addEvent(com.gymslut.app.core.telemetry.UsageEventType.WORKOUT_FINISHED, daysAgo, 19)
+            }
+            // Occasional meals & hydration
+            if (daysAgo % 3L == 0L) {
+                addEvent(com.gymslut.app.core.telemetry.UsageEventType.SCREEN_MEALS_OPENED, daysAgo, 12)
+                addEvent(com.gymslut.app.core.telemetry.UsageEventType.HYDRATION_QUICK_ADDED, daysAgo, 14)
+            }
+            // Declining feature (used often >90d ago, rarely recently)
+            if (daysAgo > 90L && daysAgo % 4L == 0L) {
+                addEvent(com.gymslut.app.core.telemetry.UsageEventType.SCREEN_ACADEMY_OPENED, daysAgo, 20)
+                addEvent(com.gymslut.app.core.telemetry.UsageEventType.ACADEMY_REVIEW_SUBMITTED, daysAgo, 20)
+            }
+            // Occasional shopping every 2 weeks
+            if (daysAgo % 14L == 0L) {
+                addEvent(com.gymslut.app.core.telemetry.UsageEventType.SCREEN_MEAL_SHOPPING_OPENED, daysAgo, 10)
+            }
+            // Rare R2 backup monthly
+            if (daysAgo % 30L == 5L) {
+                addEvent(com.gymslut.app.core.telemetry.UsageEventType.R2_BACKUP_COMPLETED, daysAgo, 22)
+            }
+        }
+        // Intentionally leaves budget, reminders, Samsung Health, etc. at 0 for testing UNUSED detection.
+        backupDao.clearUsageEvents()
+        backupDao.insertUsageEvents(generated)
+        return generated.size
+    }
+
     suspend fun resetPreferences() {
         preferencesRepository.resetToDefaults()
     }
