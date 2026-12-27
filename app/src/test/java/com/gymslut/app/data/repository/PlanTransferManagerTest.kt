@@ -316,4 +316,137 @@ class PlanTransferManagerTest {
         } catch (_: com.gymslut.app.data.model.PlanTransferValidationException) {
         }
     }
+
+    @Test
+    fun `ai prompt includes active plan, factual history summary, omits signals when toggled off and avoids opinionated labels`() {
+        val catalog = listOf(
+            ExerciseWithEquipment(
+                ExerciseEntity(1L, "Supino Reto", MuscleGroup.CHEST, MuscleGroup.TRICEPS, 1L, trackingType = ExerciseTrackingType.WEIGHT_REPS),
+                "Barra Reta", EquipmentCategory.FREE_WEIGHT
+            ),
+            ExerciseWithEquipment(
+                ExerciseEntity(2L, "Flexão de Braço", MuscleGroup.CHEST, MuscleGroup.SHOULDERS, 2L, trackingType = ExerciseTrackingType.BODYWEIGHT_REPS),
+                "Peso Corporal", EquipmentCategory.BODYWEIGHT
+            ),
+            ExerciseWithEquipment(
+                ExerciseEntity(3L, "Prancha Isométrica", MuscleGroup.CORE, null, 2L, trackingType = ExerciseTrackingType.DURATION),
+                "Peso Corporal", EquipmentCategory.BODYWEIGHT
+            ),
+            ExerciseWithEquipment(
+                ExerciseEntity(4L, "Esteira", MuscleGroup.FULL_BODY, null, 3L, trackingType = ExerciseTrackingType.CARDIO_TIME_DISTANCE),
+                "Esteira", EquipmentCategory.MACHINE
+            )
+        )
+        val activePlan = com.gymslut.app.core.workout.ActivePlanAiContext(
+            planName = "ABC Atual",
+            workouts = listOf(
+                com.gymslut.app.core.workout.ActivePlanWorkoutContext(
+                    name = "Treino A",
+                    exercises = listOf(
+                        com.gymslut.app.data.model.WorkoutExerciseDetail(1L, 10L, 1L, 0, 3, 10, 90, "Supino Reto", "Barra Reta", ExerciseTrackingType.WEIGHT_REPS, targetRepsMin = 8),
+                        com.gymslut.app.data.model.WorkoutExerciseDetail(2L, 10L, 3L, 1, 3, 1, 45, "Prancha Isométrica", "Peso Corporal", ExerciseTrackingType.DURATION, targetDurationSeconds = 45),
+                        com.gymslut.app.data.model.WorkoutExerciseDetail(3L, 10L, 4L, 2, 1, 1, 0, "Esteira", "Esteira", ExerciseTrackingType.CARDIO_TIME_DISTANCE, targetDurationSeconds = 1200, targetDistanceKm = 2.5)
+                    )
+                ),
+                com.gymslut.app.core.workout.ActivePlanWorkoutContext(name = "Treino Vazio", exercises = emptyList())
+            ),
+            weeklyScheduleByDay = mapOf(1 to "Treino A")
+        )
+        val today = java.time.LocalDate.of(2026, 12, 27)
+        val zoneId = java.time.ZoneId.of("America/Sao_Paulo")
+        val started = today.atTime(18, 0).atZone(zoneId).toInstant().toEpochMilli()
+        val sessions = listOf(
+            com.gymslut.app.data.model.SessionWithSets(
+                session = com.gymslut.app.data.local.entity.WorkoutSessionEntity(
+                    id = 1L,
+                    planId = 1L,
+                    workoutTemplateId = 10L,
+                    workoutNameSnapshot = "Treino A",
+                    startedAtEpochMs = started,
+                    finishedAtEpochMs = started + 52 * 60_000L,
+                    readiness = com.gymslut.app.data.local.entity.SessionReadiness.NORMAL
+                ),
+                sets = listOf(
+                    com.gymslut.app.data.local.entity.SessionSetEntity(
+                        id = 1L, sessionId = 1L, exerciseId = 1L,
+                        exerciseNameSnapshot = "Supino Reto", equipmentNameSnapshot = "Barra Reta",
+                        exerciseOrderIndex = 0, setNumber = 1, weightKg = 60.0, reps = 10,
+                        completed = true, restSeconds = 90, trackingTypeSnapshot = ExerciseTrackingType.WEIGHT_REPS,
+                        rir = 2, setType = com.gymslut.app.data.local.entity.SessionSetType.WORKING, hasDiscomfort = true
+                    ),
+                    com.gymslut.app.data.local.entity.SessionSetEntity(
+                        id = 2L, sessionId = 1L, exerciseId = 1L,
+                        exerciseNameSnapshot = "Supino Reto", equipmentNameSnapshot = "Barra Reta",
+                        exerciseOrderIndex = 0, setNumber = 2, weightKg = 30.0, reps = 12,
+                        completed = true, restSeconds = 60, trackingTypeSnapshot = ExerciseTrackingType.WEIGHT_REPS,
+                        setType = com.gymslut.app.data.local.entity.SessionSetType.WARMUP
+                    ),
+                    com.gymslut.app.data.local.entity.SessionSetEntity(
+                        id = 3L, sessionId = 1L, exerciseId = 2L,
+                        exerciseNameSnapshot = "Flexão de Braço", equipmentNameSnapshot = "Peso Corporal",
+                        exerciseOrderIndex = 1, setNumber = 1, weightKg = 0.0, reps = 15,
+                        completed = true, restSeconds = 60, trackingTypeSnapshot = ExerciseTrackingType.BODYWEIGHT_REPS
+                    ),
+                    com.gymslut.app.data.local.entity.SessionSetEntity(
+                        id = 4L, sessionId = 1L, exerciseId = 3L,
+                        exerciseNameSnapshot = "Prancha Isométrica", equipmentNameSnapshot = "Peso Corporal",
+                        exerciseOrderIndex = 2, setNumber = 1, weightKg = 0.0, reps = 0,
+                        completed = true, restSeconds = 45, trackingTypeSnapshot = ExerciseTrackingType.DURATION, durationSeconds = 45
+                    ),
+                    com.gymslut.app.data.local.entity.SessionSetEntity(
+                        id = 5L, sessionId = 1L, exerciseId = 4L,
+                        exerciseNameSnapshot = "Esteira", equipmentNameSnapshot = "Esteira",
+                        exerciseOrderIndex = 3, setNumber = 1, weightKg = 0.0, reps = 0,
+                        completed = true, restSeconds = 0, trackingTypeSnapshot = ExerciseTrackingType.CARDIO_TIME_DISTANCE, durationSeconds = 1200, distanceKm = 2.5
+                    )
+                )
+            )
+        )
+        val summary = com.gymslut.app.core.workout.WorkoutHistoryAiSummaryBuilder.buildSummary(
+            sessions = sessions,
+            catalogByExerciseId = catalog.associateBy { it.exercise.id },
+            window = com.gymslut.app.core.workout.HistoryWindow.FOUR_WEEKS,
+            today = today,
+            zoneId = zoneId
+        )!!.copy(omittedExerciseCount = 2)
+
+        val fullPrompt = PlanAiPromptBuilder.buildPrompt(
+            catalog = catalog,
+            activePlan = activePlan,
+            historySummary = summary,
+            includeLoadAndSignals = true
+        )
+        assertTrue(fullPrompt.contains("PLANO ATIVO ATUAL (PRESCRITO):"))
+        assertTrue(fullPrompt.contains("3x 8–10 reps"))
+        assertTrue(fullPrompt.contains("MON: Treino A"))
+        assertTrue(fullPrompt.contains("(Sem exercícios)"))
+        assertTrue(fullPrompt.contains("HISTÓRICO RECENTE EXECUTADO (RESUMO FACTUAL):"))
+        assertTrue(fullPrompt.contains("NOTA DE LEITURA E LIMITAÇÕES:"))
+        assertTrue(fullPrompt.contains("Últimas 1 sessões"))
+        assertTrue(fullPrompt.contains("27/12 Treino A (52 min, 4 séries, prontidão Normal)"))
+        assertTrue(fullPrompt.contains("diretas"))
+        assertTrue(fullPrompt.contains("indiretas"))
+        assertTrue(fullPrompt.contains("carga última 60 kg"))
+        assertTrue(fullPrompt.contains("RIR 2 (1/1 séries)"))
+        assertTrue(fullPrompt.contains("desconforto em 1 sessão(ões), último em 27/12"))
+        assertTrue(fullPrompt.contains("(+2 exercício(s) adicional(is) omitido(s)"))
+
+        val lower = fullPrompt.lowercase()
+        org.junit.Assert.assertFalse(lower.contains("estagnado"))
+        org.junit.Assert.assertFalse(lower.contains("overtraining"))
+        org.junit.Assert.assertFalse(lower.contains("volume baixo"))
+        org.junit.Assert.assertFalse(lower.contains("exercício ruim"))
+
+        val sanitizedPrompt = PlanAiPromptBuilder.buildPrompt(
+            catalog = catalog,
+            activePlan = activePlan.copy(weeklyScheduleByDay = emptyMap()),
+            historySummary = summary.copy(readinessCounts = emptyMap(), omittedExerciseCount = 0),
+            includeLoadAndSignals = false
+        )
+        assertTrue(sanitizedPrompt.contains("Cronograma semanal: não definido"))
+        assertTrue(sanitizedPrompt.contains("Cargas, RIR e sinais de desconforto foram omitidos"))
+        org.junit.Assert.assertFalse(sanitizedPrompt.contains("carga última"))
+        org.junit.Assert.assertFalse(sanitizedPrompt.contains("RIR 2"))
+        org.junit.Assert.assertFalse(sanitizedPrompt.contains("desconforto em 1"))
+    }
 }

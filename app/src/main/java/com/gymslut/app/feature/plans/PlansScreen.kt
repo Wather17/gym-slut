@@ -83,7 +83,10 @@ fun PlansScreen(
         onToggleActivateOnImport = viewModel::setActivateOnImport,
         onClearImportSession = viewModel::clearImportSession,
         onConfirmImport = viewModel::confirmImport,
-        onBuildAiPrompt = viewModel::buildAiPrompt,
+        onSelectAiPromptWindow = viewModel::setAiPromptWindow,
+        onToggleAiPromptActivePlan = viewModel::setAiPromptIncludeActivePlan,
+        onToggleAiPromptLoadAndSignals = viewModel::setAiPromptIncludeLoadAndSignals,
+        onRequestAiPrompt = viewModel::buildAiPromptWithOptions,
         onNotifyPromptCopied = viewModel::notifyPromptCopied
     )
 }
@@ -104,8 +107,11 @@ internal fun PlansScreenContent(
     onToggleActivateOnImport: (Boolean) -> Unit = {},
     onClearImportSession: () -> Unit = {},
     onConfirmImport: (() -> Unit) -> Unit = {},
-    onBuildAiPrompt: () -> String = { "" },
-    onNotifyPromptCopied: () -> Unit = {}
+    onSelectAiPromptWindow: (com.gymslut.app.core.workout.HistoryWindow) -> Unit = {},
+    onToggleAiPromptActivePlan: (Boolean) -> Unit = {},
+    onToggleAiPromptLoadAndSignals: (Boolean) -> Unit = {},
+    onRequestAiPrompt: ((String, Boolean) -> Unit) -> Unit = {},
+    onNotifyPromptCopied: (Boolean) -> Unit = {}
 ) {
     val spacing = GymSlutTheme.spacing
     val context = LocalContext.current
@@ -114,6 +120,7 @@ internal fun PlansScreenContent(
 
     var showPlanDialog by remember { mutableStateOf(false) }
     var showImportDialog by remember { mutableStateOf(false) }
+    var showAiPromptSheet by remember { mutableStateOf(false) }
     var editingPlan by remember { mutableStateOf<TrainingPlanEntity?>(null) }
     var deletingPlan by remember { mutableStateOf<TrainingPlanEntity?>(null) }
 
@@ -172,12 +179,7 @@ internal fun PlansScreenContent(
                     )
                 }
                 GymSlutSecondaryButton(
-                    onClick = {
-                        val prompt = onBuildAiPrompt()
-                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        clipboard.setPrimaryClip(ClipData.newPlainText(promptClipboardLabel, prompt))
-                        onNotifyPromptCopied()
-                    },
+                    onClick = { showAiPromptSheet = true },
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
@@ -304,6 +306,26 @@ internal fun PlansScreenContent(
                 onClearImportSession()
                 showImportDialog = false
             }
+        )
+    }
+
+    if (showAiPromptSheet) {
+        AiPromptSheet(
+            options = state.aiPromptOptions,
+            previewStats = state.aiPromptPreviewStats,
+            activePlanName = state.activePlanName,
+            onSelectWindow = onSelectAiPromptWindow,
+            onToggleIncludeActivePlan = onToggleAiPromptActivePlan,
+            onToggleIncludeLoadAndSignals = onToggleAiPromptLoadAndSignals,
+            onCopyPrompt = {
+                onRequestAiPrompt { prompt, includedHistory ->
+                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    clipboard.setPrimaryClip(ClipData.newPlainText(promptClipboardLabel, prompt))
+                    onNotifyPromptCopied(includedHistory)
+                    showAiPromptSheet = false
+                }
+            },
+            onDismiss = { showAiPromptSheet = false }
         )
     }
 

@@ -9,22 +9,36 @@ import com.gymslut.app.core.locale.AppLocaleHelper
 import com.gymslut.app.core.telemetry.NoOpUsageTelemetry
 import com.gymslut.app.core.telemetry.UsageEventType
 import com.gymslut.app.core.telemetry.UsageTelemetry
+import com.gymslut.app.core.time.CurrentDateProvider
+import com.gymslut.app.core.time.SystemCurrentDateProvider
+import com.gymslut.app.core.workout.ActivePlanAiContext
+import com.gymslut.app.core.workout.ActivePlanWorkoutContext
+import com.gymslut.app.core.workout.AiPromptOptions
+import com.gymslut.app.core.workout.AiPromptPreviewStats
+import com.gymslut.app.core.workout.HistoryWindow
+import com.gymslut.app.core.workout.WorkoutHistoryAiSummaryBuilder
 import com.gymslut.app.data.local.entity.TrainingPlanEntity
 import com.gymslut.app.data.model.ExerciseWithEquipment
 import com.gymslut.app.data.model.PlanTransferValidationException
+import com.gymslut.app.data.model.SessionWithSets
 import com.gymslut.app.data.repository.CatalogRepository
 import com.gymslut.app.data.repository.PlanAiPromptBuilder
 import com.gymslut.app.data.repository.PlanImportPreview
 import com.gymslut.app.data.repository.PlanRepository
 import com.gymslut.app.data.repository.PlanTransferManager
+import com.gymslut.app.data.repository.SessionRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.time.ZoneId
 import javax.inject.Inject
 
 data class PlansUiState(
@@ -34,7 +48,10 @@ data class PlansUiState(
     val activateOnImport: Boolean = false,
     val importError: String? = null,
     val formError: String? = null,
-    val feedbackMessage: String? = null
+    val feedbackMessage: String? = null,
+    val activePlanName: String? = null,
+    val aiPromptOptions: AiPromptOptions = AiPromptOptions(),
+    val aiPromptPreviewStats: AiPromptPreviewStats? = null
 )
 
 @HiltViewModel
@@ -42,7 +59,10 @@ class PlansViewModel internal constructor(
     private val planRepository: PlanRepository,
     catalogRepository: CatalogRepository,
     private val usageTelemetry: UsageTelemetry = NoOpUsageTelemetry,
-    private val appContext: Context? = null
+    private val appContext: Context? = null,
+    private val sessionRepository: SessionRepository? = null,
+    private val currentDateProvider: CurrentDateProvider = SystemCurrentDateProvider(),
+    private val zoneId: ZoneId = ZoneId.systemDefault()
 ) : ViewModel() {
 
     @Inject
@@ -50,12 +70,17 @@ class PlansViewModel internal constructor(
         @ApplicationContext appContext: Context,
         planRepository: PlanRepository,
         catalogRepository: CatalogRepository,
-        usageTelemetry: UsageTelemetry
+        usageTelemetry: UsageTelemetry,
+        sessionRepository: SessionRepository,
+        currentDateProvider: CurrentDateProvider
     ) : this(
         planRepository = planRepository,
         catalogRepository = catalogRepository,
         usageTelemetry = usageTelemetry,
-        appContext = appContext as Context?
+        appContext = appContext as Context?,
+        sessionRepository = sessionRepository,
+        currentDateProvider = currentDateProvider,
+        zoneId = ZoneId.systemDefault()
     )
 
     private fun str(@StringRes resId: Int, vararg args: Any, fallback: String): String =
@@ -66,6 +91,7 @@ class PlansViewModel internal constructor(
     private val importPreview = MutableStateFlow<PlanImportPreview?>(null)
     private val activateOnImport = MutableStateFlow(false)
     private val importError = MutableStateFlow<String?>(null)
+    private val aiPromptOptions = MutableStateFlow(AiPromptOptions())
 
     private data class ImportMeta(
         val preview: PlanImportPreview?,
@@ -73,13 +99,27 @@ class PlansViewModel internal constructor(
         val error: String?
     )
 
+    private data class PromptMeta(
+        val options: AiPromptOptions,
+        val sessions: List<SessionWithSets>
+    )
+
+    private val completedSessionsFlow =
+        sessionRepository?.observeCompletedSessionsWithSets() ?: flowOf(emptyList())
+
     val uiState: StateFlow<PlansUiState> = combine(
         planRepository.observeAllPlans(),
         catalogRepository.observeExercisesWithEquipment(),
         combine(importPreview, activateOnImport, importError) { p, a, e -> ImportMeta(p, a, e) },
-        formError,
-        feedbackMessage
-    ) { plans, catalog, imp, error, feedback ->
+        combine(aiPromptOptions, completedSessionsFlow) { opts, sessions -> PromptMeta(opts, sessions) },
+        combine(formError, feedbackMessage) { err, fb -> err to fb }
+    ) { plans, catalog, imp, promptMeta, (error, feedback) ->
+        val previewStats = WorkoutHistoryAiSummaryBuilder.previewStats(
+            sessions = promptMeta.sessions,
+            window = promptMeta.options.historyWindow,
+            today = currentDateProvider.today(),
+            zoneId = zoneId
+        )
         PlansUiState(
             plans = plans,
             catalogExercises = catalog,
@@ -87,7 +127,10 @@ class PlansViewModel internal constructor(
             activateOnImport = imp.activate,
             importError = imp.error,
             formError = error,
-            feedbackMessage = feedback
+            feedbackMessage = feedback,
+            activePlanName = plans.firstOrNull { it.isActive }?.name,
+            aiPromptOptions = promptMeta.options,
+            aiPromptPreviewStats = previewStats
         )
     }.stateIn(
         scope = viewModelScope,
@@ -105,6 +148,7 @@ class PlansViewModel internal constructor(
 
     private var isSavingPlan = false
     private var isImportingPlan = false
+    private var isBuildingPrompt = false
 
     fun savePlan(editingId: Long?, name: String, onSuccess: () -> Unit) {
         if (isSavingPlan) return
@@ -306,12 +350,105 @@ class PlansViewModel internal constructor(
         }
     }
 
+    fun setAiPromptWindow(window: HistoryWindow) {
+        aiPromptOptions.value = aiPromptOptions.value.copy(historyWindow = window)
+    }
+
+    fun setAiPromptIncludeActivePlan(include: Boolean) {
+        aiPromptOptions.value = aiPromptOptions.value.copy(includeActivePlan = include)
+    }
+
+    fun setAiPromptIncludeLoadAndSignals(include: Boolean) {
+        aiPromptOptions.value = aiPromptOptions.value.copy(includeLoadAndSignals = include)
+    }
+
     fun buildAiPrompt(): String = PlanAiPromptBuilder.buildPrompt(uiState.value.catalogExercises)
 
-    fun notifyPromptCopied() {
-        feedbackMessage.value = str(
-            R.string.plans_feedback_prompt_copied,
-            fallback = "Prompt com catálogo copiado para a área de transferência." // i18n-ignore: JVM test fallback when appContext is null
+    fun buildAiPromptWithOptions(onReady: (prompt: String, includedHistory: Boolean) -> Unit) {
+        if (isBuildingPrompt) return
+        val snapshot = uiState.value
+        val options = snapshot.aiPromptOptions
+        val catalog = snapshot.catalogExercises
+        val activePlan = snapshot.plans.firstOrNull { it.isActive }
+        isBuildingPrompt = true
+        viewModelScope.launch {
+            try {
+                val historySummary = if (options.historyWindow != HistoryWindow.NONE && sessionRepository != null) {
+                    val sessions = sessionRepository.observeCompletedSessionsWithSets().first()
+                    val catalogById = catalog.associateBy { it.exercise.id }
+                    WorkoutHistoryAiSummaryBuilder.buildSummary(
+                        sessions = sessions,
+                        catalogByExerciseId = catalogById,
+                        window = options.historyWindow,
+                        today = currentDateProvider.today(),
+                        zoneId = zoneId
+                    )
+                } else {
+                    null
+                }
+                val activePlanContext = if (options.includeActivePlan && activePlan != null) {
+                    loadActivePlanContext(activePlan)
+                } else {
+                    null
+                }
+                val prompt = PlanAiPromptBuilder.buildPrompt(
+                    catalog = catalog,
+                    activePlan = activePlanContext,
+                    historySummary = historySummary,
+                    includeLoadAndSignals = options.includeLoadAndSignals
+                )
+                onReady(prompt, historySummary != null)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (t: Throwable) {
+                val reason = t.message ?: str(
+                    R.string.label_error_unexpected,
+                    fallback = "erro inesperado"
+                )
+                feedbackMessage.value = str(
+                    R.string.plans_error_ai_prompt_failed,
+                    reason,
+                    fallback = "Não foi possível gerar o prompt: $reason." // i18n-ignore: JVM test fallback when appContext is null
+                )
+            } finally {
+                isBuildingPrompt = false
+            }
+        }
+    }
+
+    private suspend fun loadActivePlanContext(plan: TrainingPlanEntity): ActivePlanAiContext {
+        val templates = planRepository.observeTemplatesForPlan(plan.id).first()
+            .sortedBy { it.orderIndex }
+        val templateNameById = templates.associate { it.id to it.name }
+        val workouts = templates.map { template ->
+            val exercises = planRepository.observeWorkoutExercises(template.id).first()
+                .sortedBy { it.orderIndex }
+            ActivePlanWorkoutContext(name = template.name, exercises = exercises)
+        }
+        val schedule = planRepository.observeScheduleForPlan(plan.id).first()
+            .mapNotNull { entry ->
+                val tplName = entry.workoutTemplateId?.let(templateNameById::get) ?: return@mapNotNull null
+                entry.dayOfWeek to tplName
+            }
+            .toMap()
+        return ActivePlanAiContext(
+            planName = plan.name,
+            workouts = workouts,
+            weeklyScheduleByDay = schedule
         )
+    }
+
+    fun notifyPromptCopied(includedHistory: Boolean = false) {
+        feedbackMessage.value = if (includedHistory) {
+            str(
+                R.string.plans_feedback_prompt_copied_with_history,
+                fallback = "Prompt com catálogo e histórico copiado para a área de transferência." // i18n-ignore: JVM test fallback when appContext is null
+            )
+        } else {
+            str(
+                R.string.plans_feedback_prompt_copied,
+                fallback = "Prompt com catálogo copiado para a área de transferência." // i18n-ignore: JVM test fallback when appContext is null
+            )
+        }
     }
 }
