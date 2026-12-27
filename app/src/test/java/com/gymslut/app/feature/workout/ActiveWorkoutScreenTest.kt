@@ -471,6 +471,8 @@ class ActiveWorkoutScreenTest {
             }
         }
 
+        composeRule.onNode(androidx.compose.ui.test.hasScrollAction())
+            .performScrollToNode(hasText("Exercício Avulso"))
         composeRule.onNodeWithContentDescription("Ações de Exercício Avulso").performClick()
         composeRule.onNodeWithText("Excluir exercício").assertIsEnabled().performClick()
 

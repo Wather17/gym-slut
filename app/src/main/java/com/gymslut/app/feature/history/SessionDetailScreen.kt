@@ -208,17 +208,25 @@ internal fun SessionDetailScreenContent(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "S${set.setNumber}",
+                                text = if (set.setType == com.gymslut.app.data.local.entity.SessionSetType.WARMUP) {
+                                    stringResource(R.string.active_workout_set_warmup_short)
+                                } else {
+                                    stringResource(R.string.active_workout_set_short_prefix, set.setNumber)
+                                },
                                 style = numeric.metricSmall,
                                 color = GymSlutTheme.colors.onSurfaceVariant
                             )
+                            val rirSuffix = set.rir?.let { rir ->
+                                val label = if (rir >= 4) "4+" else rir.toString()
+                                " • " + stringResource(R.string.active_workout_rir_value, label)
+                            }.orEmpty()
                             val incompleteSuffix = if (set.completed) {
                                 ""
                             } else {
                                 stringResource(R.string.history_session_set_incomplete)
                             }
                             Text(
-                                text = HistoryFormatters.formatSetSummary(set, locale) + incompleteSuffix,
+                                text = HistoryFormatters.formatSetSummary(set, locale) + rirSuffix + incompleteSuffix,
                                 style = numeric.metricMedium,
                                 color = if (set.completed) {
                                     GymSlutTheme.colors.onSurface

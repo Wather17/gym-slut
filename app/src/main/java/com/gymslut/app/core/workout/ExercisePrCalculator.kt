@@ -86,7 +86,9 @@ object ExercisePrCalculator {
     fun calculate(rows: List<ExerciseHistoryRow>): ExercisePrAnalysis {
         val sessions = rows
             .asSequence()
-            .filter { it.completed }
+            .filter {
+                it.completed && it.setType == com.gymslut.app.data.local.entity.SessionSetType.WORKING
+            }
             .groupBy { it.trackingTypeSnapshot to it.sessionId }
             .values
             .map { sessionRows ->
@@ -175,8 +177,17 @@ object ExercisePrCalculator {
                 put(ExerciseHistoryMetric.MAX_SET_VOLUME, validRows.maxOf { it.weightKg * it.reps })
                 put(ExerciseHistoryMetric.SESSION_VOLUME, validRows.sumOf { it.weightKg * it.reps })
                 validRows
-                    .filter { it.reps in 1..15 }
-                    .maxOfOrNull { it.weightKg * (1.0 + it.reps / 30.0) }
+                    .mapNotNull { row ->
+                        if (row.rir != null) {
+                            val effectiveReps = (row.reps + row.rir).coerceIn(1, 15)
+                            row.weightKg * (1.0 + effectiveReps / 30.0)
+                        } else if (row.reps in 1..15) {
+                            row.weightKg * (1.0 + row.reps / 30.0)
+                        } else {
+                            null
+                        }
+                    }
+                    .maxOrNull()
                     ?.let { put(ExerciseHistoryMetric.ESTIMATED_ONE_REP_MAX, it) }
             }
             ExerciseTrackingType.BODYWEIGHT_REPS -> buildMap {

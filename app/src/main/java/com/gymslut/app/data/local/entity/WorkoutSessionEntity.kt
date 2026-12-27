@@ -36,5 +36,6 @@ data class WorkoutSessionEntity(
     val workoutTemplateId: Long? = null,
     val workoutNameSnapshot: String,
     val startedAtEpochMs: Long,
-    val finishedAtEpochMs: Long? = null
+    val finishedAtEpochMs: Long? = null,
+    val readiness: SessionReadiness? = null
 )

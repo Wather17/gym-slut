@@ -96,3 +96,21 @@ enum class ShoppingPriority(val labelPtBr: String) {
     ESSENTIAL("Essencial"),
     OPTIONAL("Opcional")
 }
+
+/**
+ * Tipo de série executada na sessão (trabalho vs aquecimento).
+ */
+enum class SessionSetType(val labelPtBr: String) {
+    WORKING("Trabalho"),
+    WARMUP("Aquecimento")
+}
+
+/**
+ * Nível opcional de prontidão informado no início ou durante a sessão de treino.
+ */
+enum class SessionReadiness(val labelPtBr: String) {
+    LOW("Baixa"),
+    NORMAL("Normal"),
+    HIGH("Alta")
+}
+

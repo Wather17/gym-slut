@@ -35,7 +35,8 @@ interface CatalogRepository {
         name: String,
         category: EquipmentCategory,
         notes: String = "",
-        customImagePath: String? = null
+        customImagePath: String? = null,
+        loadIncrementKg: Double? = null
     ): Long
 
     suspend fun updateEquipment(
@@ -43,7 +44,8 @@ interface CatalogRepository {
         name: String,
         category: EquipmentCategory,
         notes: String = "",
-        customImagePath: String? = null
+        customImagePath: String? = null,
+        loadIncrementKg: Double? = null
     )
 
     suspend fun deleteEquipment(id: Long)
@@ -94,10 +96,12 @@ class RoomCatalogRepository @Inject constructor(
         name: String,
         category: EquipmentCategory,
         notes: String,
-        customImagePath: String?
+        customImagePath: String?,
+        loadIncrementKg: Double?
     ): Long {
         val cleanName = name.trim()
         require(cleanName.isNotEmpty()) { "Informe o nome do aparelho." }
+        val validatedLoadIncrement = validateOptionalLoadIncrementKg(loadIncrementKg)
         val validatedImagePath = validateOptionalImagePath(customImagePath)
         val normalizedKey = cleanName.normalizePtBrUniqueKey()
         if (equipmentDao.getAll().any { it.name.normalizePtBrUniqueKey() == normalizedKey }) {
@@ -110,7 +114,8 @@ class RoomCatalogRepository @Inject constructor(
                     category = category,
                     notes = notes.trim(),
                     isCustom = true,
-                    customImagePath = validatedImagePath
+                    customImagePath = validatedImagePath,
+                    loadIncrementKg = validatedLoadIncrement
                 )
             )
         } catch (_: SQLiteConstraintException) {
@@ -123,12 +128,14 @@ class RoomCatalogRepository @Inject constructor(
         name: String,
         category: EquipmentCategory,
         notes: String,
-        customImagePath: String?
+        customImagePath: String?,
+        loadIncrementKg: Double?
     ) {
         val current = equipmentDao.getById(id)
             ?: throw IllegalArgumentException("Aparelho não encontrado.")
         val cleanName = name.trim()
         require(cleanName.isNotEmpty()) { "Informe o nome do aparelho." }
+        val validatedLoadIncrement = validateOptionalLoadIncrementKg(loadIncrementKg)
         val validatedImagePath = validateOptionalImagePath(customImagePath)
         val normalizedKey = cleanName.normalizePtBrUniqueKey()
         val existingWithName = equipmentDao.getAll()
@@ -142,7 +149,8 @@ class RoomCatalogRepository @Inject constructor(
                     name = cleanName,
                     category = category,
                     notes = notes.trim(),
-                    customImagePath = validatedImagePath
+                    customImagePath = validatedImagePath,
+                    loadIncrementKg = validatedLoadIncrement
                 )
             )
         } catch (_: SQLiteConstraintException) {
@@ -298,5 +306,13 @@ class RoomCatalogRepository @Inject constructor(
             "Caminho de imagem inválido."
         }
         return path
+    }
+
+    private fun validateOptionalLoadIncrementKg(value: Double?): Double? {
+        if (value == null) return null
+        require(value.isFinite() && value > 0.0) {
+            "Salto de carga deve ser maior que zero."
+        }
+        return value
     }
 }

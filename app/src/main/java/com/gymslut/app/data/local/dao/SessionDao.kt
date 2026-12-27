@@ -47,7 +47,11 @@ interface SessionDao {
                ss.distanceKm AS distanceKm,
                ss.completedAtEpochMs AS completedAtEpochMs,
                ss.restSeconds AS restSeconds,
-               ss.exerciseOrderIndex AS exerciseOrderIndex
+               ss.exerciseOrderIndex AS exerciseOrderIndex,
+               ss.rir AS rir,
+               ss.setType AS setType,
+               ss.hasDiscomfort AS hasDiscomfort,
+               ws.readiness AS readiness
         FROM session_sets ss
         INNER JOIN workout_sessions ws ON ss.sessionId = ws.id
         WHERE ss.exerciseId = :exerciseId
@@ -75,7 +79,11 @@ interface SessionDao {
                ss.distanceKm AS distanceKm,
                ss.completedAtEpochMs AS completedAtEpochMs,
                ss.restSeconds AS restSeconds,
-               ss.exerciseOrderIndex AS exerciseOrderIndex
+               ss.exerciseOrderIndex AS exerciseOrderIndex,
+               ss.rir AS rir,
+               ss.setType AS setType,
+               ss.hasDiscomfort AS hasDiscomfort,
+               ws.readiness AS readiness
         FROM session_sets ss
         INNER JOIN workout_sessions ws ON ss.sessionId = ws.id
         WHERE ss.exerciseId = :exerciseId
@@ -109,6 +117,7 @@ interface SessionDao {
         INNER JOIN workout_sessions ws ON ss.sessionId = ws.id
         WHERE ss.exerciseId = :exerciseId
           AND ss.completed = 1
+          AND ss.setType = 'WORKING'
           AND ss.trackingTypeSnapshot = :trackingType
           AND ws.finishedAtEpochMs IS NOT NULL
           AND ws.id = (
@@ -117,6 +126,7 @@ interface SessionDao {
               INNER JOIN session_sets ss2 ON ss2.sessionId = ws2.id
               WHERE ss2.exerciseId = :exerciseId
                 AND ss2.completed = 1
+                AND ss2.setType = 'WORKING'
                 AND ss2.trackingTypeSnapshot = :trackingType
                 AND ws2.finishedAtEpochMs IS NOT NULL
               ORDER BY ws2.finishedAtEpochMs DESC, ws2.id DESC
@@ -128,6 +138,7 @@ interface SessionDao {
               WHERE ss3.sessionId = ws.id
                 AND ss3.exerciseId = :exerciseId
                 AND ss3.completed = 1
+                AND ss3.setType = 'WORKING'
                 AND ss3.trackingTypeSnapshot = :trackingType
           )
         ORDER BY ss.setNumber ASC, ss.id ASC
@@ -156,6 +167,12 @@ interface SessionDao {
     @Update
     suspend fun updateSession(session: WorkoutSessionEntity)
 
+    @Query("UPDATE workout_sessions SET readiness = :readiness WHERE id = :sessionId")
+    suspend fun updateSessionReadiness(
+        sessionId: Long,
+        readiness: com.gymslut.app.data.local.entity.SessionReadiness?
+    )
+
     @Query("DELETE FROM workout_sessions WHERE id = :sessionId")
     suspend fun deleteSessionById(sessionId: Long)
 
@@ -182,6 +199,22 @@ interface SessionDao {
 
     @Query("UPDATE session_sets SET completed = :completed, completedAtEpochMs = :completedAtEpochMs WHERE id = :setId")
     suspend fun updateSetCompleted(setId: Long, completed: Boolean, completedAtEpochMs: Long?)
+
+    @Query("UPDATE session_sets SET rir = :rir WHERE id = :setId")
+    suspend fun updateSetRir(setId: Long, rir: Int?)
+
+    @Query("UPDATE session_sets SET setType = :setType WHERE id = :setId")
+    suspend fun updateSetType(
+        setId: Long,
+        setType: com.gymslut.app.data.local.entity.SessionSetType
+    )
+
+    @Query("UPDATE session_sets SET hasDiscomfort = :hasDiscomfort WHERE sessionId = :sessionId AND exerciseOrderIndex = :exerciseOrderIndex")
+    suspend fun updateExerciseGroupDiscomfort(
+        sessionId: Long,
+        exerciseOrderIndex: Int,
+        hasDiscomfort: Boolean
+    )
 
     @Query("SELECT * FROM session_sets WHERE id = :setId")
     suspend fun getSetById(setId: Long): SessionSetEntity?

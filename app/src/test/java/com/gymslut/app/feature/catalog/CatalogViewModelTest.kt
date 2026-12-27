@@ -458,13 +458,16 @@ class CatalogViewModelTest {
             name: String,
             category: EquipmentCategory,
             notes: String,
-            customImagePath: String?
+            customImagePath: String?,
+            loadIncrementKg: Double?
         ): Long {
             if (equipmentFlow.value.any { it.name.equals(name.trim(), ignoreCase = true) }) {
                 throw DuplicateResourceException("Já existe um aparelho com o nome \"$name\".")
             }
             val id = nextId++
-            equipmentFlow.value = equipmentFlow.value + EquipmentEntity(id, name.trim(), category, notes, true, customImagePath = customImagePath)
+            equipmentFlow.value = equipmentFlow.value + EquipmentEntity(
+                id, name.trim(), category, notes, true, customImagePath = customImagePath, loadIncrementKg = loadIncrementKg
+            )
             return id
         }
 
@@ -473,10 +476,14 @@ class CatalogViewModelTest {
             name: String,
             category: EquipmentCategory,
             notes: String,
-            customImagePath: String?
+            customImagePath: String?,
+            loadIncrementKg: Double?
         ) {
             equipmentFlow.value = equipmentFlow.value.map {
-                if (it.id == id) it.copy(name = name.trim(), category = category, notes = notes, customImagePath = customImagePath) else it
+                if (it.id == id) it.copy(
+                    name = name.trim(), category = category, notes = notes,
+                    customImagePath = customImagePath, loadIncrementKg = loadIncrementKg
+                ) else it
             }
         }
 
@@ -552,5 +559,17 @@ class CatalogViewModelTest {
             }
             exercisesFlow.value = exercisesFlow.value.filterNot { it.id == id }
         }
+    }
+
+    @Test
+    fun loadIncrementKg_parsesFormatsAndValidatesWithBigDecimal() {
+        assertNull(CatalogViewModel.parseOptionalLoadIncrementKg("   "))
+        assertEquals(2.5, CatalogViewModel.parseOptionalLoadIncrementKg("2,5")!!, 0.0001)
+        assertEquals(1.25, CatalogViewModel.parseOptionalLoadIncrementKg("1.25")!!, 0.0001)
+        assertEquals("2.5", CatalogViewModel.formatLoadIncrementInput(2.5))
+        assertEquals("5", CatalogViewModel.formatLoadIncrementInput(5.0))
+        assertEquals("", CatalogViewModel.formatLoadIncrementInput(null))
+        assertTrue(runCatching { CatalogViewModel.parseOptionalLoadIncrementKg("0") }.isFailure)
+        assertTrue(runCatching { CatalogViewModel.parseOptionalLoadIncrementKg("-2.5") }.isFailure)
     }
 }

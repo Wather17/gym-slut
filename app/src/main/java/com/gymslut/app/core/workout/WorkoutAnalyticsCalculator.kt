@@ -47,7 +47,7 @@ object WorkoutAnalyticsCalculator {
         val streak = activeWeekStreak(sessions, today, zoneId)
         val muscleSets = recent.asSequence()
             .flatMap { it.sets.asSequence() }
-            .filter { it.completed }
+            .filter { it.completed && it.setType == com.gymslut.app.data.local.entity.SessionSetType.WORKING }
             .groupingBy { set -> set.exerciseId?.let(primaryMuscleByExerciseId::get) }
             .eachCount()
         return WorkoutAnalyticsSummary(
@@ -72,7 +72,7 @@ object WorkoutAnalyticsCalculator {
         return sessions.asSequence()
             .filter { it.session.finishedAtEpochMs in start until end }
             .flatMap { it.sets.asSequence() }
-            .filter { it.completed }
+            .filter { it.completed && it.setType == com.gymslut.app.data.local.entity.SessionSetType.WORKING }
             .groupingBy { it.exerciseId?.let(primaryMuscleByExerciseId::get) }
             .eachCount()
     }
@@ -80,7 +80,11 @@ object WorkoutAnalyticsCalculator {
     fun compareSessions(current: List<SessionSetEntity>, previous: List<SessionSetEntity>): SessionComparison =
         SessionComparison(
             volumeDeltaKg = volume(current) - volume(previous),
-            completedSetsDelta = current.count { it.completed } - previous.count { it.completed }
+            completedSetsDelta = current.count {
+                it.completed && it.setType == com.gymslut.app.data.local.entity.SessionSetType.WORKING
+            } - previous.count {
+                it.completed && it.setType == com.gymslut.app.data.local.entity.SessionSetType.WORKING
+            }
         )
 
     fun previousComparableSession(
@@ -124,7 +128,9 @@ object WorkoutAnalyticsCalculator {
         }
         return WorkoutPeriodSummary(
             sessions = items.size,
-            completedSets = sets.count { it.completed },
+            completedSets = sets.count {
+                it.completed && it.setType == com.gymslut.app.data.local.entity.SessionSetType.WORKING
+            },
             durationSeconds = duration,
             volumeKg = volume(sets)
         )
@@ -133,7 +139,9 @@ object WorkoutAnalyticsCalculator {
     private fun volume(sets: List<SessionSetEntity>): Double =
         sets.asSequence()
             .filter {
-                it.completed && it.trackingTypeSnapshot == ExerciseTrackingType.WEIGHT_REPS &&
+                it.completed &&
+                    it.setType == com.gymslut.app.data.local.entity.SessionSetType.WORKING &&
+                    it.trackingTypeSnapshot == ExerciseTrackingType.WEIGHT_REPS &&
                     it.weightKg.isFinite() && it.weightKg > 0.0 && it.reps > 0
             }
             .sumOf { it.weightKg * it.reps }

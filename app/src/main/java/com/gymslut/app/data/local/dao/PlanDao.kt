@@ -129,7 +129,7 @@ interface PlanDao {
                we.targetSets, we.targetReps, we.restSeconds,
                e.name AS exerciseName, eq.name AS equipmentName,
                e.trackingType AS trackingType, we.targetDurationSeconds, we.targetDistanceKm,
-               we.targetRepsMin
+               we.targetRepsMin, eq.loadIncrementKg AS equipmentLoadIncrementKg
         FROM workout_exercises we
         INNER JOIN exercises e ON we.exerciseId = e.id
         INNER JOIN equipment eq ON e.equipmentId = eq.id
@@ -145,7 +145,7 @@ interface PlanDao {
                we.targetSets, we.targetReps, we.restSeconds,
                e.name AS exerciseName, eq.name AS equipmentName,
                e.trackingType AS trackingType, we.targetDurationSeconds, we.targetDistanceKm,
-               we.targetRepsMin
+               we.targetRepsMin, eq.loadIncrementKg AS equipmentLoadIncrementKg
         FROM workout_exercises we
         INNER JOIN exercises e ON we.exerciseId = e.id
         INNER JOIN equipment eq ON e.equipmentId = eq.id

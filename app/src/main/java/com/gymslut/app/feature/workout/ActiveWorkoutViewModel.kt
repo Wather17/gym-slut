@@ -176,8 +176,8 @@ class ActiveWorkoutViewModel @Inject constructor(
                 val prescription = templateDetails.firstOrNull {
                     it.orderIndex == orderIndex && it.exerciseId == first.exerciseId
                 }
-                val referenceData = first.exerciseId
-                    ?.let { catalogBundle.byId[it]?.toReferenceUiData() }
+                val catalogEntry = first.exerciseId?.let(catalogBundle.byId::get)
+                val referenceData = catalogEntry?.toReferenceUiData()
                     ?: snapshotReferenceUiData(
                         exerciseName = first.exerciseNameSnapshot,
                         equipmentName = first.equipmentNameSnapshot
@@ -196,7 +196,8 @@ class ActiveWorkoutViewModel @Inject constructor(
                     targetSets = prescription?.targetSets ?: orderedSets.size,
                     targetReps = prescription?.targetReps ?: orderedSets.firstOrNull()?.reps ?: 10,
                     targetRepsMin = prescription?.targetRepsMin,
-                    targetDurationSeconds = prescription?.targetDurationSeconds
+                    targetDurationSeconds = prescription?.targetDurationSeconds,
+                    customLoadIncrementKg = prescription?.equipmentLoadIncrementKg ?: catalogEntry?.equipmentLoadIncrementKg
                 )
             }
 
@@ -222,7 +223,8 @@ class ActiveWorkoutViewModel @Inject constructor(
                 val latestSessionId = history
                     .firstOrNull {
                         it.sessionId != (session?.id ?: sessionId) &&
-                            it.trackingTypeSnapshot == group.trackingType
+                            it.trackingTypeSnapshot == group.trackingType &&
+                            it.setType == com.gymslut.app.data.local.entity.SessionSetType.WORKING
                     }
                     ?.sessionId
                 val recentSessions = ProgressionSuggestionEngine.groupRecentSessions(
@@ -233,7 +235,8 @@ class ActiveWorkoutViewModel @Inject constructor(
                 )
                 val previousHistory = history.filter {
                     it.sessionId == latestSessionId &&
-                        it.trackingTypeSnapshot == group.trackingType
+                        it.trackingTypeSnapshot == group.trackingType &&
+                        it.setType == com.gymslut.app.data.local.entity.SessionSetType.WORKING
                 }
                 group.copy(
                     progressionBySetId = WorkoutSetProgressionEvaluator.evaluate(
@@ -252,6 +255,7 @@ class ActiveWorkoutViewModel @Inject constructor(
                             targetRepsMin = group.targetRepsMin,
                             targetDurationSeconds = group.targetDurationSeconds,
                             recentSessions = recentSessions,
+                            customLoadIncrementKg = group.customLoadIncrementKg,
                             nowEpochMs = currentTimeProvider.nowEpochMs(),
                             currentExerciseOrderIndex = group.exerciseOrderIndex,
                             prescribedRestSeconds = group.restSeconds
@@ -337,6 +341,43 @@ class ActiveWorkoutViewModel @Inject constructor(
         }
         viewModelScope.launch {
             sessionRepository.updateSetDistanceKm(set.id, parsed)
+        }
+    }
+
+    fun updateSetRir(set: SessionSetEntity, rir: Int?) {
+        val sanitized = rir?.coerceIn(0, 4)
+        viewModelScope.launch {
+            sessionRepository.updateSetRir(set.id, sanitized)
+        }
+    }
+
+    fun toggleSetType(set: SessionSetEntity) {
+        val nextType = if (set.setType == com.gymslut.app.data.local.entity.SessionSetType.WARMUP) {
+            com.gymslut.app.data.local.entity.SessionSetType.WORKING
+        } else {
+            com.gymslut.app.data.local.entity.SessionSetType.WARMUP
+        }
+        viewModelScope.launch {
+            sessionRepository.updateSetType(set.id, nextType)
+        }
+    }
+
+    fun toggleExerciseDiscomfort(group: ActiveExerciseGroup) {
+        val next = !group.hasDiscomfort
+        viewModelScope.launch {
+            sessionRepository.updateExerciseGroupDiscomfort(
+                sessionId = sessionId,
+                exerciseOrderIndex = group.exerciseOrderIndex,
+                hasDiscomfort = next
+            )
+        }
+    }
+
+    fun updateSessionReadiness(readiness: com.gymslut.app.data.local.entity.SessionReadiness?) {
+        val current = uiState.value.session?.readiness
+        val next = if (current == readiness) null else readiness
+        viewModelScope.launch {
+            sessionRepository.updateSessionReadiness(sessionId, next)
         }
     }
 

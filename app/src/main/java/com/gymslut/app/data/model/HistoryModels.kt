@@ -3,7 +3,9 @@ package com.gymslut.app.data.model
 import androidx.room.Embedded
 import androidx.room.Relation
 import com.gymslut.app.data.local.entity.ExerciseTrackingType
+import com.gymslut.app.data.local.entity.SessionReadiness
 import com.gymslut.app.data.local.entity.SessionSetEntity
+import com.gymslut.app.data.local.entity.SessionSetType
 import com.gymslut.app.data.local.entity.WorkoutSessionEntity
 
 /**
@@ -37,5 +39,9 @@ data class ExerciseHistoryRow(
     val distanceKm: Double? = null,
     val completedAtEpochMs: Long? = null,
     val restSeconds: Int? = null,
-    val exerciseOrderIndex: Int = 0
+    val exerciseOrderIndex: Int = 0,
+    val rir: Int? = null,
+    val setType: SessionSetType = SessionSetType.WORKING,
+    val hasDiscomfort: Boolean = false,
+    val readiness: SessionReadiness? = null
 )

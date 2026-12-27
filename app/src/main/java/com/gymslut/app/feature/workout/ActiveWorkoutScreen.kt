@@ -125,6 +125,10 @@ fun ActiveWorkoutScreen(
         onDurationSecondsChange = viewModel::updateSetDurationSeconds,
         onCardioMinutesChange = viewModel::updateSetCardioMinutes,
         onDistanceKmChange = viewModel::updateSetDistanceKm,
+        onRirChange = viewModel::updateSetRir,
+        onToggleSetType = viewModel::toggleSetType,
+        onToggleDiscomfort = viewModel::toggleExerciseDiscomfort,
+        onReadinessChange = viewModel::updateSessionReadiness,
         onToggleCompleted = { set, restSeconds ->
             if (!set.completed && state.workoutPreferences.hapticFeedbackEnabled) {
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -164,6 +168,7 @@ fun ActiveWorkoutScreen(
     }
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 internal fun ActiveWorkoutScreenContent(
     state: ActiveWorkoutUiState,
@@ -174,6 +179,10 @@ internal fun ActiveWorkoutScreenContent(
     onDurationSecondsChange: (SessionSetEntity, String) -> Unit = { _, _ -> },
     onCardioMinutesChange: (SessionSetEntity, String) -> Unit = { _, _ -> },
     onDistanceKmChange: (SessionSetEntity, String) -> Unit = { _, _ -> },
+    onRirChange: (SessionSetEntity, Int?) -> Unit = { _, _ -> },
+    onToggleSetType: (SessionSetEntity) -> Unit = {},
+    onToggleDiscomfort: (ActiveExerciseGroup) -> Unit = {},
+    onReadinessChange: (com.gymslut.app.data.local.entity.SessionReadiness?) -> Unit = {},
     onToggleCompleted: (SessionSetEntity, Int) -> Unit,
     onAddExtraSet: (Int) -> Unit,
     onRemoveSet: (Long) -> Unit,
@@ -283,6 +292,30 @@ internal fun ActiveWorkoutScreenContent(
                     com.gymslut.app.core.designsystem.components.GymSlutProgressBar(
                         progress = { progress }
                     )
+                    androidx.compose.foundation.layout.FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                        verticalArrangement = Arrangement.spacedBy(spacing.xs),
+                        itemVerticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = stringResource(R.string.active_workout_readiness_label),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = GymSlutTheme.colors.onSurfaceVariant,
+                            modifier = Modifier.padding(end = spacing.xxs)
+                        )
+                        listOf(
+                            com.gymslut.app.data.local.entity.SessionReadiness.LOW to R.string.active_workout_readiness_low,
+                            com.gymslut.app.data.local.entity.SessionReadiness.NORMAL to R.string.active_workout_readiness_normal,
+                            com.gymslut.app.data.local.entity.SessionReadiness.HIGH to R.string.active_workout_readiness_high
+                        ).forEach { (value, labelRes) ->
+                            com.gymslut.app.core.designsystem.components.GymSlutFilterChip(
+                                selected = session.readiness == value,
+                                onClick = { onReadinessChange(value) },
+                                label = stringResource(labelRes)
+                            )
+                        }
+                    }
                 }
             }
 
@@ -296,6 +329,9 @@ internal fun ActiveWorkoutScreenContent(
                     onDurationSecondsChange = onDurationSecondsChange,
                     onCardioMinutesChange = onCardioMinutesChange,
                     onDistanceKmChange = onDistanceKmChange,
+                    onRirChange = onRirChange,
+                    onToggleSetType = onToggleSetType,
+                    onToggleDiscomfort = { onToggleDiscomfort(group) },
                     onToggleCompleted = { set -> onToggleCompleted(set, group.restSeconds) },
                     onAddExtraSet = { onAddExtraSet(group.exerciseOrderIndex) },
                     onRemoveSet = onRemoveSet,

@@ -619,8 +619,8 @@ class PlansAndWorkoutEditorViewModelTest {
 
         override fun observeEquipment(): Flow<List<EquipmentEntity>> = flowOf(emptyList())
         override fun observeExercisesWithEquipment(): Flow<List<ExerciseWithEquipment>> = flowOf(list)
-        override suspend fun createEquipment(name: String, category: EquipmentCategory, notes: String, customImagePath: String?) = 0L
-        override suspend fun updateEquipment(id: Long, name: String, category: EquipmentCategory, notes: String, customImagePath: String?) = Unit
+        override suspend fun createEquipment(name: String, category: EquipmentCategory, notes: String, customImagePath: String?, loadIncrementKg: Double?) = 0L
+        override suspend fun updateEquipment(id: Long, name: String, category: EquipmentCategory, notes: String, customImagePath: String?, loadIncrementKg: Double?) = Unit
         override suspend fun deleteEquipment(id: Long) = Unit
         override suspend fun createExercise(name: String, primaryMuscle: MuscleGroup, secondaryMuscle: MuscleGroup?, equipmentId: Long, notes: String, youtubeUrl: String?, customImagePath: String?, trackingType: com.gymslut.app.data.local.entity.ExerciseTrackingType) = 0L
         override suspend fun updateExercise(id: Long, name: String, primaryMuscle: MuscleGroup, secondaryMuscle: MuscleGroup?, equipmentId: Long, notes: String, youtubeUrl: String?, customImagePath: String?, trackingType: com.gymslut.app.data.local.entity.ExerciseTrackingType) = Unit

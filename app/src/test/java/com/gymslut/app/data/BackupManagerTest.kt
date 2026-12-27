@@ -216,7 +216,7 @@ class BackupManagerTest {
         )
 
         val exportedJson = backupRepo.exportToJson(exportedAtEpochMs = 5_000L)
-        assertTrue(exportedJson.contains("\"schemaVersion\": 23"))
+        assertTrue(exportedJson.contains("\"schemaVersion\": 24"))
         assertTrue(exportedJson.contains("\"bodyWeights\""))
         assertTrue(exportedJson.contains("\"waistMeasurements\""))
         assertTrue(exportedJson.contains("\"restSeconds\": 90"))
@@ -1246,7 +1246,7 @@ class BackupManagerTest {
         cloudPreferences.current = CloudBackupSettings(false, false, 20)
 
         val json = backupRepo.exportToJson(2_000L)
-        assertTrue(json.contains("\"schemaVersion\": 23"))
+        assertTrue(json.contains("\"schemaVersion\": 24"))
         assertTrue(json.contains("\"themeMode\": \"LIGHT\""))
         assertTrue(json.contains("\"gamificationEnabled\": false"))
         assertTrue(json.contains("\"telemetryCollectionEnabled\": false"))
@@ -1288,7 +1288,7 @@ class BackupManagerTest {
         preferences.includeTelemetryInBackupEnabled = true
 
         val exportedJson = backupRepo.exportToJson(8_000L)
-        assertTrue(exportedJson.contains("\"schemaVersion\": 23"))
+        assertTrue(exportedJson.contains("\"schemaVersion\": 24"))
         assertTrue(exportedJson.contains("\"eventId\": \"${UsageEventType.SCREEN_TODAY_OPENED.storageKey}\""))
         assertTrue(exportedJson.contains("\"occurredAtEpochMs\": 1700000000000"))
         assertFalse(exportedJson.contains("untrusted.freeform"))
@@ -1340,14 +1340,14 @@ class BackupManagerTest {
         assertTrue(legacyV16.mealCheckIns.isEmpty())
 
         val current = backupRepo.exportToJson(3_000L)
-        val oldVersionWithSettings = current.replaceFirst("\"schemaVersion\": 23", "\"schemaVersion\": 14")
+        val oldVersionWithSettings = current.replaceFirst("\"schemaVersion\": 24", "\"schemaVersion\": 14")
         try {
             backupRepo.validateJson(oldVersionWithSettings)
             fail("v14 não pode conter os novos campos de preferências")
         } catch (_: BackupValidationException) {
         }
 
-        val v18WithGamification = current.replaceFirst("\"schemaVersion\": 23", "\"schemaVersion\": 18")
+        val v18WithGamification = current.replaceFirst("\"schemaVersion\": 24", "\"schemaVersion\": 18")
         try {
             backupRepo.validateJson(v18WithGamification)
             fail("v18 não pode conter gamificationEnabled")
@@ -1605,7 +1605,7 @@ class BackupManagerTest {
         )
 
         val jsonExport = backupRepo.exportToJson(exportedAtEpochMs = 60_000L)
-        assertTrue(jsonExport.contains("\"schemaVersion\": 23"))
+        assertTrue(jsonExport.contains("\"schemaVersion\": 24"))
         assertTrue(jsonExport.contains("\"academyCards\""))
         assertTrue(jsonExport.contains("\"academyReviewLogs\""))
         assertTrue(jsonExport.contains("\"academyPreferences\""))
@@ -1856,7 +1856,7 @@ class BackupManagerTest {
         assertTrue(db.backupDao().getAllDailyHealthMetrics().isEmpty())
 
         val prepared = backupRepo.prepareRestore(ByteArrayInputStream(zipBytes))
-        assertEquals(23, prepared.summary.schemaVersion)
+        assertEquals(24, prepared.summary.schemaVersion)
         assertEquals(1, prepared.summary.dailyHealthMetricCount)
         backupRepo.confirmRestore(prepared)
         assertEquals(listOf(validMetric.toEntity()), db.backupDao().getAllDailyHealthMetrics())
@@ -2030,7 +2030,7 @@ class BackupManagerTest {
         db.hydrationEntryDao().deleteAll()
 
         val prepared = backupRepo.prepareRestore(ByteArrayInputStream(zipOut.toByteArray()))
-        assertEquals(23, prepared.summary.schemaVersion)
+        assertEquals(24, prepared.summary.schemaVersion)
         assertEquals(2, prepared.summary.hydrationEntryCount)
         backupRepo.confirmRestore(prepared)
         assertEquals(2, db.hydrationEntryDao().getAll().size)
@@ -2082,7 +2082,7 @@ class BackupManagerTest {
         db.healthMetricDao().deleteAll()
 
         val prepared = backupRepo.prepareRestore(ByteArrayInputStream(zipOut.toByteArray()))
-        assertEquals(23, prepared.summary.schemaVersion)
+        assertEquals(24, prepared.summary.schemaVersion)
         backupRepo.confirmRestore(prepared)
         val restored = db.healthMetricDao().getByDate(day)!!
         assertEquals(84, restored.sleepScore)
@@ -2099,5 +2099,97 @@ class BackupManagerTest {
 
         val badHr = """{"schemaVersion":23,"exportedAtEpochMs":5000,"dailyHealthMetrics":[{"dateEpochDay":20620,"minHeartRateBpm":10,"syncedAtEpochMs":1000}]}"""
         assertTrue(runCatching { backupRepo.validateJson(badHr) }.exceptionOrNull() is BackupValidationException)
+    }
+
+    @Test
+    fun progressionSignals_roundTripV24_legacyV23AndValidation() = runTest {
+        val eqId = db.equipmentDao().insert(
+            com.gymslut.app.data.local.entity.EquipmentEntity(
+                name = "Polia Cabo",
+                category = EquipmentCategory.CABLE,
+                isCustom = true,
+                loadIncrementKg = 5.0
+            )
+        )
+        val exId = db.exerciseDao().insert(
+            com.gymslut.app.data.local.entity.ExerciseEntity(
+                name = "Tríceps Corda",
+                primaryMuscle = MuscleGroup.TRICEPS,
+                equipmentId = eqId
+            )
+        )
+        val sessionId = db.sessionDao().insertSession(
+            com.gymslut.app.data.local.entity.WorkoutSessionEntity(
+                workoutNameSnapshot = "Treino B",
+                startedAtEpochMs = 1_000L,
+                finishedAtEpochMs = 5_000L,
+                readiness = com.gymslut.app.data.local.entity.SessionReadiness.LOW
+            )
+        )
+        db.sessionDao().insertSets(
+            listOf(
+                com.gymslut.app.data.local.entity.SessionSetEntity(
+                    sessionId = sessionId,
+                    exerciseId = exId,
+                    exerciseNameSnapshot = "Tríceps Corda",
+                    equipmentNameSnapshot = "Polia Cabo",
+                    exerciseOrderIndex = 0,
+                    setNumber = 1,
+                    weightKg = 10.0,
+                    reps = 10,
+                    completed = true,
+                    setType = com.gymslut.app.data.local.entity.SessionSetType.WARMUP
+                ),
+                com.gymslut.app.data.local.entity.SessionSetEntity(
+                    sessionId = sessionId,
+                    exerciseId = exId,
+                    exerciseNameSnapshot = "Tríceps Corda",
+                    equipmentNameSnapshot = "Polia Cabo",
+                    exerciseOrderIndex = 0,
+                    setNumber = 2,
+                    weightKg = 25.0,
+                    reps = 12,
+                    completed = true,
+                    rir = 2,
+                    setType = com.gymslut.app.data.local.entity.SessionSetType.WORKING,
+                    hasDiscomfort = true
+                )
+            )
+        )
+
+        val zipOut = ByteArrayOutputStream()
+        backupRepo.exportToZip(zipOut, exportedAtEpochMs = 10_000L)
+        db.clearAllTables()
+
+        val prepared = backupRepo.prepareRestore(ByteArrayInputStream(zipOut.toByteArray()))
+        assertEquals(24, prepared.summary.schemaVersion)
+        backupRepo.confirmRestore(prepared)
+
+        val restoredEq = db.equipmentDao().getById(eqId)!!
+        assertEquals(5.0, restoredEq.loadIncrementKg!!, 0.001)
+        val restoredSession = db.sessionDao().getSessionById(sessionId)!!
+        assertEquals(com.gymslut.app.data.local.entity.SessionReadiness.LOW, restoredSession.readiness)
+        val restoredSets = db.sessionDao().getSetsForSession(sessionId).sortedBy { it.setNumber }
+        assertEquals(com.gymslut.app.data.local.entity.SessionSetType.WARMUP, restoredSets[0].setType)
+        assertNull(restoredSets[0].rir)
+        assertEquals(com.gymslut.app.data.local.entity.SessionSetType.WORKING, restoredSets[1].setType)
+        assertEquals(2, restoredSets[1].rir)
+        assertEquals(true, restoredSets[1].hasDiscomfort)
+
+        // Legacy v23 JSON without Phase B fields remains restorable
+        val v23Json = """{"schemaVersion":23,"exportedAtEpochMs":5000,"equipment":[{"id":1,"name":"Barra","category":"FREE_WEIGHT"}]}"""
+        val v23 = backupRepo.validateJson(v23Json)
+        assertNull(v23.equipment.single().loadIncrementKg)
+
+        // Rejects Phase B fields in schema v23
+        val badV23 = """{"schemaVersion":23,"exportedAtEpochMs":5000,"equipment":[{"id":1,"name":"Barra","category":"FREE_WEIGHT","loadIncrementKg":2.5}]}"""
+        assertTrue(runCatching { backupRepo.validateJson(badV23) }.exceptionOrNull() is BackupValidationException)
+
+        // Rejects invalid loadIncrementKg (<= 0) and out-of-range RIR in v24
+        val badInc = """{"schemaVersion":24,"exportedAtEpochMs":5000,"equipment":[{"id":1,"name":"Barra","category":"FREE_WEIGHT","loadIncrementKg":0.0}]}"""
+        assertTrue(runCatching { backupRepo.validateJson(badInc) }.exceptionOrNull() is BackupValidationException)
+
+        val badRir = """{"schemaVersion":24,"exportedAtEpochMs":5000,"equipment":[{"id":1,"name":"Barra","category":"FREE_WEIGHT"}],"workoutSessions":[{"id":1,"workoutNameSnapshot":"A","startedAtEpochMs":1000}],"sessionSets":[{"id":1,"sessionId":1,"exerciseNameSnapshot":"Supino","equipmentNameSnapshot":"Barra","exerciseOrderIndex":0,"setNumber":1,"weightKg":60.0,"reps":10,"rir":5}]}"""
+        assertTrue(runCatching { backupRepo.validateJson(badRir) }.exceptionOrNull() is BackupValidationException)
     }
 }

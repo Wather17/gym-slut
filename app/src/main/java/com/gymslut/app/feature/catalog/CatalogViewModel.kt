@@ -201,6 +201,7 @@ class CatalogViewModel internal constructor(
         existingCustomImagePath: String? = null,
         pendingImageUri: Uri? = null,
         removeCustomImage: Boolean = false,
+        rawLoadIncrementKg: String = "",
         onSuccess: () -> Unit
     ) {
         if (isSaving) return
@@ -209,6 +210,15 @@ class CatalogViewModel internal constructor(
             formError.value = str(
                 R.string.catalog_error_equipment_name_required,
                 fallback = "Informe o nome do aparelho."
+            )
+            return
+        }
+        val parsedLoadIncrement = try {
+            parseOptionalLoadIncrementKg(rawLoadIncrementKg)
+        } catch (_: IllegalArgumentException) {
+            formError.value = str(
+                R.string.catalog_error_load_increment_invalid,
+                fallback = "Informe um salto de carga válido maior que zero." // i18n-ignore: JVM test fallback when appContext is null
             )
             return
         }
@@ -231,14 +241,27 @@ class CatalogViewModel internal constructor(
                 }
 
                 if (editingId == null) {
-                    catalogRepository.createEquipment(cleanName, category, notes, targetImagePath)
+                    catalogRepository.createEquipment(
+                        name = cleanName,
+                        category = category,
+                        notes = notes,
+                        customImagePath = targetImagePath,
+                        loadIncrementKg = parsedLoadIncrement
+                    )
                     feedbackMessage.value = str(
                         R.string.catalog_feedback_equipment_added,
                         cleanName,
                         fallback = "Aparelho \"$cleanName\" adicionado."
                     )
                 } else {
-                    catalogRepository.updateEquipment(editingId, cleanName, category, notes, targetImagePath)
+                    catalogRepository.updateEquipment(
+                        id = editingId,
+                        name = cleanName,
+                        category = category,
+                        notes = notes,
+                        customImagePath = targetImagePath,
+                        loadIncrementKg = parsedLoadIncrement
+                    )
                     feedbackMessage.value = str(
                         R.string.catalog_feedback_equipment_updated,
                         cleanName,
@@ -432,6 +455,26 @@ class CatalogViewModel internal constructor(
                 item.notes.normalizePtBrSearch().contains(query)
             val matchesCategory = category == null || item.category == category
             matchesQuery && matchesCategory
+        }
+    }
+
+    companion object {
+        fun parseOptionalLoadIncrementKg(raw: String): Double? {
+            val normalized = raw.trim().replace(',', '.')
+            if (normalized.isEmpty()) return null
+            val decimal = normalized.toBigDecimalOrNull()
+                ?: throw IllegalArgumentException("Salto de carga inválido.") // i18n-ignore: mapped to localized resource in saveEquipment
+            require(decimal.signum() > 0) { "Salto de carga deve ser maior que zero." } // i18n-ignore: mapped to localized resource in saveEquipment
+            val asDouble = decimal.toDouble()
+            require(asDouble.isFinite() && asDouble > 0.0) { "Salto de carga inválido." } // i18n-ignore: mapped to localized resource in saveEquipment
+            return asDouble
+        }
+
+        fun formatLoadIncrementInput(value: Double?): String {
+            if (value == null || !value.isFinite() || value <= 0.0) return ""
+            return java.math.BigDecimal.valueOf(value)
+                .stripTrailingZeros()
+                .toPlainString()
         }
     }
 }

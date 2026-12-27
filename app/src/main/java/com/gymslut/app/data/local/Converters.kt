@@ -19,6 +19,8 @@ import com.gymslut.app.data.local.entity.MealCheckInStatus
 import com.gymslut.app.data.local.entity.MealType
 import com.gymslut.app.data.local.entity.MuscleGroup
 import com.gymslut.app.data.local.entity.NutritionGoal
+import com.gymslut.app.data.local.entity.SessionReadiness
+import com.gymslut.app.data.local.entity.SessionSetType
 import com.gymslut.app.data.local.entity.ShoppingPriority
 
 /**
@@ -188,4 +190,22 @@ class Converters {
         raw?.let { name ->
             runCatching { HydrationEntrySource.valueOf(name) }.getOrNull()
         } ?: HydrationEntrySource.MANUAL_LOG
+
+    @TypeConverter
+    fun fromSessionSetType(value: SessionSetType): String = value.name
+
+    @TypeConverter
+    fun toSessionSetType(raw: String?): SessionSetType =
+        raw?.let { name ->
+            runCatching { SessionSetType.valueOf(name) }.getOrNull()
+        } ?: SessionSetType.WORKING
+
+    @TypeConverter
+    fun fromSessionReadiness(value: SessionReadiness?): String? = value?.name
+
+    @TypeConverter
+    fun toSessionReadiness(raw: String?): SessionReadiness? =
+        raw?.let { name ->
+            runCatching { SessionReadiness.valueOf(name) }.getOrNull()
+        }
 }
