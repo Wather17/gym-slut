@@ -70,24 +70,24 @@ class UsageTelemetryAnalyticsTest {
         val now = Instant.parse("2027-02-01T15:00:00Z")
         val events = mutableListOf<UsageEvent>()
 
-        // 10 distinct foreground days in last 30 days
-        for (day in 1..10) {
+        // 10 distinct foreground days safely inside 2027-01-03..2027-02-01
+        for (day in 5..14) {
             events += UsageEvent(
                 UsageEventType.APP_FOREGROUND_OPENED,
                 Instant.parse("2027-01-${day.toString().padStart(2, '0')}T12:00:00Z").toEpochMilli()
             )
         }
         // Frequent: 5/10 = 0.50
-        for (day in 1..5) {
+        for (day in 5..9) {
             events += UsageEvent(
                 UsageEventType.SCREEN_TODAY_OPENED,
                 Instant.parse("2027-01-${day.toString().padStart(2, '0')}T12:05:00Z").toEpochMilli()
             )
         }
         // Occasional: 2/10 = 0.20
-        events += UsageEvent(UsageEventType.SCREEN_MEALS_OPENED, Instant.parse("2027-01-01T13:00:00Z").toEpochMilli())
-        events += UsageEvent(UsageEventType.SCREEN_MEALS_OPENED, Instant.parse("2027-01-02T13:00:00Z").toEpochMilli())
-        // Previous window (Dec 2026): 3 meal opens -> trendDelta = 2 - 3 = -1
+        events += UsageEvent(UsageEventType.SCREEN_MEALS_OPENED, Instant.parse("2027-01-05T13:00:00Z").toEpochMilli())
+        events += UsageEvent(UsageEventType.SCREEN_MEALS_OPENED, Instant.parse("2027-01-06T13:00:00Z").toEpochMilli())
+        // Previous 30-day window (2026-12-04..2027-01-02): 3 meal opens -> trendDelta = 2 - 3 = -1
         events += UsageEvent(UsageEventType.SCREEN_MEALS_OPENED, Instant.parse("2026-12-15T13:00:00Z").toEpochMilli())
         events += UsageEvent(UsageEventType.SCREEN_MEALS_OPENED, Instant.parse("2026-12-16T13:00:00Z").toEpochMilli())
         events += UsageEvent(UsageEventType.SCREEN_MEALS_OPENED, Instant.parse("2026-12-17T13:00:00Z").toEpochMilli())
