@@ -19,6 +19,7 @@ Resolves #
 - [ ] **Debug Tools (`app/src/debug/`):** avaliado preset/simulador/diagnóstico/time-travel e limpeza em `DebugDataManager.factoryReset()` (ou "N/A — sem suporte extra").
 - [ ] **UI / Design System / A11y / Snapshots:** `design-quality-gates` aplicada, `verify_design_system.py` verde e snapshots Roborazzi atualizados em mudança visual intencional.
 - [ ] **Coroutines / Lembretes / Tempo / Segurança:** `CancellationException` relançada, `ReminderEligibilityChecker` (`@IntoSet`), `CurrentDateProvider`/`CurrentTimeProvider` e limites de parsing/mídia.
+- [ ] **Telemetria de uso (`UsageTelemetry`):** nova feature, tela, sub-aba ou sub-recurso instrumentado em `UsageEventType` + `UsageTelemetryCatalog` (zero payload pessoal, dedupe se frequente) ou `N/A — <motivo>`.
 - [ ] **Docs (`project-docs`):** `docs/ARCHITECTURE.md` / guias atualizados se versões, contratos ou fluxos mudaram.
 
 ## Design & Organização (se tocar UI)
