@@ -151,17 +151,31 @@ class RoomSessionRepository @Inject constructor(
     ): Long {
         val setsToInsert = mutableListOf<SessionSetEntity>()
         exercises.forEachIndexed { orderIndex, detail ->
-            val previousSets = sessionDao.getLatestCompletedSetsForExercise(
+            val historyRows = sessionDao.getCompletedExerciseHistory(
                 detail.exerciseId,
                 detail.trackingType
             )
-            val progression = ProgressionSuggestionEngine.evaluate(
+            val recentSessions = ProgressionSuggestionEngine.groupRecentSessions(
+                rows = historyRows,
+                trackingType = detail.trackingType,
+                limit = 3
+            )
+            val previousSets = recentSessions.firstOrNull()?.sets
+                ?: sessionDao.getLatestCompletedSetsForExercise(detail.exerciseId, detail.trackingType)
+            val effectiveSessions = recentSessions.ifEmpty {
+                if (previousSets.isEmpty()) emptyList()
+                else listOf(ProgressionSuggestionEngine.SessionSnapshot(sets = previousSets))
+            }
+            val progression = ProgressionSuggestionEngine.evaluateSessions(
                 trackingType = detail.trackingType,
                 targetSets = detail.targetSets,
                 targetReps = detail.targetReps,
                 targetRepsMin = detail.targetRepsMin,
                 targetDurationSeconds = detail.targetDurationSeconds,
-                previousSets = previousSets
+                recentSessions = effectiveSessions,
+                nowEpochMs = startedAtEpochMs,
+                currentExerciseOrderIndex = orderIndex,
+                prescribedRestSeconds = detail.restSeconds
             )
             val fallbackLastSet = previousSets.lastOrNull()
 

@@ -237,17 +237,51 @@ internal fun ActiveExerciseCard(
                             suggestedRepRange
                         )
                     ProgressionSuggestionEngine.Suggestion.Guidance.INCREASE_REPS ->
-                        stringResource(
-                            R.string.active_workout_suggestion_increase_reps,
-                            group.targetReps,
-                            suggestion.suggestedReps ?: group.targetReps
-                        )
+                        if (group.trackingType == ExerciseTrackingType.WEIGHT_REPS) {
+                            stringResource(
+                                R.string.active_workout_suggestion_increase_reps_weighted,
+                                suggestion.suggestedWeightKg?.let(ExerciseMetricsFormatter::formatWeightKg).orEmpty(),
+                                suggestion.suggestedReps ?: group.targetReps,
+                                suggestedRepRange
+                            )
+                        } else {
+                            stringResource(
+                                R.string.active_workout_suggestion_increase_reps,
+                                group.targetReps,
+                                suggestion.suggestedReps ?: group.targetReps
+                            )
+                        }
                     ProgressionSuggestionEngine.Suggestion.Guidance.INCREASE_DURATION ->
                         stringResource(
                             R.string.active_workout_suggestion_increase_duration,
                             group.targetDurationSeconds?.let(ExerciseMetricsFormatter::formatIsometricDuration).orEmpty(),
                             suggestion.suggestedDurationSeconds?.let(ExerciseMetricsFormatter::formatIsometricDuration).orEmpty()
                         )
+                    ProgressionSuggestionEngine.Suggestion.Guidance.CONSOLIDATE -> {
+                        val targetLabel = when (group.trackingType) {
+                            ExerciseTrackingType.WEIGHT_REPS ->
+                                "${suggestion.suggestedWeightKg?.let(ExerciseMetricsFormatter::formatWeightKg).orEmpty()} kg"
+                            ExerciseTrackingType.BODYWEIGHT_REPS ->
+                                "${suggestion.suggestedReps ?: group.targetReps} reps"
+                            ExerciseTrackingType.DURATION ->
+                                (suggestion.suggestedDurationSeconds ?: group.targetDurationSeconds)
+                                    ?.let(ExerciseMetricsFormatter::formatIsometricDuration).orEmpty()
+                            ExerciseTrackingType.CARDIO_TIME_DISTANCE -> ""
+                        }
+                        when (suggestion.consolidationReason) {
+                            ProgressionSuggestionEngine.Suggestion.ConsolidationReason.LONG_BREAK ->
+                                stringResource(R.string.active_workout_suggestion_consolidate_long_break, targetLabel)
+                            ProgressionSuggestionEngine.Suggestion.ConsolidationReason.EXCESSIVE_REST ->
+                                stringResource(R.string.active_workout_suggestion_consolidate_excessive_rest, targetLabel)
+                            else ->
+                                stringResource(
+                                    R.string.active_workout_suggestion_consolidate_sessions,
+                                    suggestion.consolidatedSessions ?: 1,
+                                    suggestion.requiredSessions ?: 2,
+                                    targetLabel
+                                )
+                        }
+                    }
                     ProgressionSuggestionEngine.Suggestion.Guidance.KEEP_WORKING -> when (group.trackingType) {
                         ExerciseTrackingType.WEIGHT_REPS ->
                             stringResource(
@@ -271,6 +305,11 @@ internal fun ActiveExerciseCard(
                     ProgressionSuggestionEngine.Suggestion.Guidance.PREVIOUS_SESSION_ONLY ->
                         stringResource(R.string.active_workout_suggestion_previous_only)
                 }
+                val finalMessage = if (suggestion.orderChangedContext) {
+                    "$message ${stringResource(R.string.active_workout_suggestion_order_changed)}"
+                } else {
+                    message
+                }
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -279,7 +318,7 @@ internal fun ActiveExerciseCard(
                     verticalArrangement = Arrangement.spacedBy(spacing.xs)
                 ) {
                     Text(
-                        text = message,
+                        text = finalMessage,
                         style = MaterialTheme.typography.bodySmall,
                         color = GymSlutTheme.colors.onSecondaryContainer
                     )
