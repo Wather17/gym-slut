@@ -2,24 +2,106 @@ package com.gymslut.app.core.workout
 
 import com.gymslut.app.data.local.entity.ExerciseTrackingType
 import com.gymslut.app.data.local.entity.SessionSetEntity
+import com.gymslut.app.data.model.ExerciseHistoryRow
+import kotlin.math.abs
+import kotlin.math.max
 import kotlin.math.round
 
 /**
- * Produces a reversible next-session suggestion from the latest completed prescribed sets.
+ * Produces a conservative, reversible next-session suggestion from recent completed prescribed sets
+ * and passive context signals (break length, estimated real rest, and exercise order).
  */
 object ProgressionSuggestionEngine {
+    const val LONG_BREAK_DAYS: Long = 14L
+    const val MILLIS_PER_DAY: Long = 86_400_000L
+    const val LARGE_JUMP_THRESHOLD: Double = 0.10
+    const val MIN_VALID_REST_SECONDS: Double = 10.0
+    const val MAX_VALID_REST_SECONDS: Double = 600.0
+    const val ORDER_SHIFT_THRESHOLD: Int = 2
+
+    data class SessionSnapshot(
+        val sets: List<SessionSetEntity>,
+        val finishedAtEpochMs: Long? = null,
+        val exerciseOrderIndex: Int? = null,
+        val prescribedRestSeconds: Int? = null
+    )
+
     data class Suggestion(
         val suggestedWeightKg: Double? = null,
         val suggestedReps: Int? = null,
         val suggestedDurationSeconds: Int? = null,
-        val guidance: Guidance
+        val guidance: Guidance,
+        val consolidationReason: ConsolidationReason? = null,
+        val consolidatedSessions: Int? = null,
+        val requiredSessions: Int? = null,
+        val orderChangedContext: Boolean = false
     ) {
         enum class Guidance {
             INCREASE_LOAD,
             INCREASE_REPS,
             INCREASE_DURATION,
+            CONSOLIDATE,
             KEEP_WORKING,
             PREVIOUS_SESSION_ONLY
+        }
+
+        enum class ConsolidationReason {
+            NEEDS_MORE_SESSIONS,
+            LONG_BREAK,
+            EXCESSIVE_REST
+        }
+    }
+
+    /**
+     * Groups flat history rows (already ordered newest-first) into up to [limit] completed sessions
+     * for [trackingType], keeping the first exercise slot per session when duplicated.
+     */
+    fun groupRecentSessions(
+        rows: List<ExerciseHistoryRow>,
+        trackingType: ExerciseTrackingType,
+        excludeSessionId: Long? = null,
+        limit: Int = 3
+    ): List<SessionSnapshot> {
+        val grouped = LinkedHashMap<Long, MutableList<ExerciseHistoryRow>>()
+        for (row in rows) {
+            if (!row.completed || row.trackingTypeSnapshot != trackingType) continue
+            if (excludeSessionId != null && row.sessionId == excludeSessionId) continue
+            val bucket = grouped[row.sessionId]
+            if (bucket == null) {
+                if (grouped.size >= limit) break
+                grouped[row.sessionId] = mutableListOf(row)
+            } else {
+                bucket += row
+            }
+        }
+        return grouped.values.map { sessionRows ->
+            val firstOrder = sessionRows.minOf { it.exerciseOrderIndex }
+            val slotRows = sessionRows
+                .filter { it.exerciseOrderIndex == firstOrder }
+                .sortedWith(compareBy<ExerciseHistoryRow> { it.setNumber })
+            val sets = slotRows.map { row ->
+                SessionSetEntity(
+                    sessionId = row.sessionId,
+                    exerciseNameSnapshot = row.exerciseNameSnapshot,
+                    equipmentNameSnapshot = row.equipmentNameSnapshot,
+                    exerciseOrderIndex = row.exerciseOrderIndex,
+                    setNumber = row.setNumber,
+                    weightKg = row.weightKg,
+                    reps = row.reps,
+                    completed = row.completed,
+                    completedAtEpochMs = row.completedAtEpochMs,
+                    restSeconds = row.restSeconds,
+                    trackingTypeSnapshot = row.trackingTypeSnapshot,
+                    durationSeconds = row.durationSeconds,
+                    distanceKm = row.distanceKm
+                )
+            }
+            SessionSnapshot(
+                sets = sets,
+                finishedAtEpochMs = slotRows.firstOrNull()?.finishedAtEpochMs,
+                exerciseOrderIndex = firstOrder,
+                prescribedRestSeconds = slotRows.firstOrNull { it.restSeconds != null }?.restSeconds
+            )
         }
     }
 
@@ -29,35 +111,76 @@ object ProgressionSuggestionEngine {
         targetReps: Int,
         targetRepsMin: Int? = null,
         targetDurationSeconds: Int? = null,
-        previousSets: List<SessionSetEntity>
-    ): Suggestion? {
-        if (previousSets.isEmpty()) return null
+        previousSets: List<SessionSetEntity>,
+        customLoadIncrementKg: Double? = null,
+        nowEpochMs: Long? = null,
+        currentExerciseOrderIndex: Int? = null,
+        prescribedRestSeconds: Int? = null
+    ): Suggestion? = evaluateSessions(
+        trackingType = trackingType,
+        targetSets = targetSets,
+        targetReps = targetReps,
+        targetRepsMin = targetRepsMin,
+        targetDurationSeconds = targetDurationSeconds,
+        recentSessions = if (previousSets.isEmpty()) emptyList() else listOf(SessionSnapshot(sets = previousSets)),
+        customLoadIncrementKg = customLoadIncrementKg,
+        nowEpochMs = nowEpochMs,
+        currentExerciseOrderIndex = currentExerciseOrderIndex,
+        prescribedRestSeconds = prescribedRestSeconds
+    )
 
-        val prescribedSets = previousSets
-            .asSequence()
-            .filter { it.completed && it.setNumber in 1..targetSets }
-            .sortedBy { it.setNumber }
-            .toList()
+    fun evaluateSessions(
+        trackingType: ExerciseTrackingType,
+        targetSets: Int,
+        targetReps: Int,
+        targetRepsMin: Int? = null,
+        targetDurationSeconds: Int? = null,
+        recentSessions: List<SessionSnapshot>,
+        customLoadIncrementKg: Double? = null,
+        nowEpochMs: Long? = null,
+        currentExerciseOrderIndex: Int? = null,
+        prescribedRestSeconds: Int? = null
+    ): Suggestion? {
+        if (recentSessions.isEmpty()) return null
+        val latestSession = recentSessions.first()
+        val latestPrescribed = prescribedSetsOf(latestSession.sets, targetSets)
+        if (latestPrescribed.isEmpty() && trackingType != ExerciseTrackingType.CARDIO_TIME_DISTANCE) {
+            return null
+        }
+
         val repFloor = targetRepsMin?.takeIf { it in 1..targetReps } ?: targetReps
+        val hasLongBreak = isLongBreak(latestSession.finishedAtEpochMs, nowEpochMs)
+        val orderChanged = currentExerciseOrderIndex != null &&
+            latestSession.exerciseOrderIndex != null &&
+            abs(currentExerciseOrderIndex - latestSession.exerciseOrderIndex) >= ORDER_SHIFT_THRESHOLD
 
         return when (trackingType) {
             ExerciseTrackingType.WEIGHT_REPS -> evaluateWeightReps(
-                prescribedSets = prescribedSets,
+                recentSessions = recentSessions,
                 targetSets = targetSets,
                 targetReps = targetReps,
-                startingReps = repFloor
+                targetRepsMin = targetRepsMin,
+                startingReps = repFloor,
+                customLoadIncrementKg = customLoadIncrementKg,
+                hasLongBreak = hasLongBreak,
+                orderChanged = orderChanged,
+                prescribedRestSeconds = prescribedRestSeconds
             )
 
             ExerciseTrackingType.BODYWEIGHT_REPS -> evaluateBodyweight(
-                prescribedSets = prescribedSets,
+                recentSessions = recentSessions,
                 targetSets = targetSets,
-                targetReps = targetReps
+                targetReps = targetReps,
+                hasLongBreak = hasLongBreak,
+                orderChanged = orderChanged
             )
 
             ExerciseTrackingType.DURATION -> evaluateDuration(
-                prescribedSets = prescribedSets,
+                recentSessions = recentSessions,
                 targetSets = targetSets,
-                targetDurationSeconds = targetDurationSeconds
+                targetDurationSeconds = targetDurationSeconds,
+                hasLongBreak = hasLongBreak,
+                orderChanged = orderChanged
             )
 
             ExerciseTrackingType.CARDIO_TIME_DISTANCE ->
@@ -66,74 +189,295 @@ object ProgressionSuggestionEngine {
     }
 
     private fun evaluateWeightReps(
-        prescribedSets: List<SessionSetEntity>,
+        recentSessions: List<SessionSnapshot>,
         targetSets: Int,
         targetReps: Int,
-        startingReps: Int
+        targetRepsMin: Int?,
+        startingReps: Int,
+        customLoadIncrementKg: Double?,
+        hasLongBreak: Boolean,
+        orderChanged: Boolean,
+        prescribedRestSeconds: Int?
     ): Suggestion? {
-        if (prescribedSets.isEmpty()) return null
-        val validSets = prescribedSets.filter { it.weightKg > 0.0 }
-        val allPrescriptionCompleted = prescribedSets.size >= targetSets && validSets.size >= targetSets
+        val latest = recentSessions.first()
+        val latestPrescribed = prescribedSetsOf(latest.sets, targetSets)
+        if (latestPrescribed.isEmpty()) return null
+
+        val validSets = latestPrescribed.filter { it.weightKg > 0.0 }
+        val allPrescriptionCompleted = latestPrescribed.size >= targetSets && validSets.size >= targetSets
+        val baseLoad = validSets.minOfOrNull { it.weightKg }
+
         if (!allPrescriptionCompleted || validSets.any { it.reps < targetReps }) {
-            val load = validSets.minOfOrNull { it.weightKg }
+            if (allPrescriptionCompleted &&
+                baseLoad != null &&
+                targetRepsMin != null &&
+                targetRepsMin < targetReps
+            ) {
+                val nextReps = (validSets.minOf { it.reps } + 1).coerceAtMost(targetReps)
+                return Suggestion(
+                    suggestedWeightKg = baseLoad,
+                    suggestedReps = nextReps,
+                    guidance = Suggestion.Guidance.INCREASE_REPS,
+                    orderChangedContext = orderChanged
+                )
+            }
             return Suggestion(
-                suggestedWeightKg = load,
+                suggestedWeightKg = baseLoad,
                 suggestedReps = targetReps,
-                guidance = Suggestion.Guidance.KEEP_WORKING
+                guidance = Suggestion.Guidance.KEEP_WORKING,
+                orderChangedContext = orderChanged
             )
         }
 
-        val baseLoad = validSets.minOf { it.weightKg }
+        val resolvedBaseLoad = baseLoad ?: return null
+        val customInc = customLoadIncrementKg?.takeIf { it.isFinite() && it > 0.0 }
+        val increment = customInc ?: loadIncrement(resolvedBaseLoad)
+        val jumpPercent = increment / resolvedBaseLoad
+        val requiredSessions = if (jumpPercent >= LARGE_JUMP_THRESHOLD) 3 else 2
+        val hasTwoExtraRepsShortcut = jumpPercent >= LARGE_JUMP_THRESHOLD &&
+            validSets.all { it.reps >= targetReps + 2 }
+
+        if (hasLongBreak) {
+            return Suggestion(
+                suggestedWeightKg = resolvedBaseLoad,
+                suggestedReps = targetReps,
+                guidance = Suggestion.Guidance.CONSOLIDATE,
+                consolidationReason = Suggestion.ConsolidationReason.LONG_BREAK,
+                consolidatedSessions = 0,
+                requiredSessions = 1,
+                orderChangedContext = orderChanged
+            )
+        }
+
+        if (hasExcessiveRest(latestPrescribed, latest.prescribedRestSeconds ?: prescribedRestSeconds)) {
+            return Suggestion(
+                suggestedWeightKg = resolvedBaseLoad,
+                suggestedReps = targetReps,
+                guidance = Suggestion.Guidance.CONSOLIDATE,
+                consolidationReason = Suggestion.ConsolidationReason.EXCESSIVE_REST,
+                consolidatedSessions = 0,
+                requiredSessions = requiredSessions,
+                orderChangedContext = orderChanged
+            )
+        }
+
+        val consolidated = countConsolidatedWeightSessions(
+            recentSessions = recentSessions,
+            latestOrderIndex = latest.exerciseOrderIndex,
+            targetSets = targetSets,
+            targetReps = targetReps,
+            minBaseLoad = resolvedBaseLoad,
+            requiredSessions = requiredSessions
+        )
+
+        if (consolidated >= requiredSessions || hasTwoExtraRepsShortcut) {
+            val suggestedLoad = if (customInc != null) {
+                roundToHundredth(resolvedBaseLoad + customInc)
+            } else {
+                roundToHalfKg(resolvedBaseLoad + increment)
+            }
+            return Suggestion(
+                suggestedWeightKg = suggestedLoad,
+                suggestedReps = startingReps,
+                guidance = Suggestion.Guidance.INCREASE_LOAD,
+                consolidatedSessions = consolidated,
+                requiredSessions = requiredSessions,
+                orderChangedContext = orderChanged
+            )
+        }
+
         return Suggestion(
-            suggestedWeightKg = roundToHalfKg(baseLoad + loadIncrement(baseLoad)),
-            suggestedReps = startingReps,
-            guidance = Suggestion.Guidance.INCREASE_LOAD
+            suggestedWeightKg = resolvedBaseLoad,
+            suggestedReps = targetReps,
+            guidance = Suggestion.Guidance.CONSOLIDATE,
+            consolidationReason = Suggestion.ConsolidationReason.NEEDS_MORE_SESSIONS,
+            consolidatedSessions = consolidated,
+            requiredSessions = requiredSessions,
+            orderChangedContext = orderChanged
         )
     }
 
     private fun evaluateBodyweight(
-        prescribedSets: List<SessionSetEntity>,
+        recentSessions: List<SessionSnapshot>,
         targetSets: Int,
-        targetReps: Int
+        targetReps: Int,
+        hasLongBreak: Boolean,
+        orderChanged: Boolean
     ): Suggestion? {
-        if (prescribedSets.isEmpty()) return null
-        val allPrescriptionCompleted = prescribedSets.size >= targetSets
-        val reachedCeiling = prescribedSets.all { it.reps >= targetReps }
-        return if (allPrescriptionCompleted && reachedCeiling) {
+        val latest = recentSessions.first()
+        val latestPrescribed = prescribedSetsOf(latest.sets, targetSets)
+        if (latestPrescribed.isEmpty()) return null
+        val reachedCeiling = latestPrescribed.size >= targetSets && latestPrescribed.all { it.reps >= targetReps }
+        if (!reachedCeiling) {
+            return Suggestion(
+                suggestedReps = targetReps,
+                guidance = Suggestion.Guidance.KEEP_WORKING,
+                orderChangedContext = orderChanged
+            )
+        }
+        if (hasLongBreak) {
+            return Suggestion(
+                suggestedReps = targetReps,
+                guidance = Suggestion.Guidance.CONSOLIDATE,
+                consolidationReason = Suggestion.ConsolidationReason.LONG_BREAK,
+                consolidatedSessions = 0,
+                requiredSessions = 1,
+                orderChangedContext = orderChanged
+            )
+        }
+        val requiredSessions = 2
+        val consolidated = countConsolidatedSessions(recentSessions, latest.exerciseOrderIndex, requiredSessions) { sets ->
+            val prescribed = prescribedSetsOf(sets, targetSets)
+            prescribed.size >= targetSets && prescribed.all { it.reps >= targetReps }
+        }
+        return if (consolidated >= requiredSessions) {
             Suggestion(
                 suggestedReps = targetReps + 1,
-                guidance = Suggestion.Guidance.INCREASE_REPS
+                guidance = Suggestion.Guidance.INCREASE_REPS,
+                consolidatedSessions = consolidated,
+                requiredSessions = requiredSessions,
+                orderChangedContext = orderChanged
             )
         } else {
             Suggestion(
                 suggestedReps = targetReps,
-                guidance = Suggestion.Guidance.KEEP_WORKING
+                guidance = Suggestion.Guidance.CONSOLIDATE,
+                consolidationReason = Suggestion.ConsolidationReason.NEEDS_MORE_SESSIONS,
+                consolidatedSessions = consolidated,
+                requiredSessions = requiredSessions,
+                orderChangedContext = orderChanged
             )
         }
     }
 
     private fun evaluateDuration(
-        prescribedSets: List<SessionSetEntity>,
+        recentSessions: List<SessionSnapshot>,
         targetSets: Int,
-        targetDurationSeconds: Int?
+        targetDurationSeconds: Int?,
+        hasLongBreak: Boolean,
+        orderChanged: Boolean
     ): Suggestion? {
-        if (prescribedSets.isEmpty()) return null
+        val latest = recentSessions.first()
+        val latestPrescribed = prescribedSetsOf(latest.sets, targetSets)
+        if (latestPrescribed.isEmpty()) return null
         val target = targetDurationSeconds ?: return Suggestion(
             guidance = Suggestion.Guidance.PREVIOUS_SESSION_ONLY
         )
-        val reachedTarget = prescribedSets.size >= targetSets &&
-            prescribedSets.all { (it.durationSeconds ?: 0) >= target }
-        return if (reachedTarget) {
+        val reachedTarget = latestPrescribed.size >= targetSets &&
+            latestPrescribed.all { (it.durationSeconds ?: 0) >= target }
+        if (!reachedTarget) {
+            return Suggestion(
+                suggestedDurationSeconds = target,
+                guidance = Suggestion.Guidance.KEEP_WORKING,
+                orderChangedContext = orderChanged
+            )
+        }
+        if (hasLongBreak) {
+            return Suggestion(
+                suggestedDurationSeconds = target,
+                guidance = Suggestion.Guidance.CONSOLIDATE,
+                consolidationReason = Suggestion.ConsolidationReason.LONG_BREAK,
+                consolidatedSessions = 0,
+                requiredSessions = 1,
+                orderChangedContext = orderChanged
+            )
+        }
+        val requiredSessions = 2
+        val consolidated = countConsolidatedSessions(recentSessions, latest.exerciseOrderIndex, requiredSessions) { sets ->
+            val prescribed = prescribedSetsOf(sets, targetSets)
+            prescribed.size >= targetSets && prescribed.all { (it.durationSeconds ?: 0) >= target }
+        }
+        return if (consolidated >= requiredSessions) {
             Suggestion(
                 suggestedDurationSeconds = target + DURATION_INCREMENT_SECONDS,
-                guidance = Suggestion.Guidance.INCREASE_DURATION
+                guidance = Suggestion.Guidance.INCREASE_DURATION,
+                consolidatedSessions = consolidated,
+                requiredSessions = requiredSessions,
+                orderChangedContext = orderChanged
             )
         } else {
             Suggestion(
                 suggestedDurationSeconds = target,
-                guidance = Suggestion.Guidance.KEEP_WORKING
+                guidance = Suggestion.Guidance.CONSOLIDATE,
+                consolidationReason = Suggestion.ConsolidationReason.NEEDS_MORE_SESSIONS,
+                consolidatedSessions = consolidated,
+                requiredSessions = requiredSessions,
+                orderChangedContext = orderChanged
             )
         }
+    }
+
+    private fun countConsolidatedWeightSessions(
+        recentSessions: List<SessionSnapshot>,
+        latestOrderIndex: Int?,
+        targetSets: Int,
+        targetReps: Int,
+        minBaseLoad: Double,
+        requiredSessions: Int
+    ): Int = countConsolidatedSessions(recentSessions, latestOrderIndex, requiredSessions) { sets ->
+        val prescribed = prescribedSetsOf(sets, targetSets)
+        val valid = prescribed.filter { it.weightKg >= minBaseLoad }
+        prescribed.size >= targetSets &&
+            valid.size >= targetSets &&
+            valid.all { it.reps >= targetReps }
+    }
+
+    private fun countConsolidatedSessions(
+        recentSessions: List<SessionSnapshot>,
+        latestOrderIndex: Int?,
+        requiredSessions: Int,
+        qualifies: (List<SessionSetEntity>) -> Boolean
+    ): Int {
+        var count = 0
+        for ((index, session) in recentSessions.withIndex()) {
+            // Skip older displaced sessions so comparing very different exercise orders
+            // does not silently penalize an active consolidation streak.
+            if (index > 0 &&
+                latestOrderIndex != null &&
+                session.exerciseOrderIndex != null &&
+                abs(session.exerciseOrderIndex - latestOrderIndex) >= ORDER_SHIFT_THRESHOLD
+            ) {
+                continue
+            }
+            if (qualifies(session.sets)) {
+                count++
+                if (count >= requiredSessions) break
+            } else {
+                break
+            }
+        }
+        return count
+    }
+
+    private fun prescribedSetsOf(sets: List<SessionSetEntity>, targetSets: Int): List<SessionSetEntity> =
+        sets.asSequence()
+            .filter { it.completed && it.setNumber in 1..targetSets }
+            .sortedBy { it.setNumber }
+            .toList()
+
+    private fun isLongBreak(lastFinishedEpochMs: Long?, nowEpochMs: Long?): Boolean {
+        if (lastFinishedEpochMs == null || nowEpochMs == null) return false
+        return (nowEpochMs - lastFinishedEpochMs) >= LONG_BREAK_DAYS * MILLIS_PER_DAY
+    }
+
+    private fun hasExcessiveRest(
+        prescribedSets: List<SessionSetEntity>,
+        fallbackRestSeconds: Int?
+    ): Boolean {
+        for (i in 1 until prescribedSets.size) {
+            val prevCompletedAt = prescribedSets[i - 1].completedAtEpochMs ?: continue
+            val currSet = prescribedSets[i]
+            val currCompletedAt = currSet.completedAtEpochMs ?: continue
+            val intervalSeconds = (currCompletedAt - prevCompletedAt) / 1000.0
+            if (intervalSeconds < MIN_VALID_REST_SECONDS || intervalSeconds > MAX_VALID_REST_SECONDS) {
+                continue
+            }
+            val targetRest = currSet.restSeconds ?: fallbackRestSeconds ?: continue
+            if (targetRest <= 0) continue
+            val maxAllowedRest = max(targetRest * 1.5, targetRest + 60.0)
+            if (intervalSeconds > maxAllowedRest) return true
+        }
+        return false
     }
 
     private fun loadIncrement(weightKg: Double): Double = when {
@@ -144,6 +488,7 @@ object ProgressionSuggestionEngine {
     }
 
     private fun roundToHalfKg(weightKg: Double): Double = round(weightKg * 2.0) / 2.0
+    private fun roundToHundredth(weightKg: Double): Double = round(weightKg * 100.0) / 100.0
 
     private const val DURATION_INCREMENT_SECONDS = 5
 }

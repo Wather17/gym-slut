@@ -129,7 +129,7 @@ class DebugMockDatasetGeneratorTest {
         val readySets = previousSets.filter { it.exerciseNameSnapshot == "Supino Reto com Barra" }
         val notReadySets = previousSets.filter { it.exerciseNameSnapshot == "Supino Inclinado com Halteres" }
         assertEquals(
-            ProgressionSuggestionEngine.Suggestion.Guidance.INCREASE_LOAD,
+            ProgressionSuggestionEngine.Suggestion.Guidance.CONSOLIDATE,
             ProgressionSuggestionEngine.evaluate(
                 trackingType = ExerciseTrackingType.WEIGHT_REPS,
                 targetSets = 4,
@@ -139,7 +139,7 @@ class DebugMockDatasetGeneratorTest {
             )?.guidance
         )
         assertEquals(
-            ProgressionSuggestionEngine.Suggestion.Guidance.KEEP_WORKING,
+            ProgressionSuggestionEngine.Suggestion.Guidance.INCREASE_REPS,
             ProgressionSuggestionEngine.evaluate(
                 trackingType = ExerciseTrackingType.WEIGHT_REPS,
                 targetSets = 3,

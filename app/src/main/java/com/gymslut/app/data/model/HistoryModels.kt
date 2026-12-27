@@ -34,5 +34,8 @@ data class ExerciseHistoryRow(
     val completed: Boolean,
     val trackingTypeSnapshot: ExerciseTrackingType = ExerciseTrackingType.WEIGHT_REPS,
     val durationSeconds: Int? = null,
-    val distanceKm: Double? = null
+    val distanceKm: Double? = null,
+    val completedAtEpochMs: Long? = null,
+    val restSeconds: Int? = null,
+    val exerciseOrderIndex: Int = 0
 )

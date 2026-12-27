@@ -304,7 +304,12 @@
     <string name="active_workout_cannot_delete_hint">Use Descartar para cancelar o treino</string>
     <string name="active_workout_suggestion_increase_load">Meta %1$s batida • Sugestão: %2$s kg (%3$s reps)</string>
     <string name="active_workout_suggestion_increase_reps">Meta de %1$d reps batida • Sugestão: %2$d reps</string>
+    <string name="active_workout_suggestion_increase_reps_weighted">Mantenha %1$s kg e busque %2$d reps em todas as séries (meta: %3$s).</string>
     <string name="active_workout_suggestion_increase_duration">Meta de %1$s batida • Sugestão: %2$s</string>
+    <string name="active_workout_suggestion_consolidate_sessions">Meta batida (%1$d/%2$d) • Consolide %3$s antes de subir.</string>
+    <string name="active_workout_suggestion_consolidate_long_break">Retomada após pausa • Consolide %1$s antes de subir.</string>
+    <string name="active_workout_suggestion_consolidate_excessive_rest">Descanso acima do prescrito • Consolide %1$s no tempo alvo.</string>
+    <string name="active_workout_suggestion_order_changed">(Ordem diferente da última sessão.)</string>
     <string name="active_workout_suggestion_keep_weight">Mantenha %1$s kg e busque %2$d reps em todas as séries antes de subir.</string>
     <string name="active_workout_suggestion_keep_bodyweight">Continue buscando %1$d reps em todas as séries antes de avançar.</string>
     <string name="active_workout_suggestion_keep_duration">Mantenha %1$s em todas as séries antes de avançar.</string>

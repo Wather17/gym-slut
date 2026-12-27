@@ -304,7 +304,12 @@
     <string name="active_workout_cannot_delete_hint">Use Discard to cancel the workout</string>
     <string name="active_workout_suggestion_increase_load">Goal %1$s hit • Suggestion: %2$s kg (%3$s reps)</string>
     <string name="active_workout_suggestion_increase_reps">Goal of %1$d reps hit • Suggestion: %2$d reps</string>
+    <string name="active_workout_suggestion_increase_reps_weighted">Keep %1$s kg and aim for %2$d reps across all sets (goal: %3$s).</string>
     <string name="active_workout_suggestion_increase_duration">Goal of %1$s hit • Suggestion: %2$s</string>
+    <string name="active_workout_suggestion_consolidate_sessions">Goal hit (%1$d/%2$d) • Consolidate %3$s before increasing.</string>
+    <string name="active_workout_suggestion_consolidate_long_break">Returning from a break • Consolidate %1$s before increasing.</string>
+    <string name="active_workout_suggestion_consolidate_excessive_rest">Rest exceeded target • Consolidate %1$s within prescribed rest.</string>
+    <string name="active_workout_suggestion_order_changed">(Different order from last session.)</string>
     <string name="active_workout_suggestion_keep_weight">Keep %1$s kg and aim for %2$d reps across all sets before increasing.</string>
     <string name="active_workout_suggestion_keep_bodyweight">Keep aiming for %1$d reps across all sets before moving up.</string>
     <string name="active_workout_suggestion_keep_duration">Keep %1$s across all sets before moving up.</string>

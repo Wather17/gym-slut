@@ -44,7 +44,10 @@ interface SessionDao {
                ss.completed AS completed,
                ss.trackingTypeSnapshot AS trackingTypeSnapshot,
                ss.durationSeconds AS durationSeconds,
-               ss.distanceKm AS distanceKm
+               ss.distanceKm AS distanceKm,
+               ss.completedAtEpochMs AS completedAtEpochMs,
+               ss.restSeconds AS restSeconds,
+               ss.exerciseOrderIndex AS exerciseOrderIndex
         FROM session_sets ss
         INNER JOIN workout_sessions ws ON ss.sessionId = ws.id
         WHERE ss.exerciseId = :exerciseId
@@ -54,6 +57,38 @@ interface SessionDao {
         """
     )
     fun observeCompletedExerciseHistory(exerciseId: Long): Flow<List<ExerciseHistoryRow>>
+
+    @Query(
+        """
+        SELECT ws.id AS sessionId,
+               ws.workoutNameSnapshot AS workoutNameSnapshot,
+               ws.startedAtEpochMs AS startedAtEpochMs,
+               ws.finishedAtEpochMs AS finishedAtEpochMs,
+               ss.exerciseNameSnapshot AS exerciseNameSnapshot,
+               ss.equipmentNameSnapshot AS equipmentNameSnapshot,
+               ss.setNumber AS setNumber,
+               ss.weightKg AS weightKg,
+               ss.reps AS reps,
+               ss.completed AS completed,
+               ss.trackingTypeSnapshot AS trackingTypeSnapshot,
+               ss.durationSeconds AS durationSeconds,
+               ss.distanceKm AS distanceKm,
+               ss.completedAtEpochMs AS completedAtEpochMs,
+               ss.restSeconds AS restSeconds,
+               ss.exerciseOrderIndex AS exerciseOrderIndex
+        FROM session_sets ss
+        INNER JOIN workout_sessions ws ON ss.sessionId = ws.id
+        WHERE ss.exerciseId = :exerciseId
+          AND ss.completed = 1
+          AND ss.trackingTypeSnapshot = :trackingType
+          AND ws.finishedAtEpochMs IS NOT NULL
+        ORDER BY ws.finishedAtEpochMs DESC, ws.id DESC, ss.exerciseOrderIndex ASC, ss.setNumber ASC, ss.id ASC
+        """
+    )
+    suspend fun getCompletedExerciseHistory(
+        exerciseId: Long,
+        trackingType: ExerciseTrackingType
+    ): List<ExerciseHistoryRow>
 
     @Query("SELECT * FROM workout_sessions WHERE id = :sessionId")
     suspend fun getSessionById(sessionId: Long): WorkoutSessionEntity?

@@ -156,7 +156,9 @@ class ActiveWorkoutViewModelTest {
         )
         sessionRepo.historyFor(5L).value = listOf(
             historyRow(20L, 2_000L, "Supino Reto", 80.0, 12, setNumber = 1),
-            historyRow(20L, 2_000L, "Supino Reto", 80.0, 12, setNumber = 2)
+            historyRow(20L, 2_000L, "Supino Reto", 80.0, 12, setNumber = 2),
+            historyRow(19L, 1_500L, "Supino Reto", 80.0, 12, setNumber = 1),
+            historyRow(19L, 1_500L, "Supino Reto", 80.0, 12, setNumber = 2)
         )
         val timerManager = RestTimerSessionManager(
             ElapsedTimeProvider { nowMs },
@@ -165,13 +167,17 @@ class ActiveWorkoutViewModelTest {
             serviceController,
             backgroundScope
         )
+        val fixedClock = object : com.gymslut.app.core.time.CurrentTimeProvider {
+            override fun nowInstant(): java.time.Instant = java.time.Instant.ofEpochMilli(5_000L)
+        }
         val vm = ActiveWorkoutViewModel(
             SavedStateHandle(mapOf("sessionId" to 1L)),
             sessionRepo,
             planRepo,
             catalogRepo,
             prefsRepo,
-            timerManager
+            timerManager,
+            currentTimeProvider = fixedClock
         )
         val job = launch { vm.uiState.collect() }
         advanceUntilIdle()
@@ -216,7 +222,10 @@ class ActiveWorkoutViewModelTest {
             planRepo,
             catalogRepo,
             prefsRepo,
-            timerManager
+            timerManager,
+            currentTimeProvider = object : com.gymslut.app.core.time.CurrentTimeProvider {
+                override fun nowInstant(): java.time.Instant = java.time.Instant.ofEpochMilli(5_000L)
+            }
         )
         val job = launch { vm.uiState.collect() }
         advanceUntilIdle()
@@ -245,7 +254,9 @@ class ActiveWorkoutViewModelTest {
         )
         sessionRepo.historyFor(5L).value = listOf(
             historyRow(20L, 2_000L, "Supino Reto", 80.0, 12, setNumber = 1),
-            historyRow(20L, 2_000L, "Supino Reto", 80.0, 12, setNumber = 2)
+            historyRow(20L, 2_000L, "Supino Reto", 80.0, 12, setNumber = 2),
+            historyRow(19L, 1_500L, "Supino Reto", 80.0, 12, setNumber = 1),
+            historyRow(19L, 1_500L, "Supino Reto", 80.0, 12, setNumber = 2)
         )
         val timerManager = RestTimerSessionManager(
             ElapsedTimeProvider { nowMs },
@@ -254,13 +265,17 @@ class ActiveWorkoutViewModelTest {
             serviceController,
             backgroundScope
         )
+        val fixedClock = object : com.gymslut.app.core.time.CurrentTimeProvider {
+            override fun nowInstant(): java.time.Instant = java.time.Instant.ofEpochMilli(5_000L)
+        }
         val vm1 = ActiveWorkoutViewModel(
             SavedStateHandle(mapOf("sessionId" to 1L)),
             sessionRepo,
             planRepo,
             catalogRepo,
             prefsRepo,
-            timerManager
+            timerManager,
+            currentTimeProvider = fixedClock
         )
         val job1 = launch { vm1.uiState.collect() }
         advanceUntilIdle()
@@ -279,7 +294,8 @@ class ActiveWorkoutViewModelTest {
             planRepo,
             catalogRepo,
             prefsRepo,
-            timerManager
+            timerManager,
+            currentTimeProvider = fixedClock
         )
         val job2 = launch { vm2.uiState.collect() }
         advanceUntilIdle()

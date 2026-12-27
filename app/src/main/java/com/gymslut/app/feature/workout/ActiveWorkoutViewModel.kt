@@ -225,25 +225,15 @@ class ActiveWorkoutViewModel @Inject constructor(
                             it.trackingTypeSnapshot == group.trackingType
                     }
                     ?.sessionId
+                val recentSessions = ProgressionSuggestionEngine.groupRecentSessions(
+                    rows = history,
+                    trackingType = group.trackingType,
+                    excludeSessionId = session?.id ?: sessionId,
+                    limit = 3
+                )
                 val previousHistory = history.filter {
                     it.sessionId == latestSessionId &&
                         it.trackingTypeSnapshot == group.trackingType
-                }
-                val previousSets = previousHistory.map { row ->
-                    SessionSetEntity(
-                        sessionId = row.sessionId,
-                        exerciseId = group.exerciseId,
-                        exerciseNameSnapshot = row.exerciseNameSnapshot,
-                        equipmentNameSnapshot = row.equipmentNameSnapshot,
-                        exerciseOrderIndex = group.exerciseOrderIndex,
-                        setNumber = row.setNumber,
-                        weightKg = row.weightKg,
-                        reps = row.reps,
-                        completed = row.completed,
-                        trackingTypeSnapshot = row.trackingTypeSnapshot,
-                        durationSeconds = row.durationSeconds,
-                        distanceKm = row.distanceKm
-                    )
                 }
                 group.copy(
                     progressionBySetId = WorkoutSetProgressionEvaluator.evaluate(
@@ -255,13 +245,16 @@ class ActiveWorkoutViewModel @Inject constructor(
                     progressionSuggestion = if (group.exerciseId?.let(dismissedExerciseIds::contains) == true) {
                         null
                     } else {
-                        ProgressionSuggestionEngine.evaluate(
+                        ProgressionSuggestionEngine.evaluateSessions(
                             trackingType = group.trackingType,
                             targetSets = group.targetSets,
                             targetReps = group.targetReps,
                             targetRepsMin = group.targetRepsMin,
                             targetDurationSeconds = group.targetDurationSeconds,
-                            previousSets = previousSets
+                            recentSessions = recentSessions,
+                            nowEpochMs = currentTimeProvider.nowEpochMs(),
+                            currentExerciseOrderIndex = group.exerciseOrderIndex,
+                            prescribedRestSeconds = group.restSeconds
                         )
                     },
                     previousSessionSets = previousHistory
