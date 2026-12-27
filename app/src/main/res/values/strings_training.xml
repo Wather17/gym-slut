@@ -136,6 +136,38 @@
     <string name="plans_feedback_plan_deleted">Plano \"%1$s\" excluído.</string>
     <string name="plans_feedback_plan_imported">Plano \"%1$s\" importado.</string>
     <string name="plans_feedback_prompt_copied">Prompt com catálogo copiado para a área de transferência.</string>
+    <string name="plans_feedback_prompt_copied_with_history">Prompt com catálogo e histórico copiado para a área de transferência.</string>
+    <string name="plans_error_ai_prompt_failed">Não foi possível gerar o prompt: %1$s.</string>
+
+    <!-- AI prompt sheet -->
+    <string name="plans_ai_sheet_title">Gerar prompt para IA</string>
+    <string name="plans_ai_sheet_description">Escolha quanto contexto incluir além do seu catálogo de exercícios. Nada sai do seu dispositivo até você colar na IA.</string>
+    <string name="plans_ai_sheet_window_label">Histórico recente</string>
+    <string name="plans_ai_window_none">Sem histórico</string>
+    <string name="plans_ai_window_2w">2 semanas</string>
+    <string name="plans_ai_window_4w">4 semanas</string>
+    <string name="plans_ai_window_8w">8 semanas</string>
+    <string name="plans_ai_option_active_plan_title">Incluir plano ativo (prescrito)</string>
+    <string name="plans_ai_option_active_plan_subtitle">Envia fichas, metas e cronograma semanal de \"%1$s\".</string>
+    <string name="plans_ai_option_active_plan_empty">Nenhum plano ativo no momento.</string>
+    <string name="plans_ai_option_signals_title">Incluir cargas, RIR e desconforto</string>
+    <string name="plans_ai_option_signals_subtitle">Mostra faixa de carga, repetições em reserva e alertas de incômodo por exercício.</string>
+    <string name="plans_ai_preview_catalog_only">Será enviado apenas o seu catálogo de exercícios e o bloco de perfil em branco.</string>
+    <string name="plans_ai_preview_empty_window">Nenhuma sessão concluída neste período — será enviado apenas o catálogo.</string>
+    <string name="plans_ai_preview_summary_header">Resumo incluído neste período:</string>
+    <plurals name="plans_ai_preview_sessions">
+        <item quantity="one">%1$d sessão</item>
+        <item quantity="other">%1$d sessões</item>
+    </plurals>
+    <plurals name="plans_ai_preview_working_sets">
+        <item quantity="one">%1$d série de trabalho</item>
+        <item quantity="other">%1$d séries de trabalho</item>
+    </plurals>
+    <plurals name="plans_ai_preview_discomfort">
+        <item quantity="one">%1$d exercício com desconforto</item>
+        <item quantity="other">%1$d exercícios com desconforto</item>
+    </plurals>
+    <string name="plans_ai_sheet_copy_action">Copiar prompt</string>
 
     <!-- Plan import dialog -->
     <string name="plan_import_error_file_too_large">Arquivo muito grande (limite de 1 MB).</string>

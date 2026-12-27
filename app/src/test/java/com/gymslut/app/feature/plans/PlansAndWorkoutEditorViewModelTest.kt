@@ -626,4 +626,123 @@ class PlansAndWorkoutEditorViewModelTest {
         override suspend fun updateExercise(id: Long, name: String, primaryMuscle: MuscleGroup, secondaryMuscle: MuscleGroup?, equipmentId: Long, notes: String, youtubeUrl: String?, customImagePath: String?, trackingType: com.gymslut.app.data.local.entity.ExerciseTrackingType) = Unit
         override suspend fun deleteExercise(id: Long) = Unit
     }
+
+    @Test
+    fun plansViewModel_aiPromptOptionsPreviewAndBuildIncludeHistoryAndActivePlan() = runTest(testDispatcher) {
+        val planRepo = FakePlanRepository()
+        val catalogRepo = FakeCatalogRepoForPlans()
+        val today = java.time.LocalDate.of(2026, 12, 27)
+        val zoneId = java.time.ZoneId.of("America/Sao_Paulo")
+        val start = today.minusDays(2).atTime(18, 0).atZone(zoneId).toInstant().toEpochMilli()
+        val sessionRepo = FakeSessionRepoForPlans(
+            sessions = listOf(
+                com.gymslut.app.data.model.SessionWithSets(
+                    session = com.gymslut.app.data.local.entity.WorkoutSessionEntity(
+                        id = 1L,
+                        planId = 1L,
+                        workoutTemplateId = 10L,
+                        workoutNameSnapshot = "Treino A",
+                        startedAtEpochMs = start,
+                        finishedAtEpochMs = start + 45 * 60_000L
+                    ),
+                    sets = listOf(
+                        com.gymslut.app.data.local.entity.SessionSetEntity(
+                            id = 1L,
+                            sessionId = 1L,
+                            exerciseId = 1L,
+                            exerciseNameSnapshot = "Supino Reto",
+                            equipmentNameSnapshot = "Supino Reto",
+                            exerciseOrderIndex = 0,
+                            setNumber = 1,
+                            weightKg = 60.0,
+                            reps = 10,
+                            completed = true,
+                            restSeconds = 90,
+                            rir = 2,
+                            hasDiscomfort = true
+                        )
+                    )
+                )
+            )
+        )
+        val planId = planRepo.createPlan("ABC Base")
+        val tplId = planRepo.createWorkoutTemplate(planId, "Treino A")
+        planRepo.addExerciseToWorkout(tplId, 1L, 3, 10, 90)
+        planRepo.setScheduleDay(planId, 1, tplId)
+
+        val vm = PlansViewModel(
+            planRepository = planRepo,
+            catalogRepository = catalogRepo,
+            sessionRepository = sessionRepo,
+            currentDateProvider = com.gymslut.app.core.time.CurrentDateProvider { today },
+            zoneId = zoneId
+        )
+        val job = launch { vm.uiState.collect() }
+        advanceUntilIdle()
+
+        assertEquals("ABC Base", vm.uiState.value.activePlanName)
+        assertEquals(1, vm.uiState.value.aiPromptPreviewStats?.sessionCount)
+        assertEquals(1, vm.uiState.value.aiPromptPreviewStats?.discomfortExerciseCount)
+
+        var builtPrompt = ""
+        var includedHistory = false
+        vm.buildAiPromptWithOptions { prompt, hasHistory ->
+            builtPrompt = prompt
+            includedHistory = hasHistory
+        }
+        advanceUntilIdle()
+        assertTrue(includedHistory)
+        assertTrue(builtPrompt.contains("PLANO ATIVO ATUAL (PRESCRITO):"))
+        assertTrue(builtPrompt.contains("HISTÓRICO RECENTE EXECUTADO (RESUMO FACTUAL):"))
+        assertTrue(builtPrompt.contains("carga última 60 kg"))
+
+        vm.setAiPromptIncludeLoadAndSignals(false)
+        vm.setAiPromptIncludeActivePlan(false)
+        vm.setAiPromptWindow(com.gymslut.app.core.workout.HistoryWindow.NONE)
+        advanceUntilIdle()
+        assertEquals(0, vm.uiState.value.aiPromptPreviewStats?.sessionCount)
+
+        vm.buildAiPromptWithOptions { prompt, hasHistory ->
+            builtPrompt = prompt
+            includedHistory = hasHistory
+        }
+        advanceUntilIdle()
+        assertFalse(includedHistory)
+        assertFalse(builtPrompt.contains("PLANO ATIVO ATUAL"))
+        assertFalse(builtPrompt.contains("HISTÓRICO RECENTE EXECUTADO"))
+
+        vm.notifyPromptCopied(includedHistory = true)
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.feedbackMessage!!.contains("histórico"))
+        vm.notifyPromptCopied(includedHistory = false)
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.feedbackMessage!!.contains("catálogo"))
+
+        job.cancel()
+    }
+
+    private class FakeSessionRepoForPlans(
+        private val sessions: List<com.gymslut.app.data.model.SessionWithSets>
+    ) : com.gymslut.app.data.repository.SessionRepository {
+        override fun observeInProgressSession() = flowOf(null)
+        override fun observeCompletedSessions() = flowOf(sessions.map { it.session })
+        override fun observeCompletedSessionsWithSets() = flowOf(sessions)
+        override fun observeExerciseHistory(exerciseId: Long) = flowOf(emptyList<com.gymslut.app.data.model.ExerciseHistoryRow>())
+        override fun observeSession(sessionId: Long) = flowOf(null)
+        override fun observeSetsForSession(sessionId: Long) = flowOf(emptyList<com.gymslut.app.data.local.entity.SessionSetEntity>())
+        override suspend fun startWorkoutSession(workoutTemplateId: Long, startedAtEpochMs: Long) = 0L
+        override suspend fun updateSet(set: com.gymslut.app.data.local.entity.SessionSetEntity) = Unit
+        override suspend fun updateSetWeight(setId: Long, weightKg: Double) = Unit
+        override suspend fun updateSetReps(setId: Long, reps: Int) = Unit
+        override suspend fun updateSetDurationSeconds(setId: Long, durationSeconds: Int?) = Unit
+        override suspend fun updateSetDistanceKm(setId: Long, distanceKm: Double?) = Unit
+        override suspend fun updateSetCompleted(setId: Long, completed: Boolean, completedAtEpochMs: Long?) = Unit
+        override suspend fun addExtraSet(sessionId: Long, exerciseOrderIndex: Int) = 0L
+        override suspend fun removeSet(setId: Long) = Unit
+        override suspend fun replaceSessionExercise(sessionId: Long, exerciseOrderIndex: Int, newExerciseId: Long, fallbackRestSeconds: Int, alsoUpdateTemplate: Boolean) = Unit
+        override suspend fun removeSessionExercise(sessionId: Long, exerciseOrderIndex: Int, alsoUpdateTemplate: Boolean) = Unit
+        override suspend fun addSessionExercise(sessionId: Long, exerciseId: Long, targetSets: Int, restSeconds: Int, alsoUpdateTemplate: Boolean) = Unit
+        override suspend fun finishSession(sessionId: Long, finishedAtEpochMs: Long) = Unit
+        override suspend fun discardSession(sessionId: Long) = Unit
+    }
 }
