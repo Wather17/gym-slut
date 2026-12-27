@@ -126,7 +126,7 @@ class DebugDataManager internal constructor(
         healthOverrideStore = healthOverrideStore
     )
 
-    suspend fun applyPreset(preset: DebugMockPreset) {
+    suspend fun applyPreset(preset: DebugMockPreset, clearTelemetry: Boolean = false) {
         restTimerSessionManager.cancel()
         reminderManager?.clearAll()
         val snapshot = datasetGenerator.generate(
@@ -158,7 +158,8 @@ class DebugDataManager internal constructor(
             reminders = snapshot.reminders,
             metabolicProfile = snapshot.metabolicProfile,
             academyCards = snapshot.academyCards,
-            academyReviewLogs = snapshot.academyReviewLogs
+            academyReviewLogs = snapshot.academyReviewLogs,
+            usageEvents = if (clearTelemetry) emptyList() else null
         )
         simulatedWeightStore.clear()
         simulatedWaistStore.clear()
@@ -182,7 +183,7 @@ class DebugDataManager internal constructor(
             r2CredentialsStore?.clearConfig()
         }
         cloudBackupPreferencesStore?.resetToDefaults()
-        applyPreset(DebugMockPreset.EMPTY_FRESH)
+        applyPreset(DebugMockPreset.EMPTY_FRESH, clearTelemetry = true)
         preferencesRepository.resetToDefaults()
         preferencesRepository.setHealthConnectLastSyncEpochMs(null)
         preferencesRepository.setHealthConnectInitialBackfillCompleted(false)

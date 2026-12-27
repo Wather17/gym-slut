@@ -718,6 +718,52 @@ class DebugDataManagerTest {
         assertFalse(prefs.healthConnectInitialBackfillCompleted.first())
     }
 
+    @Test
+    fun factoryReset_clearsUsageEvents_andApplyPresetPreservesByDefault() = runTest(testDispatcher) {
+        val dao = InMemoryBackupDao()
+        val prefs = InMemoryPreferencesRepository()
+        val notifier = object : RestAlertNotifier {
+            override fun notifyRestFinished(exerciseName: String, vibrate: Boolean) = Unit
+            override fun cancelNotification() = Unit
+        }
+        val timerManager = RestTimerSessionManager(
+            elapsedTimeProvider = ElapsedTimeProvider { 1_000L },
+            preferencesRepository = prefs,
+            restAlertNotifier = notifier,
+            serviceController = object : RestTimerServiceController {
+                override fun start() = Unit
+                override fun stop() = Unit
+            },
+            scope = TestScope(testDispatcher)
+        )
+        val manager = DebugDataManager(
+            backupDao = dao,
+            preferencesRepository = prefs,
+            currentDateProvider = CurrentDateProvider { LocalDate.of(2026, 12, 20) },
+            restTimerSessionManager = timerManager,
+            datasetGenerator = DebugMockDatasetGenerator(),
+            simulatedWeightStore = DebugSimulatedWeightStore.inMemory(),
+            simulatedWaistStore = DebugSimulatedWaistStore.inMemory(),
+            ioDispatcher = testDispatcher
+        )
+
+        dao.insertUsageEvents(
+            listOf(
+                com.gymslut.app.data.local.entity.UsageEventEntity(
+                    eventType = "screen.today.opened",
+                    occurredAtEpochMs = 1_797_724_800_000L
+                )
+            )
+        )
+        assertEquals(1, dao.getAllUsageEvents().size)
+
+        manager.applyPreset(DebugMockPreset.EMPTY_FRESH)
+        assertEquals(1, dao.getAllUsageEvents().size)
+
+        manager.factoryReset()
+        assertTrue(dao.getAllUsageEvents().isEmpty())
+    }
+
     private class InMemoryPreferencesRepository(
         initialTheme: ThemeMode = ThemeMode.DARK,
         initialWorkout: WorkoutPreferences = WorkoutPreferences()
@@ -770,6 +816,7 @@ class DebugDataManagerTest {
         private var academyReviewLogs = emptyList<com.gymslut.app.data.local.entity.AcademyReviewLogEntity>()
         private var dailyHealthMetrics = emptyList<com.gymslut.app.data.local.entity.DailyHealthMetricEntity>()
         private var hydrationEntries = emptyList<com.gymslut.app.data.local.entity.HydrationEntryEntity>()
+        private var usageEvents = emptyList<com.gymslut.app.data.local.entity.UsageEventEntity>()
 
         override suspend fun getAllEquipment() = equipment
         override suspend fun getAllExercises() = exercises
@@ -803,9 +850,9 @@ class DebugDataManagerTest {
         override suspend fun getAllHydrationEntries() = hydrationEntries
         override suspend fun clearHydrationEntries() { hydrationEntries = emptyList() }
         override suspend fun insertHydrationEntries(items: List<com.gymslut.app.data.local.entity.HydrationEntryEntity>) { hydrationEntries = items }
-        override suspend fun getAllUsageEvents() = emptyList<com.gymslut.app.data.local.entity.UsageEventEntity>()
-        override suspend fun clearUsageEvents() = Unit
-        override suspend fun insertUsageEvents(items: List<com.gymslut.app.data.local.entity.UsageEventEntity>) = Unit
+        override suspend fun getAllUsageEvents() = usageEvents
+        override suspend fun clearUsageEvents() { usageEvents = emptyList() }
+        override suspend fun insertUsageEvents(items: List<com.gymslut.app.data.local.entity.UsageEventEntity>) { usageEvents = items }
         override suspend fun clearDailyHealthMetrics() { dailyHealthMetrics = emptyList() }
         override suspend fun insertDailyHealthMetrics(items: List<com.gymslut.app.data.local.entity.DailyHealthMetricEntity>) { dailyHealthMetrics = items }
         override suspend fun clearReminders() { reminders = emptyList() }

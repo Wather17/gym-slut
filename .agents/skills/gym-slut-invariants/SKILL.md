@@ -1,6 +1,6 @@
 ---
 name: gym-slut-invariants
-description: Checklist orientado a gatilhos com os invariantes arquiteturais, contratos implícitos e armadilhas recorrentes do gym-slut. Use ao planejar, refinar issues ou implementar mudanças envolvendo bugs, dados do usuário, backup/R2, Room, seeds, enums/R8, DataStore, coroutines, lembretes, tempo/data, UI/a11y/snapshots, i18n/localização (PT-BR & EN) ou Debug Tools.
+description: Checklist orientado a gatilhos com os invariantes arquiteturais, contratos implícitos e armadilhas recorrentes do gym-slut. Use ao planejar, refinar issues ou implementar mudanças envolvendo bugs, dados do usuário, backup/R2, Room, seeds, enums/R8, DataStore, coroutines, lembretes, tempo/data, UI/a11y/snapshots, i18n/localização (PT-BR & EN), telemetria de uso ou Debug Tools.
 ---
 
 # Skill: Invariantes de Desenvolvimento do `gym-slut`
@@ -28,7 +28,7 @@ Consulte apenas os gatilhos aplicáveis à tarefa atual. Quando um item **não**
   - Em `FoodCatalogMatcher`, priorize `stableKey` exata antes de normalização e trate colisões como `Ambiguous`.
 
 ### 3. Room, Transações & Seeds
-- Ao alterar schema em `app/src/main/java/com/gymslut/app/data/local/GymSlutDatabase.kt` (`version = 23`), incremente `version`, escreva `Migration(N, N+1)` explícita e cubra migração + integridade referencial em teste.
+- Ao alterar schema em `app/src/main/java/com/gymslut/app/data/local/GymSlutDatabase.kt` (`version = 24`), incremente `version`, escreva `Migration(N, N+1)` explícita e cubra migração + integridade referencial em teste.
 - Escritas multi-DAO devem usar `DatabaseTransactionRunner` (`app/src/main/java/com/gymslut/app/data/local/DatabaseTransactionRunner.kt`), nunca depender de construtores no-op fora de testes.
 - Os dois seeds são independentes e coordenados por `CatalogSeedCoordinator` (`app/src/main/java/com/gymslut/app/data/local/CatalogSeedCoordinator.kt`):
   - `CatalogSeedData.SEED_VERSION` (aparelhos/exercícios)
@@ -100,3 +100,14 @@ Consulte apenas os gatilhos aplicáveis à tarefa atual. Quando um item **não**
 - Novos itens de seed/catálogo/enums exibidos ao usuário devem manter cobertura nos helpers de localização (`CatalogLocalization`, `FoodLocalization`, `AcademyLocalization`, `EnumLocalization`) e busca bilíngue sem alterar dados persistidos no Room.
 - Exceções genuinamente não traduzíveis usam `// i18n-ignore: <motivo curto>` apenas na linha específica (nunca desabilitar lint globalmente).
 - Valide localmente com `./gradlew verifyLocalization` (ou `python3 -B scripts/verify_localization.py`) e `LocalizationCompletenessTest` — ambos fazem parte do gate de CI (`lintDebug` também barra `MissingTranslation`, `ExtraTranslation`, `StringFormatInvalid`, `StringFormatMatches`, `ImpliedQuantity` e `HardcodedText`).
+
+### 14. Telemetria de Uso (`UsageTelemetry`)
+- Ao planejar, refinar ou implementar qualquer nova feature, tela, sub-aba ou sub-recurso relevante ao usuário, avalie explicitamente se ela está coberta pela telemetria local (`app/src/main/java/com/gymslut/app/core/telemetry/UsageTelemetry.kt`). Se não precisar de evento novo (ex.: refactor interno sem interação nova), registre `N/A — <motivo>` na issue ou no PR.
+- Quando adicionar um novo evento em `UsageEventType`:
+  - Registre os metadados correspondentes em `UsageTelemetryCatalog` (`featureGroup`, `kind`, `trackedSinceIsoDate` em formato ISO `YYYY-MM-DD`, e `isHighFrequencyDeduplicated` quando aplicável), incrementando `CATALOG_VERSION` quando fizer sentido para análises comparativas.
+  - Mantenha o invariante **zero payload pessoal**: persista apenas o `storageKey` allowlisted + timestamp UTC em milissegundos (nunca texto digitado, cargas, repetições, valores de saúde, RIR ou IDs de registros).
+  - Para ações de alta frequência (ex.: concluir séries, marcar itens de compra, alternar filtros), aplique **dedupe em memória por sessão ou dia** para evitar inflar `usage_events`.
+  - Mantenha defaults `NoOpUsageTelemetry` em construtores secundários de ViewModels usados por testes e cubra o novo evento com teste unitário no catálogo e no ponto instrumentado.
+  - Preserve a compatibilidade com `BackupPayloadValidator` (`app/src/main/java/com/gymslut/app/data/repository/BackupPayloadValidator.kt`): ao remover uma feature, **não** apague imediatamente um `storageKey` histórico sem decidir compatibilidade com backups antigos (prefira manter ou deprecar no catálogo para não quebrar restore).
+  - Lembre que `-keepclassmembers enum com.gymslut.app.core.telemetry.UsageEventType` já está registrado em `app/proguard-rules.pro`.
+
