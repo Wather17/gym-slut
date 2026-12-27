@@ -256,7 +256,12 @@ class HealthViewModel internal constructor(
     }
 
     fun selectWindow(option: HealthWindowOption) {
-        selectedWindowFlow.value = option
+        if (selectedWindowFlow.value != option) {
+            selectedWindowFlow.value = option
+            viewModelScope.launch {
+                usageTelemetry.record(UsageEventType.HEALTH_WINDOW_CHANGED)
+            }
+        }
     }
 
     fun refreshDate() {
@@ -342,6 +347,7 @@ class HealthViewModel internal constructor(
                 recordedAtEpochMs = nowMs,
                 createdAtEpochMs = nowMs
             )
+            usageTelemetry.record(UsageEventType.HYDRATION_QUICK_ADDED)
             val formatted = HealthFormatters.formatHydrationMl(volumeMl, activeLocale())
             feedbackFlow.value = string(
                 R.string.health_hydration_added_plus,
@@ -380,6 +386,7 @@ class HealthViewModel internal constructor(
                 recordedAtEpochMs = recordedAtMs,
                 createdAtEpochMs = nowMs
             )
+            usageTelemetry.record(UsageEventType.HYDRATION_CUSTOM_ADDED)
             val formatted = HealthFormatters.formatHydrationMl(volumeMl, activeLocale())
             feedbackFlow.value = string(
                 R.string.health_hydration_added,
@@ -406,6 +413,7 @@ class HealthViewModel internal constructor(
                 volumeMl = volumeMl,
                 createdAtEpochMs = nowMs
             )
+            usageTelemetry.record(UsageEventType.HYDRATION_DAILY_SET)
             val formatted = HealthFormatters.formatHydrationMl(volumeMl, activeLocale())
             feedbackFlow.value = string(
                 R.string.health_hydration_total_saved,
@@ -486,6 +494,7 @@ class HealthViewModel internal constructor(
             try {
                 val result = importer.commitImport(preview, selection)
                 pendingSamsungImportFlow.value = null
+                usageTelemetry.record(UsageEventType.SAMSUNG_HEALTH_IMPORTED)
                 feedbackFlow.value = formatSamsungHealthImportSummary(localizedContext(), result)
             } catch (ce: CancellationException) {
                 throw ce

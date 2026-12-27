@@ -278,6 +278,18 @@ class ActiveWorkoutViewModel @Inject constructor(
         }
     }
 
+    private val recordedSessionEventsLock = Any()
+    private val recordedSessionEvents = mutableSetOf<UsageEventType>()
+
+    private fun recordOncePerSession(eventType: UsageEventType) {
+        val shouldRecord = synchronized(recordedSessionEventsLock) {
+            recordedSessionEvents.add(eventType)
+        }
+        if (shouldRecord) {
+            viewModelScope.launch { usageTelemetry.record(eventType) }
+        }
+    }
+
     fun keepPreviousProgression(exerciseOrderIndex: Int) {
         val group = uiState.value.exerciseGroups.firstOrNull {
             it.exerciseOrderIndex == exerciseOrderIndex
@@ -305,6 +317,7 @@ class ActiveWorkoutViewModel @Inject constructor(
                 preferencesRepository.dismissProgressionExercise(sessionId, dismissedExerciseId)
             }
             sessionRepository.updateSets(restoredSets)
+            usageTelemetry.record(UsageEventType.WORKOUT_PROGRESSION_KEPT_PREVIOUS)
         }
     }
 
@@ -348,6 +361,9 @@ class ActiveWorkoutViewModel @Inject constructor(
         val sanitized = rir?.coerceIn(0, 4)
         viewModelScope.launch {
             sessionRepository.updateSetRir(set.id, sanitized)
+            if (sanitized != null) {
+                recordOncePerSession(UsageEventType.WORKOUT_RIR_USED)
+            }
         }
     }
 
@@ -359,6 +375,7 @@ class ActiveWorkoutViewModel @Inject constructor(
         }
         viewModelScope.launch {
             sessionRepository.updateSetType(set.id, nextType)
+            recordOncePerSession(UsageEventType.WORKOUT_WARMUP_TOGGLED)
         }
     }
 
@@ -370,6 +387,7 @@ class ActiveWorkoutViewModel @Inject constructor(
                 exerciseOrderIndex = group.exerciseOrderIndex,
                 hasDiscomfort = next
             )
+            recordOncePerSession(UsageEventType.WORKOUT_DISCOMFORT_TOGGLED)
         }
     }
 
@@ -378,6 +396,9 @@ class ActiveWorkoutViewModel @Inject constructor(
         val next = if (current == readiness) null else readiness
         viewModelScope.launch {
             sessionRepository.updateSessionReadiness(sessionId, next)
+            if (next != null) {
+                recordOncePerSession(UsageEventType.WORKOUT_READINESS_SET)
+            }
         }
     }
 
@@ -411,14 +432,17 @@ class ActiveWorkoutViewModel @Inject constructor(
 
     fun addTimerSeconds(deltaSeconds: Int) {
         restTimerSessionManager.addSeconds(deltaSeconds)
+        recordOncePerSession(UsageEventType.WORKOUT_REST_TIMER_ADJUSTED)
     }
 
     fun toggleTimerPause() {
         restTimerSessionManager.togglePause()
+        recordOncePerSession(UsageEventType.WORKOUT_REST_TIMER_ADJUSTED)
     }
 
     fun skipTimer() {
         restTimerSessionManager.skip()
+        recordOncePerSession(UsageEventType.WORKOUT_REST_TIMER_ADJUSTED)
     }
 
     fun addExtraSet(exerciseOrderIndex: Int) {
@@ -427,6 +451,7 @@ class ActiveWorkoutViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 sessionRepository.addExtraSet(sessionId, exerciseOrderIndex)
+                usageTelemetry.record(UsageEventType.WORKOUT_EXTRA_SET_ADDED)
             } catch (_: IllegalArgumentException) {
             } catch (_: IllegalStateException) {
             } finally {
@@ -479,6 +504,7 @@ class ActiveWorkoutViewModel @Inject constructor(
                     alsoUpdateTemplate = alsoUpdateTemplate
                 )
                 restTimerSessionManager.onSessionExerciseReplaced(sessionId, group.exerciseOrderIndex)
+                usageTelemetry.record(UsageEventType.WORKOUT_EXERCISE_REPLACED)
             } catch (_: IllegalArgumentException) {
             } catch (_: IllegalStateException) {
             } finally {
@@ -502,6 +528,7 @@ class ActiveWorkoutViewModel @Inject constructor(
                     alsoUpdateTemplate = alsoUpdateTemplate
                 )
                 restTimerSessionManager.onSessionExerciseRemoved(sessionId, group.exerciseOrderIndex)
+                usageTelemetry.record(UsageEventType.WORKOUT_EXERCISE_REMOVED)
             } catch (_: IllegalArgumentException) {
             } catch (_: IllegalStateException) {
             } finally {
@@ -527,6 +554,7 @@ class ActiveWorkoutViewModel @Inject constructor(
                     restSeconds = restSeconds,
                     alsoUpdateTemplate = alsoUpdateTemplate
                 )
+                usageTelemetry.record(UsageEventType.WORKOUT_EXERCISE_ADDED)
             } catch (_: IllegalArgumentException) {
             } catch (_: IllegalStateException) {
             } finally {
@@ -566,6 +594,7 @@ class ActiveWorkoutViewModel @Inject constructor(
                     localDismissedProgressionExerciseIds.value = emptySet()
                     preferencesRepository.clearDismissedProgressionForSession(sessionId)
                 }
+                usageTelemetry.record(UsageEventType.WORKOUT_DISCARDED)
                 onDiscarded()
             } finally {
                 isClosingSession = false

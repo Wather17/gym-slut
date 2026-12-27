@@ -194,6 +194,7 @@ class PlansViewModel internal constructor(
     fun activatePlan(plan: TrainingPlanEntity) {
         viewModelScope.launch {
             planRepository.setActivePlan(plan.id)
+            usageTelemetry.record(UsageEventType.TRAINING_PLAN_ACTIVATED)
             feedbackMessage.value = str(
                 R.string.plans_feedback_plan_activated,
                 plan.name,
@@ -439,6 +440,9 @@ class PlansViewModel internal constructor(
     }
 
     fun notifyPromptCopied(includedHistory: Boolean = false) {
+        viewModelScope.launch {
+            usageTelemetry.record(UsageEventType.TRAINING_PLAN_AI_PROMPT_COPIED)
+        }
         feedbackMessage.value = if (includedHistory) {
             str(
                 R.string.plans_feedback_prompt_copied_with_history,
