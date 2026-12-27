@@ -29,7 +29,9 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
@@ -232,6 +234,80 @@ class ActiveWorkoutViewModelTest {
         assertEquals(5, restored[2].reps)
         assertTrue(restored[2].completed)
         job.cancel()
+    }
+
+    @Test
+    fun dismissedProgression_persistsAcrossViewModelRecreationAndClearsOnFinishOrDiscard() = runTest(testDispatcher) {
+        planRepo.exercises = listOf(planRepo.exercises.single().copy(targetRepsMin = 8))
+        sessionRepo.setsFlow.value = listOf(
+            SessionSetEntity(1L, 1L, 5L, "Supino Reto", "Supino Reto", 0, 1, 82.5, 8),
+            SessionSetEntity(2L, 1L, 5L, "Supino Reto", "Supino Reto", 0, 2, 82.5, 8)
+        )
+        sessionRepo.historyFor(5L).value = listOf(
+            historyRow(20L, 2_000L, "Supino Reto", 80.0, 12, setNumber = 1),
+            historyRow(20L, 2_000L, "Supino Reto", 80.0, 12, setNumber = 2)
+        )
+        val timerManager = RestTimerSessionManager(
+            ElapsedTimeProvider { nowMs },
+            prefsRepo,
+            notifier,
+            serviceController,
+            backgroundScope
+        )
+        val vm1 = ActiveWorkoutViewModel(
+            SavedStateHandle(mapOf("sessionId" to 1L)),
+            sessionRepo,
+            planRepo,
+            catalogRepo,
+            prefsRepo,
+            timerManager
+        )
+        val job1 = launch { vm1.uiState.collect() }
+        advanceUntilIdle()
+        assertEquals(
+            ProgressionSuggestionEngine.Suggestion.Guidance.INCREASE_LOAD,
+            vm1.uiState.value.exerciseGroups.single().progressionSuggestion?.guidance
+        )
+        vm1.keepPreviousProgression(0)
+        advanceUntilIdle()
+        job1.cancel()
+
+        // Recria ViewModel para a mesma sessão: sugestão deve continuar oculta.
+        val vm2 = ActiveWorkoutViewModel(
+            SavedStateHandle(mapOf("sessionId" to 1L)),
+            sessionRepo,
+            planRepo,
+            catalogRepo,
+            prefsRepo,
+            timerManager
+        )
+        val job2 = launch { vm2.uiState.collect() }
+        advanceUntilIdle()
+        assertNull(vm2.uiState.value.exerciseGroups.single().progressionSuggestion)
+
+        // Finalizar limpa o estado da sessão no PreferencesRepository.
+        vm2.finishWorkout {}
+        advanceUntilIdle()
+        assertEquals(emptySet<Long>(), prefsRepo.observeDismissedProgressionExerciseIds(1L).first())
+        job2.cancel()
+
+        // Novo descarte em outra sessão também limpa corretamente.
+        prefsRepo.dismissProgressionExercise(2L, 5L)
+        val vm3 = ActiveWorkoutViewModel(
+            SavedStateHandle(mapOf("sessionId" to 2L)),
+            sessionRepo,
+            planRepo,
+            catalogRepo,
+            prefsRepo,
+            timerManager
+        )
+        val job3 = launch { vm3.uiState.collect() }
+        advanceUntilIdle()
+        assertNull(vm3.uiState.value.exerciseGroups.single().progressionSuggestion)
+        vm3.discardWorkout {}
+        advanceUntilIdle()
+        assertEquals(emptySet<Long>(), prefsRepo.observeDismissedProgressionExerciseIds(2L).first())
+        job3.cancel()
     }
 
     @Test
@@ -829,6 +905,7 @@ class ActiveWorkoutViewModelTest {
 
     private class FakeWorkoutPreferencesRepository : PreferencesRepository {
         private val workoutFlow = MutableStateFlow(WorkoutPreferences())
+        private val dismissedBySession = MutableStateFlow<Map<Long, Set<Long>>>(emptyMap())
         override val themeMode: Flow<ThemeMode> = flowOf(ThemeMode.DARK)
         override val workoutPreferences: Flow<WorkoutPreferences> = workoutFlow
         override suspend fun setThemeMode(mode: ThemeMode) = Unit
@@ -846,6 +923,18 @@ class ActiveWorkoutViewModelTest {
 
         override suspend fun setRestTimerVibrationEnabled(enabled: Boolean) {
             workoutFlow.value = workoutFlow.value.copy(restTimerVibrationEnabled = enabled)
+        }
+
+        override fun observeDismissedProgressionExerciseIds(sessionId: Long): Flow<Set<Long>> =
+            dismissedBySession.map { it[sessionId].orEmpty() }
+
+        override suspend fun dismissProgressionExercise(sessionId: Long, exerciseId: Long) {
+            val current = dismissedBySession.value
+            dismissedBySession.value = current + (sessionId to (current[sessionId].orEmpty() + exerciseId))
+        }
+
+        override suspend fun clearDismissedProgressionForSession(sessionId: Long) {
+            dismissedBySession.value = dismissedBySession.value - sessionId
         }
     }
 

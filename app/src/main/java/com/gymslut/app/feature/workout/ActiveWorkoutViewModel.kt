@@ -31,6 +31,7 @@ import com.gymslut.app.feature.catalog.snapshotReferenceUiData
 import com.gymslut.app.feature.catalog.toReferenceUiData
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -43,6 +44,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import javax.inject.Inject
 
@@ -77,7 +79,11 @@ class ActiveWorkoutViewModel @Inject constructor(
 
     private val pickerSearchQuery = MutableStateFlow("")
     private val pickerMuscleFilter = MutableStateFlow<MuscleGroup?>(null)
-    private val dismissedProgressionExerciseIds = MutableStateFlow<Set<Long>>(emptySet())
+    private val localDismissedProgressionExerciseIds = MutableStateFlow<Set<Long>>(emptySet())
+    private val dismissedProgressionExerciseIds: Flow<Set<Long>> = combine(
+        preferencesRepository.observeDismissedProgressionExerciseIds(sessionId),
+        localDismissedProgressionExerciseIds
+    ) { persisted, local -> persisted + local }
 
     private fun filterTimerState(state: RestTimerState): RestTimerState =
         if (state.ownerSessionId != null && state.ownerSessionId != sessionId) {
@@ -279,9 +285,10 @@ class ActiveWorkoutViewModel @Inject constructor(
         val group = uiState.value.exerciseGroups.firstOrNull {
             it.exerciseOrderIndex == exerciseOrderIndex
         } ?: return
-        group.exerciseId?.let { exerciseId ->
-            dismissedProgressionExerciseIds.value =
-                dismissedProgressionExerciseIds.value + exerciseId
+        val dismissedExerciseId = group.exerciseId
+        if (dismissedExerciseId != null) {
+            localDismissedProgressionExerciseIds.value =
+                localDismissedProgressionExerciseIds.value + dismissedExerciseId
         }
         val previousBySetNumber = group.previousSessionSets.associateBy { it.setNumber }
         val fallbackLastSet = group.previousSessionSets.maxByOrNull { it.setNumber }
@@ -297,6 +304,9 @@ class ActiveWorkoutViewModel @Inject constructor(
                 )
             }
         viewModelScope.launch {
+            if (dismissedExerciseId != null) {
+                preferencesRepository.dismissProgressionExercise(sessionId, dismissedExerciseId)
+            }
             sessionRepository.updateSets(restoredSets)
         }
     }
@@ -498,6 +508,10 @@ class ActiveWorkoutViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 sessionRepository.finishSession(sessionId)
+                withContext(NonCancellable) {
+                    localDismissedProgressionExerciseIds.value = emptySet()
+                    preferencesRepository.clearDismissedProgressionForSession(sessionId)
+                }
                 usageTelemetry.record(UsageEventType.WORKOUT_FINISHED)
                 runCatching { cloudBackupScheduler.schedulePostWorkoutBackup() }
                 onFinished()
@@ -514,6 +528,10 @@ class ActiveWorkoutViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 sessionRepository.discardSession(sessionId)
+                withContext(NonCancellable) {
+                    localDismissedProgressionExerciseIds.value = emptySet()
+                    preferencesRepository.clearDismissedProgressionForSession(sessionId)
+                }
                 onDiscarded()
             } finally {
                 isClosingSession = false

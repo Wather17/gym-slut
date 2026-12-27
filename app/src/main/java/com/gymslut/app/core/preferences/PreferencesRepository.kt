@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
@@ -99,6 +100,12 @@ interface PreferencesRepository {
     suspend fun setIncludeTelemetryInBackup(enabled: Boolean) = Unit
     suspend fun setHealthConnectLastSyncEpochMs(epochMs: Long?) = Unit
     suspend fun setHealthConnectInitialBackfillCompleted(completed: Boolean) = Unit
+
+    /** Estado efêmero de UI por sessão em andamento (excluído do backup .zip/R2). */
+    fun observeDismissedProgressionExerciseIds(sessionId: Long): Flow<Set<Long>> = flowOf(emptySet())
+    suspend fun dismissProgressionExercise(sessionId: Long, exerciseId: Long) = Unit
+    suspend fun clearDismissedProgressionForSession(sessionId: Long) = Unit
+
     suspend fun resetToDefaults() {
         setThemeMode(ThemeMode.DEFAULT)
         setKeepScreenOn(true)
@@ -316,6 +323,28 @@ class DataStorePreferencesRepository internal constructor(
         }
     }
 
+    override fun observeDismissedProgressionExerciseIds(sessionId: Long): Flow<Set<Long>> =
+        safeData.map { prefs ->
+            prefs[dismissedProgressionKey(sessionId)]
+                ?.mapNotNull { it.toLongOrNull() }
+                ?.toSet()
+                .orEmpty()
+        }
+
+    override suspend fun dismissProgressionExercise(sessionId: Long, exerciseId: Long) {
+        val key = dismissedProgressionKey(sessionId)
+        dataStore.edit { prefs ->
+            val current = prefs[key].orEmpty()
+            prefs[key] = current + exerciseId.toString()
+        }
+    }
+
+    override suspend fun clearDismissedProgressionForSession(sessionId: Long) {
+        dataStore.edit { prefs ->
+            prefs.remove(dismissedProgressionKey(sessionId))
+        }
+    }
+
     override suspend fun resetToDefaults() {
         dataStore.edit { prefs ->
             prefs.clear()
@@ -323,6 +352,9 @@ class DataStorePreferencesRepository internal constructor(
     }
 
     internal companion object {
+        fun dismissedProgressionKey(sessionId: Long) =
+            stringSetPreferencesKey("dismissed_progression_exercise_ids_$sessionId")
+
         val THEME_MODE_KEY = stringPreferencesKey("theme_mode")
         val KEEP_SCREEN_ON_KEY = booleanPreferencesKey("keep_screen_on")
         val HAPTIC_FEEDBACK_KEY = booleanPreferencesKey("haptic_feedback_enabled")

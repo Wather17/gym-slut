@@ -199,6 +199,29 @@ class DataStorePreferencesRepositoryTest {
         assertEquals(true, repo.telemetryCollectionEnabled.first())
     }
 
+    @Test
+    fun dismissedProgressionExerciseIds_persistsPerSessionClearsAndResets() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val repo = DataStorePreferencesRepository(context)
+        repo.resetToDefaults()
+
+        assertEquals(emptySet<Long>(), repo.observeDismissedProgressionExerciseIds(1L).first())
+
+        repo.dismissProgressionExercise(sessionId = 1L, exerciseId = 10L)
+        repo.dismissProgressionExercise(sessionId = 1L, exerciseId = 20L)
+        repo.dismissProgressionExercise(sessionId = 2L, exerciseId = 30L)
+
+        assertEquals(setOf(10L, 20L), repo.observeDismissedProgressionExerciseIds(1L).first())
+        assertEquals(setOf(30L), repo.observeDismissedProgressionExerciseIds(2L).first())
+
+        repo.clearDismissedProgressionForSession(1L)
+        assertEquals(emptySet<Long>(), repo.observeDismissedProgressionExerciseIds(1L).first())
+        assertEquals(setOf(30L), repo.observeDismissedProgressionExerciseIds(2L).first())
+
+        repo.resetToDefaults()
+        assertEquals(emptySet<Long>(), repo.observeDismissedProgressionExerciseIds(2L).first())
+    }
+
     private suspend fun assertRejects(block: suspend () -> Unit) {
         try {
             block()
