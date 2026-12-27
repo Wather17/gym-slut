@@ -51,7 +51,7 @@ class ShoppingListViewModel @Inject constructor(
     foodPriceRepository: FoodPriceRepository,
     private val shoppingRepository: ShoppingRepository,
     private val usageTelemetry: com.gymslut.app.core.telemetry.UsageTelemetry = com.gymslut.app.core.telemetry.NoOpUsageTelemetry,
-    private val currentDateProvider: com.gymslut.app.core.time.CurrentDateProvider = com.gymslut.app.core.time.CurrentDateProvider { java.time.LocalDate.now() }
+    private val currentDateProvider: com.gymslut.app.core.time.CurrentDateProvider? = null
 ) : ViewModel() {
 
     internal constructor(
@@ -65,10 +65,11 @@ class ShoppingListViewModel @Inject constructor(
         foodPriceRepository = foodPriceRepository,
         shoppingRepository = shoppingRepository,
         usageTelemetry = com.gymslut.app.core.telemetry.NoOpUsageTelemetry,
-        currentDateProvider = com.gymslut.app.core.time.CurrentDateProvider { java.time.LocalDate.now() }
+        currentDateProvider = null
     )
 
     private var lastCheckedRecordedDate: java.time.LocalDate? = null
+    private var recordedItemCheckedFallback: Boolean = false
 
     private val periodWeeks = MutableStateFlow(1)
     private val pickerSearch = MutableStateFlow("")
@@ -148,9 +149,22 @@ class ShoppingListViewModel @Inject constructor(
     )
 
     private fun recordItemCheckedOncePerDay() {
-        val today = currentDateProvider.today()
-        if (lastCheckedRecordedDate != today) {
-            lastCheckedRecordedDate = today
+        val provider = currentDateProvider
+        val shouldRecord = if (provider != null) {
+            val today = provider.today()
+            if (lastCheckedRecordedDate != today) {
+                lastCheckedRecordedDate = today
+                true
+            } else {
+                false
+            }
+        } else if (!recordedItemCheckedFallback) {
+            recordedItemCheckedFallback = true
+            true
+        } else {
+            false
+        }
+        if (shouldRecord) {
             viewModelScope.launch {
                 usageTelemetry.record(com.gymslut.app.core.telemetry.UsageEventType.SHOPPING_ITEM_CHECKED)
             }

@@ -37,7 +37,7 @@ class MealBudgetViewModel @Inject constructor(
     foodRepository: FoodRepository,
     foodPriceRepository: FoodPriceRepository,
     private val usageTelemetry: UsageTelemetry = NoOpUsageTelemetry,
-    private val currentDateProvider: CurrentDateProvider = CurrentDateProvider { LocalDate.now() }
+    private val currentDateProvider: CurrentDateProvider? = null
 ) : ViewModel() {
 
     internal constructor(
@@ -49,10 +49,11 @@ class MealBudgetViewModel @Inject constructor(
         foodRepository = foodRepository,
         foodPriceRepository = foodPriceRepository,
         usageTelemetry = NoOpUsageTelemetry,
-        currentDateProvider = CurrentDateProvider { LocalDate.now() }
+        currentDateProvider = null
     )
 
     private var lastDaysChangeRecordedDate: LocalDate? = null
+    private var recordedDaysChangeFallback: Boolean = false
     private val monthlyDaysInput = MutableStateFlow(MealBudgetCalculator.DEFAULT_MONTHLY_DAYS.toString())
 
     private val planDataFlow = mealPlanRepository.observeActivePlan().flatMapLatest { plan ->
@@ -107,9 +108,22 @@ class MealBudgetViewModel @Inject constructor(
     )
 
     private fun recordDaysChangedOncePerDay() {
-        val today = currentDateProvider.today()
-        if (lastDaysChangeRecordedDate != today) {
-            lastDaysChangeRecordedDate = today
+        val provider = currentDateProvider
+        val shouldRecord = if (provider != null) {
+            val today = provider.today()
+            if (lastDaysChangeRecordedDate != today) {
+                lastDaysChangeRecordedDate = today
+                true
+            } else {
+                false
+            }
+        } else if (!recordedDaysChangeFallback) {
+            recordedDaysChangeFallback = true
+            true
+        } else {
+            false
+        }
+        if (shouldRecord) {
             viewModelScope.launch {
                 usageTelemetry.record(UsageEventType.MEAL_BUDGET_DAYS_CHANGED)
             }
