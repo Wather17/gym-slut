@@ -6,9 +6,7 @@ import java.io.File
 
 class BackupCoverageGuardTest {
 
-    private val excludedEntities: Map<String, String> = mapOf(
-        "UsageEventEntity" to "A telemetria fica local neste issue; #276 adiciona inclusão opcional ao backup."
-    )
+    private val excludedEntities: Map<String, String> = emptyMap()
 
     @Test
     fun allDatabaseEntities_areCoveredByBackupDaoOrExplicitlyExcluded() {
