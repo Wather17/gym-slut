@@ -284,10 +284,11 @@ class ActiveWorkoutViewModel @Inject constructor(
                 dismissedProgressionExerciseIds.value + exerciseId
         }
         val previousBySetNumber = group.previousSessionSets.associateBy { it.setNumber }
+        val fallbackLastSet = group.previousSessionSets.maxByOrNull { it.setNumber }
         val restoredSets = group.sets
             .filterNot { it.completed }
             .mapNotNull { current ->
-                val previous = previousBySetNumber[current.setNumber] ?: return@mapNotNull null
+                val previous = previousBySetNumber[current.setNumber] ?: fallbackLastSet ?: return@mapNotNull null
                 current.copy(
                     weightKg = previous.weightKg,
                     reps = previous.reps,

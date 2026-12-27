@@ -33,6 +33,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -43,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -287,7 +289,13 @@ internal fun ActiveExerciseCard(
                             ProgressionSuggestionEngine.Suggestion.Guidance.INCREASE_DURATION
                         )
                     ) {
-                        GymSlutTextButton(onClick = onKeepPreviousProgression) {
+                        val focusManager = LocalFocusManager.current
+                        GymSlutTextButton(
+                            onClick = {
+                                focusManager.clearFocus()
+                                onKeepPreviousProgression()
+                            }
+                        ) {
                             Text(stringResource(R.string.active_workout_keep_previous_action))
                         }
                     }
@@ -444,6 +452,41 @@ private fun ActiveSetRow(
     var distanceKmText by remember(set.id) {
         mutableStateOf(ExerciseMetricsFormatter.distanceToInput(set.distanceKm))
     }
+    var weightFocused by remember(set.id) { mutableStateOf(false) }
+    var repsFocused by remember(set.id) { mutableStateOf(false) }
+    var durationFocused by remember(set.id) { mutableStateOf(false) }
+    var cardioMinutesFocused by remember(set.id) { mutableStateOf(false) }
+    var distanceFocused by remember(set.id) { mutableStateOf(false) }
+
+    LaunchedEffect(set.id, set.weightKg, weightFocused) {
+        if (!weightFocused && ActiveWorkoutViewModel.parseWeight(weightText) != set.weightKg) {
+            weightText = formatWeightInput(set.weightKg)
+        }
+    }
+    LaunchedEffect(set.id, set.reps, repsFocused) {
+        if (!repsFocused && repsText.trim().toIntOrNull() != set.reps) {
+            repsText = set.reps.toString()
+        }
+    }
+    LaunchedEffect(set.id, set.durationSeconds, durationFocused) {
+        val targetDuration = set.durationSeconds ?: 45
+        if (!durationFocused && durationSecondsText.trim().toIntOrNull() != targetDuration) {
+            durationSecondsText = targetDuration.toString()
+        }
+    }
+    LaunchedEffect(set.id, set.durationSeconds, cardioMinutesFocused) {
+        val targetSeconds = set.durationSeconds ?: 1200
+        val currentSeconds = ExerciseMetricsFormatter.parseDecimalInput(cardioMinutesText)
+            ?.let { Math.round(it * 60.0).toInt() }
+        if (!cardioMinutesFocused && currentSeconds != targetSeconds) {
+            cardioMinutesText = ExerciseMetricsFormatter.secondsToMinutesInput(targetSeconds)
+        }
+    }
+    LaunchedEffect(set.id, set.distanceKm, distanceFocused) {
+        if (!distanceFocused && ExerciseMetricsFormatter.parseDecimalInput(distanceKmText) != set.distanceKm) {
+            distanceKmText = ExerciseMetricsFormatter.distanceToInput(set.distanceKm)
+        }
+    }
 
     val rowBackground = if (set.completed) {
         GymSlutTheme.colors.primaryContainer.copy(alpha = 0.35f) // ds-ignore: subtle completed set row tint
@@ -484,6 +527,7 @@ private fun ActiveSetRow(
                         weightText = value
                         onWeightChange(value)
                     },
+                    onFocusChange = { weightFocused = it },
                     onFocusLost = {
                         if (ActiveWorkoutViewModel.parseWeight(weightText) == null) {
                             weightText = formatWeightInput(set.weightKg)
@@ -501,6 +545,7 @@ private fun ActiveSetRow(
                         repsText = value
                         onRepsChange(value)
                     },
+                    onFocusChange = { repsFocused = it },
                     onFocusLost = {
                         val parsed = repsText.trim().toIntOrNull()?.takeIf { it >= 0 }
                         if (parsed == null) {
@@ -521,6 +566,7 @@ private fun ActiveSetRow(
                         repsText = value
                         onRepsChange(value)
                     },
+                    onFocusChange = { repsFocused = it },
                     onFocusLost = {
                         val parsed = repsText.trim().toIntOrNull()?.takeIf { it >= 0 }
                         if (parsed == null) {
@@ -541,6 +587,7 @@ private fun ActiveSetRow(
                         durationSecondsText = value
                         onDurationSecondsChange(value)
                     },
+                    onFocusChange = { durationFocused = it },
                     onFocusLost = {
                         val parsed = durationSecondsText.trim().toIntOrNull()?.takeIf { it >= 0 }
                         if (parsed == null) {
@@ -561,6 +608,7 @@ private fun ActiveSetRow(
                         cardioMinutesText = value
                         onCardioMinutesChange(value)
                     },
+                    onFocusChange = { cardioMinutesFocused = it },
                     onFocusLost = {
                         val parsed = ExerciseMetricsFormatter.parseDecimalInput(cardioMinutesText)
                             ?.takeIf { it >= 0.0 }
@@ -582,6 +630,7 @@ private fun ActiveSetRow(
                         distanceKmText = value
                         onDistanceKmChange(value)
                     },
+                    onFocusChange = { distanceFocused = it },
                     onFocusLost = {
                         val trimmed = distanceKmText.trim()
                         if (trimmed.isNotEmpty()) {
@@ -669,6 +718,7 @@ private fun ActiveSetRow(
 private fun CompactNumericInput(
     value: String,
     onValueChange: (String) -> Unit,
+    onFocusChange: (Boolean) -> Unit = {},
     onFocusLost: () -> Unit = {},
     placeholder: String,
     contentDescriptionText: String,
@@ -720,6 +770,7 @@ private fun CompactNumericInput(
                             onFocusLost()
                         }
                         isFocused = focusState.isFocused
+                        onFocusChange(focusState.isFocused)
                     }
                     .semantics { contentDescription = contentDescriptionText },
                 decorationBox = { innerTextField ->
