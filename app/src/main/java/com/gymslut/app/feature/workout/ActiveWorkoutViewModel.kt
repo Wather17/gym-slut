@@ -584,7 +584,8 @@ class ActiveWorkoutViewModel @Inject constructor(
                     }
                     .mapNotNull { it.exerciseId }
                     .toSet()
-                val dismissedExerciseIds = localDismissedProgressionExerciseIds.value
+                val dismissedExerciseIds = localDismissedProgressionExerciseIds.value +
+                    preferencesRepository.observeDismissedProgressionExerciseIds(sessionId).first()
                 withContext(NonCancellable) {
                     completedExerciseIds.forEach { exerciseId ->
                         if (exerciseId in dismissedExerciseIds) {

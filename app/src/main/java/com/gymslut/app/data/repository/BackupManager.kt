@@ -629,6 +629,7 @@ class RoomBackupRepository internal constructor(
             exercises = validated.exercises.map { it.copy(customImagePath = null) }
         )
         swapMediaAndReplaceData(sanitized, stagingDir = null)
+        preferencesRepository?.clearAllProgressionCooldowns()
     }
 
     companion object {
