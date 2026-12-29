@@ -42,7 +42,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -74,12 +73,12 @@ import com.gymslut.app.core.telemetry.UsageEventType
 import com.gymslut.app.data.local.entity.FoodItemEntity
 import com.gymslut.app.data.local.entity.MealPlanEntity
 import com.gymslut.app.data.model.MealPlanTransferFoodDto
-import kotlinx.coroutines.launch
 
 enum class MealsHubTab(
     @StringRes val labelRes: Int,
     val usageEvent: UsageEventType
 ) {
+    OVERVIEW(R.string.meals_tab_overview, UsageEventType.SCREEN_MEAL_OVERVIEW_OPENED),
     PLANS(R.string.meals_tab_plans, UsageEventType.SCREEN_MEALS_OPENED),
     SHOPPING(R.string.meals_tab_shopping, UsageEventType.SCREEN_MEAL_SHOPPING_OPENED),
     BUDGET(R.string.meals_tab_budget, UsageEventType.SCREEN_MEAL_BUDGET_OPENED),
@@ -120,15 +119,16 @@ fun MealsHubScreen(
     foodCatalogViewModel: FoodCatalogViewModel = hiltViewModel(),
     mealTodaySummaryViewModel: MealTodaySummaryViewModel = hiltViewModel()
 ) {
-    val spacing = GymSlutTheme.spacing
-    val scope = rememberCoroutineScope()
-    var selectedTab by rememberSaveable { mutableStateOf(MealsHubTab.PLANS) }
+    var selectedTab by rememberSaveable { mutableStateOf(MealsHubTab.OVERVIEW) }
     var pendingFoodId by rememberSaveable { mutableStateOf<Long?>(null) }
     val plansState by mealPlansViewModel.uiState.collectAsStateWithLifecycle()
     val todayDietState by mealTodaySummaryViewModel.uiState.collectAsStateWithLifecycle()
     LifecycleResumeEffect(Unit) {
         mealTodaySummaryViewModel.refreshDate()
         onPauseOrDispose {}
+    }
+    LaunchedEffect(selectedTab) {
+        onSubTabViewed(selectedTab.usageEvent)
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -137,21 +137,18 @@ fun MealsHubScreen(
             onSelectTab = { newTab ->
                 if (newTab != selectedTab) {
                     selectedTab = newTab
-                    scope.launch { onSubTabViewed(newTab.usageEvent) }
                 }
             }
         )
 
         when (selectedTab) {
+            MealsHubTab.OVERVIEW -> MealDietOverviewContent(
+                state = todayDietState,
+                onCheckIn = mealTodaySummaryViewModel::selectStatus,
+                onGoToPlans = { selectedTab = MealsHubTab.PLANS },
+                modifier = Modifier.weight(1f)
+            )
             MealsHubTab.PLANS -> Column(Modifier.weight(1f)) {
-                if (todayDietState.plan != null) {
-                    MealTodaySummaryCard(
-                        state = todayDietState,
-                        onClick = { onOpenMealPlan(todayDietState.plan!!.id) },
-                        modifier = Modifier.padding(horizontal = spacing.lg),
-                        onCheckIn = mealTodaySummaryViewModel::selectStatus
-                    )
-                }
                 MealPlansListContent(
                     state = plansState,
                     onOpenMealPlan = onOpenMealPlan,

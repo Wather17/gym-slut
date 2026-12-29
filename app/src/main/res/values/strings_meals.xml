@@ -1,5 +1,6 @@
 <resources>
     <!-- Meals Hub -->
+    <string name="meals_tab_overview">Resumo</string>
     <string name="meals_tab_plans">Planos</string>
     <string name="meals_tab_shopping">Compras</string>
     <string name="meals_tab_budget">Orçamento</string>
@@ -27,6 +28,17 @@
 
     <!-- Meals Today Summary -->
     <string name="meals_today_title">Dieta de hoje</string>
+    <string name="meals_today_compact_progress">%1$d/%2$d registradas</string>
+    <string name="meals_today_compact_next">próxima: %1$s</string>
+    <string name="meals_today_compact_all_registered">Todas registradas (%1$d/%2$d)</string>
+    <string name="meals_today_compact_no_meals">Nenhuma refeição agendada hoje</string>
+    <string name="meals_today_compact_kcal">%1$s/%2$s kcal realizadas/meta</string>
+    <string name="meals_today_compact_adherence">Aderência 7d: %1$s%%</string>
+    <string name="meals_today_compact_insufficient">Coleta insuficiente para resumir</string>
+    <string name="meals_today_metric_no_target">sem meta</string>
+    <string name="meals_today_open_diet">Abrir Dieta ›</string>
+    <string name="meals_overview_empty_description">Ative ou crie um plano para ver as refeições de hoje, aderência e reavaliação.</string>
+    <string name="meals_overview_meals_section">Refeições de hoje</string>
     <string name="meals_today_no_active_plan">Nenhum plano alimentar ativo</string>
     <string name="meals_today_setup_cta">Configurar ›</string>
     <string name="meals_today_no_meals">Nenhuma refeição definida para hoje.</string>

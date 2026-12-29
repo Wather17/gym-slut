@@ -20,7 +20,7 @@ O menu inferior do Gym Slut é organizado em **4 abas lógicas** conforme o que 
 |---|---|---|
 | **Hoje** | *"O que eu faço agora?"* | Treino do dia (ou sessão ativa), resumo rápido da dieta, saúde, revisões vencidas da Academy e atalho da sequência. |
 | **Treino** | *"Meus treinos e biblioteca"* | **Planos** (ativo, divisões, editor, import JSON), **Biblioteca** (Exercícios & Aparelhos) e **Academy**. |
-| **Dieta** | *"Minha alimentação"* | **Planos**, **Compras**, **Orçamento** e **Alimentos**. |
+| **Dieta** | *"Minha alimentação"* | **Resumo**, **Planos**, **Compras**, **Orçamento** e **Alimentos**. |
 | **Progresso** | *"Estou evoluindo?"* | **Histórico** (sessões, PRs e cargas), **Medidas** (peso e cintura) e **Saúde** (sono, passos e hidratação). |
 
 No topo das 4 abas principais ficam o pill de **XP & Gamificação** (ex.: `Nv 12`, oculto quando desativado) e as **Configurações** (`⚙` — tema, lembretes, backup local `.zip`, Cloudflare R2 e privacidade).
@@ -139,6 +139,7 @@ Você pode conectar seu próprio bucket no **Cloudflare R2** (10 GB gratuitos no
 ## 8. Dieta, Compras, Orçamento e Importação JSON
 
 Na aba **Dieta**:
+- **Resumo:** é a aba inicial. Registre refeições do dia, veja kcal e macros realizados, aderência, tendências e notas de reavaliação/saúde. Em **Hoje**, o card mostra só o plano, progresso, uma métrica curta e o atalho **Abrir Dieta**.
 
 - **Alimentos:** catálogo pessoal pré-populado com 150 alimentos base em 8 categorias, referências nutricionais aproximadas e editáveis, fatores de conversão/rendimento e editor opcional de preços (`R$`). No editor, **Forma de compra** pode ser definida sem preço; se não configurada, usa primeiro a embalagem do preço cadastrado e, na ausência dela, a unidade/estado de referência do catálogo.
 - **Planos:** monte planos alimentares com refeições, combinações, porções, frequências semanais (`0..21`), troca rápida de frequência e substituição nutricional equivalente entre alimentos. No detalhe de um plano, alterne entre **Cardápio** e **Refeições** para atribuir uma combinação por refeição e dia da semana; planos antigos continuam usando a frequência manual até preencher o cardápio. Use **Distribuir na semana** para distribuir deterministicamente frequências de até sete dias.
@@ -147,7 +148,7 @@ Na aba **Dieta**:
 - **Metas nutricionais:** no detalhe do plano, toque em **Configurar metas** para preencher kcal, proteína, carboidratos e gordura manualmente, ou removê-las. O perfil metabólico (sexo biológico, idade, altura, atividade e objetivo) pode ser salvo separadamente e usado pela estimativa Mifflin–St Jeor. O peso sugerido vem da pesagem mais recente e pode ser editado; calcular não cria registros no histórico. A estimativa de calorias/macros é totalmente editável antes de salvar no plano e não substitui orientação profissional. A comparação **Planejado vs. Meta** acompanha o dia selecionado quando há cardápio; sem cardápio definido para aquele dia, usa a média diária semanal. A lista de planos mostra kcal e proteína quando configuradas.
 - **Importar JSON:** na seção **Planos**, toque em **Importar JSON** para colar texto (ou abrir arquivo `.json` de até 1 MB) seguindo o contrato versionado v1 documentado em [MEAL_PLAN_JSON_CONTRACT.md](MEAL_PLAN_JSON_CONTRACT.md). A prévia mostra alimentos vinculados automaticamente, novos alimentos em `foods[]` e pendências/ambiguidades para resolução antes da gravação atômica.
 - **Compras e Orçamento:** gere listas de compras consolidadas a partir das frequências reais do plano ativo e acompanhe o custo por combinação, diário, semanal e mensal. As parcelas são convertidas para a forma de compra; quando faltar rendimento ou fator de unidade, a quantidade original fica visível separadamente com **Conversão pendente**. Exemplo: 250 g de arroz preparado, 4 vezes na semana, com rendimento 2,5 resulta em 400 g crus para uma semana, mesmo sem preço cadastrado.
-- **Dieta de hoje:** os resumos na aba **Planos** e na tela inicial **Hoje** mostram o plano ativo e refeições atribuídas ao dia local. Toque no resumo de Hoje para abrir a aba Dieta.
+- **Dieta de hoje:** o **Resumo** e o card compacto em **Hoje** mostram o plano ativo e refeições atribuídas ao dia local. Toque em **Abrir Dieta** para abrir o Resumo.
 
 ---
 
@@ -174,7 +175,7 @@ Acompanhe XP, nível, patente, sequência de consistência, semanas firmes/ativa
 - **Constância saudável (sem cobrar pesagem diária):** sua sequência global, semanas ativas (`>= 5` dias ativos na semana Seg–Dom) e **Dias completos** consideram **Treinos, Dieta e Gym Academy**. Registrar peso ou cintura continua somando XP e progredindo conquistas de **Medidas**, mas não quebra nem mantém o streak para não incentivar pesagens diárias artificiais.
 - **Semanas consistentes e dieta:** acompanhe **Semanas firmes** (`>= 3` treinos por semana Seg–Dom) e a diferença entre **Dias registrados** (inclui `Fora do plano`) e **Dias aderentes** (sem refeições fora do plano). Dias de descanso do plano ativo preservam a sequência.
 - **Próximos marcos, categorias e filtros:** a tela **Progresso & Conquistas** destaca até **3 próximos marcos** mais perto do desbloqueio e permite filtrar as 35 conquistas por status (`Todas`, `Em progresso`, `Desbloqueadas`) e por categoria (`Constância`, `Treinos`, `Dieta`, `Medidas`, `Gym Academy`, `Dia Completo`). Conquistas não concedem XP bônus.
-- **Card discreto em Hoje e opt-out:** o card compacto aparece na aba **Hoje** somente quando a gamificação está ativa. Para ligar ou desligar, use **Configurações → Gamificação (XP, níveis e streaks)** (ligada por padrão e incluída no backup `.zip`).
+- **Acesso e opt-out:** o pill de nível aparece na barra superior das abas principais quando a gamificação está ativa. Para ligar ou desligar, use **Configurações → Gamificação (XP, níveis e streaks)** (ligada por padrão e incluída no backup `.zip`).
 - **Detalhes técnicos:** consulte [GAMIFICATION.md](GAMIFICATION.md).
 
 ---

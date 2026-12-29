@@ -41,8 +41,9 @@ data class UsageEventMetadata(
 
 /** Source of truth for static metadata covering every [UsageEventType]. */
 object UsageTelemetryCatalog {
-    const val CATALOG_VERSION: Int = 2
+    const val CATALOG_VERSION: Int = 3
     private const val V2_TRACKED_SINCE = "2026-12-27"
+    private const val V3_TRACKED_SINCE = "2026-12-29"
 
     val allMetadata: List<UsageEventMetadata> = listOf(
         // Screens (baseline)
@@ -53,6 +54,7 @@ object UsageTelemetryCatalog {
         UsageEventMetadata(UsageEventType.SCREEN_ACTIVE_WORKOUT_OPENED, TelemetryFeatureGroup.ACTIVE_WORKOUT, TelemetryEventKind.SCREEN),
         UsageEventMetadata(UsageEventType.SCREEN_CATALOG_OPENED, TelemetryFeatureGroup.CATALOG, TelemetryEventKind.SCREEN),
         UsageEventMetadata(UsageEventType.SCREEN_MEALS_OPENED, TelemetryFeatureGroup.MEALS, TelemetryEventKind.SCREEN),
+        UsageEventMetadata(UsageEventType.SCREEN_MEAL_OVERVIEW_OPENED, TelemetryFeatureGroup.MEALS, TelemetryEventKind.SCREEN, V3_TRACKED_SINCE),
         UsageEventMetadata(UsageEventType.SCREEN_MEAL_PLAN_DETAIL_OPENED, TelemetryFeatureGroup.MEALS, TelemetryEventKind.SCREEN),
         UsageEventMetadata(UsageEventType.SCREEN_MEAL_OPTION_EDITOR_OPENED, TelemetryFeatureGroup.MEALS, TelemetryEventKind.SCREEN),
         UsageEventMetadata(UsageEventType.SCREEN_HISTORY_OPENED, TelemetryFeatureGroup.HISTORY, TelemetryEventKind.SCREEN),

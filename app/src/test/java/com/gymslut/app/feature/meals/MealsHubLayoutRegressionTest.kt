@@ -137,7 +137,7 @@ class MealsHubLayoutRegressionTest {
 
     @Test
     fun mealsTabBar_chipsStaySingleLineAndScroll_atLargeFontScale() {
-        var selected: MealsHubTab = MealsHubTab.PLANS
+        var selected: MealsHubTab = MealsHubTab.OVERVIEW
         composeRule.setContent {
             val baseDensity = LocalDensity.current
             CompositionLocalProvider(
@@ -155,7 +155,7 @@ class MealsHubLayoutRegressionTest {
         }
 
         val bar = composeRule.onNodeWithTag("meals_tab_bar")
-        val tabs = listOf("Planos", "Compras", "Orçamento", "Alimentos")
+        val tabs = listOf("Resumo", "Planos", "Compras", "Orçamento", "Alimentos")
         val heights = tabs.map { label ->
             bar.performScrollToNode(androidx.compose.ui.test.hasText(label))
             val bounds = composeRule.onNodeWithText(label, useUnmergedTree = true).getUnclippedBoundsInRoot()

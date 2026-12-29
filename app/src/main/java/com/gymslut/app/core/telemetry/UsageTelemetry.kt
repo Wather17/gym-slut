@@ -22,6 +22,7 @@ enum class UsageEventType(val storageKey: String) {
     SCREEN_ACTIVE_WORKOUT_OPENED("screen.active_workout.opened"),
     SCREEN_CATALOG_OPENED("screen.catalog.opened"),
     SCREEN_MEALS_OPENED("screen.meals.opened"),
+    SCREEN_MEAL_OVERVIEW_OPENED("screen.meal_overview.opened"),
     SCREEN_MEAL_PLAN_DETAIL_OPENED("screen.meal_plan_detail.opened"),
     SCREEN_MEAL_OPTION_EDITOR_OPENED("screen.meal_option_editor.opened"),
     SCREEN_HISTORY_OPENED("screen.history.opened"),

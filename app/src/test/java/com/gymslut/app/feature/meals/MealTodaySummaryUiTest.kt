@@ -1,6 +1,7 @@
 package com.gymslut.app.feature.meals
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -66,6 +67,38 @@ class MealTodaySummaryUiTest {
         composeRule.runOnIdle {
             assertEquals(MealCheckInStatus.SWAPPED_OPTION to 11L, selected)
         }
+    }
+
+    @Test
+    fun compactCardShowsProgressNextMealAndOpenDietWithoutMealList() {
+        var opened = false
+        composeRule.setContent {
+            GymSlutTheme {
+                MealTodayCompactCard(state = sampleState(), onClick = { opened = true })
+            }
+        }
+        composeRule.onNode(hasText("0/1 registradas", substring = true)).assertIsDisplayed()
+        composeRule.onNode(hasText("próxima: Café da manhã", substring = true)).assertIsDisplayed()
+        composeRule.onNodeWithText("Programada").assertDoesNotExist()
+        composeRule.onNodeWithText("Abrir Dieta ›").assertIsDisplayed().performClick()
+        composeRule.runOnIdle { assertEquals(true, opened) }
+    }
+
+    @Test
+    fun overviewWithoutPlanOffersRouteToPlans() {
+        var wentToPlans = false
+        composeRule.setContent {
+            GymSlutTheme {
+                MealDietOverviewContent(
+                    state = MealTodaySummaryState(),
+                    onCheckIn = { _, _, _ -> },
+                    onGoToPlans = { wentToPlans = true }
+                )
+            }
+        }
+        composeRule.onNodeWithText("Nenhum plano alimentar ativo").assertIsDisplayed()
+        composeRule.onNodeWithText("Planos").assertIsDisplayed().performClick()
+        composeRule.runOnIdle { assertEquals(true, wentToPlans) }
     }
 
     private fun sampleState() = MealTodaySummaryState(

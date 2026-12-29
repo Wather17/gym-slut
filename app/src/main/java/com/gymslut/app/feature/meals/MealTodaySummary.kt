@@ -7,8 +7,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,6 +24,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gymslut.app.R
@@ -28,6 +33,8 @@ import com.gymslut.app.core.designsystem.GymSlutTheme
 import com.gymslut.app.core.designsystem.components.GymSlutCard
 import com.gymslut.app.core.designsystem.components.GymSlutDialog
 import com.gymslut.app.core.designsystem.components.GymSlutFilterChip
+import com.gymslut.app.core.designsystem.components.GymSlutEmptyState
+import com.gymslut.app.core.designsystem.components.GymSlutPrimaryButton
 import com.gymslut.app.core.designsystem.components.GymSlutSecondaryButton
 import com.gymslut.app.core.designsystem.components.GymSlutTextButton
 import com.gymslut.app.core.locale.rememberAppLocale
@@ -317,8 +324,19 @@ fun MealTodaySummaryCard(
             Modifier.padding(spacing.md),
             verticalArrangement = Arrangement.spacedBy(spacing.xs)
         ) {
-            Text(stringResource(R.string.meals_today_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text(
+                stringResource(R.string.meals_today_title),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.semantics { heading() }
+            )
             Text(state.plan.name, style = MaterialTheme.typography.bodyMedium)
+            Text(
+                stringResource(R.string.meals_overview_meals_section),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.semantics { heading() }
+            )
             when {
                 state.entries.isEmpty() -> {
                     Text(stringResource(R.string.meals_today_no_meals), style = MaterialTheme.typography.bodySmall)
@@ -442,13 +460,100 @@ fun MealTodaySummaryCard(
 }
 
 @Composable
+fun MealTodayCompactCard(
+    state: MealTodaySummaryState,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val spacing = GymSlutTheme.spacing
+    val locale = rememberAppLocale()
+    val plan = state.plan
+    if (plan == null) {
+        MealTodaySummaryCard(state = state, onClick = onClick, modifier = modifier)
+        return
+    }
+    val registered = state.entries.count { it.status != null }
+    val pending = state.entries.firstOrNull { it.status == null }
+    val metric = when {
+        state.actualNutrition != null -> stringResource(
+            R.string.meals_today_compact_kcal,
+            MealDisplayFormatters.formatWhole(state.actualNutrition.kcal, locale),
+            plan.targetKcal?.let { MealDisplayFormatters.formatWhole(it, locale) }
+                ?: stringResource(R.string.meals_today_metric_no_target)
+        )
+        state.adherence?.last7Days?.adherencePercent != null -> stringResource(
+            R.string.meals_today_compact_adherence,
+            MealDisplayFormatters.formatWhole(state.adherence.last7Days.adherencePercent, locale)
+        )
+        else -> stringResource(R.string.meals_today_compact_insufficient)
+    }
+    GymSlutCard(
+        modifier = modifier.fillMaxWidth().clickable(onClick = onClick)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(spacing.md),
+            verticalArrangement = Arrangement.spacedBy(spacing.xs)
+        ) {
+            Text(stringResource(R.string.meals_today_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Text(plan.name, style = MaterialTheme.typography.bodyMedium)
+            val progress = if (state.entries.isEmpty()) {
+                stringResource(R.string.meals_today_compact_no_meals)
+            } else if (pending == null) {
+                stringResource(R.string.meals_today_compact_all_registered, registered, state.entries.size)
+            } else {
+                stringResource(R.string.meals_today_compact_progress, registered, state.entries.size) +
+                    " · " + stringResource(R.string.meals_today_compact_next, pending.slot.label)
+            }
+            Text(progress, style = MaterialTheme.typography.bodySmall, color = GymSlutTheme.colors.onSurfaceVariant)
+            Text(metric, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+            GymSlutPrimaryButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.meals_today_open_diet))
+            }
+        }
+    }
+}
+
+@Composable
+fun MealDietOverviewContent(
+    state: MealTodaySummaryState,
+    onCheckIn: (MealTodayEntry, MealCheckInStatus, Long?) -> Unit,
+    onGoToPlans: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    if (state.plan == null) {
+        GymSlutEmptyState(
+            title = stringResource(R.string.meals_today_no_active_plan),
+            description = stringResource(R.string.meals_overview_empty_description),
+            modifier = modifier,
+            action = {
+                GymSlutPrimaryButton(onClick = onGoToPlans) {
+                    Text(stringResource(R.string.meals_tab_plans))
+                }
+            }
+        )
+    } else {
+        Column(
+            modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(GymSlutTheme.spacing.lg)
+        ) {
+            MealTodaySummaryCard(
+                state = state,
+                onClick = {},
+                modifier = Modifier.fillMaxWidth(),
+                onCheckIn = onCheckIn
+            )
+        }
+    }
+}
+
+@Composable
 private fun MealAdherenceSummary(adherence: DietAdherenceAndReview, showOpenDietHint: Boolean) {
     val locale = rememberAppLocale()
     Column(verticalArrangement = Arrangement.spacedBy(GymSlutTheme.spacing.xs)) {
         Text(
             stringResource(R.string.meals_adherence_title),
             style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.SemiBold
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.semantics { heading() }
         )
         val pct7d = adherence.last7Days.adherencePercent
             ?.let { stringResource(R.string.meals_adherence_7d_value, formatMealNumber(it, locale)) }
