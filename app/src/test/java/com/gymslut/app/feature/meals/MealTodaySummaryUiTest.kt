@@ -68,6 +68,38 @@ class MealTodaySummaryUiTest {
         }
     }
 
+    @Test
+    fun compactCardShowsProgressNextMealAndOpenDietWithoutMealList() {
+        var opened = false
+        composeRule.setContent {
+            GymSlutTheme {
+                MealTodayCompactCard(state = sampleState(), onClick = { opened = true })
+            }
+        }
+        composeRule.onNodeWithText("0/1 registradas").assertIsDisplayed()
+        composeRule.onNodeWithText("próxima: Café da manhã").assertIsDisplayed()
+        composeRule.onNodeWithText("Programada").assertDoesNotExist()
+        composeRule.onNodeWithText("Abrir Dieta ›").assertIsDisplayed().performClick()
+        composeRule.runOnIdle { assertEquals(true, opened) }
+    }
+
+    @Test
+    fun overviewWithoutPlanOffersRouteToPlans() {
+        var wentToPlans = false
+        composeRule.setContent {
+            GymSlutTheme {
+                MealDietOverviewContent(
+                    state = MealTodaySummaryState(),
+                    onCheckIn = { _, _, _ -> },
+                    onGoToPlans = { wentToPlans = true }
+                )
+            }
+        }
+        composeRule.onNodeWithText("Nenhum plano alimentar ativo").assertIsDisplayed()
+        composeRule.onNodeWithText("Planos").assertIsDisplayed().performClick()
+        composeRule.runOnIdle { assertEquals(true, wentToPlans) }
+    }
+
     private fun sampleState() = MealTodaySummaryState(
         plan = MealPlanEntity(id = 1L, name = "Plano demo", isActive = true),
         entries = listOf(

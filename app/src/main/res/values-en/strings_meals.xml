@@ -1,5 +1,6 @@
 <resources>
     <!-- Meals Hub -->
+    <string name="meals_tab_overview">Overview</string>
     <string name="meals_tab_plans">Plans</string>
     <string name="meals_tab_shopping">Shopping</string>
     <string name="meals_tab_budget">Budget</string>
@@ -27,6 +28,17 @@
 
     <!-- Meals Today Summary -->
     <string name="meals_today_title">Today\'s diet</string>
+    <string name="meals_today_compact_progress">%1$d/%2$d recorded</string>
+    <string name="meals_today_compact_next">next: %1$s</string>
+    <string name="meals_today_compact_all_registered">All recorded (%1$d/%2$d)</string>
+    <string name="meals_today_compact_no_meals">No meals scheduled today</string>
+    <string name="meals_today_compact_kcal">%1$s/%2$s kcal consumed/target</string>
+    <string name="meals_today_compact_adherence">7d adherence: %1$s%%</string>
+    <string name="meals_today_compact_insufficient">Not enough data to summarize</string>
+    <string name="meals_today_metric_no_target">no target</string>
+    <string name="meals_today_open_diet">Open Diet ›</string>
+    <string name="meals_overview_empty_description">Activate or create a plan to see today's meals, adherence, and review.</string>
+    <string name="meals_overview_meals_section">Today's meals</string>
     <string name="meals_today_no_active_plan">No active meal plan</string>
     <string name="meals_today_setup_cta">Set up ›</string>
     <string name="meals_today_no_meals">No meals scheduled for today.</string>

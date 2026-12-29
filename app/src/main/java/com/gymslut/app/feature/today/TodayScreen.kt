@@ -76,7 +76,7 @@ import com.gymslut.app.feature.academy.AcademyTodayDueCard
 import com.gymslut.app.feature.bodyweight.BodyWeightFormatters
 import com.gymslut.app.feature.bodyweight.BodyWeightShortcutCard
 import com.gymslut.app.feature.health.HealthTodayCard
-import com.gymslut.app.feature.meals.MealTodaySummaryCard
+import com.gymslut.app.feature.meals.MealTodayCompactCard
 import com.gymslut.app.feature.meals.MealTodaySummaryState
 import com.gymslut.app.feature.meals.MealTodaySummaryViewModel
 
@@ -210,12 +210,7 @@ internal fun TodayScreenContent(
                             onClick = onOpenAcademy
                         )
                     }
-                    if (todayDietState.plan != null) {
-                        MealTodaySummaryCard(todayDietState, onOpenMeals)
-                    }
-                    if (todayDietState.plan == null) {
-                        MealTodaySummaryCard(todayDietState, onOpenMeals)
-                    }
+                    MealTodayCompactCard(todayDietState, onOpenMeals)
                 }
             }
         )
@@ -650,17 +645,8 @@ internal fun TodayScreenContent(
             )
         }
 
-        if (todayDietState.plan != null) {
-            item {
-                MealTodaySummaryCard(todayDietState, onOpenMeals)
-            }
-        }
-
-
-        if (todayDietState.plan == null) {
-            item {
-                MealTodaySummaryCard(todayDietState, onOpenMeals)
-            }
+        item {
+            MealTodayCompactCard(todayDietState, onOpenMeals)
         }
     }
     }
