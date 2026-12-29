@@ -347,6 +347,18 @@
     <string name="today_in_progress_badge">EM ANDAMENTO</string>
     <string name="today_resume_workout">Retomar treino</string>
     <string name="today_discard">Descartar</string>
+    <string name="today_session_options_cd">Opções do treino em andamento</string>
+    <string name="today_collapse_exercises">Recolher exercícios</string>
+    <string name="today_exercises_expanded">Lista expandida</string>
+    <string name="today_exercises_collapsed">Lista recolhida</string>
+    <plurals name="today_show_more_exercises">
+        <item quantity="one">Ver mais %1$d exercício</item>
+        <item quantity="other">Ver mais %1$d exercícios</item>
+    </plurals>
+    <plurals name="today_show_scheduled_exercises">
+        <item quantity="one">Ver %1$d exercício</item>
+        <item quantity="other">Ver %1$d exercícios</item>
+    </plurals>
     <string name="today_preview_label">PRÉVIA • %1$s</string>
     <string name="today_workout_label">TREINO DE HOJE</string>
     <string name="today_exercise_count_short">%1$d exerc.</string>

@@ -18,6 +18,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -30,15 +34,21 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -135,9 +145,16 @@ internal fun TodayScreenContent(
     val spacing = GymSlutTheme.spacing
     val numeric = GymSlutTheme.numericTypography
     val locale = rememberAppLocale()
+    val context = LocalContext.current
     var showOtherWorkoutsDialog by remember { mutableStateOf(false) }
     var pendingTemplateToStart by remember { mutableStateOf<WorkoutTemplateEntity?>(null) }
     var pendingDiscardSession by remember { mutableStateOf<WorkoutSessionEntity?>(null) }
+    val hasInProgressSession = state.inProgressSession != null
+    var scheduledExercisesExpanded by remember(
+        state.scheduledTemplate?.id,
+        state.selectedDayOfWeek,
+        hasInProgressSession
+    ) { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
     val resolvedError = state.errorMessageRes?.let { stringResource(it) } ?: state.errorMessage
 
@@ -328,34 +345,60 @@ internal fun TodayScreenContent(
                             .padding(spacing.lg),
                         verticalArrangement = Arrangement.spacedBy(spacing.sm)
                     ) {
-                        GymSlutStatusBadge(
-                            text = stringResource(R.string.today_in_progress_badge),
-                            containerColor = GymSlutTheme.colors.secondary,
-                            contentColor = GymSlutTheme.colors.onSecondary,
-                            borderColor = GymSlutTheme.colors.secondary
-                        )
+                        var showSessionMenu by remember(openSession.id) { mutableStateOf(false) }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            GymSlutStatusBadge(
+                                text = stringResource(R.string.today_in_progress_badge),
+                                containerColor = GymSlutTheme.colors.secondary,
+                                contentColor = GymSlutTheme.colors.onSecondary,
+                                borderColor = GymSlutTheme.colors.secondary
+                            )
+                            Box {
+                                IconButton(
+                                    onClick = { showSessionMenu = true },
+                                    modifier = Modifier.semantics {
+                                        contentDescription = context.getString(R.string.today_session_options_cd)
+                                    }
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.MoreVert,
+                                        contentDescription = null,
+                                        tint = GymSlutTheme.colors.onSecondaryContainer
+                                    )
+                                }
+                                DropdownMenu(
+                                    expanded = showSessionMenu,
+                                    onDismissRequest = { showSessionMenu = false }
+                                ) {
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                text = stringResource(R.string.today_discard),
+                                                color = GymSlutTheme.colors.error
+                                            )
+                                        },
+                                        onClick = {
+                                            showSessionMenu = false
+                                            pendingDiscardSession = openSession
+                                        }
+                                    )
+                                }
+                            }
+                        }
                         Text(
                             text = openSession.workoutNameSnapshot,
                             style = MaterialTheme.typography.titleLarge,
                             color = GymSlutTheme.colors.onSecondaryContainer
                         )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(spacing.sm),
-                            verticalAlignment = Alignment.CenterVertically
+                        GymSlutPrimaryButton(
+                            onClick = { onOpenActiveSession(openSession.id) },
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            GymSlutPrimaryButton(
-                                onClick = { onOpenActiveSession(openSession.id) },
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Text(stringResource(R.string.today_resume_workout))
-                            }
-                            GymSlutTextButton(
-                                onClick = { pendingDiscardSession = openSession },
-                                destructive = true
-                            ) {
-                                Text(stringResource(R.string.today_discard))
-                            }
+                            Text(stringResource(R.string.today_resume_workout))
                         }
                     }
                 }
@@ -412,6 +455,11 @@ internal fun TodayScreenContent(
                             style = MaterialTheme.typography.headlineSmall,
                             color = GymSlutTheme.colors.onSurface
                         )
+                        val visibleExerciseCount = when {
+                            scheduledExercisesExpanded -> state.scheduledExercises.size
+                            hasInProgressSession -> 0
+                            else -> minOf(3, state.scheduledExercises.size)
+                        }
                         if (state.scheduledExercises.isEmpty()) {
                             Text(
                                 text = stringResource(R.string.today_no_exercises_in_template),
@@ -423,7 +471,7 @@ internal fun TodayScreenContent(
                                 thickness = spacing.hairline,
                                 color = GymSlutTheme.colors.outlineVariant
                             )
-                            state.scheduledExercises.forEach { ex ->
+                            state.scheduledExercises.take(visibleExerciseCount).forEach { ex ->
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -446,6 +494,36 @@ internal fun TodayScreenContent(
                                         text = ExerciseMetricsFormatter.formatPrescription(ex, includeRest = false),
                                         style = numeric.metricSmall,
                                         color = GymSlutTheme.colors.onSurfaceVariant
+                                    )
+                                }
+                            }
+                            if (state.scheduledExercises.isNotEmpty() && (state.scheduledExercises.size > 3 || hasInProgressSession)) {
+                                val isExpanded = scheduledExercisesExpanded
+                                val remaining = (state.scheduledExercises.size - visibleExerciseCount).coerceAtLeast(0)
+                                GymSlutTextButton(
+                                    onClick = { scheduledExercisesExpanded = !scheduledExercisesExpanded },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .semantics {
+                                            stateDescription = context.getString(
+                                                if (isExpanded) R.string.today_exercises_expanded else R.string.today_exercises_collapsed
+                                            )
+                                        }
+                                ) {
+                                    Text(
+                                        text = when {
+                                            isExpanded -> stringResource(R.string.today_collapse_exercises)
+                                            hasInProgressSession -> pluralStringResource(
+                                                R.plurals.today_show_scheduled_exercises,
+                                                state.scheduledExercises.size,
+                                                state.scheduledExercises.size
+                                            )
+                                            else -> pluralStringResource(
+                                                R.plurals.today_show_more_exercises,
+                                                remaining,
+                                                remaining
+                                            )
+                                        }
                                     )
                                 }
                             }

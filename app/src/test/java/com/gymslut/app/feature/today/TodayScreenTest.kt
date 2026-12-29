@@ -16,6 +16,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performScrollTo
 import com.gymslut.app.core.designsystem.GymSlutTheme
 import com.gymslut.app.core.preferences.ThemeMode
 import com.gymslut.app.data.local.entity.TrainingPlanEntity
@@ -281,10 +282,131 @@ class TodayScreenTest {
         composeRule.onNodeWithText("Retomar treino").performClick()
         assertEquals(55L, resumedId)
 
+        composeRule.onNodeWithContentDescription("Opções do treino em andamento").performClick()
         composeRule.onNodeWithText("Descartar").performClick()
         composeRule.onNodeWithText("Descartar treino").assertIsDisplayed()
         composeRule.onAllNodesWithText("Descartar").onLast().performClick()
         assertEquals(55L, discardedId)
+    }
+
+    @Test
+    fun scheduledExerciseList_collapsesAndResetsOnDayChange() {
+        val plan = TrainingPlanEntity(1L, "ABC", isActive = true, createdAtEpochMs = 1_000L)
+        val template = WorkoutTemplateEntity(10L, 1L, "Treino A", 0)
+        val exercises = (1..4).map { index ->
+            WorkoutExerciseDetail(index.toLong(), 10L, index.toLong(), index - 1, 3, 10, 90, "Exercício $index", "Barra")
+        }
+        var uiState by mutableStateOf(
+            TodayUiState(
+                isLoading = false,
+                activePlan = plan,
+                todayDayOfWeek = 1,
+                selectedDayOfWeek = 1,
+                weekDays = listOf(WeekDaySummary(1, "Seg", true, "Treino A"), WeekDaySummary(2, "Ter", false, "Treino A")),
+                scheduledTemplate = template,
+                scheduledExercises = exercises
+            )
+        )
+        composeRule.setContent {
+            GymSlutTheme(themeMode = ThemeMode.DARK) {
+                TodayScreenContent(
+                    state = uiState,
+                    onNavigateToPlans = {},
+                    onOpenActiveSession = {},
+                    onStartWorkout = {},
+                    onDiscardAndStartWorkout = { _, _ -> },
+                    onDiscardInProgressSession = {},
+                    onSelectDay = { day -> uiState = uiState.copy(selectedDayOfWeek = day) }
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Exercício 1").assertIsDisplayed()
+        composeRule.onNodeWithText("Exercício 2").assertIsDisplayed()
+        composeRule.onNodeWithText("Exercício 3").assertIsDisplayed()
+        composeRule.onNodeWithText("Exercício 4").assertDoesNotExist()
+        composeRule.onNodeWithText("Ver mais 1 exercício").performClick()
+        composeRule.onNodeWithText("Exercício 4").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Terça-feira, Treino A").performClick()
+        composeRule.onNodeWithText("Exercício 4").assertDoesNotExist()
+    }
+
+    @Test
+    fun scheduledExerciseList_withActiveSessionStartsCollapsedAndCanExpand() {
+        val exercises = (1..3).map { index ->
+            WorkoutExerciseDetail(index.toLong(), 10L, index.toLong(), index - 1, 3, 10, 90, "Exercício $index", "Barra")
+        }
+        composeRule.setContent {
+            GymSlutTheme(themeMode = ThemeMode.DARK) {
+                TodayScreenContent(
+                    state = TodayUiState(
+                        isLoading = false,
+                        activePlan = TrainingPlanEntity(1L, "ABC", isActive = true, createdAtEpochMs = 1_000L),
+                        todayDayOfWeek = 1,
+                        weekDays = listOf(WeekDaySummary(1, "Seg", true, "Treino A")),
+                        scheduledTemplate = WorkoutTemplateEntity(10L, 1L, "Treino A", 0),
+                        scheduledExercises = exercises,
+                        inProgressSession = WorkoutSessionEntity(55L, 1L, 10L, "Treino A", 1_000L, null)
+                    ),
+                    onNavigateToPlans = {},
+                    onOpenActiveSession = {},
+                    onStartWorkout = {},
+                    onDiscardAndStartWorkout = { _, _ -> },
+                    onDiscardInProgressSession = {}
+                )
+            }
+        }
+        composeRule.onNodeWithText("Exercício 1").assertDoesNotExist()
+        composeRule.onNodeWithText("Ver 3 exercícios").performScrollTo().performClick()
+        composeRule.onNodeWithText("Recolher exercícios").assertExists()
+        composeRule.onNodeWithText("Recolher exercícios").performScrollTo().performClick()
+        composeRule.onNodeWithText("Ver 3 exercícios").assertExists()
+    }
+
+    @Test
+    fun scheduledExerciseList_emptyShowsEmptyStateWithoutToggle() {
+        assertSmallScheduledExerciseCount(0)
+        composeRule.onNodeWithText("Esta ficha ainda não possui exercícios cadastrados.").assertIsDisplayed()
+    }
+
+    @Test
+    fun scheduledExerciseList_oneExerciseShowsAllWithoutToggle() {
+        assertSmallScheduledExerciseCount(1)
+        composeRule.onNodeWithText("Exercício 1").assertExists()
+    }
+
+    @Test
+    fun scheduledExerciseList_threeExercisesShowAllWithoutToggle() {
+        assertSmallScheduledExerciseCount(3)
+        (1..3).forEach { composeRule.onNodeWithText("Exercício $it").assertExists() }
+    }
+
+    private fun assertSmallScheduledExerciseCount(count: Int) {
+        val plan = TrainingPlanEntity(1L, "ABC", isActive = true, createdAtEpochMs = 1_000L)
+        val template = WorkoutTemplateEntity(10L, 1L, "Treino A", 0)
+        val exercises = (1..count).map { index ->
+            WorkoutExerciseDetail(index.toLong(), 10L, index.toLong(), index - 1, 3, 10, 90, "Exercício $index", "Barra")
+        }
+        composeRule.setContent {
+            GymSlutTheme(themeMode = ThemeMode.DARK) {
+                TodayScreenContent(
+                    state = TodayUiState(
+                        isLoading = false,
+                        activePlan = plan,
+                        todayDayOfWeek = 1,
+                        weekDays = listOf(WeekDaySummary(1, "Seg", true, "Treino A")),
+                        scheduledTemplate = template,
+                        scheduledExercises = exercises
+                    ),
+                    onNavigateToPlans = {},
+                    onOpenActiveSession = {},
+                    onStartWorkout = {},
+                    onDiscardAndStartWorkout = { _, _ -> },
+                    onDiscardInProgressSession = {}
+                )
+            }
+        }
+        composeRule.onNodeWithText("Recolher exercícios").assertDoesNotExist()
     }
 
     @Test
