@@ -37,8 +37,8 @@
     <string name="meals_today_compact_insufficient">Not enough data to summarize</string>
     <string name="meals_today_metric_no_target">no target</string>
     <string name="meals_today_open_diet">Open Diet ›</string>
-    <string name="meals_overview_empty_description">Activate or create a plan to see today's meals, adherence, and review.</string>
-    <string name="meals_overview_meals_section">Today's meals</string>
+    <string name="meals_overview_empty_description">Activate or create a plan to see today\'s meals, adherence, and review.</string>
+    <string name="meals_overview_meals_section">Today\'s meals</string>
     <string name="meals_today_no_active_plan">No active meal plan</string>
     <string name="meals_today_setup_cta">Set up ›</string>
     <string name="meals_today_no_meals">No meals scheduled for today.</string>
