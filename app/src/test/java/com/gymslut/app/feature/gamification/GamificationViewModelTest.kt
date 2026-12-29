@@ -169,18 +169,6 @@ class GamificationViewModelTest {
         assertEquals("1 dia seguido", GamificationSummaryFormatter.formatStreakLabel(1))
         assertEquals("7 dias seguidos", GamificationSummaryFormatter.formatStreakLabel(7))
 
-        val normal = GamificationTodayCardState(
-            level = 2,
-            totalXp = 140L,
-            xpIntoLevel = 40L,
-            xpRequiredForNextLevel = 150L,
-            progressFraction = 0.27f,
-            currentStreakDays = 3
-        )
-        assertEquals("40/150 XP • 3 dias seguidos", GamificationSummaryFormatter.formatLevelXpSubtitle(normal))
-
-        val maxLevel = normal.copy(level = 10_000, xpRequiredForNextLevel = 0L, totalXp = 9_999_999L)
-        assertEquals("9999999 XP • nível máximo", GamificationSummaryFormatter.formatLevelXpSubtitle(maxLevel))
         assertEquals("Nível 5", GamificationSummaryFormatter.formatLevelTitle(5, ""))
         assertEquals("Nível 5 • Consistente", GamificationSummaryFormatter.formatLevelTitle(5, "Consistente"))
         assertEquals("Atual 2 • Recorde 4 • Total 5", GamificationSummaryFormatter.formatWeekStreakSummary(2, 4, 5))

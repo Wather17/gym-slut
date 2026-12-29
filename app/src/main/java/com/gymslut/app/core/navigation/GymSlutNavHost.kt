@@ -289,11 +289,6 @@ fun GymSlutAppShell(
                             launchSingleTop = true
                         }
                     },
-                    onOpenGamification = {
-                        navController.navigate(AppDestination.Gamification.route) {
-                            launchSingleTop = true
-                        }
-                    },
                     onOpenHealth = {
                         navController.navigate(AppDestination.Health.route) {
                             launchSingleTop = true

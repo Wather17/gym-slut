@@ -7,7 +7,6 @@ import com.gymslut.app.data.local.entity.WaistMeasurementEntity
 import com.gymslut.app.data.local.entity.WorkoutSessionEntity
 import com.gymslut.app.data.local.entity.WorkoutTemplateEntity
 import com.gymslut.app.data.model.WorkoutExerciseDetail
-import com.gymslut.app.feature.gamification.GamificationTodayCardState
 import com.gymslut.app.feature.health.HealthTodayCardState
 import java.time.LocalDate
 
@@ -35,8 +34,6 @@ data class TodayUiState(
     val waistMeasurements: List<WaistMeasurementEntity> = emptyList(),
     val effectiveToday: LocalDate? = null,
     val academyDueCount: Int = 0,
-    val gamificationEnabled: Boolean = true,
-    val gamificationCardState: GamificationTodayCardState? = null,
     val healthCardState: HealthTodayCardState? = null,
     val isLoading: Boolean = true,
     val errorMessage: String? = null,
