@@ -499,7 +499,7 @@ class ScreensScreenshotTest {
     fun mealsHubPlansEnDark() = renderMealsHubPlansWithTargets(
         mode = ThemeMode.DARK,
         targetSummaryText = "Target: 2100 kcal • 165g P",
-        dietCardTitle = "Plano Cutting"
+        adherenceTitle = "Plano Cutting"
     )
 
     @Test
