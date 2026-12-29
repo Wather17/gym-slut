@@ -49,10 +49,6 @@ jobs:
       - name: Verify Roborazzi screenshot tests
         run: bash scripts/run-gradle-with-network-retry.sh ./gradlew verifyRoborazziDebug --tests '*ScreenshotTest' --stacktrace
 
-      - name: Record Roborazzi baselines for artifact
-        if: failure()
-        run: bash scripts/run-gradle-with-network-retry.sh ./gradlew recordRoborazziDebug --tests '*ScreensScreenshotTest' --stacktrace
-
       - name: Upload test and coverage reports on failure
         if: failure()
         uses: actions/upload-artifact@v7
