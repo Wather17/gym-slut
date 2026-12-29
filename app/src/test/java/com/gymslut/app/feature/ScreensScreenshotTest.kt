@@ -487,7 +487,7 @@ class ScreensScreenshotTest {
     @Config(sdk = [34], qualifiers = "en-rUS-w390dp-h844dp-xhdpi")
     fun todayScreenEnDark() = renderToday(
         mode = ThemeMode.DARK,
-        adherenceTitle = "Adherence & Review"
+        dietCardTitle = "Plano Cutting"
     )
 
     @Test
@@ -499,7 +499,7 @@ class ScreensScreenshotTest {
     fun mealsHubPlansEnDark() = renderMealsHubPlansWithTargets(
         mode = ThemeMode.DARK,
         targetSummaryText = "Target: 2100 kcal • 165g P",
-        adherenceTitle = "Adherence & Review"
+        dietCardTitle = "Plano Cutting"
     )
 
     @Test
