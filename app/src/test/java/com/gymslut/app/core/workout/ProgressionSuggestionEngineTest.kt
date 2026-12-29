@@ -532,6 +532,44 @@ class ProgressionSuggestionEngineTest {
     }
 
     @Test
+    fun cooldownAlsoConvertsRepAndDurationIncreases() {
+        val bodyweight = ProgressionSuggestionEngine.evaluateSessions(
+            trackingType = ExerciseTrackingType.BODYWEIGHT_REPS,
+            targetSets = 1,
+            targetReps = 10,
+            recentSessions = listOf(
+                session(listOf(set(1, 0.0, 10, trackingType = ExerciseTrackingType.BODYWEIGHT_REPS))),
+                session(listOf(set(1, 0.0, 10, trackingType = ExerciseTrackingType.BODYWEIGHT_REPS)))
+            ),
+            isInCooldown = true
+        )!!
+        assertEquals(ProgressionSuggestionEngine.Suggestion.Guidance.CONSOLIDATE, bodyweight.guidance)
+        assertEquals(10, bodyweight.suggestedReps)
+        assertEquals(
+            ProgressionSuggestionEngine.Suggestion.ConsolidationReason.RECENTLY_KEPT_PREVIOUS,
+            bodyweight.consolidationReason
+        )
+
+        val duration = ProgressionSuggestionEngine.evaluateSessions(
+            trackingType = ExerciseTrackingType.DURATION,
+            targetSets = 1,
+            targetReps = 0,
+            targetDurationSeconds = 60,
+            recentSessions = listOf(
+                session(listOf(set(1, 0.0, 0, durationSeconds = 60, trackingType = ExerciseTrackingType.DURATION))),
+                session(listOf(set(1, 0.0, 0, durationSeconds = 60, trackingType = ExerciseTrackingType.DURATION)))
+            ),
+            isInCooldown = true
+        )!!
+        assertEquals(ProgressionSuggestionEngine.Suggestion.Guidance.CONSOLIDATE, duration.guidance)
+        assertEquals(60, duration.suggestedDurationSeconds)
+        assertEquals(
+            ProgressionSuggestionEngine.Suggestion.ConsolidationReason.RECENTLY_KEPT_PREVIOUS,
+            duration.consolidationReason
+        )
+    }
+
+    @Test
     fun dirtyOlderSessionAndFourteenDayGapBreakConsolidationSequence() {
         val latest = session(
             sets = listOf(set(1, 60.0, 10)),
