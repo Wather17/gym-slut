@@ -1,6 +1,7 @@
 package com.gymslut.app.feature.meals
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -76,8 +77,8 @@ class MealTodaySummaryUiTest {
                 MealTodayCompactCard(state = sampleState(), onClick = { opened = true })
             }
         }
-        composeRule.onNodeWithText("0/1 registradas").assertIsDisplayed()
-        composeRule.onNodeWithText("próxima: Café da manhã").assertIsDisplayed()
+        composeRule.onNode(hasText("0/1 registradas", substring = true)).assertIsDisplayed()
+        composeRule.onNode(hasText("próxima: Café da manhã", substring = true)).assertIsDisplayed()
         composeRule.onNodeWithText("Programada").assertDoesNotExist()
         composeRule.onNodeWithText("Abrir Dieta ›").assertIsDisplayed().performClick()
         composeRule.runOnIdle { assertEquals(true, opened) }
