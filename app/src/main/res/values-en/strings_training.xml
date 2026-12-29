@@ -343,6 +343,7 @@
     <string name="active_workout_suggestion_consolidate_excessive_rest">Rest exceeded target • Consolidate %1$s within prescribed rest.</string>
     <string name="active_workout_suggestion_consolidate_discomfort">Discomfort logged last session • Keep %1$s and prioritize form.</string>
     <string name="active_workout_suggestion_consolidate_low_rir">Limit effort (low RIR) • Consolidate %1$s before increasing.</string>
+    <string name="active_workout_suggestion_consolidate_cooldown">Progression deferred last session • Consolidate %1$s this session.</string>
     <string name="active_workout_suggestion_order_changed">(Different order from last session.)</string>
     <string name="active_workout_suggestion_low_readiness">(Low readiness in last session.)</string>
     <string name="active_workout_suggestion_keep_weight">Keep %1$s kg and aim for %2$d reps across all sets before increasing.</string>

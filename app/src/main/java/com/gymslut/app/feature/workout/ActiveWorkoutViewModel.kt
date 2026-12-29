@@ -84,6 +84,7 @@ class ActiveWorkoutViewModel @Inject constructor(
         preferencesRepository.observeDismissedProgressionExerciseIds(sessionId),
         localDismissedProgressionExerciseIds
     ) { persisted, local -> persisted + local }
+    private val progressionCooldownSessions = preferencesRepository.observeProgressionCooldownSessions()
 
     private fun filterTimerState(state: RestTimerState): RestTimerState =
         if (state.ownerSessionId != null && state.ownerSessionId != sessionId) {
@@ -214,8 +215,9 @@ class ActiveWorkoutViewModel @Inject constructor(
     val uiState: StateFlow<ActiveWorkoutUiState> = combine(
         baseUiState,
         exerciseHistoryFlow,
-        dismissedProgressionExerciseIds
-    ) { state, historyByExerciseId, dismissedExerciseIds ->
+        dismissedProgressionExerciseIds,
+        progressionCooldownSessions
+    ) { state, historyByExerciseId, dismissedExerciseIds, cooldownSessions ->
         val session = state.session
         state.copy(
             exerciseGroups = state.exerciseGroups.map { group ->
@@ -258,7 +260,10 @@ class ActiveWorkoutViewModel @Inject constructor(
                             customLoadIncrementKg = group.customLoadIncrementKg,
                             nowEpochMs = currentTimeProvider.nowEpochMs(),
                             currentExerciseOrderIndex = group.exerciseOrderIndex,
-                            prescribedRestSeconds = group.restSeconds
+                            prescribedRestSeconds = group.restSeconds,
+                            isInCooldown = group.exerciseId?.let(cooldownSessions::get)
+                                ?.let { it == recentSessions.firstOrNull()?.sets?.firstOrNull()?.sessionId }
+                                ?: false
                         )
                     },
                     previousSessionSets = previousHistory
@@ -570,7 +575,25 @@ class ActiveWorkoutViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 sessionRepository.finishSession(sessionId)
+                val completedExerciseIds = sessionRepository.observeSetsForSession(sessionId)
+                    .first()
+                    .asSequence()
+                    .filter {
+                        it.completed &&
+                            it.setType == com.gymslut.app.data.local.entity.SessionSetType.WORKING
+                    }
+                    .mapNotNull { it.exerciseId }
+                    .toSet()
+                val dismissedExerciseIds = localDismissedProgressionExerciseIds.value +
+                    preferencesRepository.observeDismissedProgressionExerciseIds(sessionId).first()
                 withContext(NonCancellable) {
+                    completedExerciseIds.forEach { exerciseId ->
+                        if (exerciseId in dismissedExerciseIds) {
+                            preferencesRepository.setProgressionCooldownSession(exerciseId, sessionId)
+                        } else {
+                            preferencesRepository.clearProgressionCooldownSession(exerciseId)
+                        }
+                    }
                     localDismissedProgressionExerciseIds.value = emptySet()
                     preferencesRepository.clearDismissedProgressionForSession(sessionId)
                 }

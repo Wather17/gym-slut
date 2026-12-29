@@ -302,9 +302,11 @@ class ActiveWorkoutViewModelTest {
         assertNull(vm2.uiState.value.exerciseGroups.single().progressionSuggestion)
 
         // Finalizar limpa o estado da sessão no PreferencesRepository.
+        sessionRepo.setsFlow.value = sessionRepo.setsFlow.value.map { it.copy(completed = true) }
         vm2.finishWorkout {}
         advanceUntilIdle()
         assertEquals(emptySet<Long>(), prefsRepo.observeDismissedProgressionExerciseIds(1L).first())
+        assertEquals(mapOf(5L to 1L), prefsRepo.observeProgressionCooldownSessions().first())
         job2.cancel()
 
         // Novo descarte em outra sessão também limpa corretamente.
@@ -323,6 +325,7 @@ class ActiveWorkoutViewModelTest {
         vm3.discardWorkout {}
         advanceUntilIdle()
         assertEquals(emptySet<Long>(), prefsRepo.observeDismissedProgressionExerciseIds(2L).first())
+        assertEquals(mapOf(5L to 1L), prefsRepo.observeProgressionCooldownSessions().first())
         job3.cancel()
     }
 
@@ -922,6 +925,7 @@ class ActiveWorkoutViewModelTest {
     private class FakeWorkoutPreferencesRepository : PreferencesRepository {
         private val workoutFlow = MutableStateFlow(WorkoutPreferences())
         private val dismissedBySession = MutableStateFlow<Map<Long, Set<Long>>>(emptyMap())
+        private val cooldownByExercise = MutableStateFlow<Map<Long, Long>>(emptyMap())
         override val themeMode: Flow<ThemeMode> = flowOf(ThemeMode.DARK)
         override val workoutPreferences: Flow<WorkoutPreferences> = workoutFlow
         override suspend fun setThemeMode(mode: ThemeMode) = Unit
@@ -951,6 +955,17 @@ class ActiveWorkoutViewModelTest {
 
         override suspend fun clearDismissedProgressionForSession(sessionId: Long) {
             dismissedBySession.value = dismissedBySession.value - sessionId
+        }
+
+        override fun observeProgressionCooldownSessions(): Flow<Map<Long, Long>> = cooldownByExercise
+        override suspend fun setProgressionCooldownSession(exerciseId: Long, sessionId: Long) {
+            cooldownByExercise.value = cooldownByExercise.value + (exerciseId to sessionId)
+        }
+        override suspend fun clearProgressionCooldownSession(exerciseId: Long) {
+            cooldownByExercise.value = cooldownByExercise.value - exerciseId
+        }
+        override suspend fun clearAllProgressionCooldowns() {
+            cooldownByExercise.value = emptyMap()
         }
     }
 

@@ -71,6 +71,7 @@ fun DebugToolsScreen(
     DebugToolsScreenContent(
         state = state,
         onRefreshDiagnostics = viewModel::refreshDiagnostics,
+        onClearProgressionCooldowns = viewModel::clearProgressionCooldowns,
         onCheckRemindersNow = viewModel::checkRemindersNow,
         onCopyDiagnostics = {
             clipboardManager.setText(AnnotatedString(viewModel.buildClipboardReport()))
@@ -136,6 +137,7 @@ fun DebugToolsScreen(
 internal fun DebugToolsScreenContent(
     state: DebugToolsUiState,
     onRefreshDiagnostics: () -> Unit,
+    onClearProgressionCooldowns: () -> Unit = {},
     onCheckRemindersNow: () -> Unit = {},
     onCopyDiagnostics: () -> Unit,
     onSelectDayOfWeek: (Int) -> Unit,
@@ -215,6 +217,40 @@ internal fun DebugToolsScreenContent(
                 .padding(spacing.lg),
             verticalArrangement = Arrangement.spacedBy(spacing.md)
         ) {
+            GymSlutCard(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(spacing.lg),
+                    verticalArrangement = Arrangement.spacedBy(spacing.sm)
+                ) {
+                    Text("Diagnóstico de progressão", style = MaterialTheme.typography.titleMedium)
+                    KeyValueMonoRow("Plano ativo", diag.progression.activePlanName ?: "-")
+                    KeyValueMonoRow("Cooldowns ativos", diag.progression.activeCooldownCount.toString())
+                    if (diag.progression.exercises.isEmpty()) {
+                        Text(diag.progression.emptyMessage, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else {
+                        diag.progression.exercises.forEach { exercise ->
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            Text("${exercise.workoutName} · ${exercise.exerciseName}", style = MaterialTheme.typography.titleSmall)
+                            KeyValueMonoRow("Tracking / guidance", "${exercise.trackingType} / ${exercise.guidance}")
+                            KeyValueMonoRow("Gate", exercise.consolidationReason ?: exercise.gateSummary)
+                            KeyValueMonoRow(
+                                "Consolidação",
+                                "${exercise.consolidatedSessions ?: "-"}/${exercise.requiredSessions ?: "-"}"
+                            )
+                            KeyValueMonoRow(
+                                "Carga / salto",
+                                "${exercise.baseLoadKg ?: "-"} → ${exercise.suggestedLoadKg ?: "-"} kg · " +
+                                    (exercise.jumpPercent?.let { "${"%.1f".format(it)}%" } ?: "-")
+                            )
+                            KeyValueMonoRow("Cooldown", if (exercise.inCooldown) "Sim" else "Não")
+                        }
+                    }
+                    GymSlutSecondaryButton(
+                        onClick = onClearProgressionCooldowns,
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Limpar cooldowns de progressão") }
+                }
+            }
             GymSlutCard(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier

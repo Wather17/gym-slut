@@ -222,6 +222,24 @@ class DataStorePreferencesRepositoryTest {
         assertEquals(emptySet<Long>(), repo.observeDismissedProgressionExerciseIds(2L).first())
     }
 
+    @Test
+    fun progressionCooldowns_persistReplaceClearAndReset() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val repo = DataStorePreferencesRepository(context)
+        repo.resetToDefaults()
+        repo.setProgressionCooldownSession(10L, 100L)
+        repo.setProgressionCooldownSession(20L, 200L)
+        repo.setProgressionCooldownSession(10L, 101L)
+        assertEquals(mapOf(10L to 101L, 20L to 200L), repo.observeProgressionCooldownSessions().first())
+        repo.clearProgressionCooldownSession(10L)
+        assertEquals(mapOf(20L to 200L), repo.observeProgressionCooldownSessions().first())
+        repo.clearAllProgressionCooldowns()
+        assertEquals(emptyMap<Long, Long>(), repo.observeProgressionCooldownSessions().first())
+        repo.setProgressionCooldownSession(30L, 300L)
+        repo.resetToDefaults()
+        assertEquals(emptyMap<Long, Long>(), repo.observeProgressionCooldownSessions().first())
+    }
+
     private suspend fun assertRejects(block: suspend () -> Unit) {
         try {
             block()
