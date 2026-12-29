@@ -79,7 +79,7 @@ class ProgressionSuggestionEngineTest {
     }
 
     @Test
-    fun largeJumpOver10PercentRequires3SessionsOrTwoExtraRepsShortcut() {
+    fun largeJumpOver10PercentAlwaysRequires3Sessions() {
         val oneSession = session(listOf(set(1, weight = 25.0, reps = 12)), finishedAtEpochMs = nowMs - 2 * dayMs)
         val twoSessions = listOf(oneSession, session(listOf(set(1, weight = 25.0, reps = 12)), finishedAtEpochMs = nowMs - 5 * dayMs))
         val threeSessions = twoSessions + session(listOf(set(1, weight = 25.0, reps = 12)), finishedAtEpochMs = nowMs - 8 * dayMs)
@@ -123,7 +123,7 @@ class ProgressionSuggestionEngineTest {
         assertEquals(30.0, r3?.suggestedWeightKg ?: 0.0, 0.0)
         assertEquals(8, r3?.suggestedReps)
 
-        // +2 reps shortcut on 1st session unlocks INCREASE_LOAD even for >= 10% jump.
+        // Extra reps do not bypass the three-session consolidation gate.
         val shortcut = ProgressionSuggestionEngine.evaluateSessions(
             trackingType = ExerciseTrackingType.WEIGHT_REPS,
             targetSets = 1,
@@ -133,8 +133,8 @@ class ProgressionSuggestionEngineTest {
             customLoadIncrementKg = 5.0,
             nowEpochMs = nowMs
         )
-        assertEquals(ProgressionSuggestionEngine.Suggestion.Guidance.INCREASE_LOAD, shortcut?.guidance)
-        assertEquals(30.0, shortcut?.suggestedWeightKg ?: 0.0, 0.0)
+        assertEquals(ProgressionSuggestionEngine.Suggestion.Guidance.CONSOLIDATE, shortcut?.guidance)
+        assertEquals(3, shortcut?.requiredSessions)
     }
 
     @Test
@@ -301,7 +301,7 @@ class ProgressionSuggestionEngineTest {
                 session(
                     sets = listOf(
                         set(1, weight = 80.0, reps = 12, completedAtEpochMs = 1_000L, restSeconds = 90),
-                        set(2, weight = 80.0, reps = 12, completedAtEpochMs = 181_000L, restSeconds = 90) // 180s > 150s
+                        set(2, weight = 80.0, reps = 12, completedAtEpochMs = 197_000L, restSeconds = 90) // estimated rest 151s
                     ),
                     prescribedRestSeconds = 90
                 ),
@@ -416,20 +416,20 @@ class ProgressionSuggestionEngineTest {
     }
 
     @Test
-    fun phaseB_rirZeroBlocksAndRirTwoAcceleratesByJumpThreshold() {
+    fun rirZeroBlocksAndRirTwoDoesNotAccelerateConsolidation() {
         val blocked = ProgressionSuggestionEngine.evaluateSessions(
             trackingType = ExerciseTrackingType.WEIGHT_REPS,
             targetSets = 2,
             targetReps = 10,
             recentSessions = listOf(
-                session(sets = listOf(set(1, 60.0, 10, rir = 2), set(2, 60.0, 10, rir = 0))),
+                session(sets = listOf(set(1, 60.0, 10), set(2, 60.0, 10, rir = 0))),
                 session(sets = listOf(set(1, 60.0, 10, rir = 2), set(2, 60.0, 10, rir = 2)))
             )
         )!!
         assertEquals(ProgressionSuggestionEngine.Suggestion.Guidance.CONSOLIDATE, blocked.guidance)
         assertEquals(ProgressionSuggestionEngine.Suggestion.ConsolidationReason.LOW_RIR, blocked.consolidationReason)
 
-        // Small jump (< 10%): RIR >= 2 unlocks on 1st session
+        // Small jump (< 10%) still needs two consolidated sessions when RIR is comfortable.
         val fastSmallJump = ProgressionSuggestionEngine.evaluateSessions(
             trackingType = ExerciseTrackingType.WEIGHT_REPS,
             targetSets = 2,
@@ -438,10 +438,10 @@ class ProgressionSuggestionEngineTest {
                 session(sets = listOf(set(1, 60.0, 10, rir = 2), set(2, 60.0, 10, rir = 3)))
             )
         )!!
-        assertEquals(ProgressionSuggestionEngine.Suggestion.Guidance.INCREASE_LOAD, fastSmallJump.guidance)
-        assertEquals(62.5, fastSmallJump.suggestedWeightKg!!, 0.001)
+        assertEquals(ProgressionSuggestionEngine.Suggestion.Guidance.CONSOLIDATE, fastSmallJump.guidance)
+        assertEquals(2, fastSmallJump.requiredSessions)
 
-        // Large jump (>= 10% via custom 5 kg on 20 kg): RIR >= 2 reduces 3 -> 2 sessions
+        // Large jump (>= 10% via custom 5 kg on 20 kg) always requires three sessions.
         val oneSessionLarge = ProgressionSuggestionEngine.evaluateSessions(
             trackingType = ExerciseTrackingType.WEIGHT_REPS,
             targetSets = 2,
@@ -452,7 +452,7 @@ class ProgressionSuggestionEngineTest {
             )
         )!!
         assertEquals(ProgressionSuggestionEngine.Suggestion.Guidance.CONSOLIDATE, oneSessionLarge.guidance)
-        assertEquals(2, oneSessionLarge.requiredSessions)
+        assertEquals(3, oneSessionLarge.requiredSessions)
 
         val twoSessionsLarge = ProgressionSuggestionEngine.evaluateSessions(
             trackingType = ExerciseTrackingType.WEIGHT_REPS,
@@ -464,8 +464,22 @@ class ProgressionSuggestionEngineTest {
                 session(sets = listOf(set(1, 20.0, 12, rir = 2), set(2, 20.0, 12, rir = 2)))
             )
         )!!
-        assertEquals(ProgressionSuggestionEngine.Suggestion.Guidance.INCREASE_LOAD, twoSessionsLarge.guidance)
-        assertEquals(25.0, twoSessionsLarge.suggestedWeightKg!!, 0.001)
+        assertEquals(ProgressionSuggestionEngine.Suggestion.Guidance.CONSOLIDATE, twoSessionsLarge.guidance)
+        assertEquals(3, twoSessionsLarge.requiredSessions)
+
+        val threeSessionsLarge = ProgressionSuggestionEngine.evaluateSessions(
+            trackingType = ExerciseTrackingType.WEIGHT_REPS,
+            targetSets = 2,
+            targetReps = 12,
+            customLoadIncrementKg = 5.0,
+            recentSessions = listOf(
+                session(sets = listOf(set(1, 20.0, 12, rir = 2), set(2, 20.0, 12, rir = 2))),
+                session(sets = listOf(set(1, 20.0, 12, rir = 2), set(2, 20.0, 12, rir = 2))),
+                session(sets = listOf(set(1, 20.0, 12, rir = 2), set(2, 20.0, 12, rir = 2)))
+            )
+        )!!
+        assertEquals(ProgressionSuggestionEngine.Suggestion.Guidance.INCREASE_LOAD, threeSessionsLarge.guidance)
+        assertEquals(25.0, threeSessionsLarge.suggestedWeightKg!!, 0.001)
     }
 
     @Test
@@ -482,11 +496,125 @@ class ProgressionSuggestionEngineTest {
                         set(2, 20.0, 10, rir = 2),
                         set(3, 20.0, 10, rir = 2)
                     )
+                ),
+                session(
+                    sets = listOf(
+                        set(1, 20.0, 10, rir = 2),
+                        set(2, 20.0, 10, rir = 2)
+                    )
                 )
             )
         )!!
         assertEquals(ProgressionSuggestionEngine.Suggestion.Guidance.INCREASE_LOAD, result.guidance)
         assertEquals(21.25, result.suggestedWeightKg!!, 0.001)
+    }
+
+    @Test
+    fun cooldownConvertsProgressionIncreaseToConsolidationAtPreviousValues() {
+        val result = ProgressionSuggestionEngine.evaluateSessions(
+            trackingType = ExerciseTrackingType.WEIGHT_REPS,
+            targetSets = 2,
+            targetReps = 10,
+            recentSessions = listOf(
+                session(listOf(set(1, 60.0, 10), set(2, 60.0, 10))),
+                session(listOf(set(1, 60.0, 10), set(2, 60.0, 10)))
+            ),
+            isInCooldown = true
+        )!!
+
+        assertEquals(ProgressionSuggestionEngine.Suggestion.Guidance.CONSOLIDATE, result.guidance)
+        assertEquals(
+            ProgressionSuggestionEngine.Suggestion.ConsolidationReason.RECENTLY_KEPT_PREVIOUS,
+            result.consolidationReason
+        )
+        assertEquals(60.0, result.suggestedWeightKg!!, 0.0)
+        assertEquals(10, result.suggestedReps)
+    }
+
+    @Test
+    fun cooldownAlsoConvertsRepAndDurationIncreases() {
+        val bodyweight = ProgressionSuggestionEngine.evaluateSessions(
+            trackingType = ExerciseTrackingType.BODYWEIGHT_REPS,
+            targetSets = 1,
+            targetReps = 10,
+            recentSessions = listOf(
+                session(listOf(set(1, 0.0, 10, trackingType = ExerciseTrackingType.BODYWEIGHT_REPS))),
+                session(listOf(set(1, 0.0, 10, trackingType = ExerciseTrackingType.BODYWEIGHT_REPS)))
+            ),
+            isInCooldown = true
+        )!!
+        assertEquals(ProgressionSuggestionEngine.Suggestion.Guidance.CONSOLIDATE, bodyweight.guidance)
+        assertEquals(10, bodyweight.suggestedReps)
+        assertEquals(
+            ProgressionSuggestionEngine.Suggestion.ConsolidationReason.RECENTLY_KEPT_PREVIOUS,
+            bodyweight.consolidationReason
+        )
+
+        val duration = ProgressionSuggestionEngine.evaluateSessions(
+            trackingType = ExerciseTrackingType.DURATION,
+            targetSets = 1,
+            targetReps = 0,
+            targetDurationSeconds = 60,
+            recentSessions = listOf(
+                session(listOf(set(1, 0.0, 0, durationSeconds = 60, trackingType = ExerciseTrackingType.DURATION))),
+                session(listOf(set(1, 0.0, 0, durationSeconds = 60, trackingType = ExerciseTrackingType.DURATION)))
+            ),
+            isInCooldown = true
+        )!!
+        assertEquals(ProgressionSuggestionEngine.Suggestion.Guidance.CONSOLIDATE, duration.guidance)
+        assertEquals(60, duration.suggestedDurationSeconds)
+        assertEquals(
+            ProgressionSuggestionEngine.Suggestion.ConsolidationReason.RECENTLY_KEPT_PREVIOUS,
+            duration.consolidationReason
+        )
+    }
+
+    @Test
+    fun dirtyOlderSessionAndFourteenDayGapBreakConsolidationSequence() {
+        val latest = session(
+            sets = listOf(set(1, 60.0, 10)),
+            finishedAtEpochMs = nowMs - 2 * dayMs
+        )
+        val dirtyOlder = session(
+            sets = listOf(set(1, 60.0, 10, hasDiscomfort = true)),
+            finishedAtEpochMs = nowMs - 5 * dayMs
+        )
+        val dirtyResult = ProgressionSuggestionEngine.evaluateSessions(
+            trackingType = ExerciseTrackingType.WEIGHT_REPS,
+            targetSets = 1,
+            targetReps = 10,
+            recentSessions = listOf(latest, dirtyOlder)
+        )!!
+        assertEquals(1, dirtyResult.consolidatedSessions)
+        assertEquals(ProgressionSuggestionEngine.Suggestion.Guidance.CONSOLIDATE, dirtyResult.guidance)
+
+        val longGapOlder = dirtyOlder.copy(
+            sets = listOf(set(1, 60.0, 10)),
+            finishedAtEpochMs = latest.finishedAtEpochMs!! - 14 * dayMs
+        )
+        val longGapResult = ProgressionSuggestionEngine.evaluateSessions(
+            trackingType = ExerciseTrackingType.WEIGHT_REPS,
+            targetSets = 1,
+            targetReps = 10,
+            recentSessions = listOf(latest, longGapOlder)
+        )!!
+        assertEquals(1, longGapResult.consolidatedSessions)
+        assertEquals(ProgressionSuggestionEngine.Suggestion.Guidance.CONSOLIDATE, longGapResult.guidance)
+    }
+
+    @Test
+    fun lowerLoadDoesNotInheritConsolidationFromHeavierSessions() {
+        val result = ProgressionSuggestionEngine.evaluateSessions(
+            trackingType = ExerciseTrackingType.WEIGHT_REPS,
+            targetSets = 1,
+            targetReps = 10,
+            recentSessions = listOf(
+                session(listOf(set(1, 60.0, 10))),
+                session(listOf(set(1, 70.0, 10)))
+            )
+        )!!
+        assertEquals(1, result.consolidatedSessions)
+        assertEquals(ProgressionSuggestionEngine.Suggestion.Guidance.CONSOLIDATE, result.guidance)
     }
 
     private fun session(

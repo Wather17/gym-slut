@@ -84,6 +84,8 @@ O shell principal (`GymSlutAppShell`) expõe exatamente **4 abas lógicas** orie
 
 ## 3. Persistência e Integridade de Dados
 
+O motor puro `ProgressionSuggestionEngine` usa sessões agrupadas por exercício e só considera séries de trabalho concluídas. Sinais de RIR baixo, desconforto, descanso efetivo (intervalo menos 45 s estimados de execução), mudança de posição e lacunas longas limitam a progressão. Quando a pessoa mantém os valores anteriores, `PreferencesRepository` guarda o par exercício/sessão em DataStore para a sessão seguinte; esse cooldown é efêmero, não entra em backup e é apagado na restauração e na limpeza explícita pelas ferramentas Debug.
+
 ### Banco Room (`gym_slut.db`, `version = 24`)
 - **Entidades (28, 17 DAOs):** `EquipmentEntity`, `ExerciseEntity`, `TrainingPlanEntity`, `WorkoutTemplateEntity`, `WorkoutExerciseEntity`, `WeeklyScheduleEntity`, `WorkoutSessionEntity`, `SessionSetEntity`, `BodyWeightEntity`, `WaistMeasurementEntity`, `FoodItemEntity`, `MealPlanEntity`, `MealSlotEntity`, `MealOptionEntity`, `MealOptionItemEntity`, `MealDayScheduleEntity`, `MealCheckInEntity`, `FoodPriceEntity`, `FoodShoppingPreferenceEntity`, `ShoppingManualItemEntity`, `ShoppingCheckedStateEntity`, `ReminderEntity`, `MetabolicProfileEntity`, `AcademyCardEntity`, `AcademyReviewLogEntity`, `DailyHealthMetricEntity`, `UsageEventEntity` e `HydrationEntryEntity`.
 - **Migração `1 -> 2` (`GymSlutDatabase.MIGRATION_1_2`):** cria a tabela `body_weights` com índice em `measuredAtEpochMs`, preservando integralmente todos os dados de treino, planos e catálogo pré-existentes.
