@@ -347,6 +347,18 @@
     <string name="today_in_progress_badge">IN PROGRESS</string>
     <string name="today_resume_workout">Resume workout</string>
     <string name="today_discard">Discard</string>
+    <string name="today_session_options_cd">In-progress workout options</string>
+    <string name="today_collapse_exercises">Collapse exercises</string>
+    <string name="today_exercises_expanded">List expanded</string>
+    <string name="today_exercises_collapsed">List collapsed</string>
+    <plurals name="today_show_more_exercises">
+        <item quantity="one">See %1$d more exercise</item>
+        <item quantity="other">See %1$d more exercises</item>
+    </plurals>
+    <plurals name="today_show_scheduled_exercises">
+        <item quantity="one">See %1$d exercise</item>
+        <item quantity="other">See %1$d exercises</item>
+    </plurals>
     <string name="today_preview_label">PREVIEW • %1$s</string>
     <string name="today_workout_label">TODAY\'S WORKOUT</string>
     <string name="today_exercise_count_short">%1$d ex.</string>
