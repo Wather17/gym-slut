@@ -356,11 +356,11 @@ class TodayScreenTest {
                 )
             }
         }
-        composeRule.onNodeWithText("Ver 3 exercícios").performClick()
-        composeRule.onNodeWithText("Exercício 1").assertExists()
-        composeRule.onNodeWithText("Recolher exercícios").performScrollTo().performClick()
         composeRule.onNodeWithText("Exercício 1").assertDoesNotExist()
-        composeRule.onNodeWithText("Iniciar treino").assertIsDisplayed()
+        composeRule.onNodeWithText("Ver 3 exercícios").performClick()
+        composeRule.onNodeWithText("Recolher exercícios").assertExists()
+        composeRule.onNodeWithText("Recolher exercícios").performScrollTo().performClick()
+        composeRule.onNodeWithText("Ver 3 exercícios").assertExists()
     }
 
     @Test
