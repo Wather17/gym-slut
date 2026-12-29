@@ -5,8 +5,6 @@ import androidx.lifecycle.viewModelScope
 import com.gymslut.app.R
 import com.gymslut.app.core.academy.AcademyQueueBuilder
 import com.gymslut.app.core.academy.fsrs.AcademyCardState
-import com.gymslut.app.core.gamification.GamificationEngine
-import com.gymslut.app.core.gamification.GamificationInput
 import com.gymslut.app.core.health.HealthConnectAvailability
 import com.gymslut.app.core.health.HealthConnectGateway
 import com.gymslut.app.core.health.HealthSyncManager
@@ -15,11 +13,8 @@ import com.gymslut.app.core.preferences.PreferencesRepository
 import com.gymslut.app.core.time.CurrentDateProvider
 import com.gymslut.app.core.time.CurrentTimeProvider
 import com.gymslut.app.core.time.WeekdayLabels
-import com.gymslut.app.data.local.entity.AcademyReviewLogEntity
-import com.gymslut.app.data.local.entity.MealCheckInEntity
 import com.gymslut.app.data.local.entity.TrainingPlanEntity
 import com.gymslut.app.data.local.entity.WeeklyScheduleEntity
-import com.gymslut.app.data.local.entity.WorkoutSessionEntity
 import com.gymslut.app.data.local.entity.WorkoutTemplateEntity
 import com.gymslut.app.data.model.WorkoutExerciseDetail
 import com.gymslut.app.data.repository.AcademyRepository
@@ -32,8 +27,6 @@ import com.gymslut.app.data.repository.PlanRepository
 import com.gymslut.app.data.repository.SessionRepository
 import com.gymslut.app.data.repository.WaistMeasurementRepository
 import com.gymslut.app.feature.bodyweight.BodyWeightFormatters
-import com.gymslut.app.feature.gamification.GamificationSummaryFormatter
-import com.gymslut.app.feature.gamification.GamificationTodayCardState
 import com.gymslut.app.feature.health.HealthTodayCardState
 import com.gymslut.app.feature.workout.RestTimerSessionManager
 import java.time.ZoneId
@@ -157,27 +150,6 @@ class TodayViewModel @Inject constructor(
             }
         }
 
-    private data class GamificationExtras(
-        val enabled: Boolean,
-        val completedSessions: List<WorkoutSessionEntity>,
-        val mealCheckIns: List<MealCheckInEntity>,
-        val reviewLogs: List<AcademyReviewLogEntity>
-    )
-
-    private val gamificationExtrasFlow: Flow<GamificationExtras> =
-        if (preferencesRepository == null) {
-            flowOf(GamificationExtras(enabled = false, emptyList(), emptyList(), emptyList()))
-        } else {
-            combine(
-                preferencesRepository.gamificationEnabled,
-                sessionRepository.observeCompletedSessions(),
-                mealPlanRepository?.observeAllMealCheckIns() ?: flowOf(emptyList()),
-                academyRepository?.observeAllReviewLogs() ?: flowOf(emptyList())
-            ) { enabled, sessions, checkIns, reviewLogs ->
-                GamificationExtras(enabled, sessions, checkIns, reviewLogs)
-            }
-        }
-
     private val coreSnapshotFlow: Flow<TodayCoreSnapshot> = combine(
         activePlanBundle,
         scheduledExercisesFlow,
@@ -269,37 +241,9 @@ class TodayViewModel @Inject constructor(
 
     val uiState: StateFlow<TodayUiState> = combine(
         baseUiStateFlow,
-        gamificationExtrasFlow,
-        activePlanBundle,
-        combine(
-            bodyWeightRepository.observeWeights(),
-            waistMeasurementRepository.observeMeasurements(),
-            healthCardStateFlow
-        ) { weights, waists, healthCard -> Triple(weights, waists, healthCard) }
-    ) { state, extras, bundle, extrasTriple ->
-        val (weights, waists, healthCard) = extrasTriple
-        val cardState: GamificationTodayCardState? = if (!state.isLoading && extras.enabled) {
-            val snapshot = GamificationEngine.calculate(
-                GamificationInput(
-                    today = currentDate.value,
-                    zoneId = ZoneId.systemDefault(),
-                    workoutSessions = extras.completedSessions,
-                    mealCheckIns = extras.mealCheckIns,
-                    bodyWeights = weights,
-                    waistMeasurements = waists,
-                    academyReviewLogs = extras.reviewLogs,
-                    activeWeeklySchedule = bundle.schedule
-                )
-            )
-            GamificationSummaryFormatter.toTodayCardState(snapshot)
-        } else {
-            null
-        }
-        state.copy(
-            gamificationEnabled = extras.enabled,
-            gamificationCardState = cardState,
-            healthCardState = healthCard
-        )
+        healthCardStateFlow
+    ) { state, healthCard ->
+        state.copy(healthCardState = healthCard)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),

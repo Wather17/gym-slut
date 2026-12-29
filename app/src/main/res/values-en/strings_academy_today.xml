@@ -218,15 +218,6 @@
     <string name="gamification_complete_days_label">Complete days</string>
     <string name="gamification_xp_by_domain_title">XP by domain (today vs daily cap)</string>
     <string name="gamification_domain_xp_summary">%1$d/%2$d XP today • %3$d total XP</string>
-    <string name="gamification_today_card_xp">%1$d XP</string>
-    <string name="gamification_today_card_no_streak">No streak</string>
-    <plurals name="gamification_today_card_streak_days">
-        <item quantity="one">%1$d day streak</item>
-        <item quantity="other">%1$d day streak</item>
-    </plurals>
-    <string name="gamification_today_card_subtitle_max">%1$d XP • max level</string>
-    <string name="gamification_today_card_subtitle">%1$d/%2$d XP • %3$s</string>
-    <string name="gamification_today_card_cd">Progress and achievements. %1$s. %2$s. Tap to open details.</string>
 
     <!-- Gamification Domains -->
     <string name="gamification_domain_workout">Workouts</string>

@@ -7,23 +7,8 @@ import com.gymslut.app.core.gamification.GamificationAchievementCategory
 import com.gymslut.app.core.gamification.GamificationAchievementId
 import com.gymslut.app.core.gamification.GamificationDomain
 import com.gymslut.app.core.gamification.GamificationRankTier
-import com.gymslut.app.core.gamification.GamificationSnapshot
 import com.gymslut.app.core.locale.AppLocaleHelper
 import java.util.Locale
-
-/**
- * Resumo compacto exibido no card opcional da aba Hoje.
- */
-data class GamificationTodayCardState(
-    val level: Int,
-    val totalXp: Long,
-    val xpIntoLevel: Long,
-    val xpRequiredForNextLevel: Long,
-    val progressFraction: Float,
-    val currentStreakDays: Int,
-    val rankTierLabel: String = "",
-    val rankTier: GamificationRankTier? = null
-)
 
 enum class AchievementStatusFilter(
     @StringRes val labelRes: Int
@@ -184,18 +169,6 @@ object GamificationAchievementFilter {
 
 object GamificationSummaryFormatter {
 
-    fun toTodayCardState(snapshot: GamificationSnapshot): GamificationTodayCardState =
-        GamificationTodayCardState(
-            level = snapshot.levelProgress.level,
-            totalXp = snapshot.totalXp,
-            xpIntoLevel = snapshot.levelProgress.xpIntoLevel,
-            xpRequiredForNextLevel = snapshot.levelProgress.xpRequiredForNextLevel,
-            progressFraction = snapshot.levelProgress.progressFraction,
-            currentStreakDays = snapshot.streak.currentDays,
-            rankTierLabel = snapshot.levelProgress.rankTier.labelPtBr,
-            rankTier = snapshot.levelProgress.rankTier
-        )
-
     fun formatLevelTitle(
         level: Int,
         rankTierLabel: String,
@@ -223,19 +196,6 @@ object GamificationSummaryFormatter {
             days == 1 -> "1 dia seguido"
             else -> "$days dias seguidos"
         }
-    }
-
-    fun formatLevelXpSubtitle(
-        state: GamificationTodayCardState,
-        locale: Locale = AppLocaleHelper.PT_BR
-    ): String = if (state.xpRequiredForNextLevel <= 0L) {
-        if (AppLocaleHelper.isEnglish(locale)) {
-            "${state.totalXp} XP • max level"
-        } else {
-            "${state.totalXp} XP • nível máximo" // i18n-ignore: JVM PT-BR formatter fallback
-        }
-    } else {
-        "${state.xpIntoLevel}/${state.xpRequiredForNextLevel} XP • ${formatStreakLabel(state.currentStreakDays, locale)}"
     }
 
     fun formatWeekStreakSummary(
