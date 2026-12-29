@@ -727,6 +727,14 @@ class DebugToolsViewModel internal constructor(
         _uiState.update { it.copy(feedbackMessage = null) }
     }
 
+    fun clearProgressionCooldowns() {
+        viewModelScope.launch {
+            preferencesRepository.clearAllProgressionCooldowns()
+            refreshDiagnostics()
+            _uiState.update { it.copy(feedbackMessage = "Cooldowns de progressão limpos") }
+        }
+    }
+
     private fun runDataAction(successMessage: String, block: suspend () -> Unit) {
         runDataActionWithDynamicMessage {
             block()

@@ -172,7 +172,8 @@ data class DebugDiagnosticsSnapshot(
     val gamification: DebugGamificationDiagnostics = DebugGamificationDiagnostics(),
     val media: DebugMediaDiagnostics = DebugMediaDiagnostics(),
     val cloud: DebugCloudDiagnostics = DebugCloudDiagnostics(),
-    val health: DebugHealthDiagnostics = DebugHealthDiagnostics()
+    val health: DebugHealthDiagnostics = DebugHealthDiagnostics(),
+    val progressionCooldowns: Map<Long, Long> = emptyMap()
 ) {
     fun formatAsClipboardReport(): String = buildString {
         appendLine("Gym Slut — Diagnóstico Debug")
@@ -278,6 +279,8 @@ data class DebugDiagnosticsSnapshot(
         appendLine("  debug_mode=${cloud.modeLabel}")
         appendLine("  auto_backup=${cloud.autoBackupEnabled}, wifi_only=${cloud.wifiOnly}, retention=${cloud.retentionCount}")
         appendLine("  last_status=${cloud.lastStatus}, last_success=${cloud.lastSuccessFormatted}")
+        appendLine("Progressão:")
+        appendLine("  cooldowns=${progressionCooldowns.size} (exercise:session=${progressionCooldowns.entries.joinToString { "${it.key}:${it.value}" }.ifBlank { "-" }})")
         cloud.fakeSnapshotCount?.let { count ->
             appendLine("  fake_bucket_snapshots=$count")
         }
@@ -344,6 +347,7 @@ class DebugDiagnosticsRepository internal constructor(
         val db = backupDao.readFullSnapshot()
         val theme = preferencesRepository.themeMode.first()
         val prefs = preferencesRepository.workoutPreferences.first()
+        val progressionCooldowns = preferencesRepository.observeProgressionCooldownSessions().first()
         val gamificationEnabled = preferencesRepository.gamificationEnabled.first()
         val lastHealthSyncEpochMs = preferencesRepository.healthConnectLastSyncEpochMs.first()
         val initialBackfillCompleted = preferencesRepository.healthConnectInitialBackfillCompleted.first()
@@ -405,6 +409,7 @@ class DebugDiagnosticsRepository internal constructor(
         return DebugDiagnosticsSnapshot(
             themeMode = theme,
             workoutPreferences = prefs,
+            progressionCooldowns = progressionCooldowns,
             timerState = timer,
             workoutNotification = notificationDiagnostics(notificationState),
             tableCounts = DebugTableCounts(

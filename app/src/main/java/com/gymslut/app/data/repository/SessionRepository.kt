@@ -1,6 +1,7 @@
 package com.gymslut.app.data.repository
 
 import com.gymslut.app.core.workout.ProgressionSuggestionEngine
+import com.gymslut.app.core.preferences.PreferencesRepository
 import com.gymslut.app.data.local.DatabaseTransactionRunner
 import com.gymslut.app.data.local.dao.PlanDao
 import com.gymslut.app.data.local.dao.SessionDao
@@ -13,6 +14,7 @@ import com.gymslut.app.data.local.entity.WorkoutSessionEntity
 import com.gymslut.app.data.model.ExerciseHistoryRow
 import com.gymslut.app.data.model.SessionWithSets
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -88,11 +90,21 @@ interface SessionRepository {
 }
 
 @Singleton
-class RoomSessionRepository @Inject constructor(
+class RoomSessionRepository internal constructor(
     private val sessionDao: SessionDao,
     private val planDao: PlanDao,
-    private val transactionRunner: DatabaseTransactionRunner
+    private val transactionRunner: DatabaseTransactionRunner,
+    private val preferencesRepository: PreferencesRepository? = null,
+    @Suppress("UNUSED_PARAMETER") constructorMarker: Unit = Unit
 ) : SessionRepository {
+
+    @Inject
+    constructor(
+        sessionDao: SessionDao,
+        planDao: PlanDao,
+        transactionRunner: DatabaseTransactionRunner,
+        preferencesRepository: PreferencesRepository
+    ) : this(sessionDao, planDao, transactionRunner, preferencesRepository, Unit)
 
     constructor(
         sessionDao: SessionDao,
@@ -102,8 +114,16 @@ class RoomSessionRepository @Inject constructor(
         planDao = planDao,
         transactionRunner = object : DatabaseTransactionRunner {
             override suspend fun <T> runInTransaction(block: suspend () -> T): T = block()
-        }
+        },
+        preferencesRepository = null,
+        constructorMarker = Unit
     )
+
+    constructor(
+        sessionDao: SessionDao,
+        planDao: PlanDao,
+        transactionRunner: DatabaseTransactionRunner
+    ) : this(sessionDao, planDao, transactionRunner, null, Unit)
 
     override fun observeInProgressSession(): Flow<WorkoutSessionEntity?> =
         sessionDao.observeInProgressSession()
@@ -176,6 +196,11 @@ class RoomSessionRepository @Inject constructor(
                 if (previousSets.isEmpty()) emptyList()
                 else listOf(ProgressionSuggestionEngine.SessionSnapshot(sets = previousSets))
             }
+            val cooldownSessionId = preferencesRepository
+                ?.observeProgressionCooldownSessions()
+                ?.first()
+                ?.get(detail.exerciseId)
+            val latestSessionId = effectiveSessions.firstOrNull()?.sets?.firstOrNull()?.sessionId
             val progression = ProgressionSuggestionEngine.evaluateSessions(
                 trackingType = detail.trackingType,
                 targetSets = detail.targetSets,
@@ -186,7 +211,8 @@ class RoomSessionRepository @Inject constructor(
                 customLoadIncrementKg = detail.equipmentLoadIncrementKg,
                 nowEpochMs = startedAtEpochMs,
                 currentExerciseOrderIndex = orderIndex,
-                prescribedRestSeconds = detail.restSeconds
+                prescribedRestSeconds = detail.restSeconds,
+                isInCooldown = cooldownSessionId != null && latestSessionId == cooldownSessionId
             )
             val fallbackLastSet = previousSets.lastOrNull()
 

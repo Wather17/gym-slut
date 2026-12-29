@@ -93,6 +93,7 @@ class DebugDiagnosticsTest {
             initialTheme = ThemeMode.LIGHT,
             initialWorkoutPrefs = WorkoutPreferences(keepScreenOn = false, autoStartRestTimer = true)
         )
+        prefs.cooldownFlow.value = mapOf(1L to 9L)
         val timerManager = RestTimerSessionManager(
             elapsedTimeProvider = ElapsedTimeProvider { 1_000L },
             preferencesRepository = prefs,
@@ -128,6 +129,7 @@ class DebugDiagnosticsTest {
         assertEquals(1, snapshot.tableCounts.waistMeasurements)
         assertEquals(1, snapshot.tableCounts.metabolicProfile)
         assertEquals(1, snapshot.tableCounts.mealCheckIns)
+        assertEquals(mapOf(1L to 9L), snapshot.progressionCooldowns)
 
         val report = snapshot.formatAsClipboardReport()
         assertTrue(report.contains("Gym Slut — Diagnóstico Debug"))
@@ -140,6 +142,7 @@ class DebugDiagnosticsTest {
         assertTrue(report.contains("Timer: active=false"))
         assertTrue(report.contains("workoutNotificationControl=true"))
         assertTrue(report.contains("Notificação de treino: mode=INACTIVE"))
+        assertTrue(report.contains("cooldowns=1"))
         assertEquals(35, snapshot.gamification.totalAchievements)
         assertTrue(report.contains("Gamificação:"))
         assertTrue(report.contains("level=${snapshot.gamification.level}"))
@@ -699,9 +702,12 @@ class DebugDiagnosticsTest {
         private val themeFlow = MutableStateFlow(initialTheme)
         private val workoutFlow = MutableStateFlow(initialWorkoutPrefs)
         private val healthSyncFlow = MutableStateFlow<Long?>(null)
+        val cooldownFlow = MutableStateFlow<Map<Long, Long>>(emptyMap())
         override val themeMode: Flow<ThemeMode> = themeFlow
         override val workoutPreferences: Flow<WorkoutPreferences> = workoutFlow
         override val healthConnectLastSyncEpochMs: Flow<Long?> = healthSyncFlow
+        override fun observeProgressionCooldownSessions(): Flow<Map<Long, Long>> = cooldownFlow
+        override suspend fun clearAllProgressionCooldowns() { cooldownFlow.value = emptyMap() }
         override suspend fun setThemeMode(mode: ThemeMode) { themeFlow.value = mode }
         override suspend fun setKeepScreenOn(enabled: Boolean) { workoutFlow.value = workoutFlow.value.copy(keepScreenOn = enabled) }
         override suspend fun setHapticFeedbackEnabled(enabled: Boolean) { workoutFlow.value = workoutFlow.value.copy(hapticFeedbackEnabled = enabled) }

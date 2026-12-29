@@ -106,6 +106,12 @@ interface PreferencesRepository {
     suspend fun dismissProgressionExercise(sessionId: Long, exerciseId: Long) = Unit
     suspend fun clearDismissedProgressionForSession(sessionId: Long) = Unit
 
+    /** Efêmero e excluído do backup; relaciona exercício à sessão em que o usuário manteve o valor. */
+    fun observeProgressionCooldownSessions(): Flow<Map<Long, Long>> = flowOf(emptyMap())
+    suspend fun setProgressionCooldownSession(exerciseId: Long, sessionId: Long) = Unit
+    suspend fun clearProgressionCooldownSession(exerciseId: Long) = Unit
+    suspend fun clearAllProgressionCooldowns() = Unit
+
     suspend fun resetToDefaults() {
         setThemeMode(ThemeMode.DEFAULT)
         setKeepScreenOn(true)
@@ -345,6 +351,44 @@ class DataStorePreferencesRepository internal constructor(
         }
     }
 
+    override fun observeProgressionCooldownSessions(): Flow<Map<Long, Long>> =
+        safeData.map { prefs ->
+            prefs[PROGRESSION_COOLDOWN_SESSIONS_KEY].orEmpty().mapNotNull { entry ->
+                val parts = entry.split(':')
+                if (parts.size != 2) return@mapNotNull null
+                val exerciseId = parts[0].toLongOrNull() ?: return@mapNotNull null
+                val sessionId = parts[1].toLongOrNull() ?: return@mapNotNull null
+                exerciseId to sessionId
+            }.toMap()
+        }
+
+    override suspend fun setProgressionCooldownSession(exerciseId: Long, sessionId: Long) {
+        require(exerciseId > 0L && sessionId > 0L)
+        dataStore.edit { prefs ->
+            val prefix = "$exerciseId:"
+            val current = prefs[PROGRESSION_COOLDOWN_SESSIONS_KEY].orEmpty()
+                .filterNot { it.startsWith(prefix) }
+            prefs[PROGRESSION_COOLDOWN_SESSIONS_KEY] = current + "$exerciseId:$sessionId"
+        }
+    }
+
+    override suspend fun clearProgressionCooldownSession(exerciseId: Long) {
+        dataStore.edit { prefs ->
+            val prefix = "$exerciseId:"
+            val remaining = prefs[PROGRESSION_COOLDOWN_SESSIONS_KEY].orEmpty()
+                .filterNot { it.startsWith(prefix) }
+            if (remaining.isEmpty()) {
+                prefs.remove(PROGRESSION_COOLDOWN_SESSIONS_KEY)
+            } else {
+                prefs[PROGRESSION_COOLDOWN_SESSIONS_KEY] = remaining
+            }
+        }
+    }
+
+    override suspend fun clearAllProgressionCooldowns() {
+        dataStore.edit { prefs -> prefs.remove(PROGRESSION_COOLDOWN_SESSIONS_KEY) }
+    }
+
     override suspend fun resetToDefaults() {
         dataStore.edit { prefs ->
             prefs.clear()
@@ -354,6 +398,7 @@ class DataStorePreferencesRepository internal constructor(
     internal companion object {
         fun dismissedProgressionKey(sessionId: Long) =
             stringSetPreferencesKey("dismissed_progression_exercise_ids_$sessionId")
+        val PROGRESSION_COOLDOWN_SESSIONS_KEY = stringSetPreferencesKey("progression_cooldown_sessions")
 
         val THEME_MODE_KEY = stringPreferencesKey("theme_mode")
         val KEEP_SCREEN_ON_KEY = booleanPreferencesKey("keep_screen_on")

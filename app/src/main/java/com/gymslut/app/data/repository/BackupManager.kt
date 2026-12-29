@@ -452,6 +452,7 @@ class RoomBackupRepository internal constructor(
     override suspend fun confirmRestore(prepared: PreparedBackup) {
         try {
             swapMediaAndReplaceData(prepared.payload, prepared.stagingDir)
+            preferencesRepository?.clearAllProgressionCooldowns()
             prepared.payload.userPreferences?.let { restored ->
                 preferencesRepository?.let { repository ->
                     repository.setThemeMode(restored.toThemeMode())

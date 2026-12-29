@@ -71,6 +71,7 @@ fun DebugToolsScreen(
     DebugToolsScreenContent(
         state = state,
         onRefreshDiagnostics = viewModel::refreshDiagnostics,
+        onClearProgressionCooldowns = viewModel::clearProgressionCooldowns,
         onCheckRemindersNow = viewModel::checkRemindersNow,
         onCopyDiagnostics = {
             clipboardManager.setText(AnnotatedString(viewModel.buildClipboardReport()))
@@ -136,6 +137,7 @@ fun DebugToolsScreen(
 internal fun DebugToolsScreenContent(
     state: DebugToolsUiState,
     onRefreshDiagnostics: () -> Unit,
+    onClearProgressionCooldowns: () -> Unit = {},
     onCheckRemindersNow: () -> Unit = {},
     onCopyDiagnostics: () -> Unit,
     onSelectDayOfWeek: (Int) -> Unit,
@@ -215,6 +217,22 @@ internal fun DebugToolsScreenContent(
                 .padding(spacing.lg),
             verticalArrangement = Arrangement.spacedBy(spacing.md)
         ) {
+            GymSlutCard(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(spacing.lg),
+                    verticalArrangement = Arrangement.spacedBy(spacing.sm)
+                ) {
+                    Text("Diagnóstico de progressão", style = MaterialTheme.typography.titleMedium)
+                    Text("Cooldowns ativos: ${diag.progressionCooldowns.size}")
+                    if (diag.progressionCooldowns.isNotEmpty()) {
+                        Text(diag.progressionCooldowns.entries.joinToString { "${it.key} → sessão ${it.value}" })
+                    }
+                    GymSlutSecondaryButton(
+                        onClick = onClearProgressionCooldowns,
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Limpar cooldowns de progressão") }
+                }
+            }
             GymSlutCard(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier
