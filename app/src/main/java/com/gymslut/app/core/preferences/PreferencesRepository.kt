@@ -368,6 +368,7 @@ class DataStorePreferencesRepository internal constructor(
             val prefix = "$exerciseId:"
             val current = prefs[PROGRESSION_COOLDOWN_SESSIONS_KEY].orEmpty()
                 .filterNot { it.startsWith(prefix) }
+                .toSet()
             prefs[PROGRESSION_COOLDOWN_SESSIONS_KEY] = current + "$exerciseId:$sessionId"
         }
     }
@@ -377,6 +378,7 @@ class DataStorePreferencesRepository internal constructor(
             val prefix = "$exerciseId:"
             val remaining = prefs[PROGRESSION_COOLDOWN_SESSIONS_KEY].orEmpty()
                 .filterNot { it.startsWith(prefix) }
+                .toSet()
             if (remaining.isEmpty()) {
                 prefs.remove(PROGRESSION_COOLDOWN_SESSIONS_KEY)
             } else {
