@@ -766,7 +766,7 @@ class ScreensScreenshotTest {
 
     private fun renderToday(
         mode: ThemeMode,
-        adherenceTitle: String = "Aderência & Reavaliação",
+        dietCardTitle: String = "Plano Cutting",
         scrollViaLazyList: Boolean = false
     ) {
         composeRule.setContent {
@@ -784,11 +784,11 @@ class ScreensScreenshotTest {
         }
         composeRule.onNodeWithText("ABC Hipertrofia").assertIsDisplayed()
         if (scrollViaLazyList) {
-            composeRule.onNode(hasScrollAction()).performScrollToNode(hasText(adherenceTitle))
+            composeRule.onNode(hasScrollAction()).performScrollToNode(hasText(dietCardTitle))
         } else {
-            composeRule.onNodeWithText(adherenceTitle).performScrollTo()
+            composeRule.onNodeWithText(dietCardTitle).performScrollTo()
         }
-        composeRule.onNodeWithText(adherenceTitle).assertIsDisplayed()
+        composeRule.onNodeWithText(dietCardTitle).assertIsDisplayed()
         composeRule.onRoot().captureRoboImage()
     }
 
