@@ -3,6 +3,8 @@ package com.gymslut.app.data
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.gymslut.app.core.preferences.DataStorePreferencesRepository
+import com.gymslut.app.data.local.DatabaseTransactionRunner
 import com.gymslut.app.data.local.CatalogSeedData
 import com.gymslut.app.data.local.GymSlutDatabase
 import com.gymslut.app.data.local.entity.EquipmentCategory
@@ -711,6 +713,24 @@ class GymSlutDatabaseTest {
         assertEquals(listOf(41.5, 41.5), nextSets.map { it.weightKg })
         assertEquals(listOf(8, 8), nextSets.map { it.reps })
         assertTrue(nextSets.none { it.completed })
+
+        sessionRepo.discardSession(nextSessionId)
+        val preferences = DataStorePreferencesRepository(ApplicationProvider.getApplicationContext<Context>())
+        preferences.resetToDefaults()
+        preferences.setProgressionCooldownSession(exerciseId, consolidatingSessionId)
+        val cooldownRepo = RoomSessionRepository(
+            db.sessionDao(),
+            db.planDao(),
+            object : DatabaseTransactionRunner {
+                override suspend fun <T> runInTransaction(block: suspend () -> T): T = block()
+            },
+            preferences
+        )
+        val cooldownSessionId = cooldownRepo.startWorkoutSession(templateId, startedAtEpochMs = 8_000L)
+        val cooldownSets = cooldownRepo.observeSetsForSession(cooldownSessionId).first()
+        assertEquals(listOf(39.5, 39.5), cooldownSets.map { it.weightKg })
+        assertEquals(listOf(12, 12), cooldownSets.map { it.reps })
+        cooldownRepo.discardSession(cooldownSessionId)
     }
 
     @Test

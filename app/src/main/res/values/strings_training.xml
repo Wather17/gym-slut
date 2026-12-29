@@ -343,6 +343,7 @@
     <string name="active_workout_suggestion_consolidate_excessive_rest">Descanso acima do prescrito • Consolide %1$s no tempo alvo.</string>
     <string name="active_workout_suggestion_consolidate_discomfort">Desconforto registrado na última sessão • Mantenha %1$s e priorize a execução.</string>
     <string name="active_workout_suggestion_consolidate_low_rir">Esforço no limite (RIR baixo) • Consolide %1$s antes de subir.</string>
+    <string name="active_workout_suggestion_consolidate_cooldown">Progressão adiada na última sessão • Consolide %1$s nesta sessão.</string>
     <string name="active_workout_suggestion_order_changed">(Ordem diferente da última sessão.)</string>
     <string name="active_workout_suggestion_low_readiness">(Prontidão baixa na última sessão.)</string>
     <string name="active_workout_suggestion_keep_weight">Mantenha %1$s kg e busque %2$d reps em todas as séries antes de subir.</string>

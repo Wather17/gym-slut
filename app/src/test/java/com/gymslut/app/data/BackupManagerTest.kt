@@ -228,7 +228,9 @@ class BackupManagerTest {
         )
         assertEquals(0, db.equipmentDao().getAll().size)
 
+        preferences.setProgressionCooldownSession(exId, sessionId)
         backupRepo.restoreFromJson(exportedJson)
+        assertEquals(emptyMap<Long, Long>(), preferences.progressionCooldownSessions)
 
         assertEquals(1, db.equipmentDao().getAll().size)
         val restoredPlan = db.mealPlanDao().getAllPlans().single()
@@ -1923,6 +1925,7 @@ class BackupManagerTest {
         var gamification = true
         var telemetryCollection = true
         var includeTelemetryInBackupEnabled = true
+        var progressionCooldownSessions = emptyMap<Long, Long>()
         override val themeMode: Flow<ThemeMode> get() = flowOf(theme)
         override val workoutPreferences: Flow<WorkoutPreferences> get() = flowOf(workout)
         override val academyPreferences: Flow<AcademyPreferences> get() = flowOf(academy)
@@ -1967,6 +1970,16 @@ class BackupManagerTest {
         }
         override suspend fun setIncludeTelemetryInBackup(enabled: Boolean) {
             includeTelemetryInBackupEnabled = enabled
+        }
+        override fun observeProgressionCooldownSessions(): Flow<Map<Long, Long>> = flowOf(progressionCooldownSessions)
+        override suspend fun setProgressionCooldownSession(exerciseId: Long, sessionId: Long) {
+            progressionCooldownSessions = progressionCooldownSessions + (exerciseId to sessionId)
+        }
+        override suspend fun clearProgressionCooldownSession(exerciseId: Long) {
+            progressionCooldownSessions = progressionCooldownSessions - exerciseId
+        }
+        override suspend fun clearAllProgressionCooldowns() {
+            progressionCooldownSessions = emptyMap()
         }
     }
 

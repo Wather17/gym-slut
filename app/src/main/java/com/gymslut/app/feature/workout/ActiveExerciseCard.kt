@@ -312,6 +312,8 @@ internal fun ActiveExerciseCard(
                                 stringResource(R.string.active_workout_suggestion_consolidate_discomfort, targetLabel)
                             ProgressionSuggestionEngine.Suggestion.ConsolidationReason.LOW_RIR ->
                                 stringResource(R.string.active_workout_suggestion_consolidate_low_rir, targetLabel)
+                            ProgressionSuggestionEngine.Suggestion.ConsolidationReason.RECENTLY_KEPT_PREVIOUS ->
+                                stringResource(R.string.active_workout_suggestion_consolidate_cooldown, targetLabel)
                             else ->
                                 stringResource(
                                     R.string.active_workout_suggestion_consolidate_sessions,
