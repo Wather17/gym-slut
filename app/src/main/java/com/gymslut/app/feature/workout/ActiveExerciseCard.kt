@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -793,28 +794,97 @@ private fun ActiveSetRow(
                 )
             var rirMenuExpanded by remember(set.id) { mutableStateOf(false) }
 
-            Row(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(start = spacing.xl + spacing.xs, bottom = spacing.xs),
-                horizontalArrangement = Arrangement.spacedBy(spacing.sm),
-                verticalAlignment = Alignment.CenterVertically
+                verticalArrangement = Arrangement.spacedBy(spacing.xxs)
             ) {
-                Text(
-                    text = stringResource(
-                        R.string.active_workout_previous_set_label,
-                        progression?.previousSummary ?: "—"
-                    ),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = GymSlutTheme.colors.onSurfaceVariant,
-                    modifier = Modifier.weight(1f, fill = false)
-                )
-                progression?.deltaLabel?.let { delta ->
-                    Text(
-                        text = delta,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = GymSlutTheme.colors.primary
-                    )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    FlowRow(
+                        modifier = Modifier
+                            .weight(1f)
+                            .widthIn(min = 96.dp),
+                        horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                        verticalArrangement = Arrangement.spacedBy(spacing.xxs)
+                    ) {
+                        Text(
+                            text = stringResource(
+                                R.string.active_workout_previous_set_label,
+                                progression?.previousSummary ?: "—"
+                            ),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = GymSlutTheme.colors.onSurfaceVariant,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        progression?.deltaLabel?.let { delta ->
+                            Text(
+                                text = delta,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = GymSlutTheme.colors.primary
+                            )
+                        }
+                    }
+                    if (supportsRir) {
+                        val rirLabel = set.rir?.let { rir ->
+                            val formatted = if (rir >= 4) "4+" else rir.toString()
+                            stringResource(R.string.active_workout_rir_value, formatted)
+                        } ?: stringResource(R.string.active_workout_rir_none)
+                        val rirCd = stringResource(R.string.active_workout_rir_cd, set.setNumber)
+                        Box(
+                            modifier = Modifier
+                                .heightIn(min = spacing.minTouchTarget)
+                                .widthIn(min = spacing.minTouchTarget)
+                                .clickable { rirMenuExpanded = true }
+                                .semantics { contentDescription = rirCd },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Box {
+                                Text(
+                                    text = rirLabel,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (set.rir != null) {
+                                        GymSlutTheme.colors.primary
+                                    } else {
+                                        GymSlutTheme.colors.onSurfaceVariant
+                                    },
+                                    modifier = Modifier
+                                        .border(
+                                            spacing.hairline,
+                                            if (set.rir != null) GymSlutTheme.colors.primary else GymSlutTheme.colors.outlineVariant,
+                                            MaterialTheme.shapes.extraSmall
+                                        )
+                                        .padding(horizontal = spacing.xs, vertical = spacing.xxs)
+                                )
+                                DropdownMenu(
+                                    expanded = rirMenuExpanded,
+                                    onDismissRequest = { rirMenuExpanded = false }
+                                ) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.active_workout_rir_clear)) },
+                                        onClick = {
+                                            rirMenuExpanded = false
+                                            onRirChange(null)
+                                        }
+                                    )
+                                    (0..4).forEach { value ->
+                                        val label = if (value == 4) "4+" else value.toString()
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.active_workout_rir_value, label)) },
+                                            onClick = {
+                                                rirMenuExpanded = false
+                                                onRirChange(value)
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
                 if (progression?.isPr == true) {
                     val prCd = progression.prReasonLabel?.let {
@@ -824,59 +894,10 @@ private fun ActiveSetRow(
                         text = "PR${progression.prReasonLabel?.let { " • $it" }.orEmpty()}",
                         style = MaterialTheme.typography.labelSmall,
                         color = GymSlutTheme.colors.secondary,
-                        modifier = Modifier.semantics {
-                            contentDescription = prCd
-                        }
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .semantics { contentDescription = prCd }
                     )
-                }
-                if (supportsRir) {
-                    val rirLabel = set.rir?.let { rir ->
-                        val formatted = if (rir >= 4) "4+" else rir.toString()
-                        stringResource(R.string.active_workout_rir_value, formatted)
-                    } ?: stringResource(R.string.active_workout_rir_none)
-                    val rirCd = stringResource(R.string.active_workout_rir_cd, set.setNumber)
-                    Box {
-                        Text(
-                            text = rirLabel,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (set.rir != null) {
-                                GymSlutTheme.colors.primary
-                            } else {
-                                GymSlutTheme.colors.onSurfaceVariant
-                            },
-                            modifier = Modifier
-                                .border(
-                                    spacing.hairline,
-                                    if (set.rir != null) GymSlutTheme.colors.primary else GymSlutTheme.colors.outlineVariant,
-                                    MaterialTheme.shapes.extraSmall
-                                )
-                                .clickable { rirMenuExpanded = true }
-                                .padding(horizontal = spacing.xs, vertical = spacing.xxs)
-                                .semantics { contentDescription = rirCd }
-                        )
-                        DropdownMenu(
-                            expanded = rirMenuExpanded,
-                            onDismissRequest = { rirMenuExpanded = false }
-                        ) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.active_workout_rir_clear)) },
-                                onClick = {
-                                    rirMenuExpanded = false
-                                    onRirChange(null)
-                                }
-                            )
-                            (0..4).forEach { value ->
-                                val label = if (value == 4) "4+" else value.toString()
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.active_workout_rir_value, label)) },
-                                    onClick = {
-                                        rirMenuExpanded = false
-                                        onRirChange(value)
-                                    }
-                                )
-                            }
-                        }
-                    }
                 }
             }
     }
