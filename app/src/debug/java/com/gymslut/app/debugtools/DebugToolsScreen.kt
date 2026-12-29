@@ -223,9 +223,27 @@ internal fun DebugToolsScreenContent(
                     verticalArrangement = Arrangement.spacedBy(spacing.sm)
                 ) {
                     Text("Diagnóstico de progressão", style = MaterialTheme.typography.titleMedium)
-                    Text("Cooldowns ativos: ${diag.progressionCooldowns.size}")
-                    if (diag.progressionCooldowns.isNotEmpty()) {
-                        Text(diag.progressionCooldowns.entries.joinToString { "${it.key} → sessão ${it.value}" })
+                    KeyValueMonoRow("Plano ativo", diag.progression.activePlanName ?: "-")
+                    KeyValueMonoRow("Cooldowns ativos", diag.progression.activeCooldownCount.toString())
+                    if (diag.progression.exercises.isEmpty()) {
+                        Text(diag.progression.emptyMessage, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else {
+                        diag.progression.exercises.forEach { exercise ->
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            Text("${exercise.workoutName} · ${exercise.exerciseName}", style = MaterialTheme.typography.titleSmall)
+                            KeyValueMonoRow("Tracking / guidance", "${exercise.trackingType} / ${exercise.guidance}")
+                            KeyValueMonoRow("Gate", exercise.consolidationReason ?: exercise.gateSummary)
+                            KeyValueMonoRow(
+                                "Consolidação",
+                                "${exercise.consolidatedSessions ?: "-"}/${exercise.requiredSessions ?: "-"}"
+                            )
+                            KeyValueMonoRow(
+                                "Carga / salto",
+                                "${exercise.baseLoadKg ?: "-"} → ${exercise.suggestedLoadKg ?: "-"} kg · " +
+                                    (exercise.jumpPercent?.let { "${"%.1f".format(it)}%" } ?: "-")
+                            )
+                            KeyValueMonoRow("Cooldown", if (exercise.inCooldown) "Sim" else "Não")
+                        }
                     }
                     GymSlutSecondaryButton(
                         onClick = onClearProgressionCooldowns,

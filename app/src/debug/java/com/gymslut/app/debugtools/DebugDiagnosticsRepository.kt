@@ -27,8 +27,11 @@ import com.gymslut.app.core.preferences.PreferencesRepository
 import com.gymslut.app.core.preferences.ThemeMode
 import com.gymslut.app.core.preferences.WorkoutPreferences
 import com.gymslut.app.core.time.CurrentTimeProvider
+import com.gymslut.app.core.workout.ProgressionSuggestionEngine
 import com.gymslut.app.data.local.dao.BackupDao
 import com.gymslut.app.data.local.entity.AcademyCardStatus
+import com.gymslut.app.data.local.entity.ExerciseTrackingType
+import com.gymslut.app.data.local.entity.SessionSetType
 import com.gymslut.app.data.model.BackupPayload
 import com.gymslut.app.feature.settings.formatEpochTimestamp
 import com.gymslut.app.feature.workout.RestTimerSessionManager
@@ -157,6 +160,28 @@ data class DebugGamificationDiagnostics(
     val totalAchievements: Int = GamificationAchievementId.entries.size
 )
 
+data class DebugProgressionExerciseDiagnostic(
+    val workoutName: String,
+    val exerciseName: String,
+    val trackingType: ExerciseTrackingType,
+    val guidance: String,
+    val consolidationReason: String?,
+    val consolidatedSessions: Int?,
+    val requiredSessions: Int?,
+    val baseLoadKg: Double?,
+    val suggestedLoadKg: Double?,
+    val jumpPercent: Double?,
+    val inCooldown: Boolean,
+    val gateSummary: String
+)
+
+data class DebugProgressionDiagnostics(
+    val activePlanName: String? = null,
+    val activeCooldownCount: Int = 0,
+    val exercises: List<DebugProgressionExerciseDiagnostic> = emptyList(),
+    val emptyMessage: String = "Nenhum plano ativo com exercícios prescritos."
+)
+
 data class DebugDiagnosticsSnapshot(
     val applicationId: String = BuildConfig.APPLICATION_ID,
     val versionName: String = BuildConfig.VERSION_NAME,
@@ -173,7 +198,7 @@ data class DebugDiagnosticsSnapshot(
     val media: DebugMediaDiagnostics = DebugMediaDiagnostics(),
     val cloud: DebugCloudDiagnostics = DebugCloudDiagnostics(),
     val health: DebugHealthDiagnostics = DebugHealthDiagnostics(),
-    val progressionCooldowns: Map<Long, Long> = emptyMap()
+    val progression: DebugProgressionDiagnostics = DebugProgressionDiagnostics()
 ) {
     fun formatAsClipboardReport(): String = buildString {
         appendLine("Gym Slut — Diagnóstico Debug")
@@ -280,7 +305,17 @@ data class DebugDiagnosticsSnapshot(
         appendLine("  auto_backup=${cloud.autoBackupEnabled}, wifi_only=${cloud.wifiOnly}, retention=${cloud.retentionCount}")
         appendLine("  last_status=${cloud.lastStatus}, last_success=${cloud.lastSuccessFormatted}")
         appendLine("Progressão:")
-        appendLine("  cooldowns=${progressionCooldowns.size} (exercise:session=${progressionCooldowns.entries.joinToString { "${it.key}:${it.value}" }.ifBlank { "-" }})")
+        appendLine("  active_plan=${progression.activePlanName ?: "-"}, cooldowns=${progression.activeCooldownCount}")
+        progression.exercises.forEach { exercise ->
+            appendLine(
+                "  ${exercise.workoutName} / ${exercise.exerciseName}: ${exercise.trackingType}, " +
+                    "${exercise.guidance} (${exercise.consolidationReason ?: "-"}), " +
+                    "${exercise.consolidatedSessions ?: "-"}/${exercise.requiredSessions ?: "-"}, " +
+                    "load=${exercise.baseLoadKg ?: "-"}->${exercise.suggestedLoadKg ?: "-"}, " +
+                    "jump=${exercise.jumpPercent?.let { String.format(java.util.Locale.US, "%.1f%%", it) } ?: "-"}, " +
+                    "cooldown=${exercise.inCooldown}; ${exercise.gateSummary}"
+            )
+        }
         cloud.fakeSnapshotCount?.let { count ->
             appendLine("  fake_bucket_snapshots=$count")
         }
@@ -382,6 +417,81 @@ class DebugDiagnosticsRepository internal constructor(
         val zoneId = ZoneId.systemDefault()
         val today = Instant.ofEpochMilli(nowEpochMs).atZone(zoneId).toLocalDate()
         val activePlanId = db.plans.firstOrNull { it.isActive }?.id
+        val activePlan = db.plans.firstOrNull { it.id == activePlanId }
+        val activeTemplates = db.templates.filter { it.planId == activePlanId }
+        val activeTemplateIds = activeTemplates.map { it.id }.toSet()
+        val activeExerciseRows = db.workoutExercises.filter { it.workoutTemplateId in activeTemplateIds }
+        val finishedSessionsById = db.sessions.filter { it.finishedAtEpochMs != null }.associateBy { it.id }
+        val progressionExerciseDiagnostics = activeExerciseRows.mapNotNull { prescribed ->
+                val exercise = db.exercises.firstOrNull { it.id == prescribed.exerciseId } ?: return@mapNotNull null
+                val equipmentIncrement = db.equipment.firstOrNull { it.id == exercise.equipmentId }?.loadIncrementKg
+                val recentSessions = db.sessionSets
+                    .asSequence()
+                    .filter {
+                        it.exerciseId == prescribed.exerciseId && it.completed &&
+                            it.trackingTypeSnapshot == exercise.trackingType && it.setType == SessionSetType.WORKING
+                    }
+                    .groupBy { it.sessionId }
+                    .mapNotNull { (sessionId, sets) ->
+                        val session = finishedSessionsById[sessionId] ?: return@mapNotNull null
+                        ProgressionSuggestionEngine.SessionSnapshot(
+                            sets = sets,
+                            finishedAtEpochMs = session.finishedAtEpochMs,
+                            exerciseOrderIndex = sets.minOfOrNull { it.exerciseOrderIndex },
+                            prescribedRestSeconds = sets.firstNotNullOfOrNull { it.restSeconds },
+                            readiness = session.readiness
+                        )
+                    }
+                    .sortedByDescending { it.finishedAtEpochMs ?: 0L }
+                    .take(3)
+                val cooldownSessionId = progressionCooldowns[prescribed.exerciseId]
+                val inCooldown = cooldownSessionId != null &&
+                    recentSessions.firstOrNull()?.sets?.firstOrNull()?.sessionId == cooldownSessionId
+                val suggestion = ProgressionSuggestionEngine.evaluateSessions(
+                    trackingType = exercise.trackingType,
+                    targetSets = prescribed.targetSets,
+                    targetReps = prescribed.targetReps,
+                    targetRepsMin = prescribed.targetRepsMin,
+                    targetDurationSeconds = prescribed.targetDurationSeconds,
+                    recentSessions = recentSessions,
+                    customLoadIncrementKg = equipmentIncrement,
+                    nowEpochMs = nowEpochMs,
+                    currentExerciseOrderIndex = prescribed.orderIndex,
+                    prescribedRestSeconds = prescribed.restSeconds,
+                    isInCooldown = inCooldown
+                )
+                val latestWorking = recentSessions.firstOrNull()?.sets.orEmpty()
+                    .filter { it.completed && it.setType == SessionSetType.WORKING }
+                val baseLoad = latestWorking.minOfOrNull { it.weightKg }
+                val suggestedLoad = suggestion?.suggestedWeightKg
+                val jumpPercent = if (baseLoad != null && baseLoad > 0.0 && suggestedLoad != null) {
+                    ((suggestedLoad - baseLoad) / baseLoad) * 100.0
+                } else null
+                DebugProgressionExerciseDiagnostic(
+                    workoutName = activeTemplates.firstOrNull { it.id == prescribed.workoutTemplateId }?.name ?: "-",
+                    exerciseName = exercise.name,
+                    trackingType = exercise.trackingType,
+                    guidance = suggestion?.guidance?.name ?: "NO_SUGGESTION",
+                    consolidationReason = suggestion?.consolidationReason?.name,
+                    consolidatedSessions = suggestion?.consolidatedSessions,
+                    requiredSessions = suggestion?.requiredSessions,
+                    baseLoadKg = baseLoad,
+                    suggestedLoadKg = suggestedLoad,
+                    jumpPercent = jumpPercent,
+                    inCooldown = inCooldown,
+                    gateSummary = when {
+                        suggestion == null -> "histórico insuficiente"
+                        suggestion.consolidationReason != null -> "gate=${suggestion.consolidationReason.name}"
+                        suggestion.orderChangedContext -> "ordem do exercício mudou"
+                        else -> "gates aprovados"
+                    }
+                )
+            }
+        val progressionDiagnostics = DebugProgressionDiagnostics(
+            activePlanName = activePlan?.name,
+            activeCooldownCount = progressionExerciseDiagnostics.count { it.inCooldown },
+            exercises = progressionExerciseDiagnostics
+        )
         val activeSchedule = activePlanId?.let { id -> db.weeklySchedule.filter { it.planId == id } }.orEmpty()
         val gamificationSnapshot = GamificationEngine.calculate(
             GamificationInput(
@@ -409,7 +519,7 @@ class DebugDiagnosticsRepository internal constructor(
         return DebugDiagnosticsSnapshot(
             themeMode = theme,
             workoutPreferences = prefs,
-            progressionCooldowns = progressionCooldowns,
+            progression = progressionDiagnostics,
             timerState = timer,
             workoutNotification = notificationDiagnostics(notificationState),
             tableCounts = DebugTableCounts(

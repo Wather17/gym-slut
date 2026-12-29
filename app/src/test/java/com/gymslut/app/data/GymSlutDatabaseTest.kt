@@ -715,7 +715,7 @@ class GymSlutDatabaseTest {
         assertTrue(nextSets.none { it.completed })
 
         sessionRepo.discardSession(nextSessionId)
-        val preferences = DataStorePreferencesRepository(ApplicationProvider.getApplicationContext())
+        val preferences = DataStorePreferencesRepository(ApplicationProvider.getApplicationContext<Context>())
         preferences.resetToDefaults()
         preferences.setProgressionCooldownSession(exerciseId, consolidatingSessionId)
         val cooldownRepo = RoomSessionRepository(
