@@ -116,7 +116,7 @@ class DocVersionsGuardTest {
         val mismatches = mutableListOf<String>()
         val checks = listOf(
             Triple("README.md (badge Room)", readmeText, Regex("""Room-v(\d+)""") to expectedRoomVersion),
-            Triple("README.md (schemaVersion)", readmeText, Regex("""`schemaVersion\s*=\s*(\d+)`""") to expectedBackupVersion),
+            Triple("README.md (schemaVersion)", readmeText, Regex("""Backup portátil[^\n]*`schemaVersion\s*=\s*(\d+)`""") to expectedBackupVersion),
             Triple("README.md (tabela version)", readmeText, Regex("""\*\*`version\s*=\s*(\d+)`\*\*""") to expectedRoomVersion),
             Triple("docs/README.md (Room v)", docsReadmeText, Regex("""Room `v(\d+)`""") to expectedRoomVersion),
             Triple("docs/README.md (backup v)", docsReadmeText, Regex("""backup `\.zip` `v(\d+)`""") to expectedBackupVersion)
