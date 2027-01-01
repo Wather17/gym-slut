@@ -131,7 +131,8 @@ class AcademyStudyViewModel internal constructor(
     private val currentDateProvider: CurrentDateProvider,
     private val zoneId: ZoneId,
     private val requestKeyFactory: (Long) -> String,
-    private val usageTelemetry: UsageTelemetry = NoOpUsageTelemetry
+    private val usageTelemetry: UsageTelemetry = NoOpUsageTelemetry,
+    private val ioDispatcher: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.IO
 ) : ViewModel() {
 
     @Inject
@@ -345,7 +346,7 @@ class AcademyStudyViewModel internal constructor(
             return
         }
 
-        val content = withContext(Dispatchers.IO) {
+        val content = withContext(ioDispatcher) {
             AcademyFallbackPromptBuilder.buildCardContent(
                 card = nextEntity,
                 equipmentById = equipmentById,
