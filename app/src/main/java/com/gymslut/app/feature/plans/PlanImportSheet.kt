@@ -43,6 +43,7 @@ import com.gymslut.app.core.designsystem.components.GymSlutTextButton
 import com.gymslut.app.core.designsystem.components.GymSlutTextField
 import com.gymslut.app.core.locale.rememberAppLocale
 import com.gymslut.app.core.workout.ExerciseMetricsFormatter
+import kotlinx.coroutines.CancellationException
 import com.gymslut.app.data.local.entity.MuscleGroup
 import com.gymslut.app.data.local.localization.CatalogLocalization
 import com.gymslut.app.data.model.ExerciseWithEquipment
@@ -102,22 +103,28 @@ internal fun PlanImportDialog(
         if (uri != null) {
             coroutineScope.launch {
                 val readResult = withContext(Dispatchers.IO) {
-                    runCatching {
-                        context.contentResolver.openInputStream(uri)?.use { stream ->
-                            val buffer = ByteArray(8192)
-                            val out = ByteArrayOutputStream()
-                            var total = 0
-                            while (true) {
-                                val read = stream.read(buffer)
-                                if (read <= 0) break
-                                total += read
-                                if (total > PlanTransferManager.MAX_IMPORT_BYTES) {
-                                    throw IllegalArgumentException(fileTooLargeError)
+                    try {
+                        Result.success(
+                            context.contentResolver.openInputStream(uri)?.use { stream ->
+                                val buffer = ByteArray(8192)
+                                val out = ByteArrayOutputStream()
+                                var total = 0
+                                while (true) {
+                                    val read = stream.read(buffer)
+                                    if (read <= 0) break
+                                    total += read
+                                    if (total > PlanTransferManager.MAX_IMPORT_BYTES) {
+                                        throw IllegalArgumentException(fileTooLargeError)
+                                    }
+                                    out.write(buffer, 0, read)
                                 }
-                                out.write(buffer, 0, read)
+                                out.toByteArray().toString(StandardCharsets.UTF_8)
                             }
-                            out.toByteArray().toString(StandardCharsets.UTF_8)
-                        }
+                        )
+                    } catch (ce: CancellationException) {
+                        throw ce
+                    } catch (e: Exception) {
+                        Result.failure(e)
                     }
                 }
                 readResult.onSuccess { content ->

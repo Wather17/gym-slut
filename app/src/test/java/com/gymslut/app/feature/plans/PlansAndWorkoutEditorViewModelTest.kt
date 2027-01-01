@@ -436,6 +436,55 @@ class PlansAndWorkoutEditorViewModelTest {
         job2.cancel()
     }
 
+    @Test
+    fun workoutEditor_rethrowsCancellationExceptionWithoutSettingFormError() = runTest(testDispatcher) {
+        val delegate = FakePlanRepository()
+        val planId = delegate.createPlan("Plano", 1L)
+        val tplId = delegate.createWorkoutTemplate(planId, "Treino A")
+        val cancelingRepo = object : PlanRepository by delegate {
+            override suspend fun addExerciseToWorkout(
+                workoutTemplateId: Long,
+                exerciseId: Long,
+                targetSets: Int,
+                targetReps: Int,
+                restSeconds: Int,
+                targetDurationSeconds: Int?,
+                targetDistanceKm: Double?,
+                targetRepsMin: Int?
+            ): Long = throw kotlinx.coroutines.CancellationException("cancelled add")
+
+            override suspend fun updateWorkoutExercise(
+                id: Long,
+                targetSets: Int,
+                targetReps: Int,
+                restSeconds: Int,
+                targetDurationSeconds: Int?,
+                targetDistanceKm: Double?,
+                targetRepsMin: Int?
+            ) = throw kotlinx.coroutines.CancellationException("cancelled update")
+        }
+        val editorVm = WorkoutEditorViewModel(
+            SavedStateHandle(mapOf("workoutTemplateId" to tplId)),
+            cancelingRepo,
+            FakeCatalogRepository()
+        )
+        val job = launch { editorVm.uiState.collect() }
+        advanceUntilIdle()
+
+        var succeeded = false
+        editorVm.addExercise(1L, "3", "10", "60") { succeeded = true }
+        advanceUntilIdle()
+        assertFalse(succeeded)
+        assertNull(editorVm.uiState.value.formError)
+
+        editorVm.updatePrescription(1L, "3", "10", "60") { succeeded = true }
+        advanceUntilIdle()
+        assertFalse(succeeded)
+        assertNull(editorVm.uiState.value.formError)
+
+        job.cancel()
+    }
+
     private class FakePlanRepository : PlanRepository {
         private val plansFlow = MutableStateFlow<List<TrainingPlanEntity>>(emptyList())
         private val templatesFlow = MutableStateFlow<List<WorkoutTemplateEntity>>(emptyList())

@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.io.File
 import javax.inject.Inject
@@ -176,6 +177,8 @@ class WorkoutEditorViewModel internal constructor(
                     fallback = "Exercício adicionado ao treino." // i18n-ignore: JVM test fallback when appContext is null
                 )
                 onSuccess()
+            } catch (ce: CancellationException) {
+                throw ce
             } catch (e: Exception) {
                 formError.value = e.message ?: str(
                     R.string.workout_editor_error_add_failed,
@@ -227,6 +230,8 @@ class WorkoutEditorViewModel internal constructor(
                     fallback = "Prescrição atualizada." // i18n-ignore: JVM test fallback when appContext is null
                 )
                 onSuccess()
+            } catch (ce: CancellationException) {
+                throw ce
             } catch (e: Exception) {
                 formError.value = e.message ?: str(
                     R.string.workout_editor_error_update_failed,
