@@ -331,4 +331,28 @@ class BodyWeightScreenTest {
         composeRule.onNodeWithText("Nenhuma pesagem registrada").assertIsDisplayed()
         composeRule.onNodeWithText("Dezembro 2026").assertDoesNotExist()
     }
+
+    @Test
+    fun isMeasurementDateSelectable_preventsNegativeEpochInUtcPlusZones() {
+        val epochDayZeroUtcMs = LocalDate.of(1970, 1, 1)
+            .atStartOfDay(java.time.ZoneOffset.UTC)
+            .toInstant()
+            .toEpochMilli()
+        val epochDayOneUtcMs = LocalDate.of(1970, 1, 2)
+            .atStartOfDay(java.time.ZoneOffset.UTC)
+            .toInstant()
+            .toEpochMilli()
+
+        org.junit.Assert.assertFalse(isMeasurementDateSelectable(-86_400_000L, java.time.ZoneOffset.UTC))
+        org.junit.Assert.assertTrue(isMeasurementDateSelectable(epochDayZeroUtcMs, java.time.ZoneOffset.UTC))
+        org.junit.Assert.assertTrue(
+            isMeasurementDateSelectable(epochDayZeroUtcMs, java.time.ZoneId.of("America/Sao_Paulo"))
+        )
+        org.junit.Assert.assertFalse(
+            isMeasurementDateSelectable(epochDayZeroUtcMs, java.time.ZoneId.of("UTC+2"))
+        )
+        org.junit.Assert.assertTrue(
+            isMeasurementDateSelectable(epochDayOneUtcMs, java.time.ZoneId.of("UTC+2"))
+        )
+    }
 }

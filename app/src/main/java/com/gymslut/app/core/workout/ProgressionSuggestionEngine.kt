@@ -23,6 +23,7 @@ object ProgressionSuggestionEngine {
     const val MIN_VALID_REST_SECONDS: Double = 10.0
     const val MAX_VALID_REST_SECONDS: Double = 600.0
     const val ORDER_SHIFT_THRESHOLD: Int = 2
+    const val CONSOLIDATION_LOOKBACK_LIMIT: Int = 6
     const val ESTIMATED_SET_EXECUTION_SECONDS: Double = 45.0
     const val LOAD_MATCH_EPSILON_KG: Double = 0.01
 
@@ -72,7 +73,7 @@ object ProgressionSuggestionEngine {
         rows: List<ExerciseHistoryRow>,
         trackingType: ExerciseTrackingType,
         excludeSessionId: Long? = null,
-        limit: Int = 3
+        limit: Int = CONSOLIDATION_LOOKBACK_LIMIT
     ): List<SessionSnapshot> {
         val grouped = LinkedHashMap<Long, MutableList<ExerciseHistoryRow>>()
         for (row in rows) {
@@ -217,24 +218,23 @@ object ProgressionSuggestionEngine {
             )
         ) return suggestion
 
-        val latestWorkingSets = latestSession.sets
-            .filter { it.completed && it.setType == SessionSetType.WORKING }
-            .sortedBy { it.setNumber }
+        val latestPrescribedSets = prescribedSetsOf(latestSession.sets, targetSets)
+        val validCooldownWeightSets = latestPrescribedSets.filter { it.weightKg.isFinite() && it.weightKg > 0.0 }
         return suggestion.copy(
             suggestedWeightKg = if (trackingType == ExerciseTrackingType.WEIGHT_REPS) {
-                latestWorkingSets.minOfOrNull { it.weightKg }
+                validCooldownWeightSets.minOfOrNull { it.weightKg }
             } else {
                 null
             },
-            suggestedReps = if (trackingType == ExerciseTrackingType.WEIGHT_REPS ||
-                trackingType == ExerciseTrackingType.BODYWEIGHT_REPS
-            ) {
-                latestWorkingSets.minOfOrNull { it.reps }
+            suggestedReps = if (trackingType == ExerciseTrackingType.WEIGHT_REPS) {
+                validCooldownWeightSets.minOfOrNull { it.reps }
+            } else if (trackingType == ExerciseTrackingType.BODYWEIGHT_REPS) {
+                latestPrescribedSets.minOfOrNull { it.reps }
             } else {
                 null
             },
             suggestedDurationSeconds = if (trackingType == ExerciseTrackingType.DURATION) {
-                latestWorkingSets.minOfOrNull { it.durationSeconds ?: 0 }
+                latestPrescribedSets.minOfOrNull { it.durationSeconds ?: 0 }
             } else {
                 null
             },
@@ -258,7 +258,7 @@ object ProgressionSuggestionEngine {
         val latestPrescribed = prescribedSetsOf(latest.sets, targetSets)
         if (latestPrescribed.isEmpty()) return null
 
-        val validSets = latestPrescribed.filter { it.weightKg > 0.0 }
+        val validSets = latestPrescribed.filter { it.weightKg.isFinite() && it.weightKg > 0.0 }
         val allPrescriptionCompleted = latestPrescribed.size >= targetSets && validSets.size >= targetSets
         val baseLoad = validSets.minOfOrNull { it.weightKg }
 
@@ -275,21 +275,7 @@ object ProgressionSuggestionEngine {
             )
         }
 
-        if (!allPrescriptionCompleted || validSets.any { it.reps < targetReps }) {
-            if (allPrescriptionCompleted &&
-                baseLoad != null &&
-                targetRepsMin != null &&
-                targetRepsMin < targetReps
-            ) {
-                val nextReps = (validSets.minOf { it.reps } + 1).coerceAtMost(targetReps)
-                return Suggestion(
-                    suggestedWeightKg = baseLoad,
-                    suggestedReps = nextReps,
-                    guidance = Suggestion.Guidance.INCREASE_REPS,
-                    orderChangedContext = orderChanged,
-                    readinessContext = latest.readiness
-                )
-            }
+        if (!allPrescriptionCompleted) {
             return Suggestion(
                 suggestedWeightKg = baseLoad,
                 suggestedReps = targetReps,
@@ -306,6 +292,17 @@ object ProgressionSuggestionEngine {
         val baseRequiredSessions = if (jumpPercent >= LARGE_JUMP_THRESHOLD) 3 else 2
         val requiredSessions = baseRequiredSessions
         val hasLowRir = hasLowRir(latest.sets)
+        val belowTopReps = validSets.any { it.reps < targetReps }
+
+        if (belowTopReps && (targetRepsMin == null || targetRepsMin >= targetReps)) {
+            return Suggestion(
+                suggestedWeightKg = resolvedBaseLoad,
+                suggestedReps = targetReps,
+                guidance = Suggestion.Guidance.KEEP_WORKING,
+                orderChangedContext = orderChanged,
+                readinessContext = latest.readiness
+            )
+        }
 
         if (hasLongBreak) {
             return Suggestion(
@@ -341,6 +338,17 @@ object ProgressionSuggestionEngine {
                 consolidationReason = Suggestion.ConsolidationReason.LOW_RIR,
                 consolidatedSessions = 0,
                 requiredSessions = baseRequiredSessions,
+                orderChangedContext = orderChanged,
+                readinessContext = latest.readiness
+            )
+        }
+
+        if (belowTopReps) {
+            val nextReps = (validSets.minOf { it.reps } + 1).coerceAtMost(targetReps)
+            return Suggestion(
+                suggestedWeightKg = resolvedBaseLoad,
+                suggestedReps = nextReps,
+                guidance = Suggestion.Guidance.INCREASE_REPS,
                 orderChangedContext = orderChanged,
                 readinessContext = latest.readiness
             )

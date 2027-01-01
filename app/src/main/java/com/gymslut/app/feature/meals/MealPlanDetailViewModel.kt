@@ -195,7 +195,7 @@ class MealPlanDetailViewModel @Inject constructor(
         targetFatGrams: Double?
     ) {
         viewModelScope.launch {
-            runCatching {
+            try {
                 mealPlanRepository.updateNutritionTargets(
                     mealPlanId,
                     targetKcal,
@@ -203,7 +203,6 @@ class MealPlanDetailViewModel @Inject constructor(
                     targetCarbsGrams,
                     targetFatGrams
                 )
-            }.onSuccess {
                 usageTelemetry.record(UsageEventType.MEAL_PLAN_SAVED)
                 bannerMessage.value = if (
                     targetKcal == null && targetProteinGrams == null &&
@@ -213,38 +212,42 @@ class MealPlanDetailViewModel @Inject constructor(
                 } else {
                     encodeMealRes(R.string.meals_msg_targets_updated)
                 }
-            }.onFailure {
-                bannerMessage.value = it.message ?: encodeMealRes(R.string.meals_err_targets_save_failed)
+            } catch (ce: kotlinx.coroutines.CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                bannerMessage.value = e.message ?: encodeMealRes(R.string.meals_err_targets_save_failed)
             }
         }
     }
 
     fun saveMetabolicProfile(profile: MetabolicProfileEntity) {
         viewModelScope.launch {
-            runCatching {
+            try {
                 mealPlanRepository.saveMetabolicProfile(
                     profile.copy(updatedAtEpochMs = currentTimeProvider.nowEpochMs())
                 )
-            }.onSuccess {
                 usageTelemetry.record(UsageEventType.MEAL_PLAN_SAVED)
                 bannerMessage.value = encodeMealRes(R.string.meals_msg_profile_saved)
-            }.onFailure {
-                bannerMessage.value = it.message ?: encodeMealRes(R.string.meals_err_profile_save_failed)
+            } catch (ce: kotlinx.coroutines.CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                bannerMessage.value = e.message ?: encodeMealRes(R.string.meals_err_profile_save_failed)
             }
         }
     }
 
     fun exportPlanJson(onReady: (json: String, suggestedFileName: String) -> Unit) {
         viewModelScope.launch {
-            runCatching { transferManager.exportPlanToJson(mealPlanId) }
-                .onSuccess { json ->
-                    val planName = uiState.value.plan?.name ?: "plano"
-                    pendingExportJson = json
-                    onReady(json, MealPlanTransferManager.suggestExportFileName(planName))
-                }
-                .onFailure {
-                    bannerMessage.value = it.message ?: encodeMealRes(R.string.meals_err_export_failed)
-                }
+            try {
+                val json = transferManager.exportPlanToJson(mealPlanId)
+                val planName = uiState.value.plan?.name ?: "plano"
+                pendingExportJson = json
+                onReady(json, MealPlanTransferManager.suggestExportFileName(planName))
+            } catch (ce: kotlinx.coroutines.CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                bannerMessage.value = e.message ?: encodeMealRes(R.string.meals_err_export_failed)
+            }
         }
     }
 
@@ -278,28 +281,39 @@ class MealPlanDetailViewModel @Inject constructor(
 
     fun assignOptionToDay(slotId: Long, optionId: Long?) {
         viewModelScope.launch {
-            runCatching { mealPlanRepository.assignOptionToDay(slotId, selectedDay.value, optionId) }
-                .onSuccess { usageTelemetry.record(UsageEventType.MEAL_PLAN_SAVED) }
-                .onFailure { bannerMessage.value = it.message ?: encodeMealRes(R.string.meals_err_menu_update_failed) }
+            try {
+                mealPlanRepository.assignOptionToDay(slotId, selectedDay.value, optionId)
+                usageTelemetry.record(UsageEventType.MEAL_PLAN_SAVED)
+            } catch (ce: kotlinx.coroutines.CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                bannerMessage.value = e.message ?: encodeMealRes(R.string.meals_err_menu_update_failed)
+            }
         }
     }
 
     fun distributeWeek(slotId: Long) {
         viewModelScope.launch {
-            runCatching { mealPlanRepository.autoDistributeSlotOptions(slotId) }
-                .onSuccess { usageTelemetry.record(UsageEventType.MEAL_PLAN_SAVED) }
-                .onFailure { bannerMessage.value = it.message ?: encodeMealRes(R.string.meals_err_distribute_failed) }
+            try {
+                mealPlanRepository.autoDistributeSlotOptions(slotId)
+                usageTelemetry.record(UsageEventType.MEAL_PLAN_SAVED)
+            } catch (ce: kotlinx.coroutines.CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                bannerMessage.value = e.message ?: encodeMealRes(R.string.meals_err_distribute_failed)
+            }
         }
     }
 
     fun addSlot(mealType: MealType, label: String) {
         viewModelScope.launch {
-            runCatching {
+            try {
                 mealPlanRepository.addSlot(mealPlanId, mealType, label)
-            }.onSuccess {
                 usageTelemetry.record(UsageEventType.MEAL_PLAN_SAVED)
                 bannerMessage.value = encodeMealRes(R.string.meals_msg_slot_added)
-            }.onFailure { err ->
+            } catch (ce: kotlinx.coroutines.CancellationException) {
+                throw ce
+            } catch (err: Exception) {
                 bannerMessage.value = err.message ?: encodeMealRes(R.string.meals_err_slot_add_failed)
             }
         }
@@ -317,20 +331,26 @@ class MealPlanDetailViewModel @Inject constructor(
         val next = (option.occurrencesPerWeek + delta).coerceIn(0, 21)
         if (next == option.occurrencesPerWeek) return
         viewModelScope.launch {
-            runCatching { mealPlanRepository.updateOptionOccurrences(option.id, next) }
-                .onSuccess { usageTelemetry.record(UsageEventType.MEAL_OPTION_SAVED) }
-                .onFailure { bannerMessage.value = it.message ?: encodeMealRes(R.string.meals_err_frequency_update_failed) }
+            try {
+                mealPlanRepository.updateOptionOccurrences(option.id, next)
+                usageTelemetry.record(UsageEventType.MEAL_OPTION_SAVED)
+            } catch (ce: kotlinx.coroutines.CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                bannerMessage.value = e.message ?: encodeMealRes(R.string.meals_err_frequency_update_failed)
+            }
         }
     }
 
     fun swapOccurrence(fromOptionId: Long, toOptionId: Long, count: Int = 1) {
         viewModelScope.launch {
-            runCatching {
+            try {
                 mealPlanRepository.swapOptionOccurrences(fromOptionId, toOptionId, count)
-            }.onSuccess {
                 usageTelemetry.record(UsageEventType.MEAL_OPTION_SAVED)
                 bannerMessage.value = encodeMealRes(R.string.meals_msg_occurrence_swapped)
-            }.onFailure { err ->
+            } catch (ce: kotlinx.coroutines.CancellationException) {
+                throw ce
+            } catch (err: Exception) {
                 bannerMessage.value = err.message ?: encodeMealRes(R.string.meals_err_occurrence_swap_failed)
             }
         }
@@ -338,12 +358,13 @@ class MealPlanDetailViewModel @Inject constructor(
 
     fun duplicateOption(sourceOptionId: Long, targetSlotId: Long) {
         viewModelScope.launch {
-            runCatching {
+            try {
                 mealPlanRepository.duplicateOptionToSlot(sourceOptionId, targetSlotId)
-            }.onSuccess {
                 usageTelemetry.record(UsageEventType.MEAL_OPTION_SAVED)
                 bannerMessage.value = encodeMealRes(R.string.meals_msg_option_duplicated)
-            }.onFailure { err ->
+            } catch (ce: kotlinx.coroutines.CancellationException) {
+                throw ce
+            } catch (err: Exception) {
                 bannerMessage.value = err.message ?: encodeMealRes(R.string.meals_err_option_duplicate_failed)
             }
         }

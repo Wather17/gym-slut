@@ -110,7 +110,7 @@ object WorkoutNotificationQuickReplyParser {
                 ?: return invalid(ExerciseTrackingType.CARDIO_TIME_DISTANCE, locale)
             val distance = parseBoundedDecimal(pair.groupValues[2], 1_000.0)
                 ?: return invalid(ExerciseTrackingType.CARDIO_TIME_DISTANCE, locale)
-            val duration = (minutes * 60.0).toInt()
+            val duration = kotlin.math.round(minutes * 60.0).toInt()
             if (duration !in 0..86_400) return invalid(ExerciseTrackingType.CARDIO_TIME_DISTANCE, locale)
             return WorkoutQuickReplyResult.Valid(
                 WorkoutSetMetrics(durationSeconds = duration, distanceKm = distance)
@@ -121,7 +121,7 @@ object WorkoutNotificationQuickReplyParser {
             ?: return invalid(ExerciseTrackingType.CARDIO_TIME_DISTANCE, locale)
         val minutes = parseBoundedDecimal(minutesOnly.groupValues[1], 1_440.0)
             ?: return invalid(ExerciseTrackingType.CARDIO_TIME_DISTANCE, locale)
-        val duration = (minutes * 60.0).toInt()
+        val duration = kotlin.math.round(minutes * 60.0).toInt()
         if (duration !in 0..86_400) return invalid(ExerciseTrackingType.CARDIO_TIME_DISTANCE, locale)
         return WorkoutQuickReplyResult.Valid(WorkoutSetMetrics(durationSeconds = duration))
     }

@@ -195,6 +195,17 @@ class ExercisePrCalculatorTest {
         assertEquals(140.0, analysis.recordFor(ExerciseHistoryMetric.ESTIMATED_ONE_REP_MAX)!!.value, 0.001)
     }
 
+    @Test
+    fun e1rm_returnsNullAbove15RepsRegardlessOfRir() {
+        val analysis = ExercisePrCalculator.calculate(
+            listOf(
+                row(sessionId = 1, startedAt = 1_000L, setNumber = 1, weight = 50.0, reps = 20, rir = 0),
+                row(sessionId = 1, startedAt = 1_000L, setNumber = 2, weight = 50.0, reps = 20, rir = null)
+            )
+        )
+        assertNull(analysis.recordFor(ExerciseHistoryMetric.ESTIMATED_ONE_REP_MAX))
+    }
+
     private fun row(
         sessionId: Long,
         startedAt: Long,

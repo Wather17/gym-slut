@@ -953,6 +953,75 @@ class ActiveWorkoutViewModelTest {
         job.cancel()
     }
 
+    @Test
+    fun keepPreviousProgression_skipsWarmupSets_andPreviousHistoryUsesLowestOrderIndex() = runTest(testDispatcher) {
+        val warmup = SessionSetEntity(
+            id = 1L, sessionId = 1L, exerciseId = 5L,
+            exerciseNameSnapshot = "Supino", equipmentNameSnapshot = "Barra",
+            exerciseOrderIndex = 0, setNumber = 1, weightKg = 40.0, reps = 10,
+            restSeconds = 60, completed = false,
+            setType = com.gymslut.app.data.local.entity.SessionSetType.WARMUP
+        )
+        val working = SessionSetEntity(
+            id = 2L, sessionId = 1L, exerciseId = 5L,
+            exerciseNameSnapshot = "Supino", equipmentNameSnapshot = "Barra",
+            exerciseOrderIndex = 0, setNumber = 2, weightKg = 105.0, reps = 8,
+            restSeconds = 90, completed = false,
+            setType = com.gymslut.app.data.local.entity.SessionSetType.WORKING
+        )
+        sessionRepo.setsFlow.value = listOf(warmup, working)
+        sessionRepo.historyFor(5L).value = listOf(
+            com.gymslut.app.data.model.ExerciseHistoryRow(
+                sessionId = 9L, workoutNameSnapshot = "A",
+                startedAtEpochMs = 1_000L, finishedAtEpochMs = 2_000L,
+                exerciseNameSnapshot = "Supino", equipmentNameSnapshot = "Barra",
+                exerciseOrderIndex = 0, setNumber = 1, weightKg = 100.0, reps = 8,
+                completed = true,
+                trackingTypeSnapshot = com.gymslut.app.data.local.entity.ExerciseTrackingType.WEIGHT_REPS,
+                setType = com.gymslut.app.data.local.entity.SessionSetType.WORKING
+            ),
+            com.gymslut.app.data.model.ExerciseHistoryRow(
+                sessionId = 9L, workoutNameSnapshot = "A",
+                startedAtEpochMs = 1_000L, finishedAtEpochMs = 2_000L,
+                exerciseNameSnapshot = "Supino", equipmentNameSnapshot = "Barra",
+                exerciseOrderIndex = 3, setNumber = 1, weightKg = 70.0, reps = 12,
+                completed = true,
+                trackingTypeSnapshot = com.gymslut.app.data.local.entity.ExerciseTrackingType.WEIGHT_REPS,
+                setType = com.gymslut.app.data.local.entity.SessionSetType.WORKING
+            )
+        )
+
+        val timerManager = RestTimerSessionManager(
+            ElapsedTimeProvider { nowMs },
+            prefsRepo,
+            notifier,
+            serviceController,
+            backgroundScope
+        )
+        val vm = ActiveWorkoutViewModel(
+            SavedStateHandle(mapOf("sessionId" to 1L)),
+            sessionRepo,
+            planRepo,
+            catalogRepo,
+            prefsRepo,
+            timerManager
+        )
+        val job = launch { vm.uiState.collect() }
+        advanceUntilIdle()
+
+        val prev = vm.uiState.value.exerciseGroups.first().previousSessionSets
+        assertEquals(1, prev.size)
+        assertEquals(100.0, prev.single().weightKg, 0.001)
+
+        vm.keepPreviousProgression(exerciseOrderIndex = 0)
+        advanceUntilIdle()
+
+        assertEquals(40.0, sessionRepo.setsFlow.value.first { it.id == 1L }.weightKg, 0.001)
+        assertEquals(100.0, sessionRepo.setsFlow.value.first { it.id == 2L }.weightKg, 0.001)
+
+        job.cancel()
+    }
+
     private class FakeRestServiceController : RestTimerServiceController {
         var starts = 0
         var stops = 0

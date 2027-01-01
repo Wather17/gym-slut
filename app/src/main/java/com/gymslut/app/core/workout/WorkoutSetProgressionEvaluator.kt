@@ -153,11 +153,9 @@ object WorkoutSetProgressionEvaluator {
             if (weightKg > 0.0 && reps > 0) {
                 add("weight" to weightKg)
                 add("volume" to weightKg * reps)
-                val e1rm = if (rir != null) {
-                    val effectiveReps = (reps + rir).coerceIn(1, 15)
+                val e1rm = if (reps in 1..15) {
+                    val effectiveReps = (reps + (rir ?: 0)).coerceIn(1, 15)
                     weightKg * (1.0 + effectiveReps / 30.0)
-                } else if (reps in 1..15) {
-                    weightKg * (1.0 + reps / 30.0)
                 } else {
                     null
                 }
