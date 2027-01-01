@@ -223,6 +223,32 @@ class ActiveWorkoutNotificationControllerTest {
         assertEquals(1, fixture.controller.serviceDiagnostics.value.startFailures)
     }
 
+    @Test
+    fun controllerStopsRetryImmediatelyWhenSessionBecomesInactive() = runTest {
+        val fixture = fixture(
+            backgroundScope,
+            WorkoutPreferences(
+                autoStartRestTimer = false,
+                workoutNotificationControlEnabled = true
+            )
+        )
+        fixture.serviceController.failuresRemaining = 3
+        fixture.controller.awaitInitialState()
+        fixture.controller.start()
+        runCurrent()
+        assertEquals(1, fixture.serviceController.startCalls)
+
+        fixture.sessionRepository.finishSession(fixture.sessionId, finishedAtEpochMs = 2000L)
+        fixture.controller.renderState.first { it is WorkoutNotificationRenderState.Inactive }
+        runCurrent()
+        advanceTimeBy(3_000L)
+        runCurrent()
+
+        assertEquals(1, fixture.serviceController.startCalls)
+        assertTrue(fixture.serviceController.stopCalls >= 1)
+        assertFalse(fixture.controller.serviceDiagnostics.value.isServiceRunning)
+    }
+
     private suspend fun TestScope.fixture(
         scope: kotlinx.coroutines.CoroutineScope,
         preferences: WorkoutPreferences,
