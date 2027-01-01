@@ -82,14 +82,18 @@ class NutritionTargetCalculatorTest {
 
     @Test
     fun acceptsDocumentedInputBoundaries() {
-        NutritionTargetCalculator.calculate(
+        val minResult = NutritionTargetCalculator.calculate(
             weightKg = 25.0,
             profile = profile(age = 14, height = 100)
         )
-        NutritionTargetCalculator.calculate(
+        val maxResult = NutritionTargetCalculator.calculate(
             weightKg = 350.0,
             profile = profile(age = 100, height = 250)
         )
+        assertTrue(minResult.targetKcal.isFinite() && minResult.targetKcal > 0.0)
+        assertTrue(minResult.proteinGrams > 0.0 && minResult.fatGrams > 0.0 && minResult.carbsGrams >= 0.0)
+        assertTrue(maxResult.targetKcal.isFinite() && maxResult.targetKcal > minResult.targetKcal)
+        assertTrue(maxResult.proteinGrams > minResult.proteinGrams && maxResult.fatGrams > minResult.fatGrams)
     }
 
     @Test

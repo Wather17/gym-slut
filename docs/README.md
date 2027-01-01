@@ -17,7 +17,7 @@ Mapa rápido dos guias, contratos técnicos, assets e licenças mantidos em `doc
 
 | Documento | Descrição |
 | :--- | :--- |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | Arquitetura offline-first, pacotes, Room `v23`, seeds versionados, backup `.zip` `v23` e estratégia de testes. |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Arquitetura offline-first, pacotes, Room `v24`, seeds versionados, backup `.zip` `v24` e estratégia de testes. |
 | [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) | Tokens **Cold Monochrome + Razor Pink**, tipografia Geist, componentes e guarda anti-M3. |
 | [GAMIFICATION.md](GAMIFICATION.md) | Especificação técnica do motor determinístico v2, XP, níveis, patentes, semanas ISO e 35 conquistas. |
 | [LOCALIZATION.md](LOCALIZATION.md) | Guia de localização PT-BR/EN, busca bilíngue e verificações estáticas na CI. |

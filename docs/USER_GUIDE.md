@@ -164,7 +164,7 @@ Acesse a **Gym Academy** pelo atalho no topo da aba **Catálogo** (ou pelo cart�
 
 ## 10. Gamificação (Progresso & Conquistas)
 
-Acompanhe XP, nível, patente, sequência de consistência, semanas firmes/ativas e **35 conquistas** de forma opcional diretamente a partir do seu histórico real (sem adicionar uma 6ª aba na barra inferior):
+Acompanhe XP, nível, patente, sequência de consistência, semanas firmes/ativas e **35 conquistas** de forma opcional diretamente a partir do seu histórico real (sem adicionar uma nova aba à navegação inferior de 4 abas):
 
 - **4 domínios e tetos diários (máximo 135 XP/dia):**
   - **Treinos:** `50 XP` por treino concluído (`1x/dia`, teto `50 XP`).
