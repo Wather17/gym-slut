@@ -200,7 +200,7 @@ class SamsungHealthCsvParserTest {
             2026-12-20 18:00:00.000,2026-12-20 19:00:00.000,UTC-0500,s-nap,Infinity
         """.trimIndent()
         val waterCsv = """
-            com.samsung.shealth.tracker.water_intake,7014003,1
+            com.samsung.health.water_intake,7014003,1
             com.samsung.health.water_intake.start_time,com.samsung.health.water_intake.time_offset,com.samsung.health.water_intake.amount,com.samsung.health.water_intake.datauuid
             2026-12-20 12:00:00.000,UTC-0300,NaN,w-nan
             2026-12-20 13:00:00.000,UTC-0300,Infinity,w-inf
@@ -216,7 +216,7 @@ class SamsungHealthCsvParserTest {
         val parsed = SamsungHealthCsvParser.parseNamedCsvStreams(
             sequenceOf(
                 "com.samsung.shealth.sleep.2026.csv" to ByteArrayInputStream(sleepCsv.toByteArray()),
-                "com.samsung.shealth.water_intake.2026.csv" to ByteArrayInputStream(waterCsv.toByteArray()),
+                "com.samsung.health.water_intake.2026.csv" to ByteArrayInputStream(waterCsv.toByteArray()),
                 "com.samsung.shealth.tracker.heart_rate.2026.csv" to ByteArrayInputStream(hrCsv.toByteArray())
             ),
             ZoneOffset.UTC
