@@ -1,7 +1,7 @@
 package com.gymslut.app.core.notification
 
 import com.gymslut.app.core.preferences.PreferencesRepository
-import com.gymslut.app.core.workout.DefaultRestTimerDurationResolver
+import com.gymslut.app.core.time.CurrentTimeProvider
 import com.gymslut.app.core.workout.RestTimerDurationResolver
 import com.gymslut.app.data.repository.SessionRepository
 import com.gymslut.app.feature.workout.RestTimerSessionManager
@@ -25,13 +25,14 @@ class WorkoutSetCompletionHandler internal constructor(
         sessionRepository: SessionRepository,
         preferencesRepository: PreferencesRepository,
         restTimerSessionManager: RestTimerSessionManager,
-        restTimerDurationResolver: DefaultRestTimerDurationResolver
+        restTimerDurationResolver: RestTimerDurationResolver,
+        currentTimeProvider: CurrentTimeProvider
     ) : this(
         sessionRepository,
         preferencesRepository,
         restTimerSessionManager,
         restTimerDurationResolver,
-        System::currentTimeMillis
+        currentTimeProvider::nowEpochMs
     )
 
     private val mutex = Mutex()

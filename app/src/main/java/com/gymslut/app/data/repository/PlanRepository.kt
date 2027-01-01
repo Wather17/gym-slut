@@ -318,6 +318,12 @@ class RoomPlanRepository @Inject constructor(
                     } else {
                         null
                     }
+                    val sanitizedRepsMin = when (type) {
+                        com.gymslut.app.data.local.entity.ExerciseTrackingType.WEIGHT_REPS,
+                        com.gymslut.app.data.local.entity.ExerciseTrackingType.BODYWEIGHT_REPS ->
+                            item.repsMin?.takeIf { it in 1..sanitizedReps }
+                        else -> null
+                    }
                     ImportExerciseDraft(
                         exerciseId = item.resolvedExercise!!.exercise.id,
                         targetSets = sanitizedSets,
@@ -325,7 +331,7 @@ class RoomPlanRepository @Inject constructor(
                         restSeconds = item.effectiveRestSeconds,
                         targetDurationSeconds = sanitizedDuration,
                         targetDistanceKm = sanitizedDistance,
-                        targetRepsMin = item.repsMin
+                        targetRepsMin = sanitizedRepsMin
                     )
                 }
             ImportWorkoutDraft(

@@ -66,7 +66,8 @@ class CatalogSeedCoordinator(
                         equipmentDao = database.equipmentDao(),
                         exerciseDao = database.exerciseDao(),
                         fromVersion = appliedCatalogVersion,
-                        transactionRunner = txRunner
+                        transactionRunner = txRunner,
+                        planDao = database.planDao()
                     )
                     prefs.edit()
                         .putInt(KEY_CATALOG_SEED_VERSION, CatalogSeedData.SEED_VERSION)

@@ -41,8 +41,30 @@ class R2CredentialsStore internal constructor(
 
     fun saveConfig(config: R2Config) {
         val valid = config.validated()
-        val encryptedAccessKey = cipher.encrypt(valid.accessKeyId)
+        var encryptedAccessKey = cipher.encrypt(valid.accessKeyId)
         val encryptedSecretKey = cipher.encrypt(valid.secretAccessKey)
+
+        val accessMatchesCurrentKey = try {
+            cipher.decrypt(encryptedAccessKey) == valid.accessKeyId
+        } catch (_: Exception) {
+            false
+        }
+        if (!accessMatchesCurrentKey) {
+            encryptedAccessKey = cipher.encrypt(valid.accessKeyId)
+            val verifiedAccess = try {
+                cipher.decrypt(encryptedAccessKey) == valid.accessKeyId
+            } catch (_: Exception) {
+                false
+            }
+            val verifiedSecret = try {
+                cipher.decrypt(encryptedSecretKey) == valid.secretAccessKey
+            } catch (_: Exception) {
+                false
+            }
+            if (!verifiedAccess || !verifiedSecret) {
+                throw IllegalStateException("Não foi possível garantir consistência das credenciais cifradas.")
+            }
+        }
 
         prefs.edit()
             .putString(KEY_ACCOUNT_ID, valid.accountId)

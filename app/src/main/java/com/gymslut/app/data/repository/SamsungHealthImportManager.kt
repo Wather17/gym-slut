@@ -196,7 +196,7 @@ class SamsungHealthImportManager internal constructor(
 
             if (selection.importHydration && data.hydrationEntries.isNotEmpty()) {
                 val hydrationDays = data.hydrationEntries.map { it.dateEpochDay }.toSet()
-                val existingByDay = hydrationEntryDao.getByDates(hydrationDays.toList())
+                val existingByDay = getHydrationEntriesByDaysChunked(hydrationDays.toList())
                     .groupBy { it.dateEpochDay }
                 manualDaysReplaced = hydrationDays.count { day ->
                     existingByDay[day].orEmpty().any { it.source.isManual }
@@ -225,7 +225,7 @@ class SamsungHealthImportManager internal constructor(
                 hydrationEntriesImported = entities.size
                 hydrationDaysImported = hydrationDays.size
 
-                val refreshedByDay = hydrationEntryDao.getByDates(hydrationDays.toList())
+                val refreshedByDay = getHydrationEntriesByDaysChunked(hydrationDays.toList())
                     .groupBy { it.dateEpochDay }
                 hydrationDays.forEach { day ->
                     val resolved = HydrationAggregationResolver.resolve(refreshedByDay[day].orEmpty())
@@ -244,6 +244,11 @@ class SamsungHealthImportManager internal constructor(
             if (selection.importSleep && data.sleepDays.isNotEmpty()) {
                 data.sleepDays.forEach { (day, sleep) ->
                     val current = existingMetricsByDay[day]
+                    val sleepWindowChanged = current != null && (
+                        sleep.sleepStartEpochMs != current.sleepStartEpochMs ||
+                            sleep.sleepEndEpochMs != current.sleepEndEpochMs ||
+                            sleep.sleepDurationMinutes != current.sleepDurationMinutes
+                        )
                     existingMetricsByDay[day] = current?.copy(
                         sleepDurationMinutes = sleep.sleepDurationMinutes,
                         sleepStartEpochMs = sleep.sleepStartEpochMs,
@@ -252,6 +257,8 @@ class SamsungHealthImportManager internal constructor(
                         sleepRemMinutes = sleep.sleepRemMinutes,
                         sleepLightMinutes = sleep.sleepLightMinutes,
                         sleepAwakeMinutes = sleep.sleepAwakeMinutes,
+                        sleepScore = if (sleepWindowChanged) null else current.sleepScore,
+                        sleepEfficiencyPercent = if (sleepWindowChanged) null else current.sleepEfficiencyPercent,
                         syncedAtEpochMs = maxOf(current.syncedAtEpochMs, nowEpochMs)
                     ) ?: DailyHealthMetricEntity(
                         dateEpochDay = day,
@@ -366,7 +373,7 @@ class SamsungHealthImportManager internal constructor(
         val hydrationDays = parsed.hydrationEntries.map { it.dateEpochDay }.toSet()
         val manualDays = if (hydrationDays.isNotEmpty()) {
             try {
-                hydrationEntryDao.getByDates(hydrationDays.toList())
+                getHydrationEntriesByDaysChunked(hydrationDays.toList())
                     .groupBy { it.dateEpochDay }
                     .count { (_, list) -> list.any { it.source.isManual } }
             } catch (ce: CancellationException) {
@@ -409,6 +416,7 @@ class SamsungHealthImportManager internal constructor(
                 val idIdx = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
                 val nameIdx = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
                 val mimeIdx = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_MIME_TYPE)
+                if (idIdx < 0 || nameIdx < 0 || mimeIdx < 0) return@use
                 while (cursor.moveToNext()) {
                     val docId = cursor.getString(idIdx) ?: continue
                     val displayName = cursor.getString(nameIdx) ?: continue
@@ -443,4 +451,7 @@ class SamsungHealthImportManager internal constructor(
             ?: uri.lastPathSegment?.substringAfterLast('/')
             ?: "export.csv"
     }
+
+    private suspend fun getHydrationEntriesByDaysChunked(dates: List<Long>): List<HydrationEntryEntity> =
+        dates.distinct().chunked(500).flatMap { chunk -> hydrationEntryDao.getByDates(chunk) }
 }

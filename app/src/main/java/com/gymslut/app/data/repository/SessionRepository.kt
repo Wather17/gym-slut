@@ -369,7 +369,11 @@ class RoomSessionRepository internal constructor(
 
             val oldExerciseId = targetSets.first().exerciseId
             val oldTrackingType = targetSets.first().trackingTypeSnapshot
-            val preservedRestSeconds = targetSets.first().restSeconds ?: fallbackRestSeconds
+            val preservedRestSeconds = if (newExerciseInfo.trackingType == ExerciseTrackingType.CARDIO_TIME_DISTANCE) {
+                0
+            } else {
+                targetSets.first().restSeconds ?: fallbackRestSeconds
+            }
             val setCount = targetSets.size.coerceAtLeast(1)
 
             val previousSets = sessionDao.getLatestCompletedSetsForExercise(

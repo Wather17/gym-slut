@@ -624,6 +624,60 @@ class ActiveWorkoutViewModelTest {
     }
 
     @Test
+    fun completionHandler_usesInjectedResolverAndCurrentTimeProvider() = runTest(testDispatcher) {
+        val fakeEpochMs = 1_750_000_000_000L
+        val fakeClock = object : com.gymslut.app.core.time.CurrentTimeProvider {
+            override fun nowInstant(): java.time.Instant = java.time.Instant.ofEpochMilli(fakeEpochMs)
+        }
+        val timerManager = RestTimerSessionManager(
+            ElapsedTimeProvider { nowMs },
+            prefsRepo,
+            notifier,
+            serviceController,
+            backgroundScope
+        )
+        val handler = com.gymslut.app.core.notification.WorkoutSetCompletionHandler(
+            sessionRepository = sessionRepo,
+            preferencesRepository = prefsRepo,
+            restTimerSessionManager = timerManager,
+            restTimerDurationResolver = RestTimerDurationResolver { defaultSeconds -> if (defaultSeconds > 0) 7 else 0 },
+            currentTimeProvider = fakeClock
+        )
+        val vm = ActiveWorkoutViewModel(
+            savedStateHandle = SavedStateHandle(mapOf("sessionId" to 1L)),
+            sessionRepository = sessionRepo,
+            planRepository = planRepo,
+            catalogRepository = catalogRepo,
+            preferencesRepository = prefsRepo,
+            restTimerSessionManager = timerManager,
+            restTimerDurationResolver = RestTimerDurationResolver { defaultSeconds -> if (defaultSeconds > 0) 7 else 0 },
+            workoutSetCompletionHandler = handler,
+            currentTimeProvider = fakeClock
+        )
+        val job = launch { vm.uiState.collect() }
+        advanceUntilIdle()
+
+        val firstSet = vm.uiState.value.exerciseGroups.first().sets.first()
+        vm.toggleSetCompleted(firstSet, 90)
+        runCurrent()
+
+        val updated = sessionRepo.observeSetsForSession(1L).first().first { it.id == firstSet.id }
+        assertTrue(updated.completed)
+        assertEquals(fakeEpochMs, updated.completedAtEpochMs)
+        assertTrue(vm.timerState.value.isActive)
+        assertEquals(7, vm.timerState.value.remainingSeconds)
+
+        var finished = false
+        vm.finishWorkout { finished = true }
+        runCurrent()
+        assertTrue(finished)
+        assertEquals(fakeEpochMs, sessionRepo.observeSession(1L).first()?.finishedAtEpochMs)
+
+        vm.skipTimer()
+        job.cancel()
+    }
+
+    @Test
     fun catalogSearchAndFilterAndResetWorkInActiveWorkout() = runTest(testDispatcher) {
         val timerManager = RestTimerSessionManager(
             ElapsedTimeProvider { nowMs },

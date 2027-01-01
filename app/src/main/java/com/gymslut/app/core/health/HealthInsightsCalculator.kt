@@ -287,13 +287,14 @@ object HealthInsightsCalculator {
         }
 
         val rawMl = latestWeight * HydrationReference.ML_PER_KG
-        val roundedMl = (rawMl / HydrationReference.ROUNDING_STEP_ML).roundToInt() *
-            HydrationReference.ROUNDING_STEP_ML
+        val targetMl = when {
+            !rawMl.isFinite() || rawMl >= HydrationReference.MAX_TARGET_ML -> HydrationReference.MAX_TARGET_ML
+            rawMl <= HydrationReference.MIN_TARGET_ML -> HydrationReference.MIN_TARGET_ML
+            else -> ((rawMl / HydrationReference.ROUNDING_STEP_ML).roundToInt() * HydrationReference.ROUNDING_STEP_ML)
+                .coerceIn(HydrationReference.MIN_TARGET_ML, HydrationReference.MAX_TARGET_ML)
+        }
         return HydrationReference(
-            targetMl = roundedMl.coerceIn(
-                HydrationReference.MIN_TARGET_ML,
-                HydrationReference.MAX_TARGET_ML
-            ),
+            targetMl = targetMl,
             isWeightBased = true,
             referenceWeightKg = latestWeight
         )
