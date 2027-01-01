@@ -182,7 +182,7 @@ object DietAdherenceAndReviewCalculator {
     ): DietReview {
         val message = when (goal) {
             NutritionGoal.CUTTING -> when {
-                weightChangePercent < -1.2 ->
+                weightChangePercent < -1.0 ->
                     if (en) "Fast drop — consider holding steady or adding ~150 kcal to preserve lean mass."
                     else "Queda acelerada — avalie manter ou subir ~150 kcal para preservar massa magra."
                 weightChangePercent in -1.0..-0.25 || (waistChangeCm != null && waistChangeCm < 0.0) ->
@@ -193,7 +193,7 @@ object DietAdherenceAndReviewCalculator {
                     else "Boa aderência com tendência estável — considere revisar -150 a -250 kcal na meta."
             }
             NutritionGoal.BULKING -> when {
-                weightChangePercent > 0.7 ->
+                weightChangePercent > 0.5 ->
                     if (en) "Fast gain — consider easing the surplus to limit fat gain."
                     else "Ganho acelerado — avalie moderar o superávit para evitar acúmulo de gordura."
                 weightChangePercent in 0.1..0.5 ->

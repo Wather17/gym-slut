@@ -60,11 +60,13 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
-        notificationSessionId = intent.getLongExtra(
+        val initialSessionId = intent.getLongExtra(
             WorkoutNotificationIntentContract.EXTRA_OPEN_ACTIVE_WORKOUT_SESSION_ID,
             -1L
-        ).takeIf { it >= 0L }
+        ).takeIf { it > 0L }
+        notificationSessionId = initialSessionId
         reminderRoute = intent.getStringExtra(AlarmManagerReminderScheduler.EXTRA_DEEP_LINK_ROUTE)
+            ?.takeIf { com.gymslut.app.core.navigation.isAllowedReminderDeepLinkRoute(it) }
         enableEdgeToEdge()
         setContent {
             val themeMode by preferencesRepository.themeMode.collectAsStateWithLifecycle(
@@ -126,11 +128,18 @@ class MainActivity : AppCompatActivity() {
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        notificationSessionId = intent.getLongExtra(
+        val newSessionId = intent.getLongExtra(
             WorkoutNotificationIntentContract.EXTRA_OPEN_ACTIVE_WORKOUT_SESSION_ID,
             -1L
-        ).takeIf { it >= 0L }
-        reminderRoute = intent.getStringExtra(AlarmManagerReminderScheduler.EXTRA_DEEP_LINK_ROUTE)
+        ).takeIf { it > 0L }
+        if (newSessionId != null) {
+            notificationSessionId = newSessionId
+        }
+        val newReminderRoute = intent.getStringExtra(AlarmManagerReminderScheduler.EXTRA_DEEP_LINK_ROUTE)
+            ?.takeIf { com.gymslut.app.core.navigation.isAllowedReminderDeepLinkRoute(it) }
+        if (newReminderRoute != null) {
+            reminderRoute = newReminderRoute
+        }
     }
 
     private fun consumeNotificationNavigation(sessionId: Long) {

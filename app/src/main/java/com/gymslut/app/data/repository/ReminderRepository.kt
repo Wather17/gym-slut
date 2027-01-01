@@ -30,11 +30,12 @@ class RoomReminderRepository @Inject constructor(
     override suspend fun delete(id: String) = dao.delete(id)
 }
 
-private fun ReminderEntity.toConfig() = ReminderConfig(
+internal fun ReminderEntity.toConfig() = ReminderConfig(
     id = id, title = title, message = message, domainKey = domainKey, route = route,
-    recurrence = ReminderRecurrence.valueOf(recurrence),
+    recurrence = runCatching { ReminderRecurrence.valueOf(recurrence) }
+        .getOrDefault(ReminderRecurrence.DAILY),
     anchorDate = LocalDate.ofEpochDay(anchorDateEpochDay),
-    localTime = LocalTime.parse(localTime),
+    localTime = runCatching { LocalTime.parse(localTime) }.getOrDefault(LocalTime.of(9, 0)),
     weekdays = weekdays.split(',').mapNotNull(String::toIntOrNull).toSet(),
     intervalDays = intervalDays, enabled = enabled, snoozeEnabled = snoozeEnabled,
     suppressIfSatisfiedToday = suppressIfSatisfiedToday,

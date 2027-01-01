@@ -9,6 +9,7 @@ import com.gymslut.app.data.local.entity.FoodPrepState
 import com.gymslut.app.data.local.entity.FoodUnit
 import com.gymslut.app.data.model.DuplicateResourceException
 import com.gymslut.app.data.model.ResourceInUseException
+import com.gymslut.app.data.model.normalizePtBrSearch
 import com.gymslut.app.data.model.normalizePtBrUniqueKey
 import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
@@ -237,13 +238,13 @@ class RoomFoodRepository @Inject constructor(
         existingKeys: Set<String>
     ): String {
         val baseRaw = if (variant.isBlank()) name else "$name $variant"
-        val baseSlug = baseRaw.normalizePtBrUniqueKey()
+        val baseSlug = baseRaw.normalizePtBrSearch()
             .replace(Regex("[^a-z0-9]+"), "_")
             .trim('_')
             .ifBlank { "alimento" }
-        if (baseSlug !in existingKeys) return baseSlug
+        if (existingKeys.none { it.equals(baseSlug, ignoreCase = true) }) return baseSlug
         var suffix = 2
-        while ("${baseSlug}_$suffix" in existingKeys) {
+        while (existingKeys.any { it.equals("${baseSlug}_$suffix", ignoreCase = true) }) {
             suffix++
         }
         return "${baseSlug}_$suffix"

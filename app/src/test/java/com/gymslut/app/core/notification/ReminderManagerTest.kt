@@ -102,6 +102,23 @@ class ReminderManagerTest {
         assertEquals(listOf(once.id), scheduler.cancelled)
     }
 
+    @Test
+    fun clearAllCancelsAndDeletesEnabledAndDisabledReminders() = runBlocking {
+        val enabled = config().copy(id = "enabled_reminder", enabled = true)
+        val disabled = config().copy(id = "disabled_reminder", enabled = false)
+        val repo = FakeRepository().apply {
+            entries[enabled.id] = enabled
+            entries[disabled.id] = disabled
+        }
+        val scheduler = FakeScheduler()
+
+        ReminderManager(repo, scheduler).clearAll()
+
+        assertTrue(repo.entries.isEmpty())
+        assertEquals(setOf("enabled_reminder", "disabled_reminder"), scheduler.cancelled.toSet())
+        assertEquals(setOf("enabled_reminder", "disabled_reminder"), scheduler.cancelledNotifications.toSet())
+    }
+
     private fun config() = ReminderConfig(
         id = ReminderManager.BODY_WEIGHT_ID,
         title = "Peso",

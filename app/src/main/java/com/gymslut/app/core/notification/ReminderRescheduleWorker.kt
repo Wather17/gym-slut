@@ -6,6 +6,7 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
+import kotlinx.coroutines.CancellationException
 
 @HiltWorker
 class ReminderRescheduleWorker @AssistedInject constructor(
@@ -13,7 +14,12 @@ class ReminderRescheduleWorker @AssistedInject constructor(
     @Assisted params: WorkerParameters,
     private val scheduler: ReminderScheduler
 ) : CoroutineWorker(context, params) {
-    override suspend fun doWork(): Result = runCatching {
+    override suspend fun doWork(): Result = try {
         scheduler.rescheduleAll()
-    }.fold({ Result.success() }, { Result.retry() })
+        Result.success()
+    } catch (ce: CancellationException) {
+        throw ce
+    } catch (_: Exception) {
+        Result.retry()
+    }
 }

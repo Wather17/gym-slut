@@ -265,11 +265,15 @@ class AcademySettingsViewModel internal constructor(
         val manager = reminderManager
         viewModelScope.launch {
             if (manager != null) {
-                runCatching {
+                try {
                     val existing = manager.get(ReminderManager.ACADEMY_REVIEW_ID)
                     if (existing != null && existing.enabled) {
                         manager.save(existing.copy(enabled = false, snoozedUntilEpochMs = null))
                     }
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (_: Exception) {
+                    // Best-effort disable when notification permission is denied.
                 }
             }
             errorState.value = MessageState()

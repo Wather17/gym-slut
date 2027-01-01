@@ -190,4 +190,42 @@ class SamsungHealthCsvParserTest {
         }
         return out.toByteArray()
     }
+
+    @Test
+    fun parsesMultiOffsetSleepOnSameDayAndSkipsNaNInfinityCells() {
+        val sleepCsv = """
+            com.samsung.shealth.sleep,7014003,1
+            com.samsung.health.sleep.start_time,com.samsung.health.sleep.end_time,com.samsung.health.sleep.time_offset,com.samsung.health.sleep.datauuid,sleep_score
+            2026-12-20 03:00:00.000,2026-12-20 09:00:00.000,UTC-0300,s-main,NaN
+            2026-12-20 18:00:00.000,2026-12-20 19:00:00.000,UTC-0500,s-nap,Infinity
+        """.trimIndent()
+        val waterCsv = """
+            com.samsung.health.water_intake,7014003,1
+            start_time,time_offset,amount,datauuid
+            2026-12-20 12:00:00.000,UTC-0300,NaN,w-nan
+            2026-12-20 13:00:00.000,UTC-0300,Infinity,w-inf
+            2026-12-20 14:00:00.000,UTC-0300,300.0,w-ok
+        """.trimIndent()
+        val hrCsv = """
+            com.samsung.shealth.tracker.heart_rate,7014003,1
+            com.samsung.health.heart_rate.start_time,com.samsung.health.heart_rate.time_offset,com.samsung.health.heart_rate.heart_rate
+            2026-12-20 12:00:00.000,UTC-0300,NaN
+            2026-12-20 13:00:00.000,UTC-0300,64.0
+        """.trimIndent()
+
+        val parsed = SamsungHealthCsvParser.parseNamedCsvStreams(
+            sequenceOf(
+                "com.samsung.shealth.sleep.2026.csv" to ByteArrayInputStream(sleepCsv.toByteArray()),
+                "com.samsung.health.water_intake.2026.csv" to ByteArrayInputStream(waterCsv.toByteArray()),
+                "com.samsung.shealth.tracker.heart_rate.2026.csv" to ByteArrayInputStream(hrCsv.toByteArray())
+            ),
+            ZoneOffset.UTC
+        )
+
+        val dec20 = LocalDate.of(2026, 12, 20).toEpochDay()
+        assertEquals(420, parsed.sleepDays.getValue(dec20).sleepDurationMinutes)
+        assertEquals(1, parsed.hydrationEntries.size)
+        assertEquals(300, parsed.hydrationEntries.single().volumeMl)
+        assertEquals(64, parsed.heartRateByDay.getValue(dec20).avgHeartRateBpm)
+    }
 }

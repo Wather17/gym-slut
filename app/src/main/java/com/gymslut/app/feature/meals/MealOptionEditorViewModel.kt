@@ -292,7 +292,7 @@ class MealOptionEditorViewModel @Inject constructor(
             return
         }
         viewModelScope.launch {
-            runCatching {
+            try {
                 mealPlanRepository.duplicateOptionWithReplacedItem(
                     sourceOptionId = optId,
                     itemId = persistedItemId,
@@ -301,12 +301,13 @@ class MealOptionEditorViewModel @Inject constructor(
                     newUnit = unit,
                     newPrepState = prepState
                 )
-            }.onSuccess {
                 bannerMessage.value = encodeMealRes(
                     R.string.meals_msg_variation_saved,
                     encodeMealFoodNameArg(candidate)
                 )
-            }.onFailure { err ->
+            } catch (ce: kotlinx.coroutines.CancellationException) {
+                throw ce
+            } catch (err: Exception) {
                 errorMessage.value = err.message ?: encodeMealRes(R.string.meals_err_save_variation_failed)
             }
         }
@@ -381,12 +382,12 @@ class MealOptionEditorViewModel @Inject constructor(
         }
     }
 
-    private fun formatEditNumber(value: Double): String {
-        val rounded = kotlin.math.round(value * 10.0) / 10.0
-        return if (rounded % 1.0 == 0.0) {
-            rounded.toLong().toString()
-        } else {
-            String.format(Locale.forLanguageTag("pt-BR"), "%.1f", rounded)
-        }
+    internal fun formatEditNumber(value: Double): String {
+        if (!value.isFinite()) return "0"
+        if (value == 0.0) return "0"
+        return java.math.BigDecimal.valueOf(value)
+            .stripTrailingZeros()
+            .toPlainString()
+            .replace('.', ',')
     }
 }

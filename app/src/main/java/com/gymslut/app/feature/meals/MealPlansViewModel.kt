@@ -17,6 +17,7 @@ import com.gymslut.app.data.repository.MealPlanImportPreview
 import com.gymslut.app.data.repository.MealPlanRepository
 import com.gymslut.app.data.repository.MealPlanTransferManager
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -144,11 +145,15 @@ class MealPlansViewModel private constructor(
 
     fun activatePlan(planId: Long) {
         viewModelScope.launch {
-            runCatching { mealPlanRepository.activatePlan(planId) }
-                .onSuccess {
-                    usageTelemetry.record(UsageEventType.MEAL_PLAN_ACTIVATED)
-                    bannerMessage.value = encodeMealRes(R.string.meals_msg_plan_activated)
-                }
+            try {
+                mealPlanRepository.activatePlan(planId)
+                usageTelemetry.record(UsageEventType.MEAL_PLAN_ACTIVATED)
+                bannerMessage.value = encodeMealRes(R.string.meals_msg_plan_activated)
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Exception) {
+                // Keep prior active plan unchanged on failure.
+            }
         }
     }
 
@@ -217,11 +222,14 @@ class MealPlansViewModel private constructor(
     fun buildAiPrompt(onPromptReady: (String) -> Unit) {
         val manager = transferManager ?: return
         viewModelScope.launch {
-            runCatching { manager.buildAiPrompt() }
-                .onSuccess(onPromptReady)
-                .onFailure {
-                    bannerMessage.value = it.message ?: encodeMealRes(R.string.meals_err_ai_prompt_failed)
-                }
+            try {
+                val prompt = manager.buildAiPrompt()
+                onPromptReady(prompt)
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (t: Exception) {
+                bannerMessage.value = t.message ?: encodeMealRes(R.string.meals_err_ai_prompt_failed)
+            }
         }
     }
 
@@ -239,6 +247,7 @@ class MealPlansViewModel private constructor(
         if (currentSlice.isImporting) return
 
         viewModelScope.launch {
+            var importSucceeded = false
             importState.update { it.copy(isImporting = true, error = null) }
             try {
                 val planId = manager.commitImport(
@@ -247,20 +256,27 @@ class MealPlansViewModel private constructor(
                 )
                 usageTelemetry.record(UsageEventType.MEAL_PLAN_SAVED)
                 usageTelemetry.record(UsageEventType.MEAL_PLAN_IMPORTED)
+                importSucceeded = true
                 importState.value = ImportUiSlice()
                 bannerMessage.value = encodeMealRes(R.string.meals_msg_plan_imported, preview.planName.trim())
                 onImported(planId)
+            } catch (ce: CancellationException) {
+                throw ce
             } catch (e: DuplicateResourceException) {
                 importState.update {
-                    it.copy(isImporting = false, error = e.message ?: encodeMealRes(R.string.meals_err_plan_duplicate))
+                    it.copy(error = e.message ?: encodeMealRes(R.string.meals_err_plan_duplicate))
                 }
             } catch (e: MealPlanTransferValidationException) {
                 importState.update {
-                    it.copy(isImporting = false, error = e.message ?: encodeMealRes(R.string.meals_err_import_invalid_data))
+                    it.copy(error = e.message ?: encodeMealRes(R.string.meals_err_import_invalid_data))
                 }
             } catch (e: IllegalArgumentException) {
                 importState.update {
-                    it.copy(isImporting = false, error = e.message ?: encodeMealRes(R.string.meals_err_import_invalid_data))
+                    it.copy(error = e.message ?: encodeMealRes(R.string.meals_err_import_invalid_data))
+                }
+            } finally {
+                if (!importSucceeded) {
+                    importState.update { it.copy(isImporting = false) }
                 }
             }
         }

@@ -335,4 +335,21 @@ class HealthInsightsCalculatorTest {
         )
         assertTrue(notes.any { it.contains("gasto ativo estimado", ignoreCase = true) })
     }
+
+    @Test
+    fun calculateHydrationReference_extremeWeightClampsToMaxTargetWithoutOverflow() {
+        val today = LocalDate.of(2026, 12, 15)
+        val ref = HealthInsightsCalculator.calculateHydrationReference(
+            bodyWeights = listOf(
+                BodyWeightEntity(
+                    id = 1L,
+                    weightKg = 1e10,
+                    measuredAtEpochMs = today.atStartOfDay(ZoneId.of("UTC")).toInstant().toEpochMilli()
+                )
+            ),
+            today = today,
+            zoneId = ZoneId.of("UTC")
+        )
+        assertEquals(HydrationReference.MAX_TARGET_ML, ref.targetMl)
+    }
 }

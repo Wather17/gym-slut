@@ -61,7 +61,7 @@ class RoomHydrationEntryRepository @Inject constructor(
         hydrationEntryDao.getByDate(dateEpochDay)
 
     override suspend fun getByDates(dates: List<Long>): List<HydrationEntryEntity> =
-        if (dates.isEmpty()) emptyList() else hydrationEntryDao.getByDates(dates)
+        dates.distinct().chunked(500).flatMap { hydrationEntryDao.getByDates(it) }
 
     override suspend fun addManualLog(
         dateEpochDay: Long,

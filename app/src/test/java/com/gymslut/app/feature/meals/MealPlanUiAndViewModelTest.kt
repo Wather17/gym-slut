@@ -115,6 +115,9 @@ class MealPlanUiAndViewModelTest {
         editorVm.save { savedOption = true }
         advanceUntilIdle()
         assertEquals(true, savedOption)
+        assertEquals("1,25", editorVm.formatEditNumber(1.25))
+        assertEquals("10", editorVm.formatEditNumber(10.0))
+        assertEquals("0", editorVm.formatEditNumber(0.0))
 
         val foodPriceRepo = object : com.gymslut.app.data.repository.FoodPriceRepository {
             override fun observeAllPrices(): Flow<List<com.gymslut.app.data.local.entity.FoodPriceEntity>> =

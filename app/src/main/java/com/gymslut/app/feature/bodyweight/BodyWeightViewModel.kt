@@ -370,18 +370,19 @@ class BodyWeightViewModel internal constructor(
 
     fun saveReminder(reminder: ReminderConfig) {
         viewModelScope.launch {
-            runCatching { reminderManager?.save(reminder) }
-                .onSuccess {
-                    if (reminderManager != null) {
-                        usageTelemetry.record(UsageEventType.REMINDER_SAVED)
-                    }
+            try {
+                reminderManager?.save(reminder)
+                if (reminderManager != null) {
+                    usageTelemetry.record(UsageEventType.REMINDER_SAVED)
                 }
-                .onFailure {
-                    feedbackMessage.value = it.message ?: string(
-                        R.string.bodyweight_reminder_save_error,
-                        "Não foi possível salvar o lembrete." // i18n-ignore: JVM test fallback when appContext is null
-                    )
-                }
+            } catch (ce: kotlinx.coroutines.CancellationException) {
+                throw ce
+            } catch (it: Exception) {
+                feedbackMessage.value = it.message ?: string(
+                    R.string.bodyweight_reminder_save_error,
+                    "Não foi possível salvar o lembrete." // i18n-ignore: JVM test fallback when appContext is null
+                )
+            }
         }
     }
 

@@ -44,7 +44,9 @@ class ReminderDispatchWorker @AssistedInject constructor(
         val today = now.atZone(zone).toLocalDate()
         val snoozeDue = reminder.snoozedUntilEpochMs?.let { it <= now.toEpochMilli() } == true
         val regular = ReminderScheduleCalculator.nextOccurrence(reminder, now, zone)
-        val isCurrentDateOccurrence = regular?.atZone(zone)?.toLocalDate() == today
+        val isCurrentDateOccurrence = regular != null &&
+            !regular.isAfter(now) &&
+            regular.atZone(zone).toLocalDate() == today
         if (reminder.enabled && (snoozeDue || (isCurrentDateOccurrence && reminder.lastNotifiedDate != today))) {
             val checker = checkers.firstOrNull { it.domainKey == reminder.domainKey }
             val eligible = checker?.isEligibleToNotify(reminder, today) == true && canNotify()
