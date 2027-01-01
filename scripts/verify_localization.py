@@ -197,10 +197,23 @@ def check_resources(values_dir: Path, values_en_dir: Path) -> List[str]:
                 errors.append(
                     f"[PluralsIncomplete] Plurals '{key}' in {values_en_dir} missing quantity='{required_qty}'"
                 )
-        pt_ph_all = sorted({tuple(extract_placeholders(v)) for v in pt_plurals[key].values()})
+        pt_items = pt_plurals[key]
+        pt_ph_all = sorted({tuple(extract_placeholders(v)) for v in pt_items.values()})
         for qty, val in sorted(en_items.items()):
             en_ph = extract_placeholders(val)
-            if pt_ph_all and tuple(en_ph) not in pt_ph_all:
+            if qty in pt_items:
+                expected_ph = extract_placeholders(pt_items[qty])
+                if en_ph != expected_ph:
+                    errors.append(
+                        f"[PlaceholderMismatch] Plurals '{key}' ({qty}): en={en_ph} != default={expected_ph}"
+                    )
+            elif "other" in pt_items:
+                expected_ph = extract_placeholders(pt_items["other"])
+                if en_ph != expected_ph:
+                    errors.append(
+                        f"[PlaceholderMismatch] Plurals '{key}' ({qty}): en={en_ph} != default(other)={expected_ph}"
+                    )
+            elif pt_ph_all and tuple(en_ph) not in pt_ph_all:
                 errors.append(
                     f"[PlaceholderMismatch] Plurals '{key}' ({qty}): en={en_ph} not matching default={pt_ph_all}"
                 )
@@ -246,6 +259,63 @@ def strip_kotlin_comment(line: str) -> str:
     return line
 
 
+def strip_block_comments_line(
+    line: str,
+    in_block_comment: bool,
+    in_raw_string: bool,
+) -> tuple[str, bool, bool]:
+    out: List[str] = []
+    in_str = False
+    escaped = False
+    i = 0
+    n = len(line)
+    while i < n:
+        if in_block_comment:
+            end_idx = line.find("*/", i)
+            if end_idx == -1:
+                return "".join(out), True, in_raw_string
+            i = end_idx + 2
+            in_block_comment = False
+            continue
+        if in_raw_string:
+            if line.startswith('"""', i):
+                out.append('"""')
+                i += 3
+                in_raw_string = False
+            else:
+                out.append(line[i])
+                i += 1
+            continue
+        ch = line[i]
+        if in_str:
+            out.append(ch)
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == '"':
+                in_str = False
+            i += 1
+            continue
+        if line.startswith("//", i):
+            out.append(line[i:])
+            break
+        if line.startswith("/*", i):
+            in_block_comment = True
+            i += 2
+            continue
+        if line.startswith('"""', i):
+            out.append('"""')
+            i += 3
+            in_raw_string = True
+            continue
+        if ch == '"':
+            in_str = True
+        out.append(ch)
+        i += 1
+    return "".join(out), in_block_comment, in_raw_string
+
+
 def is_preview_file(path: Path) -> bool:
     return path.name.endswith("Previews.kt")
 
@@ -258,36 +328,37 @@ def scan_kotlin_file(path: Path, repo_root: Path) -> List[str]:
 
     lines = path.read_text(encoding="utf-8").splitlines()
     in_block_comment = False
+    in_raw_string = False
     in_preview = False
+    preview_saw_brace = False
     preview_brace_depth = 0
+    preview_saw_fun = False
 
     for lineno, raw_line in enumerate(lines, start=1):
-        line = raw_line
-        if in_block_comment:
-            end_idx = line.find("*/")
-            if end_idx == -1:
-                continue
-            line = line[end_idx + 2 :]
-            in_block_comment = False
-
-        # Remove inline /* ... */ segments.
-        while "/*" in line:
-            start_idx = line.find("/*")
-            end_idx = line.find("*/", start_idx + 2)
-            if end_idx == -1:
-                line = line[:start_idx]
-                in_block_comment = True
-                break
-            line = line[:start_idx] + line[end_idx + 2 :]
+        line, in_block_comment, in_raw_string = strip_block_comments_line(
+            raw_line, in_block_comment, in_raw_string
+        )
 
         # Skip @Preview annotated functions.
         if re.match(r"^\s*@Preview\b", line):
             in_preview = True
+            preview_saw_brace = False
             preview_brace_depth = 0
+            preview_saw_fun = False
             continue
         if in_preview:
-            preview_brace_depth += line.count("{") - line.count("}")
-            if "}" in line and preview_brace_depth <= 0:
+            code_for_preview = strip_kotlin_comment(line)
+            if re.search(r"\bfun\b", code_for_preview):
+                preview_saw_fun = True
+            sanitized_braces = re.sub(r'"(?:\\.|[^"\\])*"', '""', code_for_preview)
+            open_count = sanitized_braces.count("{")
+            close_count = sanitized_braces.count("}")
+            if open_count > 0:
+                preview_saw_brace = True
+            preview_brace_depth += open_count - close_count
+            if preview_saw_brace and preview_brace_depth <= 0:
+                in_preview = False
+            elif preview_saw_fun and not preview_saw_brace and "=" in sanitized_braces and not sanitized_braces.strip().endswith("="):
                 in_preview = False
             continue
 

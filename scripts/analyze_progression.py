@@ -112,7 +112,7 @@ def group_recent_sessions(
         session = sessions.get(session_id) if isinstance(session_id, int) else None
         finished = session.get("finishedAtEpochMs") if session else None
         if (raw.get("exerciseId") != exercise_id or raw.get("completed") is not True
-                or raw.get("trackingTypeSnapshot", "WEIGHT_REPS") != tracking_type
+                or (raw.get("trackingTypeSnapshot") or "WEIGHT_REPS") != tracking_type
                 or raw.get("setType", "WORKING") == "WARMUP" or not isinstance(finished, int)):
             continue
         if before_finished_at is not None:
@@ -249,12 +249,24 @@ def evaluate_sessions(
             return set_result("KEEP_WORKING", suggestedWeightKg=base, suggestedReps=target_reps)
         if base is None:
             return None
-        custom = custom_load_increment_kg if custom_load_increment_kg is not None and math.isfinite(custom_load_increment_kg) and custom_load_increment_kg > 0 else None
+        custom = (
+            float(custom_load_increment_kg)
+            if isinstance(custom_load_increment_kg, (int, float))
+            and not isinstance(custom_load_increment_kg, bool)
+            and math.isfinite(custom_load_increment_kg)
+            and custom_load_increment_kg > 0
+            else None
+        )
         increment = custom if custom is not None else _load_increment(base)
         required = 3 if increment / base >= LARGE_JUMP_THRESHOLD else 2
         if long_break:
             return set_result("CONSOLIDATE", "LONG_BREAK", 0, 1, suggestedWeightKg=base, suggestedReps=target_reps)
-        rest = rest_intervals(latest["sets"], latest.get("prescribedRestSeconds", prescribed_rest_seconds))
+        latest_rest_fallback = (
+            latest.get("prescribedRestSeconds")
+            if latest.get("prescribedRestSeconds") is not None
+            else prescribed_rest_seconds
+        )
+        rest = rest_intervals(latest["sets"], latest_rest_fallback)
         if any(item["excessive"] for item in rest):
             return set_result("CONSOLIDATE", "EXCESSIVE_REST", 0, required, suggestedWeightKg=base, suggestedReps=target_reps)
         if has_low_rir(latest["sets"]):
@@ -308,8 +320,10 @@ def evaluate_sessions(
 
 
 def _event_row(backup: dict[str, Any], exercise: dict[str, Any], prescription: dict[str, Any], recent: list[dict[str, Any]], now: int) -> dict[str, Any] | None:
-    evaluated = evaluate_sessions(exercise.get("trackingType", "WEIGHT_REPS"), int(prescription.get("targetSets", 0)),
-                                  int(prescription.get("targetReps", 0)), recent,
+    target_sets = int(prescription.get("targetSets") or 0)
+    target_reps = int(prescription.get("targetReps") or 0)
+    evaluated = evaluate_sessions(exercise.get("trackingType") or "WEIGHT_REPS", target_sets,
+                                  target_reps, recent,
                                   target_reps_min=prescription.get("targetRepsMin"),
                                   target_duration_seconds=prescription.get("targetDurationSeconds"),
                                   custom_load_increment_kg=next((e.get("loadIncrementKg") for e in _list(backup, "equipment") if e.get("id") == exercise.get("equipmentId")), None),
@@ -318,13 +332,13 @@ def _event_row(backup: dict[str, Any], exercise: dict[str, Any], prescription: d
     if evaluated is None:
         return None
     current = recent[0]
-    working = prescribed_sets(current, int(prescription.get("targetSets", 0)))
+    working = prescribed_sets(current, target_sets)
     evaluated["exerciseId"] = exercise.get("id")
     evaluated["exerciseName"] = exercise.get("name") or (current["sets"][0].get("exerciseNameSnapshot") if current["sets"] else "(sem nome)")
     evaluated["equipmentName"] = next((e.get("name") for e in _list(backup, "equipment") if e.get("id") == exercise.get("equipmentId")), "")
     evaluated["sessionId"] = current.get("sessionId")
     evaluated["finishedAtEpochMs"] = current.get("finishedAtEpochMs")
-    evaluated["baseLoadKg"] = min((_number(s.get("weightKg")) for s in working), default=None)
+    evaluated["baseLoadKg"] = min((_number(s.get("weightKg")) for s in working if _number(s.get("weightKg")) > 0), default=None)
     evaluated["jumpPercent"] = (
         (evaluated["suggestedWeightKg"] - evaluated["baseLoadKg"]) / evaluated["baseLoadKg"] * 100
         if evaluated.get("guidance") == "INCREASE_LOAD" and evaluated["baseLoadKg"] not in (None, 0)
@@ -342,7 +356,12 @@ def _event_row(backup: dict[str, Any], exercise: dict[str, Any], prescription: d
                             "minimumWeightKg": min((_number(s.get("weightKg")) for s in working), default=None),
                             "minimumDurationSeconds": min((int(s.get("durationSeconds") or 0) for s in working), default=None),
                             "minimumDistanceKm": min((_number(s.get("distanceKm")) for s in working if s.get("distanceKm") is not None), default=None)}
-    evaluated["restIntervals"] = rest_intervals(current["sets"], current.get("prescribedRestSeconds", prescription.get("restSeconds")))
+    rest_fallback = (
+        current.get("prescribedRestSeconds")
+        if current.get("prescribedRestSeconds") is not None
+        else prescription.get("restSeconds")
+    )
+    evaluated["restIntervals"] = rest_intervals(current["sets"], rest_fallback)
     return evaluated
 
 
