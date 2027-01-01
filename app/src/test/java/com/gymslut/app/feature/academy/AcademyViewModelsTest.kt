@@ -173,7 +173,8 @@ class AcademyViewModelsTest {
             currentTimeProvider = timeProvider,
             currentDateProvider = CurrentDateProvider { fixedDate },
             zoneId = ZoneOffset.UTC,
-            requestKeyFactory = keyFactory
+            requestKeyFactory = keyFactory,
+            ioDispatcher = testDispatcher
         )
         advanceUntilIdle()
 
@@ -208,7 +209,8 @@ class AcademyViewModelsTest {
             currentTimeProvider = timeProvider,
             currentDateProvider = CurrentDateProvider { fixedDate },
             zoneId = ZoneOffset.UTC,
-            requestKeyFactory = keyFactory
+            requestKeyFactory = keyFactory,
+            ioDispatcher = testDispatcher
         )
         advanceUntilIdle()
         assertEquals(firstCardId, vmRestoredBeforeSubmit.uiState.value.currentCard!!.cardId)
@@ -240,7 +242,8 @@ class AcademyViewModelsTest {
             currentTimeProvider = timeProvider,
             currentDateProvider = CurrentDateProvider { fixedDate },
             zoneId = ZoneOffset.UTC,
-            requestKeyFactory = keyFactory
+            requestKeyFactory = keyFactory,
+            ioDispatcher = testDispatcher
         )
         advanceUntilIdle()
         assertEquals(secondCardId, vmAfterRestart.uiState.value.currentCard!!.cardId)

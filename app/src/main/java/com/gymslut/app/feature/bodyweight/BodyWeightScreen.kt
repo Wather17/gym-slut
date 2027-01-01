@@ -863,6 +863,7 @@ private fun BodyWeightUiState.toActiveRenderModel(
                 time = it.time,
                 formattedDateTime = BodyWeightFormatters.formatEpochDateTime(
                     it.measuredAtEpochMs,
+                    zoneId = zoneId,
                     locale = locale
                 ),
                 isDayRepresentative = it.isDayRepresentative,
@@ -930,6 +931,7 @@ private fun BodyWeightUiState.toActiveRenderModel(
                 time = it.time,
                 formattedDateTime = BodyWeightFormatters.formatEpochDateTime(
                     it.measuredAtEpochMs,
+                    zoneId = zoneId,
                     locale = locale
                 ),
                 isDayRepresentative = it.isDayRepresentative,

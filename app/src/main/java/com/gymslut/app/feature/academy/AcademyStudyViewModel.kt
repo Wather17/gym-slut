@@ -39,12 +39,14 @@ import com.gymslut.app.data.repository.PlanRepository
 import com.gymslut.app.data.repository.SessionRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.ZoneId
 import java.util.UUID
 import javax.inject.Inject
@@ -129,7 +131,8 @@ class AcademyStudyViewModel internal constructor(
     private val currentDateProvider: CurrentDateProvider,
     private val zoneId: ZoneId,
     private val requestKeyFactory: (Long) -> String,
-    private val usageTelemetry: UsageTelemetry = NoOpUsageTelemetry
+    private val usageTelemetry: UsageTelemetry = NoOpUsageTelemetry,
+    private val ioDispatcher: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.IO
 ) : ViewModel() {
 
     @Inject
@@ -343,13 +346,15 @@ class AcademyStudyViewModel internal constructor(
             return
         }
 
-        val content = AcademyFallbackPromptBuilder.buildCardContent(
-            card = nextEntity,
-            equipmentById = equipmentById,
-            exercisesById = exercisesById,
-            exercisesByEquipmentId = exercisesByEquipmentId,
-            fileResolver = mediaStorage::resolveFile
-        )
+        val content = withContext(ioDispatcher) {
+            AcademyFallbackPromptBuilder.buildCardContent(
+                card = nextEntity,
+                equipmentById = equipmentById,
+                exercisesById = exercisesById,
+                exercisesByEquipmentId = exercisesByEquipmentId,
+                fileResolver = mediaStorage::resolveFile
+            )
+        }
 
         if (content == null) {
             clearPresentationState()

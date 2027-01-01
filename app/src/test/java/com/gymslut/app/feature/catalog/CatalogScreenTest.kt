@@ -244,4 +244,29 @@ class CatalogScreenTest {
         composeRule.onNodeWithText("Excluir").performClick()
         assertEquals(equipment, deletedEquipment)
     }
+
+    @Test
+    fun orientAndRecycleBitmap_recyclesSourceWhenTransformedOrThrown() {
+        val original = android.graphics.Bitmap.createBitmap(4, 4, android.graphics.Bitmap.Config.ARGB_8888)
+        val rotated = android.graphics.Bitmap.createBitmap(4, 4, android.graphics.Bitmap.Config.ARGB_8888)
+        val returned = orientAndRecycleBitmap(original) { rotated }
+        assertEquals(rotated, returned)
+        assertEquals(true, original.isRecycled)
+        assertEquals(false, rotated.isRecycled)
+
+        val sameSource = android.graphics.Bitmap.createBitmap(4, 4, android.graphics.Bitmap.Config.ARGB_8888)
+        val returnedSame = orientAndRecycleBitmap(sameSource) { it }
+        assertEquals(sameSource, returnedSame)
+        assertEquals(false, sameSource.isRecycled)
+
+        val throwingSource = android.graphics.Bitmap.createBitmap(4, 4, android.graphics.Bitmap.Config.ARGB_8888)
+        var threw = false
+        try {
+            orientAndRecycleBitmap(throwingSource) { error("exif failure") }
+        } catch (_: IllegalStateException) {
+            threw = true
+        }
+        assertEquals(true, threw)
+        assertEquals(true, throwingSource.isRecycled)
+    }
 }

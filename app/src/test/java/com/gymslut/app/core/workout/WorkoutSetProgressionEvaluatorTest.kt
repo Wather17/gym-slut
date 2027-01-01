@@ -211,6 +211,58 @@ class WorkoutSetProgressionEvaluatorTest {
         assertTrue(result[11L]!!.prReasonLabel!!.contains("1RM estimado"))
     }
 
+    @Test
+    fun evaluate_usesEnglishDecimalSeparatorAndLabels() {
+        val resultEn = WorkoutSetProgressionEvaluator.evaluate(
+            currentSessionId = 2L,
+            trackingType = ExerciseTrackingType.WEIGHT_REPS,
+            currentSets = listOf(
+                SessionSetEntity(
+                    id = 20L,
+                    sessionId = 2L,
+                    exerciseNameSnapshot = "Bench",
+                    equipmentNameSnapshot = "Barbell",
+                    exerciseOrderIndex = 0,
+                    setNumber = 1,
+                    weightKg = 85.0,
+                    reps = 8,
+                    completed = true
+                )
+            ),
+            history = listOf(
+                history(sessionId = 1L, finishedAt = 1_000L, number = 1, weight = 82.5, reps = 8)
+            ),
+            locale = java.util.Locale.ENGLISH
+        )
+        val progression = resultEn[20L]!!
+        assertEquals("82.5 kg × 8", progression.previousSummary)
+        assertEquals("+2.5 kg", progression.deltaLabel)
+        assertTrue(progression.prReasonLabel!!.contains("estimated 1RM"))
+
+        val resultPt = WorkoutSetProgressionEvaluator.evaluate(
+            currentSessionId = 2L,
+            trackingType = ExerciseTrackingType.WEIGHT_REPS,
+            currentSets = listOf(
+                SessionSetEntity(
+                    id = 20L,
+                    sessionId = 2L,
+                    exerciseNameSnapshot = "Supino",
+                    equipmentNameSnapshot = "Barra",
+                    exerciseOrderIndex = 0,
+                    setNumber = 1,
+                    weightKg = 85.0,
+                    reps = 8,
+                    completed = true
+                )
+            ),
+            history = listOf(
+                history(sessionId = 1L, finishedAt = 1_000L, number = 1, weight = 82.5, reps = 8)
+            )
+        )
+        assertEquals("82,5 kg × 8", resultPt[20L]!!.previousSummary)
+        assertEquals("+2,5 kg", resultPt[20L]!!.deltaLabel)
+    }
+
     private fun history(
         sessionId: Long,
         finishedAt: Long,

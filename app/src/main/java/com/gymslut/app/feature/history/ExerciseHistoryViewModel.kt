@@ -40,10 +40,29 @@ data class ExerciseHistoryUiState(
 )
 
 @HiltViewModel
-class ExerciseHistoryViewModel @Inject constructor(
+class ExerciseHistoryViewModel internal constructor(
     savedStateHandle: SavedStateHandle,
-    sessionRepository: SessionRepository
+    sessionRepository: SessionRepository,
+    private val appContext: android.content.Context? = null
 ) : ViewModel() {
+
+    @Inject
+    constructor(
+        @dagger.hilt.android.qualifiers.ApplicationContext appContext: android.content.Context,
+        savedStateHandle: SavedStateHandle,
+        sessionRepository: SessionRepository
+    ) : this(
+        savedStateHandle = savedStateHandle,
+        sessionRepository = sessionRepository,
+        appContext = appContext as android.content.Context?
+    )
+
+    private fun activeLocale(): java.util.Locale =
+        if (appContext != null) {
+            com.gymslut.app.core.locale.AppLocaleHelper.activeLocale(appContext)
+        } else {
+            com.gymslut.app.core.locale.AppLocaleHelper.PT_BR
+        }
 
     private val exerciseId: Long = checkNotNull(savedStateHandle["exerciseId"])
     private val selectedMetric = MutableStateFlow<ExerciseHistoryMetric?>(null)
@@ -52,6 +71,8 @@ class ExerciseHistoryViewModel @Inject constructor(
         sessionRepository.observeExerciseHistory(exerciseId),
         selectedMetric
     ) { rows, requestedMetric ->
+        val locale = activeLocale()
+        val zone = java.time.ZoneId.systemDefault()
         val analysis = ExercisePrCalculator.calculate(rows)
         val chartMetric = requestedMetric
             ?.takeIf { it in analysis.chartMetrics }
@@ -66,10 +87,17 @@ class ExerciseHistoryViewModel @Inject constructor(
                         sessionId = head.sessionId,
                         workoutName = head.workoutNameSnapshot,
                         startedAtEpochMs = head.startedAtEpochMs,
-                        formattedDate = HistoryFormatters.formatEpochMs(head.startedAtEpochMs),
+                        formattedDate = HistoryFormatters.formatEpochMs(
+                            head.startedAtEpochMs,
+                            zoneId = zone,
+                            locale = locale
+                        ),
                         sets = sessionRows,
                         isPersonalRecord = head.sessionId in analysis.personalRecordSessionIds,
-                        sessionSummary = HistoryFormatters.formatExerciseSessionSummary(sessionRows)
+                        sessionSummary = HistoryFormatters.formatExerciseSessionSummary(
+                            sessionRows,
+                            locale = locale
+                        )
                     )
                 }
             ExerciseHistoryUiState(

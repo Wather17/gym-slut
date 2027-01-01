@@ -32,6 +32,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -40,6 +41,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import javax.inject.Inject
 
@@ -50,7 +52,8 @@ class CatalogViewModel internal constructor(
     private val academyRepository: AcademyRepository? = null,
     private val currentTimeProvider: CurrentTimeProvider? = null,
     private val usageTelemetry: UsageTelemetry = NoOpUsageTelemetry,
-    private val appContext: Context? = null
+    private val appContext: Context? = null,
+    private val ioDispatcher: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.IO
 ) : ViewModel() {
 
     @Inject
@@ -283,12 +286,16 @@ class CatalogViewModel internal constructor(
                 onSuccess()
             } catch (ce: CancellationException) {
                 if (newlySavedPath != null) {
-                    mediaStorage.deleteImage(newlySavedPath)
+                    withContext(NonCancellable + Dispatchers.IO) {
+                        mediaStorage.deleteImage(newlySavedPath)
+                    }
                 }
                 throw ce
             } catch (t: Throwable) {
                 if (newlySavedPath != null) {
-                    mediaStorage.deleteImage(newlySavedPath)
+                    withContext(ioDispatcher) {
+                        mediaStorage.deleteImage(newlySavedPath)
+                    }
                 }
                 formError.value = t.message ?: str(
                     R.string.catalog_error_invalid_data,
@@ -403,12 +410,16 @@ class CatalogViewModel internal constructor(
                 onSuccess()
             } catch (ce: CancellationException) {
                 if (newlySavedPath != null) {
-                    mediaStorage.deleteImage(newlySavedPath)
+                    withContext(NonCancellable + Dispatchers.IO) {
+                        mediaStorage.deleteImage(newlySavedPath)
+                    }
                 }
                 throw ce
             } catch (t: Throwable) {
                 if (newlySavedPath != null) {
-                    mediaStorage.deleteImage(newlySavedPath)
+                    withContext(ioDispatcher) {
+                        mediaStorage.deleteImage(newlySavedPath)
+                    }
                 }
                 formError.value = t.message ?: str(
                     R.string.catalog_error_invalid_data,

@@ -115,7 +115,7 @@ private data class MealTodaySource(
 
 @HiltViewModel
 @OptIn(ExperimentalCoroutinesApi::class)
-class MealTodaySummaryViewModel @Inject constructor(
+class MealTodaySummaryViewModel internal constructor(
     private val mealPlanRepository: MealPlanRepository,
     foodRepository: FoodRepository,
     bodyWeightRepository: BodyWeightRepository,
@@ -123,8 +123,39 @@ class MealTodaySummaryViewModel @Inject constructor(
     private val currentDateProvider: CurrentDateProvider,
     private val currentTimeProvider: CurrentTimeProvider = SystemCurrentTimeProvider(),
     healthMetricRepository: HealthMetricRepository,
-    private val usageTelemetry: UsageTelemetry = NoOpUsageTelemetry
+    private val usageTelemetry: UsageTelemetry = NoOpUsageTelemetry,
+    private val appContext: android.content.Context? = null
 ) : ViewModel() {
+
+    @Inject
+    constructor(
+        @dagger.hilt.android.qualifiers.ApplicationContext appContext: android.content.Context,
+        mealPlanRepository: MealPlanRepository,
+        foodRepository: FoodRepository,
+        bodyWeightRepository: BodyWeightRepository,
+        waistMeasurementRepository: WaistMeasurementRepository,
+        currentDateProvider: CurrentDateProvider,
+        currentTimeProvider: CurrentTimeProvider,
+        healthMetricRepository: HealthMetricRepository,
+        usageTelemetry: UsageTelemetry
+    ) : this(
+        mealPlanRepository = mealPlanRepository,
+        foodRepository = foodRepository,
+        bodyWeightRepository = bodyWeightRepository,
+        waistMeasurementRepository = waistMeasurementRepository,
+        currentDateProvider = currentDateProvider,
+        currentTimeProvider = currentTimeProvider,
+        healthMetricRepository = healthMetricRepository,
+        usageTelemetry = usageTelemetry,
+        appContext = appContext as android.content.Context?
+    )
+
+    private fun activeLocale(): java.util.Locale =
+        if (appContext != null) {
+            com.gymslut.app.core.locale.AppLocaleHelper.activeLocale(appContext)
+        } else {
+            com.gymslut.app.core.locale.AppLocaleHelper.PT_BR
+        }
     private val today = MutableStateFlow(currentDateProvider.today())
     private val allWeights = bodyWeightRepository.observeWeights()
     private val allWaistMeasurements = waistMeasurementRepository.observeMeasurements()
@@ -263,7 +294,8 @@ class MealTodaySummaryViewModel @Inject constructor(
             waistMeasurements = waist,
             profile = profile,
             today = date,
-            healthMetrics = healthMetrics
+            healthMetrics = healthMetrics,
+            locale = activeLocale()
         )
         return MealTodaySummaryState(
             date = date,
