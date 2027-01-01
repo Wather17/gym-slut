@@ -1085,4 +1085,91 @@ class GymSlutDatabaseTest {
             fullSessionRepo.addSessionExercise(activeSession, benchId, targetSets = 3, restSeconds = 601, alsoUpdateTemplate = false)
         }.exceptionOrNull() is IllegalArgumentException)
     }
+
+    @Test
+    fun sanitizeTargetRepsMin_onImportPlan_and_cardioReplace_zeroesRestSeconds() = runTest {
+        val txRunner = com.gymslut.app.data.local.RoomDatabaseTransactionRunner(db)
+        val catalogRepo = RoomCatalogRepository(
+            equipmentDao = db.equipmentDao(),
+            exerciseDao = db.exerciseDao(),
+            planDao = db.planDao(),
+            transactionRunner = txRunner
+        )
+        val planRepo = RoomPlanRepository(db.planDao(), db.scheduleDao())
+        val sessionRepo = RoomSessionRepository(db.sessionDao(), db.planDao(), txRunner)
+
+        val eqId = catalogRepo.createEquipment("Peso Corporal", EquipmentCategory.BODYWEIGHT)
+        val plankId = catalogRepo.createExercise(
+            name = "Prancha",
+            primaryMuscle = MuscleGroup.CORE,
+            secondaryMuscle = null,
+            equipmentId = eqId,
+            trackingType = com.gymslut.app.data.local.entity.ExerciseTrackingType.DURATION
+        )
+        val benchId = catalogRepo.createExercise(
+            name = "Supino",
+            primaryMuscle = MuscleGroup.CHEST,
+            secondaryMuscle = null,
+            equipmentId = eqId,
+            trackingType = com.gymslut.app.data.local.entity.ExerciseTrackingType.WEIGHT_REPS
+        )
+        val runId = catalogRepo.createExercise(
+            name = "Esteira",
+            primaryMuscle = MuscleGroup.FULL_BODY,
+            secondaryMuscle = null,
+            equipmentId = eqId,
+            trackingType = com.gymslut.app.data.local.entity.ExerciseTrackingType.CARDIO_TIME_DISTANCE
+        )
+
+        val json = """
+            {
+              "schemaVersion": 2,
+              "planName": "Teste RepsMin",
+              "workouts": [
+                {
+                  "name": "Dia A",
+                  "exercises": [
+                    { "name": "Prancha", "sets": 3, "reps": 10, "repsMin": 8, "durationSeconds": 45, "restSeconds": 45 }
+                  ]
+                }
+              ]
+            }
+        """.trimIndent()
+        val catalog = catalogRepo.observeExercisesWithEquipment().first()
+        val preview = com.gymslut.app.data.repository.PlanTransferManager.buildPreview(
+            com.gymslut.app.data.repository.PlanTransferManager.parseAndValidate(json),
+            catalog
+        )
+        val planId = planRepo.importPlan(preview, activateOnImport = true, createdAtEpochMs = 1_000L)
+        val importedTemplate = db.planDao().getTemplatesForPlan(planId).single()
+        val importedEx = db.planDao().getWorkoutExercises(importedTemplate.id).single()
+        assertEquals(plankId, importedEx.exerciseId)
+        assertEquals(1, importedEx.targetReps)
+        assertNull(importedEx.targetRepsMin)
+
+        val weightTemplateId = planRepo.createWorkoutTemplate(planId, "Dia B")
+        planRepo.addExerciseToWorkout(
+            weightTemplateId,
+            benchId,
+            targetSets = 3,
+            targetReps = 12,
+            restSeconds = 90,
+            targetRepsMin = 8
+        )
+        val sessionId = sessionRepo.startWorkoutSession(weightTemplateId)
+        sessionRepo.replaceSessionExercise(
+            sessionId = sessionId,
+            exerciseOrderIndex = 0,
+            newExerciseId = runId,
+            fallbackRestSeconds = 90,
+            alsoUpdateTemplate = true
+        )
+        val cardioSets = db.sessionDao().getSetsForSession(sessionId)
+        assertTrue(cardioSets.isNotEmpty())
+        assertTrue(cardioSets.all { it.restSeconds == 0 })
+        val updatedTemplateEx = db.planDao().getWorkoutExercises(weightTemplateId).single()
+        assertEquals(1, updatedTemplateEx.targetReps)
+        assertNull(updatedTemplateEx.targetRepsMin)
+        assertEquals(0, updatedTemplateEx.restSeconds)
+    }
 }
