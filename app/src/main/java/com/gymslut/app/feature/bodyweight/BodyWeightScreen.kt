@@ -1131,6 +1131,7 @@ private fun MeasurementFormDialog(
     )
 
     if (showDatePicker) {
+        val localZoneId = remember { ZoneId.systemDefault() }
         val datePickerState = rememberDatePickerState(
             initialSelectedDateMillis = selectedDate
                 .atStartOfDay(ZoneOffset.UTC)
@@ -1138,7 +1139,8 @@ private fun MeasurementFormDialog(
                 .toEpochMilli(),
             yearRange = 1970..2100,
             selectableDates = object : SelectableDates {
-                override fun isSelectableDate(utcTimeMillis: Long): Boolean = utcTimeMillis >= 0L
+                override fun isSelectableDate(utcTimeMillis: Long): Boolean =
+                    isMeasurementDateSelectable(utcTimeMillis, localZoneId)
                 override fun isSelectableYear(year: Int): Boolean = year >= 1970
             }
         )
@@ -1211,4 +1213,15 @@ private fun MeasurementFormDialog(
             }
         )
     }
+}
+
+internal fun isMeasurementDateSelectable(
+    utcTimeMillis: Long,
+    zoneId: ZoneId
+): Boolean {
+    if (utcTimeMillis < 0L) return false
+    val selectedDate = Instant.ofEpochMilli(utcTimeMillis)
+        .atZone(ZoneOffset.UTC)
+        .toLocalDate()
+    return selectedDate.atStartOfDay(zoneId).toInstant().toEpochMilli() >= 0L
 }

@@ -85,7 +85,10 @@ class DebugDataManager internal constructor(
             currentDateProvider.today().atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant()
     },
     private val healthSyncManager: HealthSyncManager? = null,
-    private val healthOverrideStore: DebugHealthOverrideStore? = null
+    private val healthOverrideStore: DebugHealthOverrideStore? = null,
+    private val dateOverrideStore: DebugDateOverrideStore? = null,
+    private val timerOverrideStore: DebugTimerOverrideStore? = null,
+    private val cloudBackupOverrideStore: DebugCloudBackupOverrideStore? = null
 ) {
 
     @Inject
@@ -105,7 +108,10 @@ class DebugDataManager internal constructor(
         reminderManager: ReminderManager,
         currentTimeProvider: CurrentTimeProvider,
         healthSyncManager: HealthSyncManager,
-        healthOverrideStore: DebugHealthOverrideStore?
+        healthOverrideStore: DebugHealthOverrideStore?,
+        dateOverrideStore: DebugDateOverrideStore,
+        timerOverrideStore: DebugTimerOverrideStore,
+        cloudBackupOverrideStore: DebugCloudBackupOverrideStore?
     ) : this(
         backupDao = backupDao,
         preferencesRepository = preferencesRepository,
@@ -123,7 +129,10 @@ class DebugDataManager internal constructor(
         reminderManager = reminderManager,
         currentTimeProvider = currentTimeProvider,
         healthSyncManager = healthSyncManager,
-        healthOverrideStore = healthOverrideStore
+        healthOverrideStore = healthOverrideStore,
+        dateOverrideStore = dateOverrideStore,
+        timerOverrideStore = timerOverrideStore,
+        cloudBackupOverrideStore = cloudBackupOverrideStore
     )
 
     suspend fun applyPreset(preset: DebugMockPreset, clearTelemetry: Boolean = false) {
@@ -232,6 +241,9 @@ class DebugDataManager internal constructor(
     }
 
     suspend fun factoryReset() {
+        dateOverrideStore?.clear()
+        timerOverrideStore?.clear()
+        cloudBackupOverrideStore?.clear()
         cloudBackupScheduler?.cancelAll()
         withContext(ioDispatcher) {
             r2CredentialsStore?.clearConfig()
