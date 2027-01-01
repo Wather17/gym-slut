@@ -617,6 +617,109 @@ class ProgressionSuggestionEngineTest {
         assertEquals(ProgressionSuggestionEngine.Suggestion.Guidance.CONSOLIDATE, result.guidance)
     }
 
+    @Test
+    fun increaseReps_isBlockedByLongBreakExcessiveRestAndLowRir() {
+        val baseSets = listOf(set(1, 60.0, 9), set(2, 60.0, 9))
+
+        val lowRir = ProgressionSuggestionEngine.evaluateSessions(
+            trackingType = ExerciseTrackingType.WEIGHT_REPS,
+            targetSets = 2,
+            targetReps = 12,
+            targetRepsMin = 8,
+            recentSessions = listOf(session(listOf(set(1, 60.0, 9, rir = 0), set(2, 60.0, 9))))
+        )
+        assertEquals(ProgressionSuggestionEngine.Suggestion.Guidance.CONSOLIDATE, lowRir?.guidance)
+        assertEquals(ProgressionSuggestionEngine.Suggestion.ConsolidationReason.LOW_RIR, lowRir?.consolidationReason)
+
+        val longBreak = ProgressionSuggestionEngine.evaluateSessions(
+            trackingType = ExerciseTrackingType.WEIGHT_REPS,
+            targetSets = 2,
+            targetReps = 12,
+            targetRepsMin = 8,
+            nowEpochMs = 20L * ProgressionSuggestionEngine.MILLIS_PER_DAY,
+            recentSessions = listOf(session(baseSets, finishedAtEpochMs = 1L))
+        )
+        assertEquals(ProgressionSuggestionEngine.Suggestion.Guidance.CONSOLIDATE, longBreak?.guidance)
+        assertEquals(ProgressionSuggestionEngine.Suggestion.ConsolidationReason.LONG_BREAK, longBreak?.consolidationReason)
+
+        val excessiveRest = ProgressionSuggestionEngine.evaluateSessions(
+            trackingType = ExerciseTrackingType.WEIGHT_REPS,
+            targetSets = 2,
+            targetReps = 12,
+            targetRepsMin = 8,
+            prescribedRestSeconds = 60,
+            recentSessions = listOf(
+                session(
+                    sets = listOf(
+                        set(1, 60.0, 9, completedAtEpochMs = 0L),
+                        set(2, 60.0, 9, completedAtEpochMs = 300_000L)
+                    ),
+                    prescribedRestSeconds = 60
+                )
+            )
+        )
+        assertEquals(ProgressionSuggestionEngine.Suggestion.Guidance.CONSOLIDATE, excessiveRest?.guidance)
+        assertEquals(ProgressionSuggestionEngine.Suggestion.ConsolidationReason.EXCESSIVE_REST, excessiveRest?.consolidationReason)
+    }
+
+    @Test
+    fun cooldownUsesPrescribedSetsAndIgnoresZeroOrNonFiniteWeights() {
+        val result = ProgressionSuggestionEngine.evaluateSessions(
+            trackingType = ExerciseTrackingType.WEIGHT_REPS,
+            targetSets = 2,
+            targetReps = 10,
+            isInCooldown = true,
+            recentSessions = listOf(
+                session(listOf(set(1, 60.0, 10), set(2, 60.0, 10), set(3, 0.0, 4))),
+                session(listOf(set(1, 60.0, 10), set(2, 60.0, 10)))
+            )
+        )
+        assertEquals(ProgressionSuggestionEngine.Suggestion.Guidance.CONSOLIDATE, result?.guidance)
+        assertEquals(60.0, result?.suggestedWeightKg)
+        assertEquals(10, result?.suggestedReps)
+    }
+
+    @Test
+    fun groupRecentSessions_usesLookbackLimitOfSixSoDisplacedSessionDoesNotBreakStreak() {
+        assertEquals(6, ProgressionSuggestionEngine.CONSOLIDATION_LOOKBACK_LIMIT)
+        val rows = listOf(
+            historyRow(sessionId = 4, orderIndex = 0, weight = 60.0, reps = 10),
+            historyRow(sessionId = 3, orderIndex = 3, weight = 50.0, reps = 8), // displaced >= ORDER_SHIFT_THRESHOLD
+            historyRow(sessionId = 2, orderIndex = 0, weight = 60.0, reps = 10),
+            historyRow(sessionId = 1, orderIndex = 0, weight = 60.0, reps = 10)
+        )
+        val grouped = ProgressionSuggestionEngine.groupRecentSessions(rows, ExerciseTrackingType.WEIGHT_REPS)
+        assertEquals(4, grouped.size)
+        val suggestion = ProgressionSuggestionEngine.evaluateSessions(
+            trackingType = ExerciseTrackingType.WEIGHT_REPS,
+            targetSets = 1,
+            targetReps = 10,
+            recentSessions = grouped
+        )
+        assertEquals(ProgressionSuggestionEngine.Suggestion.Guidance.INCREASE_LOAD, suggestion?.guidance)
+    }
+
+    private fun historyRow(
+        sessionId: Long,
+        orderIndex: Int,
+        weight: Double,
+        reps: Int
+    ) = com.gymslut.app.data.model.ExerciseHistoryRow(
+        sessionId = sessionId,
+        workoutNameSnapshot = "Treino",
+        startedAtEpochMs = sessionId * 86_400_000L,
+        finishedAtEpochMs = sessionId * 86_400_000L + 3_600_000L,
+        exerciseNameSnapshot = "Supino",
+        equipmentNameSnapshot = "Barra",
+        exerciseOrderIndex = orderIndex,
+        setNumber = 1,
+        weightKg = weight,
+        reps = reps,
+        completed = true,
+        trackingTypeSnapshot = ExerciseTrackingType.WEIGHT_REPS,
+        setType = com.gymslut.app.data.local.entity.SessionSetType.WORKING
+    )
+
     private fun session(
         sets: List<SessionSetEntity>,
         finishedAtEpochMs: Long? = null,

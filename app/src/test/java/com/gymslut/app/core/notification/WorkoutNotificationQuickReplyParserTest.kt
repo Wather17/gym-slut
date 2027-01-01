@@ -100,6 +100,14 @@ class WorkoutNotificationQuickReplyParserTest {
             WorkoutQuickReplyResult.Valid(WorkoutSetMetrics(distanceKm = 3.5)),
             parse(ExerciseTrackingType.CARDIO_TIME_DISTANCE, "3,5km")
         )
+        assertEquals(
+            WorkoutQuickReplyResult.Valid(WorkoutSetMetrics(durationSeconds = 246)),
+            parse(ExerciseTrackingType.CARDIO_TIME_DISTANCE, "4.1")
+        )
+        assertEquals(
+            WorkoutQuickReplyResult.Valid(WorkoutSetMetrics(durationSeconds = 246, distanceKm = 1.0)),
+            parse(ExerciseTrackingType.CARDIO_TIME_DISTANCE, "4,1 1,0km")
+        )
         assertInvalid(ExerciseTrackingType.CARDIO_TIME_DISTANCE, "-20")
         assertInvalid(ExerciseTrackingType.CARDIO_TIME_DISTANCE, "20 1001")
         assertInvalid(ExerciseTrackingType.CARDIO_TIME_DISTANCE, "abc")
