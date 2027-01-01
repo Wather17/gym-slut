@@ -52,7 +52,8 @@ class CatalogViewModel internal constructor(
     private val academyRepository: AcademyRepository? = null,
     private val currentTimeProvider: CurrentTimeProvider? = null,
     private val usageTelemetry: UsageTelemetry = NoOpUsageTelemetry,
-    private val appContext: Context? = null
+    private val appContext: Context? = null,
+    private val ioDispatcher: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.IO
 ) : ViewModel() {
 
     @Inject
@@ -292,7 +293,7 @@ class CatalogViewModel internal constructor(
                 throw ce
             } catch (t: Throwable) {
                 if (newlySavedPath != null) {
-                    withContext(Dispatchers.IO) {
+                    withContext(ioDispatcher) {
                         mediaStorage.deleteImage(newlySavedPath)
                     }
                 }
@@ -416,7 +417,7 @@ class CatalogViewModel internal constructor(
                 throw ce
             } catch (t: Throwable) {
                 if (newlySavedPath != null) {
-                    withContext(Dispatchers.IO) {
+                    withContext(ioDispatcher) {
                         mediaStorage.deleteImage(newlySavedPath)
                     }
                 }

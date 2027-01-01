@@ -311,7 +311,7 @@ class CatalogViewModelTest {
             override fun createTempCameraCapture(): Pair<android.net.Uri, java.io.File>? = null
             override fun deleteTempFile(file: java.io.File?) = Unit
         }
-        val vm = CatalogViewModel(fakeRepo, fakeStorage)
+        val vm = CatalogViewModel(fakeRepo, fakeStorage, ioDispatcher = testDispatcher)
         val collectJob = launch { vm.uiState.collect() }
         advanceUntilIdle()
 
