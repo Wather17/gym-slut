@@ -62,6 +62,32 @@ sealed class AppDestination(val route: String) {
     data object DebugUiShowcase : AppDestination("debug_ui_showcase")
 }
 
+val AllowedReminderDeepLinkRoutes: Set<String> = setOf(
+    AppDestination.BodyWeight.route,
+    AppDestination.BodyWeight.createRoute(BodyMeasurementTab.WEIGHT),
+    AppDestination.BodyWeight.createRoute(BodyMeasurementTab.WAIST),
+    AppDestination.Academy.route
+)
+
+fun isAllowedReminderDeepLinkRoute(route: String?): Boolean =
+    route != null && route in AllowedReminderDeepLinkRoutes
+
+fun shouldNavigateToReminderRoute(
+    currentRoute: String?,
+    currentTabArg: String?,
+    targetRoute: String
+): Boolean {
+    if (!isAllowedReminderDeepLinkRoute(targetRoute)) return false
+    if (currentRoute == targetRoute) return false
+    if (currentRoute == AppDestination.BodyWeight.ROUTE_WITH_TAB &&
+        targetRoute.startsWith("${AppDestination.BodyWeight.route}/")
+    ) {
+        val targetTab = targetRoute.substringAfter("${AppDestination.BodyWeight.route}/")
+        if (currentTabArg == targetTab) return false
+    }
+    return true
+}
+
 /**
  * Representa uma aba fixa da barra de navegação inferior.
  */
