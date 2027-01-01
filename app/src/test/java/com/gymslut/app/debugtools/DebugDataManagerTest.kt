@@ -802,6 +802,63 @@ class DebugDataManagerTest {
         assertTrue(dao.getAllUsageEvents().isEmpty())
     }
 
+    @Test
+    fun factoryReset_clearsDateTimerAndCloudBackupOverrideStoresBeforeApplyingPreset() = runTest(testDispatcher) {
+        val dao = InMemoryBackupDao()
+        val prefs = InMemoryPreferencesRepository()
+        val notifier = object : RestAlertNotifier {
+            override fun notifyRestFinished(exerciseName: String, vibrate: Boolean) = Unit
+            override fun cancelNotification() = Unit
+        }
+        val timerManager = RestTimerSessionManager(
+            elapsedTimeProvider = ElapsedTimeProvider { 1_000L },
+            preferencesRepository = prefs,
+            restAlertNotifier = notifier,
+            serviceController = object : RestTimerServiceController {
+                override fun start() = Unit
+                override fun stop() = Unit
+            },
+            scope = TestScope(testDispatcher)
+        )
+        val systemToday = LocalDate.of(2026, 12, 20)
+        val overrideDate = LocalDate.of(2027, 1, 15)
+        val dateOverrideStore = DebugDateOverrideStore.inMemory(systemDateProvider = { systemToday })
+        val timerOverrideStore = DebugTimerOverrideStore.inMemory()
+        val cloudOverrideStore = DebugCloudBackupOverrideStore(
+            com.gymslut.app.core.cloud.InMemorySharedPreferences()
+        )
+        dateOverrideStore.setDate(overrideDate)
+        timerOverrideStore.setOverrideSeconds(10)
+        cloudOverrideStore.setMode(DebugCloudBackupMode.MOCK_AUTH_ERROR)
+
+        var observedDateDuringGenerate: LocalDate? = null
+        val trackingDateProvider = CurrentDateProvider {
+            val effective = dateOverrideStore.effectiveDate()
+            observedDateDuringGenerate = effective
+            effective
+        }
+        val manager = DebugDataManager(
+            backupDao = dao,
+            preferencesRepository = prefs,
+            currentDateProvider = trackingDateProvider,
+            restTimerSessionManager = timerManager,
+            datasetGenerator = DebugMockDatasetGenerator(),
+            simulatedWeightStore = DebugSimulatedWeightStore.inMemory(),
+            simulatedWaistStore = DebugSimulatedWaistStore.inMemory(),
+            ioDispatcher = testDispatcher,
+            dateOverrideStore = dateOverrideStore,
+            timerOverrideStore = timerOverrideStore,
+            cloudBackupOverrideStore = cloudOverrideStore
+        )
+
+        manager.factoryReset()
+
+        assertEquals(null, dateOverrideStore.overrideDate.value)
+        assertEquals(null, timerOverrideStore.overrideSeconds.value)
+        assertEquals(DebugCloudBackupMode.REAL, cloudOverrideStore.mode.value)
+        assertEquals(systemToday, observedDateDuringGenerate)
+    }
+
     private class InMemoryPreferencesRepository(
         initialTheme: ThemeMode = ThemeMode.DARK,
         initialWorkout: WorkoutPreferences = WorkoutPreferences()
