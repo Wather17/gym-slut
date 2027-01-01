@@ -201,7 +201,7 @@ class SamsungHealthCsvParserTest {
         """.trimIndent()
         val waterCsv = """
             com.samsung.health.water_intake,7014003,1
-            com.samsung.health.water_intake.start_time,com.samsung.health.water_intake.time_offset,com.samsung.health.water_intake.amount,com.samsung.health.water_intake.datauuid
+            start_time,time_offset,amount,datauuid
             2026-12-20 12:00:00.000,UTC-0300,NaN,w-nan
             2026-12-20 13:00:00.000,UTC-0300,Infinity,w-inf
             2026-12-20 14:00:00.000,UTC-0300,300.0,w-ok
