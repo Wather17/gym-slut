@@ -177,7 +177,7 @@ class FoodRepositoryTest {
             category = FoodCategory.CARB,
             referenceQuantity = 100.0,
             referenceUnit = FoodUnit.GRAM,
-            referencePrepState = FoodPrepState.COOKED,
+            referencePrepState = FoodPrepState.PREPARED,
             kcal = 76.0,
             proteinGrams = 4.8,
             carbsGrams = 13.6,
