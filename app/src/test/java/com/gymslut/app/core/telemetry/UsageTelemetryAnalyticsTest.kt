@@ -131,15 +131,28 @@ class UsageTelemetryAnalyticsTest {
     @Test
     fun futureEventsAreIgnoredAndNoForegroundDaysYieldsNullRate() {
         val now = Instant.parse("2027-01-10T12:00:00Z")
+        val pastEpoch = Instant.parse("2027-01-09T12:00:00Z").toEpochMilli()
+        val futureEpoch = Instant.parse("2027-01-12T12:00:00Z").toEpochMilli()
         val events = listOf(
-            UsageEvent(UsageEventType.WORKOUT_FINISHED, Instant.parse("2027-01-12T12:00:00Z").toEpochMilli()),
-            UsageEvent(UsageEventType.WORKOUT_FINISHED, Instant.parse("2027-01-09T12:00:00Z").toEpochMilli())
+            UsageEvent(UsageEventType.WORKOUT_FINISHED, futureEpoch),
+            UsageEvent(UsageEventType.WORKOUT_FINISHED, pastEpoch)
         )
         val report = UsageTelemetryAnalytics.analyze(events, now, saoPaulo, TelemetryWindow.DAYS_30)
         assertEquals(1, report.totalEvents)
         assertEquals(0, report.foregroundActiveDays)
+        assertEquals(pastEpoch, report.firstEventAtEpochMs)
+        assertEquals(pastEpoch, report.lastEventAtEpochMs)
         val workout = report.eventSummaries.first { it.eventType == UsageEventType.WORKOUT_FINISHED }
         assertNull(workout.usageRateVsForegroundDays)
         assertEquals(TelemetryUsageStatus.RARE, workout.status)
+
+        val onlyFuture = UsageTelemetryAnalytics.analyze(
+            listOf(UsageEvent(UsageEventType.WORKOUT_FINISHED, futureEpoch)),
+            now,
+            saoPaulo,
+            TelemetryWindow.ALL_TIME
+        )
+        assertNull(onlyFuture.firstEventAtEpochMs)
+        assertNull(onlyFuture.lastEventAtEpochMs)
     }
 }

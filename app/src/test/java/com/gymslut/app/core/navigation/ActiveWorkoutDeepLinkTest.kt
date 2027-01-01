@@ -15,6 +15,7 @@ class ActiveWorkoutDeepLinkTest {
         assertEquals(UsageEventType.SCREEN_PLANS_OPENED, usageEventForRoute(AppDestination.Training.route))
         assertEquals(UsageEventType.SCREEN_PLANS_OPENED, usageEventForRoute(AppDestination.Plans.route))
         assertEquals(UsageEventType.SCREEN_CATALOG_OPENED, usageEventForRoute(AppDestination.Catalog.route))
+        assertEquals(UsageEventType.SCREEN_MEAL_OVERVIEW_OPENED, usageEventForRoute(AppDestination.Meals.route))
         assertEquals(UsageEventType.SCREEN_HISTORY_OPENED, usageEventForRoute(AppDestination.Progress.route))
         assertEquals(UsageEventType.SCREEN_HISTORY_OPENED, usageEventForRoute(AppDestination.History.route))
         assertEquals(UsageEventType.SCREEN_HEALTH_OPENED, usageEventForRoute(AppDestination.Health.route))
