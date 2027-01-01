@@ -396,6 +396,26 @@ class MealPlanTransferManagerTest {
     }
 
     @Test
+    fun `food catalog matcher returns Ambiguous when multiple foods share name and variant`() {
+        val first = FoodSeedData.defaultFoods.first { it.stableKey == "aveia" }
+            .copy(id = 200L, stableKey = "whey_1", name = "Whey", variant = "Chocolate")
+        val second = FoodSeedData.defaultFoods.first { it.stableKey == "cafe" }
+            .copy(id = 201L, stableKey = "whey_2", name = "Whey", variant = "Chocolate")
+
+        val resolution = FoodCatalogMatcher.resolve(
+            foodKey = null,
+            foodName = "Whey",
+            foodVariant = "Chocolate",
+            localFoods = listOf(first, second)
+        )
+        assertTrue(resolution is FoodCatalogMatcher.FoodResolution.Ambiguous)
+        assertEquals(
+            setOf(200L, 201L),
+            (resolution as FoodCatalogMatcher.FoodResolution.Ambiguous).candidates.map { it.id }.toSet()
+        )
+    }
+
+    @Test
     fun `transactional rollback leaves foods and plans unchanged on failure`() = runTest {
         mealPlanRepo.createPlan(name = "Plano Existente", activate = true)
         val initialFoods = foodRepo.getAllFoods().size

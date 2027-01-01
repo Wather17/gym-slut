@@ -138,12 +138,13 @@ object FoodCatalogMatcher {
         val cleanVariant = foodVariant?.trim()?.takeIf { it.isNotEmpty() }
         if (cleanVariant != null) {
             val normalizedVariant = cleanVariant.normalizePtBrUniqueKey()
-            val exactMatch = localFoods.firstOrNull {
+            val exactMatches = localFoods.filter {
                 it.name.normalizePtBrUniqueKey() == normalizedName &&
                     it.variant.normalizePtBrUniqueKey() == normalizedVariant
             }
-            if (exactMatch != null) {
-                return FoodResolution.MatchedLocal(exactMatch)
+            when {
+                exactMatches.size == 1 -> return FoodResolution.MatchedLocal(exactMatches.first())
+                exactMatches.size > 1 -> return FoodResolution.Ambiguous(exactMatches)
             }
         } else {
             val nameMatches = localFoods.filter { it.name.normalizePtBrUniqueKey() == normalizedName }
@@ -314,7 +315,7 @@ class MealPlanTransferManager @Inject constructor(
                 throw MealPlanTransferValidationException("Alimento duplicado em \"foods\": \"$label\".")
             }
             val cleanKey = food.stableKey?.trim()?.takeIf { it.isNotEmpty() }
-            if (cleanKey != null && !seenStableKeys.add(cleanKey.lowercase())) {
+            if (cleanKey != null && !seenStableKeys.add(cleanKey.lowercase(java.util.Locale.ROOT))) {
                 throw MealPlanTransferValidationException("Chave stableKey duplicada em \"foods\": \"$cleanKey\".")
             }
             if (!food.referenceQuantity.isFinite() || food.referenceQuantity <= 0.0) {

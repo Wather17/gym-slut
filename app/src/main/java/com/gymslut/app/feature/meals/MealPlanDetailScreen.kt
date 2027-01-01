@@ -177,6 +177,8 @@ internal fun MealPlanDetailScreenContent(
                     output.use { it.write(json.toByteArray(Charsets.UTF_8)) }
                 }
                 onNotifyJsonSaved()
+            } catch (ce: kotlinx.coroutines.CancellationException) {
+                throw ce
             } catch (error: Exception) {
                 onNotifyJsonSaveFailed(error.message)
             }

@@ -169,4 +169,32 @@ class FoodRepositoryTest {
             )
         }.exceptionOrNull() is IllegalArgumentException)
     }
+
+    @Test
+    fun createFood_normalizesPtBrAccentsInStableKey() = runTest {
+        val feijaoId = repo.createFood(
+            name = "Feijão Carioca",
+            category = FoodCategory.CARB,
+            referenceQuantity = 100.0,
+            referenceUnit = FoodUnit.GRAM,
+            referencePrepState = FoodPrepState.COOKED,
+            kcal = 76.0,
+            proteinGrams = 4.8,
+            carbsGrams = 13.6,
+            fatGrams = 0.5
+        )
+        val acaiId = repo.createFood(
+            name = "Açaí",
+            category = FoodCategory.OTHER,
+            referenceQuantity = 100.0,
+            referenceUnit = FoodUnit.GRAM,
+            referencePrepState = FoodPrepState.RAW,
+            kcal = 58.0,
+            proteinGrams = 0.8,
+            carbsGrams = 6.2,
+            fatGrams = 3.9
+        )
+        assertEquals("feijao_carioca", repo.getFoodById(feijaoId)!!.stableKey)
+        assertEquals("acai", repo.getFoodById(acaiId)!!.stableKey)
+    }
 }

@@ -240,4 +240,27 @@ class MealPlanRepositoryTest {
         assertEquals((1..7).toList(), schedules.map { it.dayOfWeek })
         assertEquals(listOf(optionA, optionA, optionB, optionB), schedules.mapNotNull { it.mealOptionId })
     }
+
+    @Test
+    fun saveOption_rejectsOptionFromDifferentMealSlot() = runTest {
+        val riceId = db.foodDao().insert(FoodSeedData.defaultFoods.first { it.stableKey == "arroz" })
+        val planId = mealPlanRepo.createPlan("Cardápio Validação")
+        val slotA = mealPlanRepo.getSlotsForPlan(planId).first()
+        val slotB = mealPlanRepo.addSlot(planId, MealType.LUNCH, "Almoço")
+        val optionInA = mealPlanRepo.saveOption(
+            null, slotA.id, "Opção A", 1, null, null, null, "",
+            listOf(MealOptionItemDraft(riceId, 100.0, FoodUnit.GRAM, FoodPrepState.RAW))
+        )
+
+        try {
+            mealPlanRepo.saveOption(
+                optionInA, slotB, "Tentativa cruzada", 1, null, null, null, "",
+                listOf(MealOptionItemDraft(riceId, 120.0, FoodUnit.GRAM, FoodPrepState.RAW))
+            )
+            fail("saveOption deveria rejeitar optionId pertencente a outro mealSlotId.")
+        } catch (_: IllegalArgumentException) {
+            // expected
+        }
+        assertEquals(slotA.id, mealPlanRepo.getOptionById(optionInA)!!.mealSlotId)
+    }
 }
