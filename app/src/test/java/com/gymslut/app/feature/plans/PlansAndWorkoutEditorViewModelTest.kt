@@ -466,7 +466,7 @@ class PlansAndWorkoutEditorViewModelTest {
         val editorVm = WorkoutEditorViewModel(
             SavedStateHandle(mapOf("workoutTemplateId" to tplId)),
             cancelingRepo,
-            FakeCatalogRepository()
+            FakeCatalogRepoForPlans()
         )
         val job = launch { editorVm.uiState.collect() }
         advanceUntilIdle()
