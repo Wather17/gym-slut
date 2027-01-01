@@ -313,7 +313,10 @@ class ActiveWorkoutViewModel @Inject constructor(
         val previousBySetNumber = group.previousSessionSets.associateBy { it.setNumber }
         val fallbackLastSet = group.previousSessionSets.maxByOrNull { it.setNumber }
         val restoredSets = group.sets
-            .filterNot { it.completed }
+            .filterNot {
+                it.completed ||
+                    it.setType == com.gymslut.app.data.local.entity.SessionSetType.WARMUP
+            }
             .mapNotNull { current ->
                 val previous = previousBySetNumber[current.setNumber] ?: fallbackLastSet ?: return@mapNotNull null
                 current.copy(
