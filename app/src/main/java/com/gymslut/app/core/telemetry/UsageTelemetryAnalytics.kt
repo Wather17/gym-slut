@@ -103,10 +103,15 @@ object UsageTelemetryAnalytics {
 
         val currentEventsWithDate = mutableListOf<Pair<UsageEvent, LocalDate>>()
         val previousCountByEvent = mutableMapOf<UsageEventType, Int>()
+        var firstGlobalEpoch: Long? = null
+        var lastGlobalEpoch: Long? = null
 
         for (event in events) {
             val eventDate = Instant.ofEpochMilli(event.occurredAtEpochMs).atZone(zoneId).toLocalDate()
             if (eventDate.isAfter(todayLocal)) continue
+            val epoch = event.occurredAtEpochMs
+            if (firstGlobalEpoch == null || epoch < firstGlobalEpoch) firstGlobalEpoch = epoch
+            if (lastGlobalEpoch == null || epoch > lastGlobalEpoch) lastGlobalEpoch = epoch
             if (currentStartDate == null || !eventDate.isBefore(currentStartDate)) {
                 currentEventsWithDate += event to eventDate
             } else if (previousStartDate != null && previousEndDate != null &&
@@ -122,9 +127,6 @@ object UsageTelemetryAnalytics {
             ?.size
             ?: 0
         val totalActiveDays = currentEventsWithDate.mapTo(mutableSetOf()) { it.second }.size
-
-        val firstGlobalEpoch = events.minOfOrNull(UsageEvent::occurredAtEpochMs)
-        val lastGlobalEpoch = events.maxOfOrNull(UsageEvent::occurredAtEpochMs)
 
         val eventSummaries = UsageTelemetryCatalog.allMetadata.map { metadata ->
             val rows = byEvent[metadata.eventType].orEmpty()

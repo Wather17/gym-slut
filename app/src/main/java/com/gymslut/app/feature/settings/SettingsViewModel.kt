@@ -635,6 +635,7 @@ class SettingsViewModel internal constructor(
                 client.testConnection(config)
                 store.saveConfig(config)
                 cloudBackupScheduler.syncPeriodicSchedule()
+                usageTelemetry.record(UsageEventType.R2_CONFIGURED)
 
                 cloudTransientState.update {
                     it.copy(
