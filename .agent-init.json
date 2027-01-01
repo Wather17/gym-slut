@@ -4,5 +4,8 @@
   "agents": [
     "antigravity",
     "codex"
-  ]
+  ],
+  "templateHashes": {
+    "scripts/sync-issues.sh": "sha256:206157c93bb981e65b587ca5e75c9f8065f36693e0fdde1ed9efbcd543a36089"
+  }
 }
