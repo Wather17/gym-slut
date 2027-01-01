@@ -82,6 +82,69 @@ class VerifyLocalizationTest(unittest.TestCase):
             self.assertTrue(any("Hardcoded button" in e for e in errors))
             self.assertTrue(any("Sessão salva" in e for e in errors))
 
+    def test_mime_wildcard_literal_does_not_open_block_comment(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            kt = root / "app/src/main/java/com/gymslut/app/feature/demo/MimeScreen.kt"
+            self._write(
+                kt,
+                """package com.gymslut.app.feature.demo
+                @Composable
+                fun MimeScreen() {
+                    launcher.launch(arrayOf("application/json", "*/*"))
+                    Text("Should be detected after wildcard")
+                }
+                """,
+            )
+            errors = vl.scan_kotlin_file(kt, root)
+            self.assertEqual(len(errors), 1)
+            self.assertTrue(any("Should be detected after wildcard" in e for e in errors))
+
+    def test_plural_placeholder_mismatch_per_quantity_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._write(
+                root / "values" / "strings.xml",
+                """<resources>
+                    <plurals name="days">
+                        <item quantity="one">1 dia</item>
+                        <item quantity="other">%d dias</item>
+                    </plurals>
+                </resources>""",
+            )
+            self._write(
+                root / "values-en" / "strings.xml",
+                """<resources>
+                    <plurals name="days">
+                        <item quantity="one">1 day</item>
+                        <item quantity="other">days</item>
+                    </plurals>
+                </resources>""",
+            )
+            errors = vl.check_resources(root / "values", root / "values-en")
+            self.assertTrue(any("PlaceholderMismatch" in e and "'days'" in e and "other" in e for e in errors))
+
+    def test_expression_body_preview_does_not_hide_following_composable(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            kt = root / "app/src/main/java/com/gymslut/app/feature/demo/PreviewedScreen.kt"
+            self._write(
+                kt,
+                """package com.gymslut.app.feature.demo
+                @Preview
+                @Composable
+                private fun DemoPreview() = Text("Preview text")
+
+                @Composable
+                fun RealScreen() {
+                    Text("Leaked hardcoded string")
+                }
+                """,
+            )
+            errors = vl.scan_kotlin_file(kt, root)
+            self.assertEqual(len(errors), 1)
+            self.assertTrue(any("Leaked hardcoded string" in e for e in errors))
+
 
 if __name__ == "__main__":
     unittest.main()
