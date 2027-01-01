@@ -29,6 +29,7 @@ object WorkoutPrescriptionSanitizer {
             }
             existing.copy(
                 targetReps = safeReps,
+                targetRepsMin = existing.targetRepsMin?.takeIf { !fromTimeOrCardio && it in 1..safeReps },
                 restSeconds = if (existing.restSeconds <= 0) DEFAULT_WEIGHT_REST_SECONDS else existing.restSeconds,
                 targetDurationSeconds = null,
                 targetDistanceKm = null
@@ -43,6 +44,7 @@ object WorkoutPrescriptionSanitizer {
             }
             existing.copy(
                 targetReps = 1,
+                targetRepsMin = null,
                 restSeconds = if (existing.restSeconds <= 0) DEFAULT_DURATION_SECONDS else existing.restSeconds,
                 targetDurationSeconds = preservedDuration,
                 targetDistanceKm = null
@@ -52,6 +54,7 @@ object WorkoutPrescriptionSanitizer {
         ExerciseTrackingType.CARDIO_TIME_DISTANCE -> existing.copy(
             targetSets = 1,
             targetReps = 1,
+            targetRepsMin = null,
             restSeconds = 0,
             targetDurationSeconds = existing.targetDurationSeconds?.takeIf { it > 0 }
                 ?: DEFAULT_CARDIO_DURATION_SECONDS,

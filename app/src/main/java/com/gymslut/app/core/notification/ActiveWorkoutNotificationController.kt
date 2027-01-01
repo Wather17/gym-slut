@@ -27,6 +27,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.CompletableDeferred
@@ -146,11 +148,11 @@ class ActiveWorkoutNotificationController internal constructor(
             renderState
                 .map { it !is WorkoutNotificationRenderState.Inactive }
                 .distinctUntilChanged()
-                .collect { shouldRun ->
+                .collectLatest { shouldRun ->
                     if (shouldRun) tryStartWithRetry() else {
                         serviceController.stop()
                         serviceStartAccepted = false
-                        mutableServiceDiagnostics.value = mutableServiceDiagnostics.value.copy(isServiceRunning = false)
+                        mutableServiceDiagnostics.update { it.copy(isServiceRunning = false) }
                     }
                 }
         }
@@ -170,36 +172,41 @@ class ActiveWorkoutNotificationController internal constructor(
     }
 
     fun recordNotificationRepost() {
-        mutableServiceDiagnostics.value = mutableServiceDiagnostics.value.copy(
-            repostCount = repostGuard?.guard?.repostCount()
-                ?: (mutableServiceDiagnostics.value.repostCount + 1)
-        )
+        val guardCount = repostGuard?.guard?.repostCount()
+        mutableServiceDiagnostics.update { current ->
+            current.copy(repostCount = guardCount ?: (current.repostCount + 1))
+        }
     }
 
     fun markServiceRunning(isRunning: Boolean) {
         serviceStartAccepted = isRunning
-        mutableServiceDiagnostics.value = mutableServiceDiagnostics.value.copy(isServiceRunning = isRunning)
+        mutableServiceDiagnostics.update { it.copy(isServiceRunning = isRunning) }
     }
 
     private suspend fun tryStartWithRetry(): Boolean = serviceStartMutex.withLock {
+        if (renderState.value is WorkoutNotificationRenderState.Inactive) return@withLock false
         if (serviceStartAccepted || mutableServiceDiagnostics.value.isServiceRunning) return@withLock true
         repeat(3) { attempt ->
-            mutableServiceDiagnostics.value = mutableServiceDiagnostics.value.copy(
-                startAttempts = mutableServiceDiagnostics.value.startAttempts + 1
-            )
+            if (renderState.value is WorkoutNotificationRenderState.Inactive) return@withLock false
+            mutableServiceDiagnostics.update { it.copy(startAttempts = it.startAttempts + 1) }
             if (serviceController.tryStart()) {
                 serviceStartAccepted = true
-                mutableServiceDiagnostics.value = mutableServiceDiagnostics.value.copy(
-                    lastFailureReason = null,
-                    repostCount = repostGuard?.guard?.repostCount() ?: 0
-                )
+                val guardCount = repostGuard?.guard?.repostCount() ?: 0
+                mutableServiceDiagnostics.update {
+                    it.copy(
+                        lastFailureReason = null,
+                        repostCount = guardCount
+                    )
+                }
                 return@withLock true
             }
-            mutableServiceDiagnostics.value = mutableServiceDiagnostics.value.copy(
-                isServiceRunning = false,
-                startFailures = mutableServiceDiagnostics.value.startFailures + 1,
-                lastFailureReason = "startForegroundService foi bloqueado pelo sistema"
-            )
+            mutableServiceDiagnostics.update {
+                it.copy(
+                    isServiceRunning = false,
+                    startFailures = it.startFailures + 1,
+                    lastFailureReason = "startForegroundService foi bloqueado pelo sistema"
+                )
+            }
             serviceStartAccepted = false
             if (attempt < 2) delay(500L * (attempt + 1))
         }

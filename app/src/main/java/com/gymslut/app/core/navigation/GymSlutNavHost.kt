@@ -135,7 +135,9 @@ fun GymSlutAppShell(
     LaunchedEffect(openReminderRoute) {
         val route = openReminderRoute ?: return@LaunchedEffect
         runCatching {
-            if (navController.currentDestination?.route != route) {
+            val currentEntry = navController.currentBackStackEntry
+            val currentTabArg = currentEntry?.arguments?.getString("tab")
+            if (shouldNavigateToReminderRoute(currentEntry?.destination?.route, currentTabArg, route)) {
                 navController.navigate(route) { launchSingleTop = true }
             }
         }
