@@ -230,7 +230,8 @@ class ActiveWorkoutNotificationControllerTest {
             WorkoutPreferences(
                 autoStartRestTimer = false,
                 workoutNotificationControlEnabled = true
-            )
+            ),
+            syncSessionFlow = true
         )
         fixture.serviceController.failuresRemaining = 3
         fixture.controller.awaitInitialState()
@@ -239,9 +240,8 @@ class ActiveWorkoutNotificationControllerTest {
         assertEquals(1, fixture.serviceController.startCalls)
 
         fixture.sessionRepository.finishSession(fixture.sessionId, finishedAtEpochMs = 2000L)
-        fixture.controller.renderState.first { it is WorkoutNotificationRenderState.Inactive }
-        assertTrue(fixture.controller.renderState.value is WorkoutNotificationRenderState.Inactive)
         runCurrent()
+        assertTrue(fixture.controller.renderState.value is WorkoutNotificationRenderState.Inactive)
         advanceTimeBy(3_000L)
         runCurrent()
 
@@ -257,7 +257,8 @@ class ActiveWorkoutNotificationControllerTest {
     private suspend fun TestScope.fixture(
         scope: kotlinx.coroutines.CoroutineScope,
         preferences: WorkoutPreferences,
-        exerciseCount: Int = 1
+        exerciseCount: Int = 1,
+        syncSessionFlow: Boolean = false
     ): Fixture {
         val prefs = FakePreferencesRepository(preferences)
         val equipmentId = db.equipmentDao().insert(
@@ -287,8 +288,20 @@ class ActiveWorkoutNotificationControllerTest {
             )
         }
 
-        val sessionRepository = RoomSessionRepository(db.sessionDao(), db.planDao())
-        val sessionId = sessionRepository.startWorkoutSession(templateId, startedAtEpochMs = 1000L)
+        val roomSessionRepository = RoomSessionRepository(db.sessionDao(), db.planDao())
+        val sessionId = roomSessionRepository.startWorkoutSession(templateId, startedAtEpochMs = 1000L)
+        val sessionRepository: com.gymslut.app.data.repository.SessionRepository = if (syncSessionFlow) {
+            val activeSession = MutableStateFlow(roomSessionRepository.observeInProgressSession().first())
+            object : com.gymslut.app.data.repository.SessionRepository by roomSessionRepository {
+                override fun observeInProgressSession() = activeSession
+                override suspend fun finishSession(sessionId: Long, finishedAtEpochMs: Long) {
+                    roomSessionRepository.finishSession(sessionId, finishedAtEpochMs)
+                    activeSession.value = null
+                }
+            }
+        } else {
+            roomSessionRepository
+        }
         val serviceController = RecordingRestTimerServiceController()
         val timerManager = RestTimerSessionManager(
             elapsedTimeProvider = ElapsedTimeProvider { 5000L },
@@ -324,7 +337,7 @@ class ActiveWorkoutNotificationControllerTest {
     }
 
     private data class Fixture(
-        val sessionRepository: RoomSessionRepository,
+        val sessionRepository: com.gymslut.app.data.repository.SessionRepository,
         val sessionId: Long,
         val sets: List<com.gymslut.app.data.local.entity.SessionSetEntity>,
         val timerManager: RestTimerSessionManager,
