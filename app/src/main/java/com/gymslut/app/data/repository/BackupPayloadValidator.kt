@@ -9,6 +9,7 @@ import com.gymslut.app.core.preferences.AcademyPreferences
 import com.gymslut.app.core.preferences.ThemeMode
 import com.gymslut.app.core.telemetry.UsageEventType
 import com.gymslut.app.data.model.BackupPayload
+import com.gymslut.app.data.model.normalizePtBrUniqueKey
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import java.time.LocalDate
@@ -204,7 +205,7 @@ internal class BackupPayloadValidator(
         if (payload.equipment.any { it.name.isBlank() }) {
             throw BackupValidationException("Backup inválido: aparelho sem nome.")
         }
-        val equipmentNames = payload.equipment.map { it.name.trim().lowercase() }.toSet()
+        val equipmentNames = payload.equipment.map { it.name.normalizePtBrUniqueKey() }.toSet()
         if (equipmentNames.size != payload.equipment.size) {
             throw BackupValidationException("Backup inválido: nomes de aparelhos duplicados.")
         }
@@ -311,6 +312,7 @@ internal class BackupPayloadValidator(
         }
         if (payload.workoutSessions.any { session ->
                 session.workoutNameSnapshot.isBlank() ||
+                    session.startedAtEpochMs < 0L ||
                     (session.finishedAtEpochMs != null && session.finishedAtEpochMs < session.startedAtEpochMs) ||
                     (session.planId != null && session.planId !in planIds) ||
                     (session.workoutTemplateId != null && session.workoutTemplateId !in templateIds) ||
@@ -383,7 +385,10 @@ internal class BackupPayloadValidator(
         }
         payload.reminders.forEach { reminder ->
             val recurrence = runCatching { ReminderRecurrence.valueOf(reminder.recurrence) }.getOrNull()
-            val weekdays = reminder.weekdays.split(',').filter(String::isNotBlank).mapNotNull(String::toIntOrNull)
+            val weekdayTokens = reminder.weekdays.split(',').map(String::trim).filter(String::isNotBlank)
+            val parsedWeekdays = weekdayTokens.map(String::toIntOrNull)
+            val hasMalformedWeekday = parsedWeekdays.any { it == null }
+            val weekdays = parsedWeekdays.filterNotNull()
             val validDateAndTime = runCatching {
                 LocalDate.ofEpochDay(reminder.anchorDateEpochDay)
                 LocalTime.parse(reminder.localTime)
@@ -391,7 +396,7 @@ internal class BackupPayloadValidator(
             if (
                 recurrence == null || !validDateAndTime || reminder.title.isBlank() ||
                 reminder.domainKey.isBlank() || reminder.route.isBlank() || reminder.intervalDays < 1 ||
-                weekdays.any { it !in 1..7 } ||
+                hasMalformedWeekday || weekdays.any { it !in 1..7 } ||
                 (recurrence == ReminderRecurrence.WEEKLY_DAYS && weekdays.isEmpty()) ||
                 (reminder.snoozedUntilEpochMs != null && reminder.snoozedUntilEpochMs < 0L) ||
                 (reminder.lastNotifiedDateEpochDay != null &&

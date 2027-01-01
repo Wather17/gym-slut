@@ -101,18 +101,26 @@ class CloudBackupManager internal constructor(
                 val finishedMs = clockEpochMs()
                 if (stillSameConfig) {
                     val retentionCount = preferencesStore.getSettings().retentionCount.coerceIn(1, 50)
-                    runCatching { rotateOldBackups(config, retentionCount) }
+                    try {
+                        rotateOldBackups(config, retentionCount)
+                    } catch (ce: CancellationException) {
+                        throw ce
+                    } catch (_: Exception) {
+                        // Falha na rotação não deve invalidar o upload concluído.
+                    }
 
-                    preferencesStore.updateStatus(
-                        CloudBackupStatus(
-                            lastStatus = CloudSyncStatus.SUCCESS,
-                            lastAttemptEpochMs = nowMs,
-                            lastSuccessEpochMs = finishedMs,
-                            lastUploadedKey = remoteKey,
-                            lastUploadedBytes = fileSize,
-                            lastErrorMessage = null
+                    if (credentialsStore.getConfig() == config) {
+                        preferencesStore.updateStatus(
+                            CloudBackupStatus(
+                                lastStatus = CloudSyncStatus.SUCCESS,
+                                lastAttemptEpochMs = nowMs,
+                                lastSuccessEpochMs = finishedMs,
+                                lastUploadedKey = remoteKey,
+                                lastUploadedBytes = fileSize,
+                                lastErrorMessage = null
+                            )
                         )
-                    )
+                    }
                 }
                 RemoteBackupObject(
                     key = remoteKey,
@@ -201,7 +209,13 @@ class CloudBackupManager internal constructor(
         if (snapshots.size <= retentionCount) return
         val toDelete = snapshots.drop(retentionCount)
         for (old in toDelete) {
-            runCatching { cloudClient.deleteObject(config, old.key) }
+            try {
+                cloudClient.deleteObject(config, old.key)
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Exception) {
+                // Ignora falha individual de limpeza de snapshot antigo.
+            }
         }
     }
 
