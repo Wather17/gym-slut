@@ -1,5 +1,6 @@
 package com.gymslut.app.core.cloud
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -254,6 +255,8 @@ class R2S3Client @Inject constructor(
                 }
             }
             block(conn)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: CloudBackupException) {
             throw e
         } catch (e: IOException) {
@@ -262,7 +265,7 @@ class R2S3Client @Inject constructor(
                 message = "Falha de conexão com o Cloudflare R2. Verifique sua internet e o endpoint.",
                 cause = e
             )
-        } catch (e: Throwable) {
+        } catch (e: Exception) {
             throw CloudBackupException(
                 category = CloudBackupErrorCategory.UNKNOWN,
                 message = "Erro inesperado ao comunicar com a nuvem.",
@@ -319,7 +322,7 @@ class R2S3Client @Inject constructor(
     }
 
     private fun requireObjectKey(key: String) {
-        if (key.isBlank() || key.contains("..")) {
+        if (key.isBlank() || key.contains("..") || key.contains('\\') || key.any { it.isISOControl() }) {
             throw CloudBackupException(
                 category = CloudBackupErrorCategory.INVALID_CONFIG,
                 message = "Chave de objeto inválida."
