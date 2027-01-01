@@ -16,18 +16,27 @@ class ForegroundSessionTracker @Inject constructor(
     private var lastRecordedElapsedMs: Long? = null
 
     suspend fun onAppForegrounded(): Boolean {
-        val shouldRecord = synchronized(lock) {
+        val (shouldRecord, recordedAt, previous) = synchronized(lock) {
             val now = elapsedTimeProvider.elapsedRealtimeMs()
-            val previous = lastRecordedElapsedMs
-            if (previous == null || now - previous >= DEBOUNCE_WINDOW_MS) {
+            val prev = lastRecordedElapsedMs
+            if (prev == null || now - prev >= DEBOUNCE_WINDOW_MS) {
                 lastRecordedElapsedMs = now
-                true
+                Triple(true, now, prev)
             } else {
-                false
+                Triple(false, now, prev)
             }
         }
         if (shouldRecord) {
-            usageTelemetry.record(UsageEventType.APP_FOREGROUND_OPENED)
+            try {
+                usageTelemetry.record(UsageEventType.APP_FOREGROUND_OPENED)
+            } catch (t: Throwable) {
+                synchronized(lock) {
+                    if (lastRecordedElapsedMs == recordedAt) {
+                        lastRecordedElapsedMs = previous
+                    }
+                }
+                throw t
+            }
         }
         return shouldRecord
     }
