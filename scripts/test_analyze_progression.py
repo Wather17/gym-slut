@@ -220,6 +220,27 @@ class ReportTests(unittest.TestCase):
         self.assertEqual(len(report["nextSession"]), 1)
         self.assertNotIn("Replay cronológico", ap.render_report(report, "md", only_next=True))
 
+    def test_prescribed_rest_fallback_applies_when_sets_lack_rest(self):
+        sets = session(1, BASE, rest=None, rest_gap_seconds=200)["sets"]
+        for s in sets:
+            s["restSeconds"] = None
+        grouped = {**session(1, BASE), "sets": sets, "prescribedRestSeconds": None}
+        result = ap.evaluate_sessions("WEIGHT_REPS", 3, 10, [grouped], now_epoch_ms=BASE, prescribed_rest_seconds=60)
+        self.assertEqual(result["consolidationReason"], "EXCESSIVE_REST")
+
+    def test_null_tracking_type_bool_increment_and_zero_weight_base_load(self):
+        backup = self.fixture()
+        for s in backup["sessionSets"]:
+            s["trackingTypeSnapshot"] = None
+            s["restSeconds"] = None
+        backup["equipment"][0]["loadIncrementKg"] = True
+        backup["workoutExercises"][0]["restSeconds"] = 60
+        backup["sessionSets"][0]["weightKg"] = 0.0
+        grouped = ap.group_recent_sessions(backup, 1, "WEIGHT_REPS")
+        self.assertEqual(len(grouped), 2)
+        report = ap.analyze_backup(backup)
+        self.assertEqual(report["nextSession"][0]["baseLoadKg"], 20.0)
+
 
 if __name__ == "__main__":
     unittest.main()
