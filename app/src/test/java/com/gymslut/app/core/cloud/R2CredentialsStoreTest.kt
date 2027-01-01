@@ -112,4 +112,42 @@ class R2CredentialsStoreTest {
         cipher.transientDecryptFailure = null
         assertEquals(config, store.getConfig())
     }
+
+    @Test
+    fun `saveConfig re-encrypts access key when second encrypt rotates key`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val prefs = context.getSharedPreferences(R2CredentialsStore.PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().clear().commit()
+
+        val rotatingCipher = object : SecretCipher {
+            private var version = 1
+            private var encryptCount = 0
+
+            override fun encrypt(plainText: String): String {
+                encryptCount++
+                if (encryptCount == 2) {
+                    version = 2
+                }
+                return "v$version:$plainText"
+            }
+
+            override fun decrypt(cipherText: String): String {
+                val prefix = "v$version:"
+                if (!cipherText.startsWith(prefix)) {
+                    throw IllegalStateException("Key mismatch for $cipherText (current=v$version)")
+                }
+                return cipherText.removePrefix(prefix)
+            }
+        }
+        val store = R2CredentialsStore(prefs, rotatingCipher)
+        val config = R2Config(
+            accountId = "acc999",
+            bucketName = "gymslut-backups",
+            accessKeyId = "AK",
+            secretAccessKey = "SK"
+        )
+
+        store.saveConfig(config)
+        assertEquals(config, store.getConfig())
+    }
 }

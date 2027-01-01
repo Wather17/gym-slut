@@ -58,6 +58,9 @@ class R2ConfigTest {
         assertThrows(CloudBackupException::class.java) {
             R2Config.normalizeKeyPrefix("bad\nprefix")
         }
+        assertThrows(CloudBackupException::class.java) {
+            R2Config.normalizeKeyPrefix("bad\\prefix")
+        }
     }
 
     @Test

@@ -119,7 +119,7 @@ while IFS= read -r record || [[ -n "$record" ]]; do
   slug=$(printf '%s' "$title" \
     | LC_ALL=C tr '[:upper:]' '[:lower:]' \
     | tr ' ' '-' \
-    | LC_ALL=C sed -e 's/[^a-z0-9-]//g' -e 's/-\+/-/g' -e 's/^-*//' -e 's/-*$//' \
+    | LC_ALL=C sed -e 's/[^a-z0-9-]//g' -e 's/--*/-/g' -e 's/^-*//' -e 's/-*$//' \
     | cut -c1-40)
   slug="${slug:-issue}"
   filename="${num}-${slug}.md"

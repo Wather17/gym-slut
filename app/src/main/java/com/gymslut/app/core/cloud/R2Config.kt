@@ -106,7 +106,7 @@ data class R2Config(
 
         fun normalizeKeyPrefix(rawPrefix: String): String {
             val trimmed = rawPrefix.trim()
-            if (trimmed.any { it.isISOControl() } || trimmed.contains("..")) {
+            if (trimmed.any { it.isISOControl() } || trimmed.contains("..") || trimmed.contains('\\')) {
                 throw CloudBackupException(
                     category = CloudBackupErrorCategory.INVALID_CONFIG,
                     message = "Prefixo de chave inválido."
