@@ -66,7 +66,7 @@ class MainActivity : AppCompatActivity() {
         ).takeIf { it > 0L }
         notificationSessionId = initialSessionId
         reminderRoute = intent.getStringExtra(AlarmManagerReminderScheduler.EXTRA_DEEP_LINK_ROUTE)
-            ?.takeIf(com.gymslut.app.core.navigation.isAllowedReminderDeepLinkRoute)
+            ?.takeIf { com.gymslut.app.core.navigation.isAllowedReminderDeepLinkRoute(it) }
         enableEdgeToEdge()
         setContent {
             val themeMode by preferencesRepository.themeMode.collectAsStateWithLifecycle(
@@ -136,7 +136,7 @@ class MainActivity : AppCompatActivity() {
             notificationSessionId = newSessionId
         }
         val newReminderRoute = intent.getStringExtra(AlarmManagerReminderScheduler.EXTRA_DEEP_LINK_ROUTE)
-            ?.takeIf(com.gymslut.app.core.navigation.isAllowedReminderDeepLinkRoute)
+            ?.takeIf { com.gymslut.app.core.navigation.isAllowedReminderDeepLinkRoute(it) }
         if (newReminderRoute != null) {
             reminderRoute = newReminderRoute
         }
