@@ -295,7 +295,6 @@ class ActiveWorkoutNotificationControllerTest {
             object : com.gymslut.app.data.repository.SessionRepository by roomSessionRepository {
                 override fun observeInProgressSession() = activeSession
                 override suspend fun finishSession(sessionId: Long, finishedAtEpochMs: Long) {
-                    roomSessionRepository.finishSession(sessionId, finishedAtEpochMs)
                     activeSession.value = null
                 }
             }
