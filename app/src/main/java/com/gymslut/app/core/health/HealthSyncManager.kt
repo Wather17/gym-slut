@@ -247,6 +247,7 @@ class HealthSyncManager internal constructor(
             if (hydrationSucceeded) addAll(hydrationByDay.keys)
         }
 
+        var hydrationLookupFailed = false
         val hydrationEntriesByDay = if (hydrationSucceeded && hydrationByDay.isNotEmpty() && hydrationEntryRepository != null) {
             try {
                 hydrationEntryRepository.getByDates(hydrationByDay.keys.toList())
@@ -254,6 +255,7 @@ class HealthSyncManager internal constructor(
             } catch (ce: CancellationException) {
                 throw ce
             } catch (_: Throwable) {
+                hydrationLookupFailed = true
                 emptyMap()
             }
         } else {
@@ -266,9 +268,14 @@ class HealthSyncManager internal constructor(
                 val existing = existingByDay[day]
                 val sleep = if (sleepSucceeded) sleepByDay[day] else null
                 val steps = if (stepsSucceeded) stepsByDay[day] else null
-                val hydration = if (hydrationSucceeded) hydrationByDay[day] else null
+                val hydration = if (hydrationSucceeded && !hydrationLookupFailed) hydrationByDay[day] else null
                 val hasHigherPriorityHydration = hydrationEntriesByDay[day]
                     ?.let { HydrationAggregationResolver.hasHigherPrioritySourceThanHealthConnect(it) } == true
+                val sleepChanged = sleepSucceeded && sleep != null && (
+                    sleep.sleepStartEpochMs != existing?.sleepStartEpochMs ||
+                        sleep.sleepEndEpochMs != existing?.sleepEndEpochMs ||
+                        sleep.sleepDurationMinutes != existing?.sleepDurationMinutes
+                    )
 
                 DailyHealthMetricEntity(
                     dateEpochDay = day,
@@ -312,14 +319,14 @@ class HealthSyncManager internal constructor(
                     } else {
                         existing?.stepsCount
                     },
-                    hydrationMl = if (hydrationSucceeded && hydration != null && !hasHigherPriorityHydration) {
+                    hydrationMl = if (hydrationSucceeded && !hydrationLookupFailed && hydration != null && !hasHigherPriorityHydration) {
                         hydration
                     } else {
                         existing?.hydrationMl
                     },
                     syncedAtEpochMs = nowEpochMs,
-                    sleepScore = existing?.sleepScore,
-                    sleepEfficiencyPercent = existing?.sleepEfficiencyPercent,
+                    sleepScore = if (sleepChanged) null else existing?.sleepScore,
+                    sleepEfficiencyPercent = if (sleepChanged) null else existing?.sleepEfficiencyPercent,
                     activeCaloriesKcal = existing?.activeCaloriesKcal,
                     restCaloriesKcal = existing?.restCaloriesKcal,
                     exerciseCaloriesKcal = existing?.exerciseCaloriesKcal,

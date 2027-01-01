@@ -15,6 +15,7 @@ import java.time.ZoneId
 import java.time.LocalDate
 import java.time.LocalTime
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -167,7 +168,7 @@ class ReminderManager @Inject constructor(
     }
 
     suspend fun clearAll() {
-        repository.getEnabled().forEach { reminder ->
+        repository.observeAll().first().forEach { reminder ->
             scheduler.cancel(reminder.id)
             scheduler.cancelNotification(reminder.id)
             repository.delete(reminder.id)

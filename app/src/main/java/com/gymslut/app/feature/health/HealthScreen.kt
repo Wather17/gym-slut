@@ -65,7 +65,7 @@ fun HealthScreen(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
         if (uri != null) {
-            viewModel.prepareSamsungHealthDocument(context, uri)
+            viewModel.prepareSamsungHealthDocument(context.applicationContext, uri)
         }
     }
 

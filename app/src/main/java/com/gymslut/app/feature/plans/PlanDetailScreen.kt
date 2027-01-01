@@ -43,6 +43,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.CancellationException
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -147,6 +148,8 @@ internal fun PlanDetailScreenContent(
                     stream.use { it.write(json.toByteArray(Charsets.UTF_8)) }
                 }
                 onNotifyJsonSaved()
+            } catch (ce: CancellationException) {
+                throw ce
             } catch (e: Exception) {
                 onNotifyJsonSaveFailed(e.message ?: saveJsonErrorMessage)
             }

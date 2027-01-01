@@ -11,6 +11,7 @@ class WorkoutPrescriptionSanitizerTest {
     private fun baseExercise(
         targetSets: Int = 3,
         targetReps: Int = 12,
+        targetRepsMin: Int? = null,
         restSeconds: Int = 60,
         targetDurationSeconds: Int? = 45,
         targetDistanceKm: Double? = 2.5
@@ -21,6 +22,7 @@ class WorkoutPrescriptionSanitizerTest {
         orderIndex = 0,
         targetSets = targetSets,
         targetReps = targetReps,
+        targetRepsMin = targetRepsMin,
         restSeconds = restSeconds,
         targetDurationSeconds = targetDurationSeconds,
         targetDistanceKm = targetDistanceKm
@@ -122,5 +124,48 @@ class WorkoutPrescriptionSanitizerTest {
             newTrackingType = ExerciseTrackingType.CARDIO_TIME_DISTANCE
         )
         assertEquals(WorkoutPrescriptionSanitizer.DEFAULT_CARDIO_DURATION_SECONDS, nullDuration.targetDurationSeconds)
+    }
+
+    @Test
+    fun sanitizeForTrackingType_sanitizesTargetRepsMinAcrossAllModes() {
+        val toDuration = WorkoutPrescriptionSanitizer.sanitizeForTrackingType(
+            existing = baseExercise(targetReps = 12, targetRepsMin = 8),
+            newTrackingType = ExerciseTrackingType.DURATION,
+            previousTrackingType = ExerciseTrackingType.WEIGHT_REPS
+        )
+        assertEquals(1, toDuration.targetReps)
+        assertNull(toDuration.targetRepsMin)
+
+        val toCardio = WorkoutPrescriptionSanitizer.sanitizeForTrackingType(
+            existing = baseExercise(targetReps = 12, targetRepsMin = 8),
+            newTrackingType = ExerciseTrackingType.CARDIO_TIME_DISTANCE,
+            previousTrackingType = ExerciseTrackingType.WEIGHT_REPS
+        )
+        assertEquals(1, toCardio.targetReps)
+        assertNull(toCardio.targetRepsMin)
+
+        val preservedRange = WorkoutPrescriptionSanitizer.sanitizeForTrackingType(
+            existing = baseExercise(targetReps = 12, targetRepsMin = 8),
+            newTrackingType = ExerciseTrackingType.BODYWEIGHT_REPS,
+            previousTrackingType = ExerciseTrackingType.WEIGHT_REPS
+        )
+        assertEquals(12, preservedRange.targetReps)
+        assertEquals(8, preservedRange.targetRepsMin)
+
+        val invalidRange = WorkoutPrescriptionSanitizer.sanitizeForTrackingType(
+            existing = baseExercise(targetReps = 12, targetRepsMin = 11),
+            newTrackingType = ExerciseTrackingType.WEIGHT_REPS,
+            previousTrackingType = ExerciseTrackingType.CARDIO_TIME_DISTANCE
+        )
+        assertEquals(WorkoutPrescriptionSanitizer.DEFAULT_REPS, invalidRange.targetReps)
+        assertNull(invalidRange.targetRepsMin)
+
+        val aboveResetReps = WorkoutPrescriptionSanitizer.sanitizeForTrackingType(
+            existing = baseExercise(targetReps = 1, targetRepsMin = 12),
+            newTrackingType = ExerciseTrackingType.WEIGHT_REPS,
+            previousTrackingType = null
+        )
+        assertEquals(WorkoutPrescriptionSanitizer.DEFAULT_REPS, aboveResetReps.targetReps)
+        assertNull(aboveResetReps.targetRepsMin)
     }
 }

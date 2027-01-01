@@ -3,11 +3,13 @@ package com.gymslut.app.data.local
 import android.database.sqlite.SQLiteConstraintException
 import com.gymslut.app.data.local.dao.EquipmentDao
 import com.gymslut.app.data.local.dao.ExerciseDao
+import com.gymslut.app.data.local.dao.PlanDao
 import com.gymslut.app.data.local.entity.EquipmentCategory
 import com.gymslut.app.data.local.entity.EquipmentEntity
 import com.gymslut.app.data.local.entity.ExerciseTrackingType
 import com.gymslut.app.data.local.entity.ExerciseEntity
 import com.gymslut.app.data.local.entity.MuscleGroup
+import com.gymslut.app.data.repository.WorkoutPrescriptionSanitizer
 
 /**
  * Catálogo inicial pré-populado em PT-BR com aparelhos e exercícios comuns de academia.
@@ -254,21 +256,23 @@ object CatalogSeedData {
         equipmentDao: EquipmentDao,
         exerciseDao: ExerciseDao,
         fromVersion: Int = 0,
-        transactionRunner: DatabaseTransactionRunner? = null
+        transactionRunner: DatabaseTransactionRunner? = null,
+        planDao: PlanDao? = null
     ) {
         if (transactionRunner != null) {
             transactionRunner.runInTransaction {
-                seedInternal(equipmentDao, exerciseDao, fromVersion)
+                seedInternal(equipmentDao, exerciseDao, fromVersion, planDao)
             }
         } else {
-            seedInternal(equipmentDao, exerciseDao, fromVersion)
+            seedInternal(equipmentDao, exerciseDao, fromVersion, planDao)
         }
     }
 
     private suspend fun seedInternal(
         equipmentDao: EquipmentDao,
         exerciseDao: ExerciseDao,
-        fromVersion: Int
+        fromVersion: Int,
+        planDao: PlanDao? = null
     ) {
         val existingEquipment = equipmentDao.getAll()
         val effectiveFromVersion = if (fromVersion == 0 && existingEquipment.isNotEmpty()) {
@@ -366,6 +370,19 @@ object CatalogSeedData {
                         )
                         exerciseDao.update(updated)
                         existingExercisesByKey[exerciseKey] = updated
+                        if (backfilledTracking != existing.trackingType && planDao != null) {
+                            val linked = planDao.getWorkoutExercisesForExercise(existing.id)
+                            if (linked.isNotEmpty()) {
+                                val sanitizedLinked = linked.map { prescription ->
+                                    WorkoutPrescriptionSanitizer.sanitizeForTrackingType(
+                                        existing = prescription,
+                                        newTrackingType = backfilledTracking,
+                                        previousTrackingType = existing.trackingType
+                                    )
+                                }
+                                planDao.updateWorkoutExercises(sanitizedLinked)
+                            }
+                        }
                     }
                 }
                 continue

@@ -162,6 +162,9 @@ object PlanTransferManager {
     )
 
     fun extractJsonPayload(rawInput: String): String {
+        if (rawInput.length > MAX_IMPORT_BYTES || rawInput.toByteArray(Charsets.UTF_8).size > MAX_IMPORT_BYTES) {
+            throw PlanTransferValidationException("O JSON informado excede o limite máximo de 1 MB.")
+        }
         val trimmed = rawInput.trim()
         if (trimmed.isEmpty()) {
             throw PlanTransferValidationException("Cole um JSON válido ou selecione um arquivo .json.")
