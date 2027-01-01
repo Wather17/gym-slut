@@ -574,7 +574,7 @@ class ActiveWorkoutViewModel @Inject constructor(
         restTimerSessionManager.cancel()
         viewModelScope.launch {
             try {
-                sessionRepository.finishSession(sessionId)
+                sessionRepository.finishSession(sessionId, finishedAtEpochMs = currentTimeProvider.nowEpochMs())
                 val completedExerciseIds = sessionRepository.observeSetsForSession(sessionId)
                     .first()
                     .asSequence()

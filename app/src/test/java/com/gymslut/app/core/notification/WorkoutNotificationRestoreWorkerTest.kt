@@ -71,7 +71,8 @@ class WorkoutNotificationRestoreWorkerTest {
             sessionRepository = sessionRepository,
             preferencesRepository = prefs,
             restTimerSessionManager = timerManager,
-            restTimerDurationResolver = com.gymslut.app.core.workout.DefaultRestTimerDurationResolver()
+            restTimerDurationResolver = com.gymslut.app.core.workout.DefaultRestTimerDurationResolver(),
+            currentTimeProvider = com.gymslut.app.core.time.SystemCurrentTimeProvider()
         )
         controller = ActiveWorkoutNotificationController(
             sessionRepository = sessionRepository,
