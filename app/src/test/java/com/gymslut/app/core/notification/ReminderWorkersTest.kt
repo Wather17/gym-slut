@@ -101,7 +101,9 @@ class ReminderWorkersTest {
                 repository = repo,
                 scheduler = scheduler,
                 checkers = setOf(checker),
-                currentTimeProvider = CurrentTimeProvider { now }
+                currentTimeProvider = object : CurrentTimeProvider {
+                    override fun nowInstant(): Instant = now
+                }
             )
         }
         return TestListenableWorkerBuilder<ReminderDispatchWorker>(context)
