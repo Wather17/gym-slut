@@ -242,6 +242,49 @@ class SettingsViewModelCloudTest {
         job.cancel()
     }
 
+    @Test
+    fun `cancelRestore clears cloud origin flag and restore paths do not swallow CancellationException`() = runTest(testDispatcher) {
+        val job = launch { viewModel.uiState.collect() }
+        advanceUntilIdle()
+
+        viewModel.testAndSaveCloudConfig("acc123", "valid-bucket", "AK", "SK", "gymslut-debug/")
+        advanceUntilIdle()
+        viewModel.triggerManualCloudBackup()
+        advanceUntilIdle()
+        viewModel.openCloudRestoreDialog()
+        advanceUntilIdle()
+        val remoteKey = viewModel.uiState.value.cloudBackup.remoteBackups.first().key
+        viewModel.selectRemoteBackupForRestore(remoteKey)
+        advanceUntilIdle()
+        assertNotNull(viewModel.uiState.value.pendingRestore)
+        assertTrue(viewModel.activePreparedIsFromCloud)
+
+        viewModel.cancelRestore()
+        advanceUntilIdle()
+        assertNull(viewModel.uiState.value.pendingRestore)
+        assertFalse(viewModel.activePreparedIsFromCloud)
+
+        val cancelingBackupRepo = object : com.gymslut.app.data.repository.BackupRepository by FakeBackupRepository() {
+            override suspend fun prepareRestore(inputStream: java.io.InputStream): com.gymslut.app.data.repository.PreparedBackup {
+                throw kotlinx.coroutines.CancellationException("cancelled prepare")
+            }
+        }
+        val vmWithCancelingRepo = SettingsViewModel(
+            preferencesRepository = SimplePrefsRepo(),
+            backupRepository = cancelingBackupRepo
+        )
+        val job2 = launch { vmWithCancelingRepo.uiState.collect() }
+        advanceUntilIdle()
+
+        vmWithCancelingRepo.prepareRestore(java.io.ByteArrayInputStream("zip".toByteArray()))
+        advanceUntilIdle()
+        assertNull(vmWithCancelingRepo.uiState.value.feedbackMessage)
+        assertFalse(vmWithCancelingRepo.uiState.value.isError)
+
+        job2.cancel()
+        job.cancel()
+    }
+
     private class RecordingCloudBackupScheduler : CloudBackupScheduler {
         var syncCalls = 0
         var cancelCalls = 0

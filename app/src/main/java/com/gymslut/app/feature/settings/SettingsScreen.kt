@@ -36,6 +36,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.isActive
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -91,7 +93,7 @@ fun SettingsScreen(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
         if (uri != null) {
-            viewModel.prepareSamsungHealthDocument(context, uri)
+            viewModel.prepareSamsungHealthDocument(context.applicationContext, uri)
         }
     }
 
@@ -99,7 +101,7 @@ fun SettingsScreen(
         contract = ActivityResultContracts.OpenDocumentTree()
     ) { uri: Uri? ->
         if (uri != null) {
-            viewModel.prepareSamsungHealthFolder(context, uri)
+            viewModel.prepareSamsungHealthFolder(context.applicationContext, uri)
         }
     }
 
@@ -117,6 +119,8 @@ fun SettingsScreen(
                     )
                 }
                 viewModel.reportExportCompleted(success = true)
+            } catch (ce: CancellationException) {
+                throw ce
             } catch (e: Exception) {
                 val err = e.message ?: context.getString(R.string.settings_short_error)
                 viewModel.reportExportCompleted(
@@ -142,6 +146,8 @@ fun SettingsScreen(
                     )
                 }
                 viewModel.reportTelemetryExportCompleted("CSV", success = true)
+            } catch (ce: CancellationException) {
+                throw ce
             } catch (e: Exception) {
                 val err = e.message ?: context.getString(R.string.settings_short_error)
                 viewModel.reportTelemetryExportCompleted(
@@ -168,6 +174,8 @@ fun SettingsScreen(
                     )
                 }
                 viewModel.reportTelemetryExportCompleted("JSON", success = true)
+            } catch (ce: CancellationException) {
+                throw ce
             } catch (e: Exception) {
                 val err = e.message ?: context.getString(R.string.settings_short_error)
                 viewModel.reportTelemetryExportCompleted(
@@ -184,18 +192,33 @@ fun SettingsScreen(
     ) { uri: Uri? ->
         if (uri == null) return@rememberLauncherForActivityResult
         coroutineScope.launch {
+            var openedStream: java.io.InputStream? = null
+            var handedOff = false
             try {
-                val inputStream = withContext(Dispatchers.IO) {
-                    context.contentResolver.openInputStream(uri)
+                val stream = withContext(Dispatchers.IO) {
+                    val s = context.contentResolver.openInputStream(uri)
+                    if (s != null && !isActive) {
+                        s.close()
+                        throw CancellationException("Restore cancelled before handoff")
+                    }
+                    s
                 } ?: throw IllegalStateException(
                     context.getString(R.string.settings_backup_stream_in_error)
                 )
-                viewModel.prepareRestore(inputStream)
+                openedStream = stream
+                viewModel.prepareRestore(stream)
+                handedOff = true
+            } catch (ce: CancellationException) {
+                throw ce
             } catch (e: Exception) {
                 viewModel.reportExportCompleted(
                     success = false,
                     errorMessage = context.getString(R.string.settings_backup_read_error)
                 )
+            } finally {
+                if (!handedOff) {
+                    runCatching { openedStream?.close() }
+                }
             }
         }
     }

@@ -205,6 +205,65 @@ class CloudBackupManagerTest {
 
         assertEquals(CloudSyncStatus.IDLE, prefsStore.status.first().lastStatus)
     }
+
+    @Test
+    fun `uploadBackupNow propagates cancellation during rotation and restores previous status`() = runTest {
+        credentialsStore.saveConfig(sampleConfig)
+        prefsStore.updateStatus(
+            CloudBackupStatus(
+                lastStatus = CloudSyncStatus.SUCCESS,
+                lastSuccessEpochMs = 1_700_000_000_000L
+            )
+        )
+        val listStarted = CompletableDeferred<Unit>()
+        val cancellingClient = object : CloudBackupClient by fakeClient {
+            override suspend fun listObjects(config: R2Config, prefix: String): List<RemoteBackupObject> {
+                listStarted.complete(Unit)
+                CompletableDeferred<Unit>().await()
+                return emptyList()
+            }
+        }
+        val manager = CloudBackupManager(
+            cacheRootDir = cacheDir,
+            credentialsStore = credentialsStore,
+            cloudClient = cancellingClient,
+            backupRepository = fakeBackupRepo,
+            preferencesStore = prefsStore,
+            clockEpochMs = { 1_796_558_400_000L }
+        )
+
+        val job = launch { manager.uploadBackupNow() }
+        listStarted.await()
+        job.cancel(CancellationException("cancelled during rotation"))
+        job.join()
+
+        assertTrue(job.isCancelled)
+        assertFalse(manager.isSyncing.value)
+        assertEquals(1_700_000_000_000L, prefsStore.status.first().lastSuccessEpochMs)
+    }
+
+    @Test
+    fun `uploadBackupNow does not write SUCCESS if config is cleared during rotation`() = runTest {
+        credentialsStore.saveConfig(sampleConfig)
+        val clearingClient = object : CloudBackupClient by fakeClient {
+            override suspend fun listObjects(config: R2Config, prefix: String): List<RemoteBackupObject> {
+                credentialsStore.clearConfig()
+                prefsStore.clearStatus()
+                return emptyList()
+            }
+        }
+        val manager = CloudBackupManager(
+            cacheRootDir = cacheDir,
+            credentialsStore = credentialsStore,
+            cloudClient = clearingClient,
+            backupRepository = fakeBackupRepo,
+            preferencesStore = prefsStore,
+            clockEpochMs = { 1_796_558_400_000L }
+        )
+
+        manager.uploadBackupNow()
+        assertEquals(CloudSyncStatus.IDLE, prefsStore.status.first().lastStatus)
+    }
 }
 
 internal class PassThroughCipher : SecretCipher {

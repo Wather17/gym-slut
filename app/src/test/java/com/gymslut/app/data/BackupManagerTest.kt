@@ -2205,4 +2205,35 @@ class BackupManagerTest {
         val badRir = """{"schemaVersion":24,"exportedAtEpochMs":5000,"equipment":[{"id":1,"name":"Barra","category":"FREE_WEIGHT"}],"workoutSessions":[{"id":1,"workoutNameSnapshot":"A","startedAtEpochMs":1000}],"sessionSets":[{"id":1,"sessionId":1,"exerciseNameSnapshot":"Supino","equipmentNameSnapshot":"Barra","exerciseOrderIndex":0,"setNumber":1,"weightKg":60.0,"reps":10,"rir":5}]}"""
         assertTrue(runCatching { backupRepo.validateJson(badRir) }.exceptionOrNull() is BackupValidationException)
     }
+
+    @Test
+    fun validateJson_and_prepareRestore_rejectNegativeSessionStartMalformedWeekdaysAndDuplicateZipEntries() = runTest {
+        val negStart = """{"schemaVersion":24,"exportedAtEpochMs":5000,"workoutSessions":[{"id":1,"workoutNameSnapshot":"A","startedAtEpochMs":-1}]}"""
+        assertTrue(runCatching { backupRepo.validateJson(negStart) }.exceptionOrNull() is BackupValidationException)
+
+        val badWeekday = """{"schemaVersion":24,"exportedAtEpochMs":5000,"reminders":[{"id":"r1","domainKey":"body_weight","title":"Peso","route":"body_weight/WEIGHT","recurrence":"WEEKLY_DAYS","anchorDateEpochDay":20000,"intervalDays":1,"weekdays":"1,abc","localTime":"08:00"}]}"""
+        assertTrue(runCatching { backupRepo.validateJson(badWeekday) }.exceptionOrNull() is BackupValidationException)
+
+        val validJson = """{"schemaVersion":24,"exportedAtEpochMs":5000}""".toByteArray(Charsets.UTF_8)
+        val zipOut = ByteArrayOutputStream()
+        ZipOutputStream(zipOut).use { zos ->
+            zos.putNextEntry(ZipEntry("backup.json"))
+            zos.write(validJson)
+            zos.closeEntry()
+            zos.putNextEntry(ZipEntry("backup.jsoX"))
+            zos.write(validJson)
+            zos.closeEntry()
+        }
+        val rawZip = zipOut.toByteArray()
+        val marker = "backup.jsoX".toByteArray(Charsets.UTF_8)
+        val replacement = "backup.json".toByteArray(Charsets.UTF_8)
+        for (i in 0..(rawZip.size - marker.size)) {
+            if (marker.indices.all { rawZip[i + it] == marker[it] }) {
+                System.arraycopy(replacement, 0, rawZip, i, replacement.size)
+            }
+        }
+        val err = runCatching { backupRepo.prepareRestore(ByteArrayInputStream(rawZip)) }.exceptionOrNull()
+        assertTrue("Esperava BackupValidationException para entrada duplicada, obteve: $err", err is BackupValidationException)
+        assertTrue(err!!.message.orEmpty().contains("duplicada", ignoreCase = true))
+    }
 }

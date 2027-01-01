@@ -38,6 +38,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -119,7 +120,7 @@ internal fun PlansScreenContent(
     val promptClipboardLabel = stringResource(R.string.plans_ai_prompt_clipboard_label)
 
     var showPlanDialog by remember { mutableStateOf(false) }
-    var showImportDialog by remember { mutableStateOf(false) }
+    var showImportDialog by rememberSaveable { mutableStateOf(false) }
     var showAiPromptSheet by remember { mutableStateOf(false) }
     var editingPlan by remember { mutableStateOf<TrainingPlanEntity?>(null) }
     var deletingPlan by remember { mutableStateOf<TrainingPlanEntity?>(null) }

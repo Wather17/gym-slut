@@ -314,7 +314,14 @@ class TodayViewModel @Inject constructor(
         isStartingSession = true
         viewModelScope.launch {
             try {
-                val sessionId = sessionRepository.startWorkoutSession(workoutTemplateId)
+                val sessionId = if (currentTimeProvider != null) {
+                    sessionRepository.startWorkoutSession(
+                        workoutTemplateId,
+                        startedAtEpochMs = currentTimeProvider.nowEpochMs()
+                    )
+                } else {
+                    sessionRepository.startWorkoutSession(workoutTemplateId)
+                }
                 errorMessage.value = null
                 errorMessageRes.value = null
                 onSessionStarted(sessionId)
@@ -337,10 +344,18 @@ class TodayViewModel @Inject constructor(
         isStartingSession = true
         viewModelScope.launch {
             try {
-                val sessionId = sessionRepository.replaceInProgressSessionWithNewWorkout(
-                    existingSessionId = existingSessionId,
-                    newWorkoutTemplateId = newWorkoutTemplateId
-                )
+                val sessionId = if (currentTimeProvider != null) {
+                    sessionRepository.replaceInProgressSessionWithNewWorkout(
+                        existingSessionId = existingSessionId,
+                        newWorkoutTemplateId = newWorkoutTemplateId,
+                        startedAtEpochMs = currentTimeProvider.nowEpochMs()
+                    )
+                } else {
+                    sessionRepository.replaceInProgressSessionWithNewWorkout(
+                        existingSessionId = existingSessionId,
+                        newWorkoutTemplateId = newWorkoutTemplateId
+                    )
+                }
                 restTimerSessionManager?.onSessionClosed(existingSessionId)
                 errorMessage.value = null
                 errorMessageRes.value = null

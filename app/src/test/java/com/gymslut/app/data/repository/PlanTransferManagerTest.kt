@@ -449,4 +449,22 @@ class PlanTransferManagerTest {
         org.junit.Assert.assertFalse(sanitizedPrompt.contains("RIR 2"))
         org.junit.Assert.assertFalse(sanitizedPrompt.contains("desconforto em 1"))
     }
+
+    @Test
+    fun extractJsonPayload_and_parseAndValidate_rejectInputsExceedingMaxImportBytes() {
+        val oversizedAscii = """{"planName":"${"a".repeat(PlanTransferManager.MAX_IMPORT_BYTES)}"}"""
+        val asciiError = org.junit.Assert.assertThrows(PlanTransferValidationException::class.java) {
+            PlanTransferManager.extractJsonPayload(oversizedAscii)
+        }
+        assertTrue(asciiError.message!!.contains("1 MB"))
+
+        // Multibyte UTF-8 where length < MAX_IMPORT_BYTES but UTF-8 byte count > MAX_IMPORT_BYTES
+        val charCount = (PlanTransferManager.MAX_IMPORT_BYTES / 2) + 100
+        val oversizedUtf8 = "é".repeat(charCount)
+        assertTrue(oversizedUtf8.length < PlanTransferManager.MAX_IMPORT_BYTES)
+        assertTrue(oversizedUtf8.toByteArray(Charsets.UTF_8).size > PlanTransferManager.MAX_IMPORT_BYTES)
+        org.junit.Assert.assertThrows(PlanTransferValidationException::class.java) {
+            PlanTransferManager.parseAndValidate(oversizedUtf8)
+        }
+    }
 }
