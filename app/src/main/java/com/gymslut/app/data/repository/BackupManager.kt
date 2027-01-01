@@ -20,8 +20,10 @@ import com.gymslut.app.data.model.UserPreferencesBackupDto
 import com.gymslut.app.data.model.toBackupDto
 import com.gymslut.app.data.model.toEntity
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
@@ -338,6 +340,7 @@ class RoomBackupRepository internal constructor(
                     val stagingDir = BackupZipArchive.createStagingDir(context)
                     try {
                         var parsedPayload: BackupPayload? = null
+                        val seenEntries = mutableSetOf<String>()
                         var entryCount = 0
                         var totalUncompressedBytes = 0L
 
@@ -355,6 +358,9 @@ class RoomBackupRepository internal constructor(
                                 if (entry.isDirectory) {
                                     zipIn.closeEntry()
                                     continue
+                                }
+                                if (!seenEntries.add(entryName)) {
+                                    throw BackupValidationException("Arquivo ZIP inválido: entrada duplicada ($entryName).")
                                 }
 
                                 if (entryName == BackupZipArchive.BACKUP_JSON_ENTRY) {
@@ -439,6 +445,9 @@ class RoomBackupRepository internal constructor(
                                 hydrationEntryCount = finalPayload.hydrationEntries.size
                             )
                         )
+                    } catch (e: CancellationException) {
+                        stagingDir.deleteRecursively()
+                        throw e
                     } catch (e: Exception) {
                         stagingDir.deleteRecursively()
                         if (e is BackupValidationException) throw e
@@ -489,7 +498,7 @@ class RoomBackupRepository internal constructor(
             }
             reminderScheduler?.rescheduleAll()
         } finally {
-            withContext(Dispatchers.IO) {
+            withContext(NonCancellable + Dispatchers.IO) {
                 discardPreparedRestore(prepared)
             }
         }
@@ -582,8 +591,6 @@ class RoomBackupRepository internal constructor(
                     usageEvents = payload.telemetryEvents?.map { it.toEntity() },
                     hydrationEntries = payload.hydrationEntries.map { it.toEntity() }
                 )
-
-                backupOldMediaDir?.deleteRecursively()
             } catch (t: Throwable) {
                 if (mediaRoot != null) {
                     if (mediaRootExisted && backupOldMediaDir != null && backupOldMediaDir.exists()) {
@@ -600,6 +607,7 @@ class RoomBackupRepository internal constructor(
                 }
                 throw t
             }
+            runCatching { backupOldMediaDir?.deleteRecursively() }
         }
     }
 
