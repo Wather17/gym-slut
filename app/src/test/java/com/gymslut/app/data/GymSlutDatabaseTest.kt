@@ -1089,7 +1089,12 @@ class GymSlutDatabaseTest {
     @Test
     fun sanitizeTargetRepsMin_onImportPlan_and_cardioReplace_zeroesRestSeconds() = runTest {
         val txRunner = com.gymslut.app.data.local.RoomDatabaseTransactionRunner(db)
-        val catalogRepo = RoomCatalogRepository(db.equipmentDao(), db.exerciseDao(), db.planDao(), txRunner)
+        val catalogRepo = RoomCatalogRepository(
+            equipmentDao = db.equipmentDao(),
+            exerciseDao = db.exerciseDao(),
+            planDao = db.planDao(),
+            transactionRunner = txRunner
+        )
         val planRepo = RoomPlanRepository(db.planDao(), db.scheduleDao())
         val sessionRepo = RoomSessionRepository(db.sessionDao(), db.planDao(), txRunner)
 
