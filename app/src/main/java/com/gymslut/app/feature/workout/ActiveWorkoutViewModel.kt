@@ -233,12 +233,18 @@ class ActiveWorkoutViewModel @Inject constructor(
                     rows = history,
                     trackingType = group.trackingType,
                     excludeSessionId = session?.id ?: sessionId,
-                    limit = 3
+                    limit = ProgressionSuggestionEngine.CONSOLIDATION_LOOKBACK_LIMIT
                 )
-                val previousHistory = history.filter {
+                val previousSessionRows = history.filter {
                     it.sessionId == latestSessionId &&
                         it.trackingTypeSnapshot == group.trackingType &&
                         it.setType == com.gymslut.app.data.local.entity.SessionSetType.WORKING
+                }
+                val firstPreviousOrder = previousSessionRows.minOfOrNull { it.exerciseOrderIndex }
+                val previousHistory = if (firstPreviousOrder == null) {
+                    emptyList()
+                } else {
+                    previousSessionRows.filter { it.exerciseOrderIndex == firstPreviousOrder }
                 }
                 group.copy(
                     progressionBySetId = WorkoutSetProgressionEvaluator.evaluate(
@@ -307,7 +313,10 @@ class ActiveWorkoutViewModel @Inject constructor(
         val previousBySetNumber = group.previousSessionSets.associateBy { it.setNumber }
         val fallbackLastSet = group.previousSessionSets.maxByOrNull { it.setNumber }
         val restoredSets = group.sets
-            .filterNot { it.completed }
+            .filterNot {
+                it.completed ||
+                    it.setType == com.gymslut.app.data.local.entity.SessionSetType.WARMUP
+            }
             .mapNotNull { current ->
                 val previous = previousBySetNumber[current.setNumber] ?: fallbackLastSet ?: return@mapNotNull null
                 current.copy(
@@ -574,7 +583,7 @@ class ActiveWorkoutViewModel @Inject constructor(
         restTimerSessionManager.cancel()
         viewModelScope.launch {
             try {
-                sessionRepository.finishSession(sessionId)
+                sessionRepository.finishSession(sessionId, finishedAtEpochMs = currentTimeProvider.nowEpochMs())
                 val completedExerciseIds = sessionRepository.observeSetsForSession(sessionId)
                     .first()
                     .asSequence()
@@ -598,7 +607,13 @@ class ActiveWorkoutViewModel @Inject constructor(
                     preferencesRepository.clearDismissedProgressionForSession(sessionId)
                 }
                 usageTelemetry.record(UsageEventType.WORKOUT_FINISHED)
-                runCatching { cloudBackupScheduler.schedulePostWorkoutBackup() }
+                try {
+                    cloudBackupScheduler.schedulePostWorkoutBackup()
+                } catch (ce: kotlinx.coroutines.CancellationException) {
+                    throw ce
+                } catch (_: Exception) {
+                    // Best-effort post-workout backup scheduling.
+                }
                 onFinished()
             } finally {
                 isClosingSession = false

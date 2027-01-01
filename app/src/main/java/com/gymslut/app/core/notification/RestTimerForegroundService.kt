@@ -348,6 +348,7 @@ class RestTimerForegroundService : Service() {
                     return START_NOT_STICKY
                 }
             } else {
+                enterForeground(syncingNotification())
                 stopForegroundSafely()
                 return START_NOT_STICKY
             }

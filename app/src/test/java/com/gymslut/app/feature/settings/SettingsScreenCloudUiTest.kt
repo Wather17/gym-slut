@@ -246,4 +246,39 @@ class SettingsScreenCloudUiTest {
         composeRule.onNodeWithText("backup-1.zip", substring = true).assertIsDisplayed().performClick()
         assertEquals("gymslut/backup-1.zip", selectedKey)
     }
+
+    @Test
+    fun preferenceSwitchRow_exposesSingleSwitchSemanticsNode() {
+        var checked by mutableStateOf(false)
+        composeRule.setContent {
+            GymSlutTheme(themeMode = ThemeMode.DARK) {
+                PreferenceSwitchRow(
+                    title = "Manter tela ligada",
+                    subtitle = "Evita desligar durante o treino.",
+                    checked = checked,
+                    onCheckedChange = { checked = it }
+                )
+            }
+        }
+
+        val switchNodes = composeRule.onAllNodes(
+            androidx.compose.ui.test.SemanticsMatcher.expectValue(
+                androidx.compose.ui.semantics.SemanticsProperties.Role,
+                androidx.compose.ui.semantics.Role.Switch
+            )
+        )
+        assertEquals(1, switchNodes.fetchSemanticsNodes().size)
+        val node = switchNodes[0]
+        assertEquals(
+            androidx.compose.ui.state.ToggleableState.Off,
+            node.fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.ToggleableState]
+        )
+        node.performClick()
+        composeRule.waitForIdle()
+        assertTrue(checked)
+        assertEquals(
+            androidx.compose.ui.state.ToggleableState.On,
+            node.fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.ToggleableState]
+        )
+    }
 }

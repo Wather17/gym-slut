@@ -76,7 +76,7 @@ internal fun usageEventForRoute(route: String?): UsageEventType? = when (route) 
     AppDestination.WorkoutEditor.route -> UsageEventType.SCREEN_WORKOUT_EDITOR_OPENED
     AppDestination.ActiveWorkout.route -> UsageEventType.SCREEN_ACTIVE_WORKOUT_OPENED
     AppDestination.Catalog.route -> UsageEventType.SCREEN_CATALOG_OPENED
-    AppDestination.Meals.route -> UsageEventType.SCREEN_MEALS_OPENED
+    AppDestination.Meals.route -> UsageEventType.SCREEN_MEAL_OVERVIEW_OPENED
     AppDestination.MealPlanDetail.route -> UsageEventType.SCREEN_MEAL_PLAN_DETAIL_OPENED
     AppDestination.MealOptionEditor.route -> UsageEventType.SCREEN_MEAL_OPTION_EDITOR_OPENED
     AppDestination.Progress.route,
@@ -135,7 +135,9 @@ fun GymSlutAppShell(
     LaunchedEffect(openReminderRoute) {
         val route = openReminderRoute ?: return@LaunchedEffect
         runCatching {
-            if (navController.currentDestination?.route != route) {
+            val currentEntry = navController.currentBackStackEntry
+            val currentTabArg = currentEntry?.arguments?.getString("tab")
+            if (shouldNavigateToReminderRoute(currentEntry?.destination?.route, currentTabArg, route)) {
                 navController.navigate(route) { launchSingleTop = true }
             }
         }

@@ -17,6 +17,7 @@ import com.gymslut.app.data.local.entity.MealPracticality
 import com.gymslut.app.data.local.entity.MealSlotEntity
 import com.gymslut.app.data.local.entity.MealType
 import com.gymslut.app.data.model.DuplicateResourceException
+import com.gymslut.app.data.model.normalizePtBrSearch
 import com.gymslut.app.data.model.normalizePtBrUniqueKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
@@ -495,6 +496,9 @@ class RoomMealPlanRepository @Inject constructor(
             } else {
                 val current = mealPlanDao.getOptionById(optionId)
                     ?: throw IllegalArgumentException("Combinação não encontrada.")
+                require(current.mealSlotId == mealSlotId) {
+                    "Combinação não pertence à refeição informada."
+                }
                 mealPlanDao.updateOption(
                     current.copy(
                         name = cleanName,
@@ -867,7 +871,7 @@ class RoomMealPlanRepository @Inject constructor(
         existingKeys: Set<String>
     ): String {
         val baseRaw = if (variant.isBlank()) name else "$name $variant"
-        val baseSlug = baseRaw.normalizePtBrUniqueKey()
+        val baseSlug = baseRaw.normalizePtBrSearch()
             .replace(Regex("[^a-z0-9]+"), "_")
             .trim('_')
             .ifBlank { "alimento" }

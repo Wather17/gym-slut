@@ -178,11 +178,9 @@ object ExercisePrCalculator {
                 put(ExerciseHistoryMetric.SESSION_VOLUME, validRows.sumOf { it.weightKg * it.reps })
                 validRows
                     .mapNotNull { row ->
-                        if (row.rir != null) {
-                            val effectiveReps = (row.reps + row.rir).coerceIn(1, 15)
+                        if (row.reps in 1..15) {
+                            val effectiveReps = (row.reps + (row.rir ?: 0)).coerceIn(1, 15)
                             row.weightKg * (1.0 + effectiveReps / 30.0)
-                        } else if (row.reps in 1..15) {
-                            row.weightKg * (1.0 + row.reps / 30.0)
                         } else {
                             null
                         }

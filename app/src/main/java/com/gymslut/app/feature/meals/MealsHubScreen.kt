@@ -42,8 +42,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -119,33 +121,33 @@ fun MealsHubScreen(
     foodCatalogViewModel: FoodCatalogViewModel = hiltViewModel(),
     mealTodaySummaryViewModel: MealTodaySummaryViewModel = hiltViewModel()
 ) {
+    val scope = rememberCoroutineScope()
     var selectedTab by rememberSaveable { mutableStateOf(MealsHubTab.OVERVIEW) }
     var pendingFoodId by rememberSaveable { mutableStateOf<Long?>(null) }
+    val selectTab: (MealsHubTab) -> Unit = { newTab ->
+        if (newTab != selectedTab) {
+            selectedTab = newTab
+            scope.launch { onSubTabViewed(newTab.usageEvent) }
+        }
+    }
     val plansState by mealPlansViewModel.uiState.collectAsStateWithLifecycle()
     val todayDietState by mealTodaySummaryViewModel.uiState.collectAsStateWithLifecycle()
     LifecycleResumeEffect(Unit) {
         mealTodaySummaryViewModel.refreshDate()
         onPauseOrDispose {}
     }
-    LaunchedEffect(selectedTab) {
-        onSubTabViewed(selectedTab.usageEvent)
-    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         MealsHubTabBar(
             selectedTab = selectedTab,
-            onSelectTab = { newTab ->
-                if (newTab != selectedTab) {
-                    selectedTab = newTab
-                }
-            }
+            onSelectTab = selectTab
         )
 
         when (selectedTab) {
             MealsHubTab.OVERVIEW -> MealDietOverviewContent(
                 state = todayDietState,
                 onCheckIn = mealTodaySummaryViewModel::selectStatus,
-                onGoToPlans = { selectedTab = MealsHubTab.PLANS },
+                onGoToPlans = { selectTab(MealsHubTab.PLANS) },
                 modifier = Modifier.weight(1f)
             )
             MealsHubTab.PLANS -> Column(Modifier.weight(1f)) {
@@ -180,9 +182,9 @@ fun MealsHubScreen(
             MealsHubTab.BUDGET -> MealBudgetScreen(
                 onOpenFood = { foodId ->
                     pendingFoodId = foodId
-                    selectedTab = MealsHubTab.FOODS
+                    selectTab(MealsHubTab.FOODS)
                 },
-                onGoToPlans = { selectedTab = MealsHubTab.PLANS },
+                onGoToPlans = { selectTab(MealsHubTab.PLANS) },
                 viewModel = mealBudgetViewModel
             )
             MealsHubTab.FOODS -> FoodCatalogScreen(

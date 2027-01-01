@@ -48,6 +48,7 @@ class SettingsViewModelCloudTest {
     private lateinit var cloudPrefsStore: InMemoryCloudBackupPreferencesStore
     private lateinit var cloudManager: CloudBackupManager
     private lateinit var fakeScheduler: RecordingCloudBackupScheduler
+    private lateinit var fakeTelemetry: RecordingUsageTelemetry
     private lateinit var viewModel: SettingsViewModel
 
     @Before
@@ -66,6 +67,7 @@ class SettingsViewModelCloudTest {
             clockEpochMs = { 1_796_558_400_000L }
         )
         fakeScheduler = RecordingCloudBackupScheduler()
+        fakeTelemetry = RecordingUsageTelemetry()
         viewModel = SettingsViewModel(
             preferencesRepository = SimplePrefsRepo(),
             backupRepository = backupRepo,
@@ -73,7 +75,8 @@ class SettingsViewModelCloudTest {
             cloudBackupClient = fakeClient,
             cloudBackupPreferencesStore = cloudPrefsStore,
             cloudBackupManager = cloudManager,
-            cloudBackupScheduler = fakeScheduler
+            cloudBackupScheduler = fakeScheduler,
+            usageTelemetry = fakeTelemetry
         )
     }
 
@@ -97,6 +100,7 @@ class SettingsViewModelCloudTest {
 
         assertFalse(viewModel.uiState.value.cloudBackup.isConfigured)
         assertEquals("Credenciais inválidas", viewModel.uiState.value.cloudBackup.configDialogError)
+        assertTrue(fakeTelemetry.recorded.isEmpty())
 
         fakeClient.testConnectionException = null
         viewModel.testAndSaveCloudConfig("acc123", "valid-bucket", "AK", "SK", "gymslut-debug/")
@@ -106,6 +110,7 @@ class SettingsViewModelCloudTest {
         assertEquals("valid-bucket", viewModel.uiState.value.cloudBackup.bucketName)
         assertFalse(viewModel.uiState.value.cloudBackup.showConfigDialog)
         assertEquals(1, fakeScheduler.syncCalls)
+        assertEquals(listOf(com.gymslut.app.core.telemetry.UsageEventType.R2_CONFIGURED), fakeTelemetry.recorded)
 
         job.cancel()
     }
@@ -242,6 +247,49 @@ class SettingsViewModelCloudTest {
         job.cancel()
     }
 
+    @Test
+    fun `cancelRestore clears cloud origin flag and restore paths do not swallow CancellationException`() = runTest(testDispatcher) {
+        val job = launch { viewModel.uiState.collect() }
+        advanceUntilIdle()
+
+        viewModel.testAndSaveCloudConfig("acc123", "valid-bucket", "AK", "SK", "gymslut-debug/")
+        advanceUntilIdle()
+        viewModel.triggerManualCloudBackup()
+        advanceUntilIdle()
+        viewModel.openCloudRestoreDialog()
+        advanceUntilIdle()
+        val remoteKey = viewModel.uiState.value.cloudBackup.remoteBackups.first().key
+        viewModel.selectRemoteBackupForRestore(remoteKey)
+        advanceUntilIdle()
+        assertNotNull(viewModel.uiState.value.pendingRestore)
+        assertTrue(viewModel.activePreparedIsFromCloud)
+
+        viewModel.cancelRestore()
+        advanceUntilIdle()
+        assertNull(viewModel.uiState.value.pendingRestore)
+        assertFalse(viewModel.activePreparedIsFromCloud)
+
+        val cancelingBackupRepo = object : com.gymslut.app.data.repository.BackupRepository by FakeBackupRepository() {
+            override suspend fun prepareRestore(inputStream: java.io.InputStream): com.gymslut.app.data.repository.PreparedBackup {
+                throw kotlinx.coroutines.CancellationException("cancelled prepare")
+            }
+        }
+        val vmWithCancelingRepo = SettingsViewModel(
+            preferencesRepository = SimplePrefsRepo(),
+            backupRepository = cancelingBackupRepo
+        )
+        val job2 = launch { vmWithCancelingRepo.uiState.collect() }
+        advanceUntilIdle()
+
+        vmWithCancelingRepo.prepareRestore(java.io.ByteArrayInputStream("zip".toByteArray()))
+        advanceUntilIdle()
+        assertNull(vmWithCancelingRepo.uiState.value.feedbackMessage)
+        assertFalse(vmWithCancelingRepo.uiState.value.isError)
+
+        job2.cancel()
+        job.cancel()
+    }
+
     private class RecordingCloudBackupScheduler : CloudBackupScheduler {
         var syncCalls = 0
         var cancelCalls = 0
@@ -268,5 +316,20 @@ class SettingsViewModelCloudTest {
         override suspend fun setHapticFeedbackEnabled(enabled: Boolean) = Unit
         override suspend fun setAutoStartRestTimer(enabled: Boolean) = Unit
         override suspend fun setRestTimerVibrationEnabled(enabled: Boolean) = Unit
+    }
+
+    private class RecordingUsageTelemetry : com.gymslut.app.core.telemetry.UsageTelemetry {
+        val recorded = mutableListOf<com.gymslut.app.core.telemetry.UsageEventType>()
+        override val events: Flow<List<com.gymslut.app.core.telemetry.UsageEvent>> =
+            MutableStateFlow(emptyList())
+        override val eventCount: Flow<Int> = MutableStateFlow(0)
+        override suspend fun record(eventType: com.gymslut.app.core.telemetry.UsageEventType) {
+            recorded += eventType
+        }
+
+        override suspend fun getAll(): List<com.gymslut.app.core.telemetry.UsageEvent> = emptyList()
+        override suspend fun clearAll() {
+            recorded.clear()
+        }
     }
 }

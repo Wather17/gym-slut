@@ -146,38 +146,52 @@ class RoomSessionRepository internal constructor(
     override suspend fun startWorkoutSession(
         workoutTemplateId: Long,
         startedAtEpochMs: Long
-    ): Long = transactionRunner.runInTransaction {
-        startWorkoutSessionInternal(workoutTemplateId, startedAtEpochMs)
+    ): Long {
+        val cooldownByExercise = preferencesRepository
+            ?.observeProgressionCooldownSessions()
+            ?.first()
+            .orEmpty()
+        return transactionRunner.runInTransaction {
+            startWorkoutSessionInternal(workoutTemplateId, startedAtEpochMs, cooldownByExercise)
+        }
     }
 
     override suspend fun replaceInProgressSessionWithNewWorkout(
         existingSessionId: Long,
         newWorkoutTemplateId: Long,
         startedAtEpochMs: Long
-    ): Long = transactionRunner.runInTransaction {
-        val template = planDao.getTemplateById(newWorkoutTemplateId)
-            ?: throw IllegalArgumentException("Treino não encontrado.")
-        val exercises = planDao.getWorkoutExercisesWithDetails(newWorkoutTemplateId)
-        require(exercises.isNotEmpty()) { "A ficha selecionada não possui exercícios." }
-        sessionDao.deleteSessionById(existingSessionId)
-        createSessionForTemplate(template, exercises, startedAtEpochMs)
+    ): Long {
+        val cooldownByExercise = preferencesRepository
+            ?.observeProgressionCooldownSessions()
+            ?.first()
+            .orEmpty()
+        return transactionRunner.runInTransaction {
+            val template = planDao.getTemplateById(newWorkoutTemplateId)
+                ?: throw IllegalArgumentException("Treino não encontrado.")
+            val exercises = planDao.getWorkoutExercisesWithDetails(newWorkoutTemplateId)
+            require(exercises.isNotEmpty()) { "A ficha selecionada não possui exercícios." }
+            sessionDao.deleteSessionById(existingSessionId)
+            createSessionForTemplate(template, exercises, startedAtEpochMs, cooldownByExercise)
+        }
     }
 
     private suspend fun startWorkoutSessionInternal(
         workoutTemplateId: Long,
-        startedAtEpochMs: Long
+        startedAtEpochMs: Long,
+        cooldownByExercise: Map<Long, Long>
     ): Long {
         val template = planDao.getTemplateById(workoutTemplateId)
             ?: throw IllegalArgumentException("Treino não encontrado.")
         val exercises = planDao.getWorkoutExercisesWithDetails(workoutTemplateId)
         require(exercises.isNotEmpty()) { "A ficha selecionada não possui exercícios." }
-        return createSessionForTemplate(template, exercises, startedAtEpochMs)
+        return createSessionForTemplate(template, exercises, startedAtEpochMs, cooldownByExercise)
     }
 
     private suspend fun createSessionForTemplate(
         template: com.gymslut.app.data.local.entity.WorkoutTemplateEntity,
         exercises: List<com.gymslut.app.data.model.WorkoutExerciseDetail>,
-        startedAtEpochMs: Long
+        startedAtEpochMs: Long,
+        cooldownByExercise: Map<Long, Long>
     ): Long {
         val setsToInsert = mutableListOf<SessionSetEntity>()
         exercises.forEachIndexed { orderIndex, detail ->
@@ -188,7 +202,7 @@ class RoomSessionRepository internal constructor(
             val recentSessions = ProgressionSuggestionEngine.groupRecentSessions(
                 rows = historyRows,
                 trackingType = detail.trackingType,
-                limit = 3
+                limit = ProgressionSuggestionEngine.CONSOLIDATION_LOOKBACK_LIMIT
             )
             val previousSets = recentSessions.firstOrNull()?.sets
                 ?: sessionDao.getLatestCompletedSetsForExercise(detail.exerciseId, detail.trackingType)
@@ -196,10 +210,7 @@ class RoomSessionRepository internal constructor(
                 if (previousSets.isEmpty()) emptyList()
                 else listOf(ProgressionSuggestionEngine.SessionSnapshot(sets = previousSets))
             }
-            val cooldownSessionId = preferencesRepository
-                ?.observeProgressionCooldownSessions()
-                ?.first()
-                ?.get(detail.exerciseId)
+            val cooldownSessionId = cooldownByExercise[detail.exerciseId]
             val latestSessionId = effectiveSessions.firstOrNull()?.sets?.firstOrNull()?.sessionId
             val progression = ProgressionSuggestionEngine.evaluateSessions(
                 trackingType = detail.trackingType,
@@ -369,7 +380,11 @@ class RoomSessionRepository internal constructor(
 
             val oldExerciseId = targetSets.first().exerciseId
             val oldTrackingType = targetSets.first().trackingTypeSnapshot
-            val preservedRestSeconds = targetSets.first().restSeconds ?: fallbackRestSeconds
+            val preservedRestSeconds = if (newExerciseInfo.trackingType == ExerciseTrackingType.CARDIO_TIME_DISTANCE) {
+                0
+            } else {
+                targetSets.first().restSeconds ?: fallbackRestSeconds
+            }
             val setCount = targetSets.size.coerceAtLeast(1)
 
             val previousSets = sessionDao.getLatestCompletedSetsForExercise(

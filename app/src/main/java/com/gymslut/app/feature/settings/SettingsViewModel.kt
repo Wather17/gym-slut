@@ -205,7 +205,7 @@ class SettingsViewModel internal constructor(
     private val feedbackState = MutableStateFlow<Pair<String?, Boolean>>(null to false)
     private val cloudTransientState = MutableStateFlow(CloudDialogTransientState())
     private var activePreparedBackup: PreparedBackup? = null
-    private var activePreparedIsFromCloud: Boolean = false
+    internal var activePreparedIsFromCloud: Boolean = false
     private var cloudConfigJob: Job? = null
     private var manualBackupJob: Job? = null
     private var cloudRestoreListJob: Job? = null
@@ -497,10 +497,11 @@ class SettingsViewModel internal constructor(
     fun prepareSamsungHealthDocument(context: Context, uri: Uri) {
         val importer = samsungHealthImportManager ?: return
         if (isImportingSamsungFlow.value) return
+        val appContext = context.applicationContext
         viewModelScope.launch {
             isImportingSamsungFlow.value = true
             try {
-                val preview = importer.prepareFromDocumentUri(context, uri)
+                val preview = importer.prepareFromDocumentUri(appContext, uri)
                 if (preview.parsedData.isEmpty) {
                     feedbackState.value = string(
                         R.string.samsung_import_file_empty,
@@ -525,10 +526,11 @@ class SettingsViewModel internal constructor(
     fun prepareSamsungHealthFolder(context: Context, treeUri: Uri) {
         val importer = samsungHealthImportManager ?: return
         if (isImportingSamsungFlow.value) return
+        val appContext = context.applicationContext
         viewModelScope.launch {
             isImportingSamsungFlow.value = true
             try {
-                val preview = importer.prepareFromDocumentTree(context, treeUri)
+                val preview = importer.prepareFromDocumentTree(appContext, treeUri)
                 if (preview.parsedData.isEmpty) {
                     feedbackState.value = string(
                         R.string.samsung_import_folder_empty,
@@ -633,6 +635,7 @@ class SettingsViewModel internal constructor(
                 client.testConnection(config)
                 store.saveConfig(config)
                 cloudBackupScheduler.syncPeriodicSchedule()
+                usageTelemetry.record(UsageEventType.R2_CONFIGURED)
 
                 cloudTransientState.update {
                     it.copy(
@@ -891,6 +894,8 @@ class SettingsViewModel internal constructor(
                 activePreparedBackup = prepared
                 activePreparedIsFromCloud = false
                 pendingRestoreSummary.value = prepared.summary
+            } catch (ce: CancellationException) {
+                throw ce
             } catch (e: BackupValidationException) {
                 feedbackState.value = (e.message ?: string(
                     R.string.settings_backup_invalid,
@@ -924,6 +929,8 @@ class SettingsViewModel internal constructor(
                     R.string.settings_backup_restore_success,
                     "Backup restaurado com sucesso."
                 ) to false
+            } catch (ce: CancellationException) {
+                throw ce
             } catch (e: BackupValidationException) {
                 feedbackState.value = (e.message ?: string(
                     R.string.settings_backup_restore_validation_error,
@@ -943,6 +950,7 @@ class SettingsViewModel internal constructor(
     fun cancelRestore() {
         val toDiscard = activePreparedBackup
         activePreparedBackup = null
+        activePreparedIsFromCloud = false
         pendingRestoreSummary.value = null
         backupRepository.discardPreparedRestore(toDiscard)
     }

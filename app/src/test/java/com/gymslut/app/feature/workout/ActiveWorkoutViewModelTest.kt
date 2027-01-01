@@ -624,6 +624,60 @@ class ActiveWorkoutViewModelTest {
     }
 
     @Test
+    fun completionHandler_usesInjectedResolverAndCurrentTimeProvider() = runTest(testDispatcher) {
+        val fakeEpochMs = 1_750_000_000_000L
+        val fakeClock = object : com.gymslut.app.core.time.CurrentTimeProvider {
+            override fun nowInstant(): java.time.Instant = java.time.Instant.ofEpochMilli(fakeEpochMs)
+        }
+        val timerManager = RestTimerSessionManager(
+            ElapsedTimeProvider { nowMs },
+            prefsRepo,
+            notifier,
+            serviceController,
+            backgroundScope
+        )
+        val handler = com.gymslut.app.core.notification.WorkoutSetCompletionHandler(
+            sessionRepository = sessionRepo,
+            preferencesRepository = prefsRepo,
+            restTimerSessionManager = timerManager,
+            restTimerDurationResolver = RestTimerDurationResolver { defaultSeconds -> if (defaultSeconds > 0) 7 else 0 },
+            currentTimeProvider = fakeClock
+        )
+        val vm = ActiveWorkoutViewModel(
+            savedStateHandle = SavedStateHandle(mapOf("sessionId" to 1L)),
+            sessionRepository = sessionRepo,
+            planRepository = planRepo,
+            catalogRepository = catalogRepo,
+            preferencesRepository = prefsRepo,
+            restTimerSessionManager = timerManager,
+            restTimerDurationResolver = RestTimerDurationResolver { defaultSeconds -> if (defaultSeconds > 0) 7 else 0 },
+            workoutSetCompletionHandler = handler,
+            currentTimeProvider = fakeClock
+        )
+        val job = launch { vm.uiState.collect() }
+        advanceUntilIdle()
+
+        val firstSet = vm.uiState.value.exerciseGroups.first().sets.first()
+        vm.toggleSetCompleted(firstSet, 90)
+        runCurrent()
+
+        val updated = sessionRepo.observeSetsForSession(1L).first().first { it.id == firstSet.id }
+        assertTrue(updated.completed)
+        assertEquals(fakeEpochMs, updated.completedAtEpochMs)
+        assertTrue(vm.timerState.value.isActive)
+        assertEquals(7, vm.timerState.value.remainingSeconds)
+
+        var finished = false
+        vm.finishWorkout { finished = true }
+        runCurrent()
+        assertTrue(finished)
+        assertEquals(fakeEpochMs, sessionRepo.observeSession(1L).first()?.finishedAtEpochMs)
+
+        vm.skipTimer()
+        job.cancel()
+    }
+
+    @Test
     fun catalogSearchAndFilterAndResetWorkInActiveWorkout() = runTest(testDispatcher) {
         val timerManager = RestTimerSessionManager(
             ElapsedTimeProvider { nowMs },
@@ -895,6 +949,75 @@ class ActiveWorkoutViewModelTest {
         vm.addExercise(exerciseId = 100L, targetSets = 2, restSeconds = 45, alsoUpdateTemplate = false)
         advanceUntilIdle()
         assertEquals(1, sessionRepo.addExerciseCalls)
+
+        job.cancel()
+    }
+
+    @Test
+    fun keepPreviousProgression_skipsWarmupSets_andPreviousHistoryUsesLowestOrderIndex() = runTest(testDispatcher) {
+        val warmup = SessionSetEntity(
+            id = 1L, sessionId = 1L, exerciseId = 5L,
+            exerciseNameSnapshot = "Supino", equipmentNameSnapshot = "Barra",
+            exerciseOrderIndex = 0, setNumber = 1, weightKg = 40.0, reps = 10,
+            restSeconds = 60, completed = false,
+            setType = com.gymslut.app.data.local.entity.SessionSetType.WARMUP
+        )
+        val working = SessionSetEntity(
+            id = 2L, sessionId = 1L, exerciseId = 5L,
+            exerciseNameSnapshot = "Supino", equipmentNameSnapshot = "Barra",
+            exerciseOrderIndex = 0, setNumber = 2, weightKg = 105.0, reps = 8,
+            restSeconds = 90, completed = false,
+            setType = com.gymslut.app.data.local.entity.SessionSetType.WORKING
+        )
+        sessionRepo.setsFlow.value = listOf(warmup, working)
+        sessionRepo.historyFor(5L).value = listOf(
+            com.gymslut.app.data.model.ExerciseHistoryRow(
+                sessionId = 9L, workoutNameSnapshot = "A",
+                startedAtEpochMs = 1_000L, finishedAtEpochMs = 2_000L,
+                exerciseNameSnapshot = "Supino", equipmentNameSnapshot = "Barra",
+                exerciseOrderIndex = 0, setNumber = 1, weightKg = 100.0, reps = 8,
+                completed = true,
+                trackingTypeSnapshot = com.gymslut.app.data.local.entity.ExerciseTrackingType.WEIGHT_REPS,
+                setType = com.gymslut.app.data.local.entity.SessionSetType.WORKING
+            ),
+            com.gymslut.app.data.model.ExerciseHistoryRow(
+                sessionId = 9L, workoutNameSnapshot = "A",
+                startedAtEpochMs = 1_000L, finishedAtEpochMs = 2_000L,
+                exerciseNameSnapshot = "Supino", equipmentNameSnapshot = "Barra",
+                exerciseOrderIndex = 3, setNumber = 1, weightKg = 70.0, reps = 12,
+                completed = true,
+                trackingTypeSnapshot = com.gymslut.app.data.local.entity.ExerciseTrackingType.WEIGHT_REPS,
+                setType = com.gymslut.app.data.local.entity.SessionSetType.WORKING
+            )
+        )
+
+        val timerManager = RestTimerSessionManager(
+            ElapsedTimeProvider { nowMs },
+            prefsRepo,
+            notifier,
+            serviceController,
+            backgroundScope
+        )
+        val vm = ActiveWorkoutViewModel(
+            SavedStateHandle(mapOf("sessionId" to 1L)),
+            sessionRepo,
+            planRepo,
+            catalogRepo,
+            prefsRepo,
+            timerManager
+        )
+        val job = launch { vm.uiState.collect() }
+        advanceUntilIdle()
+
+        val prev = vm.uiState.value.exerciseGroups.first().previousSessionSets
+        assertEquals(1, prev.size)
+        assertEquals(100.0, prev.single().weightKg, 0.001)
+
+        vm.keepPreviousProgression(exerciseOrderIndex = 0)
+        advanceUntilIdle()
+
+        assertEquals(40.0, sessionRepo.setsFlow.value.first { it.id == 1L }.weightKg, 0.001)
+        assertEquals(100.0, sessionRepo.setsFlow.value.first { it.id == 2L }.weightKg, 0.001)
 
         job.cancel()
     }

@@ -407,7 +407,7 @@ object SamsungHealthCsvParser {
                 return@forEachLine
             }
             val uuid = row[uuidIdx].trim()
-            val amount = row[amountIdx].trim().toDoubleOrNull()?.roundToInt()
+            val amount = parseFiniteRoundedInt(row[amountIdx])
             val instant = parseUtcTimestamp(row[startIdx])
             if (
                 uuid.isEmpty() ||
@@ -460,7 +460,7 @@ object SamsungHealthCsvParser {
                 skipped++
                 return@forEachLine
             }
-            val score = scoreIdx?.let { row.getOrNull(it)?.trim()?.toDoubleOrNull()?.roundToInt() }
+            val score = scoreIdx?.let { parseFiniteRoundedInt(row.getOrNull(it)) }
                 ?.takeIf { it in 0..100 }
             val efficiency = efficiencyIdx?.let { row.getOrNull(it)?.trim()?.toDoubleOrNull() }
                 ?.takeIf { it.isFinite() && it in 0.0..100.0 }
@@ -519,23 +519,43 @@ object SamsungHealthCsvParser {
         defaultZoneId: ZoneId
     ): Map<Long, NormalizedSleepDay> {
         if (sleepRows.isEmpty()) return emptyMap()
-        // Agrupa sessões pelo fuso individual de cada noite para preservar o dia civil local correto.
-        return sleepRows
-            .groupBy { it.wakeZoneId }
-            .flatMap { (zone, rows) ->
-                val rawSessions = rows.map { row ->
-                    RawSleepSession(
-                        startEpochMs = row.startEpochMs,
-                        endEpochMs = row.endEpochMs,
-                        stages = stagesBySleepId[row.dataUuid].orEmpty().map { st ->
-                            RawSleepStage(st.startEpochMs, st.endEpochMs, st.stageType)
-                        }
+        // Agrupa sessões pelo fuso individual de cada noite para preservar o dia civil local correto,
+        // mesclando colisões quando há múltiplas sessões no mesmo dia em fusos distintos (viagem/DST).
+        val merged = sortedMapOf<Long, NormalizedSleepDay>()
+        for ((zone, rows) in sleepRows.groupBy { it.wakeZoneId }) {
+            val rawSessions = rows.map { row ->
+                RawSleepSession(
+                    startEpochMs = row.startEpochMs,
+                    endEpochMs = row.endEpochMs,
+                    stages = stagesBySleepId[row.dataUuid].orEmpty().map { st ->
+                        RawSleepStage(st.startEpochMs, st.endEpochMs, st.stageType)
+                    }
+                )
+            }
+            for ((day, normalized) in HealthSleepNormalizer.normalize(rawSessions, zone)) {
+                val existing = merged[day]
+                merged[day] = if (existing == null) {
+                    normalized
+                } else {
+                    NormalizedSleepDay(
+                        dateEpochDay = day,
+                        sleepDurationMinutes = existing.sleepDurationMinutes + normalized.sleepDurationMinutes,
+                        sleepStartEpochMs = minOf(existing.sleepStartEpochMs, normalized.sleepStartEpochMs),
+                        sleepEndEpochMs = maxOf(existing.sleepEndEpochMs, normalized.sleepEndEpochMs),
+                        sleepDeepMinutes = mergeOptionalMinutes(existing.sleepDeepMinutes, normalized.sleepDeepMinutes),
+                        sleepRemMinutes = mergeOptionalMinutes(existing.sleepRemMinutes, normalized.sleepRemMinutes),
+                        sleepLightMinutes = mergeOptionalMinutes(existing.sleepLightMinutes, normalized.sleepLightMinutes),
+                        sleepAwakeMinutes = mergeOptionalMinutes(existing.sleepAwakeMinutes, normalized.sleepAwakeMinutes)
                     )
                 }
-                HealthSleepNormalizer.normalize(rawSessions, zone).entries
             }
-            .associate { it.key to it.value }
-            .toSortedMap()
+        }
+        return merged
+    }
+
+    private fun mergeOptionalMinutes(a: Int?, b: Int?): Int? = when {
+        a == null && b == null -> null
+        else -> (a ?: 0) + (b ?: 0)
     }
 
     private fun buildSleepQualityByDay(sleepRows: List<RawSamsungSleepRow>): Map<Long, ParsedSleepQuality> {
@@ -635,7 +655,7 @@ object SamsungHealthCsvParser {
             val existing = output[day]
             if (existing != null && updateRaw < existing.updateTimeRaw) return@forEachLine
 
-            val floors = floorCountIdx?.let { row.getOrNull(it)?.trim()?.toDoubleOrNull()?.roundToInt() }
+            val floors = floorCountIdx?.let { parseFiniteRoundedInt(row.getOrNull(it)) }
                 ?.takeIf { it in 0..1_000 }
             output[day] = ActivitySummaryRow(
                 updateTimeRaw = updateRaw,
@@ -690,7 +710,7 @@ object SamsungHealthCsvParser {
                 return@forEachLine
             }
             val instant = parseUtcTimestamp(row[startIdx])
-            val bpm = row[hrIdx].trim().toDoubleOrNull()?.roundToInt()
+            val bpm = parseFiniteRoundedInt(row[hrIdx])
             if (instant == null || bpm == null || bpm !in 25..240) {
                 skipped++
                 return@forEachLine
@@ -708,6 +728,9 @@ object SamsungHealthCsvParser {
         }
         return skipped
     }
+
+    private fun parseFiniteRoundedInt(raw: String?): Int? =
+        raw?.trim()?.toDoubleOrNull()?.takeIf { it.isFinite() }?.roundToInt()
 
     private fun parseFiniteInRange(raw: String?, min: Double, max: Double): Double? =
         raw?.trim()?.toDoubleOrNull()?.takeIf { it.isFinite() && it in min..max }
@@ -741,7 +764,7 @@ object SamsungHealthCsvParser {
             if (row[sourceTypeIdx].trim() != "-2") return@forEachLine
 
             val date = parseLocalDatePrefix(row[dayTimeIdx])
-            val count = row[countIdx].trim().toDoubleOrNull()?.roundToInt()
+            val count = parseFiniteRoundedInt(row[countIdx])
             if (date == null || count == null || count !in 0..MAX_STEPS_VALUE) {
                 skipped++
                 return@forEachLine
