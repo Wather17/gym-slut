@@ -88,20 +88,35 @@ private object CatalogBitmapMemoryCache {
 
 @Composable
 internal fun rememberLocalFileBitmap(file: File, targetMaxPx: Int): ImageBitmap? {
-    val cacheKey = "${file.absolutePath}:${file.lastModified()}:$targetMaxPx"
-    val cached = CatalogBitmapMemoryCache.get(cacheKey)
-    val state by produceState<ImageBitmap?>(initialValue = cached, key1 = cacheKey) {
-        if (cached != null) {
-            value = cached
-            return@produceState
-        }
+    val state by produceState<ImageBitmap?>(
+        initialValue = null,
+        key1 = file.absolutePath,
+        key2 = targetMaxPx
+    ) {
         value = withContext(Dispatchers.IO) {
+            val cacheKey = "${file.absolutePath}:${file.lastModified()}:$targetMaxPx"
+            CatalogBitmapMemoryCache.get(cacheKey)?.let { return@withContext it }
             decodeSampledBitmap(file, targetMaxPx)?.also { decoded ->
                 CatalogBitmapMemoryCache.put(cacheKey, decoded)
             }
         }
     }
     return state
+}
+
+internal fun orientAndRecycleBitmap(
+    decoded: android.graphics.Bitmap,
+    transform: (android.graphics.Bitmap) -> android.graphics.Bitmap
+): android.graphics.Bitmap {
+    var oriented: android.graphics.Bitmap? = null
+    return try {
+        oriented = transform(decoded)
+        oriented
+    } finally {
+        if (oriented !== decoded && !decoded.isRecycled) {
+            decoded.recycle()
+        }
+    }
 }
 
 @Composable
@@ -128,17 +143,16 @@ internal fun rememberPreviewUriBitmap(uri: Uri?, targetMaxPx: Int = 512): ImageB
                 val decoded = context.contentResolver.openInputStream(uri)?.use { stream ->
                     BitmapFactory.decodeStream(stream, null, opts)
                 } ?: return@runCatching null
-                val exifOrientation = runCatching {
-                    context.contentResolver.openInputStream(uri)?.use { stream ->
-                        ExifInterface(stream).getAttributeInt(
-                            ExifInterface.TAG_ORIENTATION,
-                            ExifInterface.ORIENTATION_NORMAL
-                        )
-                    } ?: ExifInterface.ORIENTATION_NORMAL
-                }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
-                val oriented = AndroidCatalogMediaStorage.applyExifOrientation(decoded, exifOrientation)
-                if (oriented !== decoded && !decoded.isRecycled) {
-                    decoded.recycle()
+                val oriented = orientAndRecycleBitmap(decoded) { bitmap ->
+                    val exifOrientation = runCatching {
+                        context.contentResolver.openInputStream(uri)?.use { stream ->
+                            ExifInterface(stream).getAttributeInt(
+                                ExifInterface.TAG_ORIENTATION,
+                                ExifInterface.ORIENTATION_NORMAL
+                            )
+                        } ?: ExifInterface.ORIENTATION_NORMAL
+                    }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
+                    AndroidCatalogMediaStorage.applyExifOrientation(bitmap, exifOrientation)
                 }
                 oriented.asImageBitmap()
             }.getOrNull()

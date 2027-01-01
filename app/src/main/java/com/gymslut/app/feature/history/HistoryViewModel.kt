@@ -50,13 +50,38 @@ data class HistoryUiState(
 )
 
 @HiltViewModel
-class HistoryViewModel @Inject constructor(
+class HistoryViewModel internal constructor(
     sessionRepository: SessionRepository,
     catalogRepository: CatalogRepository,
     bodyWeightRepository: BodyWeightRepository,
     waistMeasurementRepository: WaistMeasurementRepository,
-    private val currentDateProvider: CurrentDateProvider
+    private val currentDateProvider: CurrentDateProvider,
+    private val appContext: android.content.Context? = null
 ) : ViewModel() {
+
+    @Inject
+    constructor(
+        @dagger.hilt.android.qualifiers.ApplicationContext appContext: android.content.Context,
+        sessionRepository: SessionRepository,
+        catalogRepository: CatalogRepository,
+        bodyWeightRepository: BodyWeightRepository,
+        waistMeasurementRepository: WaistMeasurementRepository,
+        currentDateProvider: CurrentDateProvider
+    ) : this(
+        sessionRepository = sessionRepository,
+        catalogRepository = catalogRepository,
+        bodyWeightRepository = bodyWeightRepository,
+        waistMeasurementRepository = waistMeasurementRepository,
+        currentDateProvider = currentDateProvider,
+        appContext = appContext as android.content.Context?
+    )
+
+    private fun activeLocale(): java.util.Locale =
+        if (appContext != null) {
+            com.gymslut.app.core.locale.AppLocaleHelper.activeLocale(appContext)
+        } else {
+            com.gymslut.app.core.locale.AppLocaleHelper.PT_BR
+        }
 
     private val referenceDate = MutableStateFlow(currentDateProvider.today())
 
@@ -67,6 +92,8 @@ class HistoryViewModel @Inject constructor(
         waistMeasurementRepository.observeMeasurements(),
         referenceDate
     ) { sessionsWithSets, catalog, weights, waists, today ->
+        val zone = ZoneId.systemDefault()
+        val locale = activeLocale()
         val cards = sessionsWithSets.mapNotNull { item ->
             val finishedAt = item.session.finishedAtEpochMs ?: return@mapNotNull null
             val completedSets = item.sets.count { it.completed }
@@ -78,7 +105,11 @@ class HistoryViewModel @Inject constructor(
                 workoutName = item.session.workoutNameSnapshot,
                 startedAtEpochMs = item.session.startedAtEpochMs,
                 finishedAtEpochMs = finishedAt,
-                formattedDate = HistoryFormatters.formatEpochMs(item.session.startedAtEpochMs),
+                formattedDate = HistoryFormatters.formatEpochMs(
+                    item.session.startedAtEpochMs,
+                    zoneId = zone,
+                    locale = locale
+                ),
                 formattedDuration = HistoryFormatters.formatDuration(
                     item.session.startedAtEpochMs,
                     finishedAt
@@ -89,10 +120,19 @@ class HistoryViewModel @Inject constructor(
                 cardioSummary = cardio
             )
         }
-        val weightSummary = BodyWeightFormatters.formatCompactSummary(weights, today)
-        val waistSummary = BodyWeightFormatters.formatCompactWaistSummary(waists, today)
+        val weightSummary = BodyWeightFormatters.formatCompactSummary(
+            weights,
+            today,
+            zoneId = zone,
+            locale = locale
+        )
+        val waistSummary = BodyWeightFormatters.formatCompactWaistSummary(
+            waists,
+            today,
+            zoneId = zone,
+            locale = locale
+        )
         val muscles = catalog.associate { it.exercise.id to it.exercise.primaryMuscle }
-        val zone = ZoneId.systemDefault()
         HistoryUiState(
             sessions = cards,
             catalogExercises = catalog,

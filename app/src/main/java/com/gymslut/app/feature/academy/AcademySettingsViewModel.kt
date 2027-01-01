@@ -54,11 +54,13 @@ class AcademySettingsViewModel internal constructor(
     private val reminderManager: ReminderManager? = null,
     private val currentDateProvider: CurrentDateProvider = SystemCurrentDateProvider(),
     private val currentTimeProvider: CurrentTimeProvider = SystemCurrentTimeProvider(),
-    private val zoneIdProvider: () -> ZoneId = { ZoneId.systemDefault() }
+    private val zoneIdProvider: () -> ZoneId = { ZoneId.systemDefault() },
+    private val appContext: android.content.Context? = null
 ) : ViewModel() {
 
     @Inject
     constructor(
+        @dagger.hilt.android.qualifiers.ApplicationContext appContext: android.content.Context,
         preferencesRepository: PreferencesRepository,
         reminderManager: ReminderManager,
         currentDateProvider: CurrentDateProvider,
@@ -68,8 +70,16 @@ class AcademySettingsViewModel internal constructor(
         reminderManager = reminderManager,
         currentDateProvider = currentDateProvider,
         currentTimeProvider = currentTimeProvider,
-        zoneIdProvider = { ZoneId.systemDefault() }
+        zoneIdProvider = { ZoneId.systemDefault() },
+        appContext = appContext as android.content.Context?
     )
+
+    private fun activeLocale(): java.util.Locale =
+        if (appContext != null) {
+            com.gymslut.app.core.locale.AppLocaleHelper.activeLocale(appContext)
+        } else {
+            com.gymslut.app.core.locale.AppLocaleHelper.PT_BR
+        }
 
     private data class MessageState(
         val text: String? = null,
@@ -324,7 +334,11 @@ class AcademySettingsViewModel internal constructor(
             now = currentTimeProvider.nowInstant(),
             zone = zoneIdProvider()
         ) ?: return null
-        return BodyWeightFormatters.formatEpochDateTime(instant.toEpochMilli(), zoneIdProvider())
+        return BodyWeightFormatters.formatEpochDateTime(
+            instant.toEpochMilli(),
+            zoneIdProvider(),
+            locale = activeLocale()
+        )
     }
 
     companion object {

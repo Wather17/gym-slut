@@ -176,6 +176,104 @@ class HealthViewModelTest {
         collectJob.cancel()
     }
 
+    @Test
+    fun `addQuickHydration rejects out-of-range volumes and handles IllegalArgumentException`() = runTest {
+        val today = LocalDate.of(2026, 12, 6)
+        val recordedCalls = mutableListOf<Int>()
+        var throwOnInsert = false
+        val hydrationRepo = Proxy.newProxyInstance(
+            com.gymslut.app.data.repository.HydrationEntryRepository::class.java.classLoader,
+            arrayOf(com.gymslut.app.data.repository.HydrationEntryRepository::class.java)
+        ) { _, method, args ->
+            when (method.name) {
+                "observeByDate" -> flowOf(emptyList<com.gymslut.app.data.local.entity.HydrationEntryEntity>())
+                "addManualLog" -> {
+                    val volume = args[1] as Int
+                    if (throwOnInsert) throw IllegalArgumentException("invalid volume")
+                    recordedCalls += volume
+                    1L
+                }
+                else -> null
+            }
+        } as com.gymslut.app.data.repository.HydrationEntryRepository
+
+        val healthRepo = stubProxy<HealthMetricRepository>("observeAll" to flowOf(emptyList<DailyHealthMetricEntity>()))
+        val emptyMealPlanRepo = stubProxy<MealPlanRepository>("observeAllMealCheckIns" to flowOf(emptyList<MealCheckInEntity>()))
+        val emptySessionRepo = stubProxy<SessionRepository>("observeCompletedSessions" to flowOf(emptyList<WorkoutSessionEntity>()))
+        val emptyWeightRepo = stubProxy<BodyWeightRepository>("observeWeights" to flowOf(emptyList<BodyWeightEntity>()))
+        val prefs = object : PreferencesRepository {
+            override val themeMode: Flow<ThemeMode> = flowOf(ThemeMode.DARK)
+            override val workoutPreferences: Flow<WorkoutPreferences> = flowOf(WorkoutPreferences())
+            override val healthConnectLastSyncEpochMs: Flow<Long?> = flowOf(null)
+            override suspend fun setThemeMode(mode: ThemeMode) = Unit
+            override suspend fun setKeepScreenOn(enabled: Boolean) = Unit
+            override suspend fun setHapticFeedbackEnabled(enabled: Boolean) = Unit
+            override suspend fun setAutoStartRestTimer(enabled: Boolean) = Unit
+            override suspend fun setRestTimerVibrationEnabled(enabled: Boolean) = Unit
+            override suspend fun setHealthConnectLastSyncEpochMs(epochMs: Long?) = Unit
+        }
+        val gateway = object : HealthConnectGateway {
+            override fun getAvailability() = HealthConnectAvailability.NOT_SUPPORTED
+            override fun isHistoryFeatureAvailable() = false
+            override suspend fun getGrantedPermissions() = HealthPermissionsState()
+            override suspend fun getRequiredPermissions(includeHistoryIfAvailable: Boolean) = emptySet<String>()
+            override suspend fun readSleepSessions(startInstant: Instant, endInstant: Instant): List<RawSleepSession> = emptyList()
+            override suspend fun readDailySteps(startDate: LocalDate, endDateInclusive: LocalDate, zoneId: ZoneId) = emptyMap<Long, Int>()
+            override suspend fun readDailyHydrationMl(startDate: LocalDate, endDateInclusive: LocalDate, zoneId: ZoneId) = emptyMap<Long, Int>()
+            override fun openHealthConnectSettingsOrStore() = false
+        }
+        val syncManager = HealthSyncManager(
+            gateway = gateway,
+            healthMetricRepository = healthRepo,
+            preferencesRepository = prefs,
+            currentDateProvider = CurrentDateProvider { today },
+            currentTimeProvider = object : CurrentTimeProvider {
+                override fun nowInstant(): Instant = Instant.parse("2026-12-06T12:00:00Z")
+            },
+            zoneIdProvider = { ZoneId.of("America/Sao_Paulo") }
+        )
+
+        val vm = HealthViewModel(
+            healthMetricRepository = healthRepo,
+            mealPlanRepository = emptyMealPlanRepo,
+            sessionRepository = emptySessionRepo,
+            bodyWeightRepository = emptyWeightRepo,
+            preferencesRepository = prefs,
+            healthConnectGateway = gateway,
+            healthSyncManager = syncManager,
+            currentDateProvider = CurrentDateProvider { today },
+            hydrationEntryRepository = hydrationRepo
+        )
+        val collectJob = backgroundScope.launch { vm.uiState.collect() }
+        advanceUntilIdle()
+
+        vm.addQuickHydration(0)
+        advanceUntilIdle()
+        assertTrue(recordedCalls.isEmpty())
+        assertTrue(vm.uiState.value.feedbackMessage!!.contains("30.000"))
+
+        vm.clearFeedback()
+        vm.addQuickHydration(30_001)
+        advanceUntilIdle()
+        assertTrue(recordedCalls.isEmpty())
+        assertTrue(vm.uiState.value.feedbackMessage!!.contains("30.000"))
+
+        vm.clearFeedback()
+        throwOnInsert = true
+        vm.addQuickHydration(250)
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.feedbackMessage!!.contains("30.000"))
+
+        vm.clearFeedback()
+        throwOnInsert = false
+        vm.addQuickHydration(250)
+        advanceUntilIdle()
+        assertEquals(listOf(250), recordedCalls)
+        assertTrue(vm.uiState.value.feedbackMessage!!.contains("250"))
+
+        collectJob.cancel()
+    }
+
     private inline fun <reified T : Any> stubProxy(vararg returns: Pair<String, Any?>): T {
         val map = returns.toMap()
         return Proxy.newProxyInstance(

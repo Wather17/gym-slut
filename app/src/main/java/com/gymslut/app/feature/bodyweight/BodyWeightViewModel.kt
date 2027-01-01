@@ -77,6 +77,7 @@ data class WaistEntryItem(
 data class BodyWeightUiState(
     val selectedTab: BodyMeasurementTab = BodyMeasurementTab.WEIGHT,
     val effectiveToday: LocalDate,
+    val zoneId: ZoneId = ZoneId.systemDefault(),
     val dailyPoints: List<BodyWeightDailyPoint> = emptyList(),
     val entries: List<BodyWeightEntryItem> = emptyList(),
     val latestWeightLabel: String? = null,
@@ -302,6 +303,7 @@ class BodyWeightViewModel internal constructor(
         BodyWeightUiState(
             selectedTab = control.selectedTab,
             effectiveToday = today,
+            zoneId = zoneId,
             dailyPoints = weightAnalysis.dailyPoints,
             entries = weightEntriesUi,
             latestWeightLabel = latestWeightPoint?.let { BodyWeightFormatters.formatWeightKg(it.weightKg) },

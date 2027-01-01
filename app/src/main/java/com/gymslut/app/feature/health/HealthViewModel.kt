@@ -214,7 +214,8 @@ class HealthViewModel internal constructor(
                 workoutSessions = source.sessions,
                 bodyWeights = source.weights,
                 today = today,
-                zoneId = zoneId
+                zoneId = zoneId,
+                locale = activeLocale()
             )
         } else {
             null
@@ -338,15 +339,32 @@ class HealthViewModel internal constructor(
 
     fun addQuickHydration(volumeMl: Int) {
         val repo = hydrationEntryRepository ?: return
+        if (volumeMl !in HydrationEntrySource.MIN_VOLUME_ML..HydrationEntrySource.MAX_VOLUME_ML) {
+            feedbackFlow.value = string(
+                R.string.health_hydration_volume_range_feedback,
+                "Informe um volume entre 1 e 30.000 mL."
+            )
+            return
+        }
         viewModelScope.launch {
             val today = currentDateProvider.today()
             val nowMs = currentEpochMsFor(today)
-            repo.addManualLog(
-                dateEpochDay = today.toEpochDay(),
-                volumeMl = volumeMl,
-                recordedAtEpochMs = nowMs,
-                createdAtEpochMs = nowMs
-            )
+            try {
+                repo.addManualLog(
+                    dateEpochDay = today.toEpochDay(),
+                    volumeMl = volumeMl,
+                    recordedAtEpochMs = nowMs,
+                    createdAtEpochMs = nowMs
+                )
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: IllegalArgumentException) {
+                feedbackFlow.value = string(
+                    R.string.health_hydration_volume_range_feedback,
+                    "Informe um volume entre 1 e 30.000 mL."
+                )
+                return@launch
+            }
             usageTelemetry.record(UsageEventType.HYDRATION_QUICK_ADDED)
             val formatted = HealthFormatters.formatHydrationMl(volumeMl, activeLocale())
             feedbackFlow.value = string(

@@ -67,7 +67,7 @@ object WorkoutSetProgressionEvaluator {
                 )
             }
             val previous = previousBySetNumber[set.setNumber]
-            val deltas = if (set.completed) positiveDeltas(set, previous, trackingType) else emptyList()
+            val deltas = if (set.completed) positiveDeltas(set, previous, trackingType, locale) else emptyList()
             val prReasons = if (set.completed) {
                 currentBestSetByMetric
                     .filter { (metric, best) ->
@@ -80,7 +80,7 @@ object WorkoutSetProgressionEvaluator {
                 emptyList()
             }
             set.id to SetProgression(
-                previousSummary = previous?.let(::formatSummary),
+                previousSummary = previous?.let { formatSummary(it, locale) },
                 deltaLabel = deltas.takeIf { it.isNotEmpty() }?.joinToString(" • "),
                 isPr = prReasons.isNotEmpty(),
                 prReasonLabel = prReasons.distinct().takeIf { it.isNotEmpty() }?.joinToString(", ")
@@ -91,13 +91,14 @@ object WorkoutSetProgressionEvaluator {
     private fun positiveDeltas(
         current: SessionSetEntity,
         previous: ExerciseHistoryRow?,
-        trackingType: ExerciseTrackingType
+        trackingType: ExerciseTrackingType,
+        locale: Locale
     ): List<String> {
         if (previous == null) return emptyList()
         return when (trackingType) {
             ExerciseTrackingType.WEIGHT_REPS -> buildList {
                 if (current.weightKg > previous.weightKg) {
-                    add("+${formatDecimal(current.weightKg - previous.weightKg)} kg")
+                    add("+${formatDecimal(current.weightKg - previous.weightKg, locale)} kg")
                 }
                 if (current.reps > previous.reps) add("+${current.reps - previous.reps} reps")
             }
@@ -116,7 +117,7 @@ object WorkoutSetProgressionEvaluator {
                 val currentDistance = current.distanceKm ?: 0.0
                 val previousDistance = previous.distanceKm ?: 0.0
                 if (currentDistance > previousDistance) {
-                    add("+${formatDecimal(currentDistance - previousDistance)} km")
+                    add("+${formatDecimal(currentDistance - previousDistance, locale)} km")
                 }
                 val currentSeconds = current.durationSeconds ?: 0
                 val previousSeconds = previous.durationSeconds ?: 0
@@ -172,11 +173,11 @@ object WorkoutSetProgressionEvaluator {
         }
     }
 
-    private fun formatSummary(row: ExerciseHistoryRow): String =
-        ExerciseMetricsFormatter.formatSetSummary(row) { "${formatDecimal(it)} kg" }
+    private fun formatSummary(row: ExerciseHistoryRow, locale: Locale): String =
+        ExerciseMetricsFormatter.formatSetSummary(row) { "${formatDecimal(it, locale)} kg" }
 
-    private fun formatDecimal(value: Double): String =
-        DecimalFormat("0.##", DecimalFormatSymbols(Locale.forLanguageTag("pt-BR"))).format(value)
+    private fun formatDecimal(value: Double, locale: Locale): String =
+        DecimalFormat("0.##", DecimalFormatSymbols(locale)).format(value)
 
     private val metricLabels = mapOf(
         "weight" to "carga",
