@@ -87,6 +87,8 @@ class DebugCloudBackupClientTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         db = Room.inMemoryDatabaseBuilder(context, GymSlutDatabase::class.java)
             .allowMainThreadQueries()
+            .setQueryExecutor(Runnable::run)
+            .setTransactionExecutor(Runnable::run)
             .build()
     }
 
@@ -331,18 +333,16 @@ class DebugCloudBackupClientTest {
     }
 
     private fun kotlinx.coroutines.test.TestScope.awaitNotBusy(
-        viewModel: DebugToolsViewModel,
-        timeoutMs: Long = 5_000L
+        viewModel: DebugToolsViewModel
     ) {
-        val deadline = System.currentTimeMillis() + timeoutMs
         advanceUntilIdle()
-        while (viewModel.uiState.value.isBusy) {
-            if (System.currentTimeMillis() >= deadline) {
-                fail("Timeout aguardando DebugToolsViewModel sair de isBusy")
-            }
-            Thread.sleep(10)
+        var iterations = 0
+        while (viewModel.uiState.value.isBusy && iterations < 50) {
+            iterations++
+            testScheduler.advanceTimeBy(100L)
             advanceUntilIdle()
         }
+        assertFalse("Timeout aguardando DebugToolsViewModel sair de isBusy", viewModel.uiState.value.isBusy)
     }
 
     private class SimplePrefsRepo : PreferencesRepository {

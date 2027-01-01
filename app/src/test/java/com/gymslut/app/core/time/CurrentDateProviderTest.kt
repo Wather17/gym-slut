@@ -34,8 +34,13 @@ class CurrentDateProviderTest {
     @Test
     fun systemCurrentDateProvider_returnsCurrentLocalDate() {
         val provider = SystemCurrentDateProvider()
+        val before = LocalDate.now()
         val today = provider.today()
+        val after = LocalDate.now()
         assertNotNull(today)
-        assertEquals(LocalDate.now(), today)
+        org.junit.Assert.assertTrue(
+            "expected $today to be $before or $after",
+            today == before || today == after
+        )
     }
 }

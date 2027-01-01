@@ -14,7 +14,7 @@ Sem login · Sem anúncios · PT-BR &amp; English · 100% no seu aparelho (com b
   <a href="https://github.com/Wather17/gym-slut/releases/latest"><img src="https://img.shields.io/github/v/release/Wather17/gym-slut?style=flat-square&label=release&color=FF1F7D" alt="Latest Release" /></a>
   <img src="https://img.shields.io/badge/Android-8.0%2B%20(API%2026--36)-0E1116?style=flat-square&logo=android&logoColor=3DDC84" alt="Android 8.0+ (API 26–36)" />
   <img src="https://img.shields.io/badge/Kotlin-2.1.10-0E1116?style=flat-square&logo=kotlin&logoColor=7F52FF" alt="Kotlin 2.1.10" />
-  <img src="https://img.shields.io/badge/Room-v23-0E1116?style=flat-square" alt="Room v23" />
+  <img src="https://img.shields.io/badge/Room-v24-0E1116?style=flat-square" alt="Room v24" />
   <img src="https://img.shields.io/badge/i18n-PT--BR%20%7C%20EN-0E1116?style=flat-square" alt="Localização PT-BR e EN" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-0E1116?style=flat-square" alt="License MIT" /></a>
 </p>
@@ -117,7 +117,7 @@ A barra inferior foi desenhada pela intenção real de uso, com **Configuraçõe
 ### Experiência, Privacidade & Idiomas
 - **Localização PT-BR e English (`en`):** segue o idioma do sistema por padrão ou permite troca em **Configurações → Idioma** (sincronizado com per-app language no Android 13+), com busca bilíngue no catálogo mesmo sem alterar o banco.
 - **Lembretes locais independentes:** `ONCE`, `DAILY`, `WEEKLY_DAYS` e `EVERY_N_DAYS` com snooze e supressão automática ao registrar hoje (peso, cintura e revisões da Academy).
-- **Backup portátil (`.zip` / `.json`) e Cloudflare R2:** exportação/restauração atômica (`schemaVersion = 23`, compatível com backups legados `v1..v23`) incluindo fotos e preferências, além de sincronização automática opcional no seu próprio bucket R2 (único uso de `INTERNET` no app).
+- **Backup portátil (`.zip` / `.json`) e Cloudflare R2:** exportação/restauração atômica (`schemaVersion = 24`, compatível com backups legados `v1..v24`) incluindo fotos e preferências, além de sincronização automática opcional no seu próprio bucket R2 (único uso de `INTERNET` no app).
 
 ---
 
@@ -128,7 +128,7 @@ A barra inferior foi desenhada pela intenção real de uso, com **Configuraçõe
 | **Linguagem & Toolchain** | Kotlin `2.1.10` · JVM `21` · AGP `8.9.2` · KSP `2.1.10-1.0.31` |
 | **UI & Design System** | Jetpack Compose (BOM `2025.04.01`) · Navigation Compose `2.8.9` · Foundation wrappers + Material 3 bridge · Adaptive Icon + Monochrome |
 | **Arquitetura & DI** | MVVM + Repositories · Hilt `2.56.1` · WorkManager `2.10.0` (`HiltWorker`) |
-| **Persistência & Dados** | Room `2.7.1` (**`version = 23`**, 22 migrações, `exportSchema = true`) · DataStore Preferences `1.1.4` · `kotlinx.serialization` `1.8.0` |
+| **Persistência & Dados** | Room `2.7.1` (**`version = 24`**, 23 migrações, `exportSchema = true`) · DataStore Preferences `1.1.4` · `kotlinx.serialization` `1.8.0` |
 | **Saúde & Compatibilidade** | Android Health Connect `1.1.0` · Android 8.0+ (`minSdk = 26`, `targetSdk = 36`, `compileSdk = 36`) |
 | **Qualidade & Gates** | JUnit `4.13.2` · Robolectric `4.14.1` · Roborazzi `1.46.1` · Kover `0.9.1` (**≥ 85%** global · **≥ 90%** `core/`+`data/`) · Lint + `verifyLocalization` |
 
