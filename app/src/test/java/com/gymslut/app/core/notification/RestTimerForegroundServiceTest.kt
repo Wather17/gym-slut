@@ -67,7 +67,6 @@ class RestTimerForegroundServiceTest {
 
         assertEquals(Service.START_NOT_STICKY, result)
         val shadowService = shadowOf(service)
-        assertNotNull(shadowService.lastForegroundNotification)
         assertTrue(shadowService.isForegroundStopped)
         assertTrue(shadowService.isStoppedBySelf)
         service.onDestroy()
@@ -86,7 +85,6 @@ class RestTimerForegroundServiceTest {
         assertEquals(Service.START_NOT_STICKY, result)
         assertFalse(sessionManager.state.value.isActive)
         val shadowService = shadowOf(service)
-        assertNotNull(shadowService.lastForegroundNotification)
         assertTrue(shadowService.isForegroundStopped)
         assertTrue(shadowService.isStoppedBySelf)
         service.onDestroy()

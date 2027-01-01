@@ -240,11 +240,16 @@ class ActiveWorkoutNotificationControllerTest {
 
         fixture.sessionRepository.finishSession(fixture.sessionId, finishedAtEpochMs = 2000L)
         fixture.controller.renderState.first { it is WorkoutNotificationRenderState.Inactive }
+        assertTrue(fixture.controller.renderState.value is WorkoutNotificationRenderState.Inactive)
         runCurrent()
         advanceTimeBy(3_000L)
         runCurrent()
 
-        assertEquals(1, fixture.serviceController.startCalls)
+        assertEquals(
+            "expected no extra start retries after Inactive (state=${fixture.controller.renderState.value}, diag=${fixture.controller.serviceDiagnostics.value}, stops=${fixture.serviceController.stopCalls})",
+            1,
+            fixture.serviceController.startCalls
+        )
         assertTrue(fixture.serviceController.stopCalls >= 1)
         assertFalse(fixture.controller.serviceDiagnostics.value.isServiceRunning)
     }
