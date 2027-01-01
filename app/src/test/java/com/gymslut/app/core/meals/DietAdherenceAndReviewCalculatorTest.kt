@@ -91,6 +91,7 @@ class DietAdherenceAndReviewCalculatorTest {
     fun cuttingGoalDistinguishesHealthyStableAndAcceleratedLoss() {
         assertTrue(calculate(NutritionGoal.CUTTING, -0.5).review.message.contains("Ritmo alinhado"))
         assertTrue(calculate(NutritionGoal.CUTTING, 0.0).review.message.contains("-150 a -250 kcal"))
+        assertTrue(calculate(NutritionGoal.CUTTING, -1.1).review.message.contains("Queda acelerada"))
         assertTrue(calculate(NutritionGoal.CUTTING, -1.5).review.message.contains("Queda acelerada"))
     }
 
@@ -98,6 +99,7 @@ class DietAdherenceAndReviewCalculatorTest {
     fun bulkingGoalDistinguishesControlledStableAndAcceleratedGain() {
         assertTrue(calculate(NutritionGoal.BULKING, 0.3).review.message.contains("Evolução controlada"))
         assertTrue(calculate(NutritionGoal.BULKING, 0.0).review.message.contains("+150 a +250 kcal"))
+        assertTrue(calculate(NutritionGoal.BULKING, 0.6).review.message.contains("Ganho acelerado"))
         assertTrue(calculate(NutritionGoal.BULKING, 0.8).review.message.contains("Ganho acelerado"))
     }
 

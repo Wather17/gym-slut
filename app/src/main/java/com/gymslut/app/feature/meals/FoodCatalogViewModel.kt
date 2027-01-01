@@ -233,7 +233,7 @@ class FoodCatalogViewModel @Inject constructor(
             return
         }
         viewModelScope.launch {
-            runCatching {
+            try {
                 foodPriceRepository.upsertPrice(
                     foodItemId = foodItemId,
                     priceCents = cents!!,
@@ -241,12 +241,13 @@ class FoodCatalogViewModel @Inject constructor(
                     packageUnit = packageUnit,
                     packagePrepState = packagePrepState
                 )
-            }.onSuccess {
                 usageTelemetry.record(UsageEventType.FOOD_PRICE_SAVED)
                 editorError.value = null
                 bannerMessage.value = encodeMealRes(R.string.meals_msg_price_saved)
                 onSaved()
-            }.onFailure { err ->
+            } catch (ce: kotlinx.coroutines.CancellationException) {
+                throw ce
+            } catch (err: Exception) {
                 editorError.value = err.message ?: encodeMealRes(R.string.meals_err_price_save_failed)
             }
         }
