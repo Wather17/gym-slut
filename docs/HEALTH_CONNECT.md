@@ -12,6 +12,10 @@ Este documento descreve a política de privacidade, o passo a passo de configura
 - **Backup sob controle do usuário:** se você exportar manualmente um backup `.zip` ou ativar o backup automático na sua própria conta **Cloudflare R2**, a tabela `daily_health_metrics` acompanha esse backup. As chaves locais `healthConnectLastSyncEpochMs` e `healthConnectInitialBackfillCompleted` **não** são incluídas no backup.
 - **Opt-in granular:** você pode conceder apenas parte das permissões (ex.: somente Sono e Passos) e revogá-las a qualquer momento nas configurações do Android / Health Connect.
 
+### Registro manual de hidratação
+
+Como o Samsung Health não envia hidratação ao Health Connect, você também pode registrar água manualmente na tela **Saúde**. Os atalhos de adição rápida, o registro personalizado e o ajuste do total diário aceitam volumes de **1 a 30.000 mL**, inclusive. Valores fora desse intervalo são recusados com uma mensagem de validação e não alteram os registros. Essa regra é para os fluxos manuais; dados importados do Health Connect ou do Samsung Health seguem seus próprios validadores.
+
 ---
 
 ## 2. Como Conectar (Galaxy Fit 3 / Galaxy Watch → Samsung Health → Health Connect → Gym Slut)

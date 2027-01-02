@@ -197,6 +197,7 @@ Na tela **Saúde**, alterne entre as janelas **7d**, **14d** e **28d**:
 - **Sono (destaque):** duração total atribuída ao dia em que você acordou (noites que cruzam a meia-noite contam no dia seguinte), média de dormir/acordar, contagem de noites adequadas (`>= 7h`) e curtas (`< 6h`), além da distribuição de estágios (**Profundo**, **REM**, **Leve** e **Acordado**) quando enviados pelo relógio/pulseira. Quando não há sono registrado para hoje, o cartão mostra o último registro de sono até hoje indicando a data (ex.: `Última noite · 24/12`); sem nenhum registro válido até hoje, exibe `—`.
 - **Passos (NEAT):** total diário de passos e comparação dos últimos 7 dias com os 7 dias anteriores para acompanhar variações no gasto fora do treino.
 - **Hidratação:** total diário em mL comparado à referência educativa de `35 mL/kg` (usando seu peso mais recente, entre `1,5 L` e `5,0 L`; fallback de `2,0 L` sem pesagens).
+- **Registro manual de água:** na tela **Saúde**, use um atalho de adição rápida, registre um volume e horário personalizados ou ajuste o total do dia. Cada volume manual deve ficar entre `1` e `30.000 mL`, inclusive; fora dessa faixa, o app mostra um aviso e não salva a alteração.
 
 ### Interpretando os cruzamentos educativos
 
